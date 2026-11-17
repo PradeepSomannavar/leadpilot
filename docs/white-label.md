@@ -1,32 +1,30 @@
-🇧🇷 Português · [🇺🇸 English](white-label.en.md) · [🇪🇸 Español](white-label.es.md)
+# Installing for clients (agencies and resellers)
 
-# Instalar para clientes (agências e revendedores)
+A guide for whoever installs DeskcommCRM **for other companies** — agency, consultancy, reseller — and charges for it.
 
-Guia para quem instala o DeskcommCRM **para outras empresas** — agência, consultoria, revendedor — e cobra por isso.
-
-A licença é MIT: você pode modificar, hospedar para terceiros, revender e cobrar o que quiser. Não há royalty, não há cláusula proibindo hospedagem comercial e não existe versão paga que trave funcionalidade do seu cliente.
+The license is MIT: you may modify it, host it for third parties, resell it and charge whatever you want. There is no royalty, no clause forbidding commercial hosting, and there is no paid edition that locks features away from your client.
 
 ---
 
-## Trocar a marca
+## Changing the brand
 
-**Pela tela, e sem reiniciar nada.** Em `/admin/marca` você troca o **nome do sistema** e a **cor da marca**. Salvou, recarregou, a interface inteira já está repintada — a barra lateral, os botões, o anel de foco, o título da aba e o ícone do navegador.
+**From the screen, and without restarting anything.** In `/admin/marca` you change the **system name** and the **brand color**. You save, you reload, and the whole interface is already repainted — the sidebar, the buttons, the focus ring, the tab title and the browser icon.
 
-A cor é **derivada**, não aplicada crua: de um hex saem onze tons nos dois temas (claro e escuro), com um piso de contraste calculado por papel e por superfície. Se a cor que você escolheu ficaria ilegível como texto de botão no tema escuro, o sistema anda os degraus necessários e a tela **te mostra** em qual tom cada coisa vai pousar, antes de salvar. Nada de "escolhi amarelo e o botão ficou branco no branco".
+The color is **derived**, not applied raw: one hex yields eleven shades in both themes (light and dark), with a contrast floor computed per role and per surface. If the color you picked would be illegible as button text in the dark theme, the system walks the steps it needs and the screen **shows you** which shade each thing will land on, before you save. None of that "I picked yellow and the button turned white on white".
 
-**O logo também.** Na mesma tela você **sobe o arquivo** — PNG ou JPG, até 512 KB. Ele vai para o storage da sua própria instalação e passa a valer na hora, sem reiniciar nada e sem você hospedar imagem em lugar nenhum. Altura fixa e largura livre, para não distorcer arte de proporção qualquer; sem logo, o nome aparece como texto.
+**The logo too.** On the same screen you **upload the file** — PNG or JPG, up to 512 KB. It goes to your own installation's storage and takes effect right away, with no restart and without you hosting an image anywhere. Fixed height, free width, so that artwork of any proportion is not distorted; with no logo, the name shows up as text.
 
-**E o ícone do aplicativo e do navegador.** Logo abaixo do logo, esse campo recebe uma imagem quadrada — PNG ou JPG, até 512 KB, de preferência 512×512 ou maior. A mesma imagem aparece na aba de todas as telas, inclusive o login, e no aplicativo instalado. O manifest anuncia PNGs de 192×192 e 512×512, renderizados no servidor a partir do arquivo limitado no Storage; nenhum endereço arbitrário é buscado. Sem arquivo válido, mantém o símbolo do produto ou a inicial sobre a cor da marca. Remover o arquivo volta a esse desenho. O ícone é da instalação, não de cada organização; trocar de organização não renomeia o aplicativo. Navegadores podem demorar para atualizar um app já instalado; remover o aplicativo e instalá-lo novamente permite conferir a nova marca.
+**And the application and browser icon.** Below the logo, this field accepts a square PNG or JPG up to 512 KB, preferably 512×512 or larger. The same image identifies browser tabs, including login, and the installed app. The manifest supplies 192×192 and 512×512 PNGs, rendered from the bounded installation file in Storage; arbitrary URLs are never fetched. Without a valid file, the product symbol or brand initial remains. Removing the file restores that drawing. This is installation branding, not per-organization branding. Browsers may cache an existing installation; reinstall the app to check a new icon.
 
-### CSS personalizado
+### Custom CSS
 
-Na mesma página **Marca da instalação**, o administrador da instalação pode adicionar CSS para ajustes visuais finos no login e nas telas de todas as organizações. A folha vale globalmente, sem reiniciar o servidor, e pode ser removida apagando o conteúdo e salvando.
+On the same **Installation Brand** page, the installation administrator can add CSS for fine visual adjustments to the login and the screens of every organization. The stylesheet applies globally without restarting the server, and can be removed by clearing the field and saving.
 
-Por segurança, não é um editor de CSS irrestrito: aceita seletores de classes e propriedades visuais de cor, borda, sombra e tipografia. Recusa seletores globais ou por ID, regras `@`, URLs e carregamento remoto, funções fora de `rgb`/`rgba`/`hsl`/`hsla`/`var`/`calc`/`min`/`max`/`clamp`, comentários, escapes, scripts, `!important` e propriedades de layout e posicionamento. O limite é 16 KB. Se uma folha já salva deixar de passar na validação, ela não é aplicada e a tela Marca mostra o motivo. Como a configuração é da instalação, qualquer ajuste também afeta as organizações atendidas por ela; confira as telas depois de salvar.
+For safety, this is not an unrestricted CSS editor: it accepts class selectors and visual color, border, shadow, and typography properties. It rejects global or ID selectors, `@` rules, URLs and remote loading, functions other than `rgb`/`rgba`/`hsl`/`hsla`/`var`/`calc`/`min`/`max`/`clamp`, comments, escapes, scripts, `!important`, and layout or positioning properties. The limit is 16 KB. If a saved stylesheet no longer passes validation, it is not applied and the Brand page shows the reason. Because this setting belongs to the installation, every organization it serves is affected; review the screens after saving.
 
-O editor tem **dois campos**. O primeiro vale nos dois temas; o segundo, **CSS do tema escuro**, vale só com o tema escuro ativo — ele é aplicado com o escopo do tema, então uma regra escrita ali não aparece no claro. É assim que se escolhe uma cor que funcione no escuro sem estragar o claro. As duas folhas são validadas juntas: se qualquer uma tiver regra inválida, nenhuma é aplicada e a tela Marca mostra qual campo corrigir.
+The editor has **two fields**. The first applies to both themes; the second, **Dark theme CSS**, applies only while the dark theme is active — it is emitted scoped to the theme, so a rule written there never shows up in the light theme. That is how to pick a color that works in the dark without ruining the light one. Both stylesheets are validated together: if either has an invalid rule, neither is applied and the Brand page says which field to fix.
 
-Exemplo:
+Example:
 
 ```css
 .text-muted-foreground {
@@ -38,9 +36,9 @@ Exemplo:
 }
 ```
 
-**Cor por seção do menu lateral.** O menu tem classes estáveis, pensadas para este CSS. Todo grupo leva `nav-grupo`, e cada um leva também a sua: `nav-grupo-atendimento`, `nav-grupo-crm`, `nav-grupo-ia`, `nav-grupo-canais`, `nav-grupo-analise` e `nav-grupo-organizacao` (a do rodapé, com Configurações e Ajuda). Cada destino tem a dele: `nav-item-inbox`, `nav-item-kanban`, e assim por diante. Essas classes fazem parte do contrato da tela e não mudam entre versões; as classes utilitárias do Tailwind, sim.
+**Color per section of the side menu.** The menu has stable classes meant for this CSS. Every group has `nav-grupo`, and each one also has its own: `nav-grupo-atendimento`, `nav-grupo-crm`, `nav-grupo-ia`, `nav-grupo-canais`, `nav-grupo-analise` and `nav-grupo-organizacao` (the footer, with Settings and Help). Each destination has its own too: `nav-item-inbox`, `nav-item-kanban`, and so on. These classes are part of the screen contract and do not change between releases; the Tailwind utility classes do.
 
-Para pintar o texto do menu, mire `text-muted-foreground` dentro do grupo, não `rounded-md`. O título do grupo e os links têm as duas, mas o item da tela aberta só tem `rounded-md`: ele já tem fundo na cor de destaque, e uma cor de texto escolhida para o fundo do menu pode sumir sobre esse fundo. Como `text-muted-foreground` é do Tailwind, confira o menu depois de atualizar. A cor do exemplo é para o tema claro; no escuro, repita a regra no campo **CSS do tema escuro** com uma cor clara.
+To color the menu text, target `text-muted-foreground` inside the group, not `rounded-md`. The group title and the links have both, but the item of the open screen only has `rounded-md`: it already has a background in the accent color, and a text color chosen for the menu background can disappear on top of it. Since `text-muted-foreground` comes from Tailwind, check the menu after updating. The color in the example is for the light theme; for the dark one, repeat the rule in the **Dark theme CSS** field with a light color.
 
 ```css
 .nav-grupo .text-muted-foreground {
@@ -52,195 +50,191 @@ Para pintar o texto do menu, mire `text-muted-foreground` dentro do grupo, não 
 }
 ```
 
-**Se o CSS deixar as telas ilegíveis.** Uma folha válida ainda pode esconder texto (cor transparente, fonte de tamanho zero) ou cobrir a tela com uma sombra — inclusive o login e a própria página Marca. Para sair disso, abra a página com `?sem_css=1` no endereço: ela vem sem o CSS personalizado, só para você. Entre por `/login?sem_css=1`, depois abra `/admin/marca?sem_css=1` digitando o endereço, apague o conteúdo do campo e salve. Sem acesso à tela, pelo servidor: `psql "$SUPABASE_DB_URL" -c "delete from public.platform_config where chave = 'APP_CUSTOM_CSS';"` — o CSS deixa de valer em até 30 segundos. Passo a passo em [`runbooks/css-personalizado.md`](runbooks/css-personalizado.md).
+**If the CSS makes the screens unreadable.** A valid stylesheet can still hide text (transparent color, zero font size) or cover the screen with a shadow — including the login and the Brand page itself. To get out, open the page with `?sem_css=1` in the address: it loads without the custom CSS, only for you. Sign in through `/login?sem_css=1`, then open `/admin/marca?sem_css=1` by typing the address, clear the field and save. Without access to the screen, from the server: `psql "$SUPABASE_DB_URL" -c "delete from public.platform_config where chave = 'APP_CUSTOM_CSS';"` — the CSS stops applying within 30 seconds. Step by step in [`runbooks/css-personalizado.md`](runbooks/css-personalizado.md) (in Portuguese).
 
-O arquivo é aceito **pelos bytes, não pela extensão**. Renomear um `.svg` para `.png` não engana: o sistema lê o conteúdo, recusa e diz por quê. Isso não é preciosismo — SVG é XML e pode carregar script, que executaria se alguém abrisse a imagem direto pelo endereço dela, num bucket que é público por necessidade.
+The file is accepted **by its bytes, not by its extension**. Renaming an `.svg` to `.png` fools nothing: the system reads the content, refuses it and says why. This is not fussiness — SVG is XML and can carry script, which would run if someone opened the image directly by its address, in a bucket that is public by necessity.
 
-Quem preferir hospedar por conta própria continua podendo, pelo `.env`:
+If you would rather host it yourself, you still can, through the `.env`:
 
 ```bash
-APP_LOGO_URL=https://cdn.suaempresa.com.br/logo.svg
+APP_LOGO_URL=https://cdn.yourcompany.com/logo.svg
 ```
 
-Entre os dois, **o arquivo subido pela tela vence a URL do `.env`** — quem subiu expressou a escolha mais recente. E remover o logo de uma organização **devolve o da instalação**, não "nenhum": as camadas caem uma na outra, em vez de apagar.
+Between the two, **the file uploaded from the screen beats the `.env` URL** — whoever uploaded it expressed the more recent choice. And removing an organization's logo **gives back the installation's**, not "none": the layers fall back onto one another instead of erasing.
 
-### As três variáveis do `.env`, e o papel real delas
+### The three `.env` variables, and what they really do
 
 ```bash
-APP_NAME=Vendas Turbo CRM
-APP_LOGO_URL=https://cdn.suaempresa.com.br/logo.svg
+APP_NAME=Turbo Sales CRM
+APP_LOGO_URL=https://cdn.yourcompany.com/logo.svg
 APP_ACCENT_HEX=#7a5cd6
 ```
 
-O `install.sh` pergunta **duas** delas e as grava: o `APP_NAME` (Enter mantém o padrão) e o `APP_ACCENT_HEX` (Enter usa a cor do sistema). `APP_LOGO_URL` ele não pergunta — o caminho normal do logo é subir o arquivo pela tela, e esta chave existe para quem prefere hospedar por conta própria.
+`install.sh` asks for **two** of them and writes them down: `APP_NAME` (Enter keeps the default) and `APP_ACCENT_HEX` (Enter uses the system color). It does not ask for `APP_LOGO_URL` — the normal path for the logo is uploading the file from the screen, and this key exists for whoever would rather host it themselves.
 
-> A cor é pedida com validador: só `#` + 6 dígitos passa. É mais estreito do que a tela aceita, e de propósito — os **e-mails de acesso** (confirmação de conta e recuperação de senha) leem essa chave do `.env`, e eles só reconhecem essa forma. Um `#abc` ou um `7a5cd6` pintaria a interface com a sua cor e deixaria o verde do produto no primeiro e-mail que o seu cliente abre.
+> The color is asked with a validator: only `#` + 6 digits gets through. That is narrower than what the screen accepts, and deliberately so — the **access e-mails** (account confirmation and password recovery) read this key from the `.env`, and they recognize that form only. A `#abc` or a `7a5cd6` would paint the interface with your color and leave the product's green in the first e-mail your client opens.
 
-> ⚠️ **Trocar a cor pela tela depois NÃO reescreve os e-mails de acesso.** O texto deles vive dentro do Supabase (GoTrue), não no CRM, e quem o empurra para lá é o `marca-emails.sh` — que lê o **`.env`**, não o banco. Para os e-mails acompanharem uma cor trocada em `/admin/marca`: ajuste também o `APP_ACCENT_HEX` no `.env` e rode `bash hostgator-setup-kit/marca-emails.sh`. É por isso que a entrevista do instalador importa: ela é o único momento em que as duas pontas nascem iguais sem ninguém precisar saber disso.
+> ⚠️ **Changing the color from the screen afterwards does NOT rewrite the access e-mails.** Their text lives inside Supabase (GoTrue), not in the CRM, and what pushes it there is `marca-emails.sh` — which reads the **`.env`**, not the database. For the e-mails to follow a color changed in `/admin/marca`: adjust `APP_ACCENT_HEX` in the `.env` as well and run `bash hostgator-setup-kit/marca-emails.sh`. This is why the installer interview matters: it is the only moment when both ends are born identical without anyone having to know about this.
 
-O que essas variáveis são, exatamente: **semente e piso de rollback.**
+What these variables are, exactly: **seed and rollback floor.**
 
-- **Semente** — na primeira leitura, o que estiver no `.env` é gravado no banco. É assim que uma instalação nova já nasce com o seu nome.
-- **Piso de rollback** — se você voltar para uma versão anterior do sistema, o `agent.sh` reverte a **imagem**, não o **banco**. A marca que sobrevive a qualquer volta é a que está no `.env`.
+- **Seed** — on the first read, whatever is in the `.env` is written to the database. That is how a new installation is born already carrying your name.
+- **Rollback floor** — if you roll back to an earlier version of the system, `agent.sh` reverts the **image**, not the **database**. The brand that survives any rollback is the one in the `.env`.
 
-Depois da primeira leitura, **o banco manda**. Trocar a cor pela tela não pede `docker compose up -d`, não pede reinício, não pede nada: a leitura é feita a cada carregamento, com um cache curto que a própria tela invalida ao salvar.
+After the first read, **the database rules**. Changing the color from the screen does not ask for `docker compose up -d`, does not ask for a restart, does not ask for anything: the read happens on every page load, with a short cache that the screen itself invalidates on save.
 
-### Por que isso é configuração, e não uma edição de código
+### Why this is configuration, and not a code edit
 
-Trocar a marca editando os arquivos-fonte funciona **uma vez**. No próximo `bash update.sh`, a imagem nova sobrescreve o patch e a marca do seu cliente volta a ser a nossa — normalmente sem ninguém perceber, até o cliente ver.
+Changing the brand by editing the source files works **once**. On the next `bash update.sh`, the new image overwrites the patch and your client's brand becomes ours again — usually without anyone noticing, until the client does.
 
-Configuração sobrevive a toda atualização. É por isso que a marca é lida em tempo de execução e nunca embutida na compilação: **uma única imagem Docker serve qualquer marca**. Pela mesma razão não existe "imagem com a sua marca": o `update.sh` regrava a linha `APP_IMAGE` do `.env` em toda atualização, e a sua imagem seria substituída pela nossa em silêncio, numa atualização de rotina.
+Configuration survives every update. That is why the brand is read at runtime and never baked into the build: **a single Docker image serves any brand**. For the same reason there is no "image with your brand": `update.sh` rewrites the `APP_IMAGE` line of the `.env` on every update, and your image would be silently replaced by ours, in a routine update.
 
 ---
 
-## Marca por organização
+## Brand per organization
 
-**Uma instalação atende várias organizações, e cada uma pode ter a própria marca.** O admin de cada organização abre `Configurações → Marca` (`/app/settings/marca`) e define **nome**, **cor** e **logo** dela — sem precisar de você, e sem enxergar as outras.
+**One installation serves several organizations, and each one may have its own brand.** The admin of each organization opens `Configurações → Marca` (`/app/settings/marca`) and defines its **name**, **color** and **logo** — without needing you, and without seeing the others.
 
-A fronteira, que é deliberada:
+The boundary, which is deliberate:
 
-| Onde | Qual marca aparece |
+| Where | Which brand shows up |
 |---|---|
-| `/login`, cadastro, recuperação de senha, verificação em duas etapas | A da **instalação** (a sua) |
-| Dentro do sistema (`/app/...`), depois de entrar | A da **organização**, se ela tiver; senão, a da instalação |
-| E-mails de acesso (confirmação de conta, recuperação de senha) | A da **instalação** |
-| Convite de time, e-mails de LGPD | A da **organização** que enviou |
+| `/login`, sign-up, password recovery, two-step verification | The **installation's** (yours) |
+| Inside the system (`/app/...`), after signing in | The **organization's**, if it has one; otherwise the installation's |
+| Access e-mails (account confirmation, password recovery) | The **installation's** |
+| Team invite, LGPD e-mails | The **organization's** that sent them |
 
-O motivo de o login ficar de fora não é limitação: **antes de a pessoa entrar, o sistema não sabe de qual organização ela é.** Pintar o login com a cor de alguma delas seria escolher uma no escuro.
+The reason login is left out is not a limitation: **before the person signs in, the system does not know which organization they belong to.** Painting the login with the color of one of them would be picking one in the dark.
 
-Isso não torna a instalação dedicada obsoleta — ver a comparação abaixo, que continua valendo por infra, isolamento e discurso de venda.
+This does not make the dedicated installation obsolete — see the comparison below, which still holds on infrastructure, isolation and sales pitch.
 
-### O que ainda não é configurável
+### What is not configurable yet
 
-Sendo direto, para você não descobrir na frente do cliente. Cada linha traz a razão medida, não a desculpa:
+Straight to the point, so that you do not find out in front of the client. Each line carries the measured reason, not the excuse:
 
-- **Domínio por organização.** Uma instalação, um domínio. Não há coluna de domínio no schema, o desvio por host no `proxy.ts` é um NOOP declarado (existe só como documentação da topologia pretendida), e no Edge não há banco para consultar antes de decidir a quem aquele host pertence. Cliente que exige o próprio domínio pede **instalação dedicada**.
-- **Fonte.** A tipografia é a mesma em toda instalação. `next/font` resolve em tempo de **build**, e a imagem que a sua VPS baixa já vem construída — um seletor de fonte no painel salvaria um valor que nada leria. (A fonte é a Atkinson Hyperlegible, escolhida pelo Braille Institute por legibilidade; trocá-la não muda percepção de marca e piora a leitura de quem passa o dia no sistema.)
-- **Tema.** O par claro/escuro é do design system. A sua marca move o **accent** — o que é ação, destaque e foco —, e deliberadamente **não** move o fundo da página: o fundo é o mesmo em toda marca, e é por isso que a cor da barra do navegador também é.
-- **O relatório de LGPD do titular não leva a sua marca — e isso é de propósito.** Ver a seção própria abaixo.
-- **O alarme de orçamento de IA** ainda sai com a nossa marca. É o único vazamento conhecido, e ele fica: hoje esse alarme não tem agendamento nenhum ligado, então consertar a marca dele não mudaria nada que alguém veja. Sai quando o alarme ganhar cron de verdade.
-- **Dois nomes técnicos não mudam**: o cabeçalho `X-Deskcomm-Signature` dos webhooks de saída e o cookie de sessão. O primeiro é contrato com sistemas de terceiros que já conferem esse nome; renomear derrubaria integração de cliente **em silêncio** — o receptor não dá erro, apenas deixa de reconhecer.
+- **Domain per organization.** One installation, one domain. There is no domain column in the schema, the host-based branching in `proxy.ts` is a declared NOOP (it exists only as documentation of the intended topology), and at the Edge there is no database to query before deciding whom that host belongs to. A client who demands their own domain is asking for a **dedicated installation**.
+- **Font.** Typography is the same in every installation. `next/font` resolves at **build** time, and the image your VPS downloads already arrives built — a font picker in the panel would save a value that nothing would read. (The font is Atkinson Hyperlegible, chosen by the Braille Institute for legibility; swapping it does not change brand perception and makes reading worse for whoever spends the day inside the system.)
+- **Theme.** The light/dark pair belongs to the design system. Your brand moves the **accent** — what is action, highlight and focus — and deliberately does **not** move the page background: the background is the same under every brand, and that is why the browser bar color is too.
+- **The LGPD data-subject report does not carry your brand — and that is on purpose.** See its own section below.
+- **The AI budget alarm** still goes out with our brand. It is the only known leak, and it stays: today that alarm has no schedule wired to it at all, so fixing its brand would change nothing anyone sees. It goes out when the alarm gets a real cron.
+- **Two technical names do not change**: the `X-Deskcomm-Signature` header of outbound webhooks and the session cookie. The first is a contract with third-party systems that already check that name; renaming it would break a client's integration **silently** — the receiver raises no error, it merely stops recognizing.
 
 ---
 
-## Os e-mails
+## The e-mails
 
-### Os e-mails de acesso — o primeiro artefato que o cliente do seu cliente recebe
+### The access e-mails — the first artifact your client's client receives
 
-Confirmação de conta e recuperação de senha **não são enviados pelo sistema**: quem os monta e dispara é o serviço de autenticação do Supabase. Nenhum código nosso roda ali dentro — é texto que precisa ser **empurrado** para lá por API.
+Account confirmation and password recovery **are not sent by the system**: what assembles and fires them is Supabase's authentication service. No code of ours runs in there — it is text that has to be **pushed** over there by API.
 
-Por isso o kit traz um script próprio:
+That is why the kit ships a script of its own:
 
 ```bash
 bash hostgator-setup-kit/marca-emails.sh
 ```
 
-Ele sobe o assunto e o corpo dos dois e-mails com o **seu** nome e a **sua** cor, e de quebra configura o endereço de retorno do link (que nenhum script configurava antes, e é pré-requisito do link funcionar). O `install.sh` o chama sozinho, logo depois de criar o projeto Supabase; o `update.sh` também o chama, para que uma instalação antiga receba isso na primeira atualização.
+It uploads the subject and the body of both e-mails with **your** name and **your** color, and on top of that configures the link's return address (which no script configured before, and which is a prerequisite for the link to work at all). `install.sh` calls it by itself, right after creating the Supabase project; `update.sh` calls it too, so that an old installation receives this on its first update.
 
-**Se ele não tiver a chave de acesso da API do Supabase** (`SUPABASE_ACCESS_TOKEN`), ele não falha e não derruba a instalação: imprime exatamente o que fazer à mão no painel do Supabase e sai com sucesso. Esse é o caso de quem criou o projeto pelo painel e colou as credenciais, em vez de deixar o instalador criá-lo.
+**If it does not have the Supabase API access key** (`SUPABASE_ACCESS_TOKEN`), it does not fail and does not take the installation down: it prints exactly what to do by hand in the Supabase dashboard and exits successfully. That is the case of whoever created the project from the dashboard and pasted the credentials, instead of letting the installer create it.
 
-> ⚠️ **Se for fazer à mão, atenção ao caractere.** O link do template precisa levar `&token_hash=`, com **`&`**, nunca `?`. Com `?` o endereço fica com dois pontos de interrogação, o sistema perde o token e o usuário cai numa tela dizendo que o link expirou — quando o problema é o template. Nesse caso o sistema agora **nomeia a causa** em vez de dizer só "link inválido".
+> ⚠️ **If you are going to do it by hand, mind the character.** The template link must carry `&token_hash=`, with **`&`**, never `?`. With `?` the address ends up with two question marks, the system loses the token and the user lands on a screen saying the link expired — when the problem is the template. In that case the system now **names the cause** instead of merely saying "invalid link".
 
-### Convite de time e e-mails de LGPD
+### Team invite and LGPD e-mails
 
-Saem com a marca da **organização** que os originou — porque quem processou a solicitação, no produto do seu cliente, é o sistema do seu cliente.
+They go out with the brand of the **organization** that originated them — because whoever processed the request, inside your client's product, is your client's system.
 
-Para enviá-los, preencha as duas variáveis (o `install.sh` pergunta as duas):
+To send them, fill in the two variables (`install.sh` asks for both):
 
 ```bash
 RESEND_API_KEY=re_...
-RESEND_FROM_EMAIL=nao-responda@suaempresa.com.br
+RESEND_FROM_EMAIL=no-reply@yourcompany.com
 ```
 
-**O endereço tem de ser de um domínio verificado na SUA conta Resend.** Esse é o único pedaço que a marca não resolve: o nome que aparece na caixa de entrada é a marca; o endereço é de quem hospeda.
+**The address has to belong to a domain verified in YOUR Resend account.** That is the one piece the brand does not solve: the name that shows up in the inbox is the brand; the address belongs to whoever hosts.
 
-**Deixar em branco é uma escolha suportada, não um defeito.** Sem elas, o sistema não tenta enviar e não falha calado: o convite mostra o link de aceite **na própria tela**, para você copiar e mandar por onde quiser, e o export de LGPD fica pendente de revisão em vez de sumir. Antes, um endereço em branco fazia todo envio falhar lá na Resend com uma mensagem opaca, e o operador ia caçar rede, contêiner e chave por causa de uma variável vazia.
+**Leaving them blank is a supported choice, not a defect.** Without them the system does not try to send and does not fail silently: the invite shows the acceptance link **on the screen itself**, for you to copy and send however you like, and the LGPD export stays pending review instead of vanishing. Before, a blank address made every send fail over at Resend with an opaque message, and the operator would go hunting network, container and key because of an empty variable.
 
-### O endereço de suporte que os seus clientes veem
+### The support address your clients see
 
 ```bash
-SUPPORT_EMAIL=suporte@suaempresa.com.br
+SUPPORT_EMAIL=support@yourcompany.com
 ```
 
-Aparece nas telas de conta suspensa e de cobrança. **Vazio significa vazio:** a tela simplesmente não mostra endereço nenhum — nunca cai de volta no nosso. Numa tela de conta suspensa isso importa: quem suspendeu foi você, não nós.
+It shows up on the suspended-account and billing screens. **Empty means empty:** the screen simply shows no address at all — it never falls back to ours. On a suspended-account screen that matters: whoever suspended it was you, not us.
 
 ---
 
-## O relatório de LGPD é a única coisa que NÃO leva a sua marca
+## The LGPD report is the only thing that does NOT carry your brand
 
-Quando um titular de dados exerce o direito do Art. 18 II, o sistema gera um relatório em PDF. Esse documento **não leva marca nenhuma** — nem a nossa, nem a sua, nem logo, nem cor. Ele nomeia o **controlador**: a razão social da organização, mais o encarregado (DPO).
+When a data subject exercises the right in Art. 18 II of the LGPD — Brazil's data protection law — the system generates a PDF report. That document **carries no brand at all** — not ours, not yours, no logo, no color. It names the **controller**: the organization's legal name, plus the data protection officer (DPO).
 
-Isso é decisão de produto, não item esquecido. Num documento que responde a um direito legal, quem é nomeado responde pelos dados. **Você é operador, não controlador.** Trocar o nome ali pela sua marca não seria "completar o whitelabel" — seria piorar: hoje o nome que aparecia era obviamente o do software, e depois pareceria a declaração de quem responde juridicamente pelos dados daquelas pessoas.
+This is a product decision, not a forgotten item. In a document that answers a legal right, whoever is named answers for the data. **You are the processor, not the controller.** Changing the name there to your brand would not be "completing the whitelabel" — it would make things worse: today the name that appeared was obviously the software's, and afterwards it would look like the declaration of who is legally liable for those people's data.
 
-**O que isso te pede na instalação:** confira a **Razão social** de cada organização em `Configurações → Empresa`. Ela nasce igual ao nome fantasia (é o que o instalador tem para dar), e um nome fantasia impresso como razão social num documento jurídico é o tipo de erro que só aparece quando alguém reclama.
+**What that asks of you at install time:** check the **Razão social** — the legal name — of each organization in `Configurações → Empresa`. It is born equal to the trade name (that is what the installer has to give it), and a trade name printed as legal name in a legal document is the kind of error that only shows up when somebody complains.
 
-O e-mail que entrega o link do export é outra coisa e leva, sim, a marca da organização: ele diz quem **operou**. O PDF diz quem **responde**. São papéis diferentes, e é por isso que os dois carregam nomes diferentes.
+The e-mail that delivers the export link is a different thing and does carry the organization's brand: it says who **operated**. The PDF says who **answers**. They are different roles, and that is why the two carry different names.
 
 ---
 
-## Um cliente por instalação, ou todos numa só?
+## One client per installation, or all of them in one?
 
-O sistema é multi-tenant desde a primeira linha: uma instalação atende várias organizações, e o isolamento entre elas é verificado no CI a cada alteração — um usuário de uma organização não enxerga nenhuma linha de outra. Não é promessa de marketing: é o teste `tests/invariants/rls-isolation.test.ts`, que cria duas organizações e prova o não-vazamento pelo mesmo caminho de autenticação que a produção usa.
+The system is multi-tenant from the first line: one installation serves several organizations, and the isolation between them is verified in CI on every change — a user of one organization sees no row of another. This is not a marketing promise: it is the test `tests/invariants/rls-isolation.test.ts`, which creates two organizations and proves the non-leak through the same authentication path production uses.
 
-Mesmo assim, os dois modelos servem a propósitos diferentes:
+Even so, the two models serve different purposes:
 
-| | Uma instalação por cliente | Uma instalação para todos |
+| | One installation per client | One installation for everyone |
 |---|---|---|
-| **Marca** | A de cada cliente, inclusive na tela de entrada | A sua no login; a de cada organização dentro do sistema |
-| **Custo de infra** | Uma VPS por cliente | Uma VPS |
-| **Falha** | Isolada | Atinge todos |
-| **Atualização** | Uma por vez, pode escalonar | Todos de uma vez |
-| **Dado do cliente** | Fisicamente separado | Separado por RLS |
-| **Melhor para** | Revender com a marca do cliente | Sua própria operação atendendo várias contas |
+| **Brand** | Each client's, including on the sign-in screen | Yours at login; each organization's inside the system |
+| **Infrastructure cost** | One VPS per client | One VPS |
+| **Failure** | Isolated | Hits everyone |
+| **Update** | One at a time, can be staggered | Everyone at once |
+| **Client data** | Physically separated | Separated by RLS |
+| **Best for** | Reselling under the client's brand | Your own operation serving several accounts |
 
-Se o seu cliente pergunta "onde ficam meus dados?", a instalação dedicada tem a resposta mais simples de dar — e de defender.
-
----
-
-## O argumento jurídico que fecha venda no Brasil
-
-A **Resolução CD/ANPD nº 19/2024** tornou obrigatórias as cláusulas-padrão contratuais para **transferência internacional de dados pessoais**, com o prazo de adequação encerrado em **23 de agosto de 2025**.
-
-Todo cliente seu que usa um CRM estrangeiro realiza essa transferência e precisa do artefato contratual. Hospedando em VPS no Brasil, **o CRM em si não transfere dados para fora do país** — e, para ele, a obrigação não se aplica.
-
-⚠️ **A ressalva é a IA, e ela vale para quase toda instalação.** A frase acima só é inteira enquanto nenhum provedor de IA estrangeiro estiver ligado. O atendimento automático manda a conversa ao provedor que o cliente conectou (Anthropic, OpenAI, Google, DeepSeek ou OpenRouter, todos fora do Brasil). O Jev, quando o administrador o liga em IA › Provedores, manda cada mensagem dos clientes à TypeSafe AI, nos Estados Unidos, uma de cada vez e sem o resto da conversa, depois de apagar CPF, telefone e e-mail. Cada tarefa do Jev tem a sua finalidade — medir o clima da conversa, perceber tentativa de manipulação do atendimento automático, escolher qual agente atende, perceber pedido para falar com uma pessoa ou para parar de receber mensagens e ler a resposta do cliente a um follow-up — e todas usam só essa mensagem, sozinha. Para escolher o agente, vão junto as intenções que a própria empresa cadastrou no roteador; para ler a resposta ao follow-up, as saídas e a dica que ela criou no passo “Classificar (IA)” do fluxo (textos dela, não do cliente). Nesses fluxos há transferência internacional, e as cláusulas-padrão valem para eles. O Jev nasce desligado e pede o aceite de quem administra antes de enviar qualquer coisa; a IA de atendimento, não. Fora da IA há um caso só: quando o administrador cadastra uma chave de Mapas em IA › Provedores (desligado por padrão), as coordenadas do pino de localização que o cliente manda pelo WhatsApp vão ao Google, fora do Brasil, para voltar com a rua e a cidade aproximadas — e esse fluxo também é transferência internacional.
-
-⚠️ **Não venda como "servidor no Brasil = conformidade com a LGPD".** Isso é falso e um advogado desmonta na primeira pergunta: conformidade depende de base legal, finalidade, segurança e direitos do titular. O argumento correto e defensável é o de cima: sem transferência internacional, não há exigência de cláusulas-padrão.
+If your client asks "where does my data live?", the dedicated installation has the simpler answer to give — and to defend.
 
 ---
 
-## Operação
+## The legal argument that closes deals in Brazil
 
-Cada instalação traz os scripts em `hostgator-setup-kit/`:
+**Resolution CD/ANPD nº 19/2024** made standard contractual clauses mandatory for **international transfers of personal data**, with the compliance deadline closing on **23 August 2025**.
 
-| Comando | O que faz |
+Every client of yours who uses a foreign CRM performs such a transfer and needs the contractual artifact. Hosting on a VPS in Brazil, **the CRM itself transfers no data out of the country** — and, for the CRM, the obligation does not apply.
+
+⚠️ **The caveat is AI, and it applies to almost every installation.** The sentence above only holds while no foreign AI provider is switched on. Automated customer service sends the conversation to the provider the client connected (Anthropic, OpenAI, Google, DeepSeek or OpenRouter, all outside Brazil). Jev, once the administrator switches it on under AI › Providers, sends every message a customer writes to TypeSafe AI, in the United States, one at a time and without the rest of the conversation, after stripping CPF, phone number and email. Each Jev task has its own purpose — measuring the mood of the conversation, noticing attempts to manipulate the automated service, choosing which agent answers, noticing requests to talk to a person or to stop receiving messages, and reading the customer's reply to a follow-up — and all of them use only that one message, on its own. To choose the agent, the intents the company itself registered in the router go along; to read the follow-up reply, the outputs and the hint it created in the flow's “Classify (AI)” step (the company's text, not the customer's). Those flows are international transfers, and the standard clauses apply to them. Jev ships switched off and asks for the administrator's consent before sending anything; the customer-service AI does not. Outside AI there is a single case: when the administrator registers a Maps key in AI › Providers (off by default), the coordinates of the location pin the customer sends over WhatsApp go to Google, outside Brazil, to come back with the approximate street and city — and that flow is an international transfer too.
+
+⚠️ **Do not sell this as "server in Brazil = LGPD compliance".** That is false, and a lawyer takes it apart on the first question: compliance depends on legal basis, purpose, security and data-subject rights. The correct and defensible argument is the one above: with no international transfer, there is no requirement for standard clauses.
+
+---
+
+## Operation
+
+Every installation ships the scripts in `hostgator-setup-kit/`:
+
+| Command | What it does |
 |---|---|
-| `bash update.sh` | Atualiza. Faz backup do banco **antes**, reaplica o schema de forma idempotente e confere a saúde no fim |
-| `bash backup.sh` / `restore.sh` | Backup e restauração |
-| `bash reset-password.sh` | Redefine a senha de um usuário |
-| `bash reset-mfa.sh` | Remove a verificação em duas etapas de quem perdeu o aparelho |
-| `bash healthcheck.sh` | Diagnóstico da instalação |
+| `bash update.sh` | Updates. Backs up the database **first**, reapplies the schema idempotently and checks health at the end |
+| `bash backup.sh` / `restore.sh` | Backup and restore |
+| `bash reset-password.sh` | Resets a user's password |
+| `bash reset-mfa.sh` | Removes two-step verification from whoever lost the device |
+| `bash healthcheck.sh` | Diagnoses the installation |
 
-O `reset-mfa.sh` é o que você mais vai usar: a verificação em duas etapas é obrigatória para administradores, e trocar de celular sem salvar os códigos de recuperação é a chamada de suporte mais comum.
-
----
-
-## Requisitos por instalação
-
-**4 GB de RAM recomendados** (a stack sobe com 2 GB, mas opera no limite — o WAHA usa ~150 MB por sessão de WhatsApp), portas 80 e 443, Docker Compose v2 e um domínio com registro A apontando para o IP. A VPS não compila nada — baixa uma imagem pronta. O certificado HTTPS é emitido automaticamente no primeiro acesso.
-
-Guia completo de instalação: [`hostgator-setup-kit/README.md`](../hostgator-setup-kit/README.md).
+`reset-mfa.sh` is the one you will use the most: two-step verification is mandatory for administrators, and changing phones without saving the recovery codes is the most common support call.
 
 ---
 
-*Última atualização: 14 de agosto de 2026 — revisão completa depois do épico de marca própria. As duas frases mais citadas deste documento ("cores, fontes e tema não são configuráveis" e "a marca é por instalação, não por organização") deixaram de ser verdadeiras e foram reescritas com o limite honesto de hoje.*
+## Requirements per installation
 
-*Este documento existe em três idiomas, e o pré-requisito que a versão anterior deste rodapé nomeava foi pago: as traduções carregam na primeira linha um selo com o hash do original, e editar `docs/white-label.md` sem re-selar reprova `pnpm test:unit`. Depois de traduzir, re-sele com `pnpm exec tsx scripts/selar-traducao.ts --todas`.*
+**4 GB of RAM recommended** (the stack comes up with 2 GB, but runs at the limit — WAHA uses ~150 MB per WhatsApp session), ports 80 and 443, Docker Compose v2 and a domain with an A record pointing to the IP. The VPS compiles nothing — it downloads a ready-made image. The HTTPS certificate is issued automatically on first access.
 
-*Os três READMEs ficaram **fora** do selo de propósito. São o arquivo mais editado do repositório: com selo, cada conserto viraria um PR bloqueado até ~490 linhas serem re-traduzidas duas vezes — e o desfecho realista disso não é tradução em dia, é alguém re-selar sem traduzir, que é o único jeito de o selo morrer. Eles entram quando alguém quiser pagar esse custo de olhos abertos.*
+Full installation guide: [`hostgator-setup-kit/README.md`](../hostgator-setup-kit/README.md).
 
-## Logo para cada tema
+---
 
-Em **Marca**, o campo **Logo** continua sendo a imagem padrão (tema claro e mensagens por e-mail). O campo **Logo para o tema escuro (opcional)** aceita uma segunda imagem PNG ou JPG de até 512 KB, preparada para fundo escuro. Essa imagem aparece sem moldura branca no menu lateral, na tela de entrada da instalação e na prévia. Sem a segunda imagem, o logo padrão conserva a proteção branca no tema escuro. Cada arquivo tem sua própria remoção; remover o escuro restaura o comportamento anterior.
+*Last updated: 14 August 2026 — full revision after the own-brand epic. The two most quoted sentences in this document ("colors, fonts and theme are not configurable" and "the brand is per installation, not per organization") stopped being true and were rewritten with today's honest limit.*
 
-A organização que envia um logo padrão próprio deixa de herdar a arte escura da instalação: assim, os dois temas não mostram marcas diferentes por acidente. Sem logos próprios, herda o par da instalação. O login sempre usa a marca da instalação. [Compatibilidade e reversão](runbooks/logo-por-tema.md).
+## A logo for each theme
+
+In **Brand**, **Logo** remains the default image (light theme and email). **Logo for dark theme (optional)** accepts a second PNG or JPG image up to 512 KB, designed for dark backgrounds. It appears without a white frame in the sidebar, installation sign-in screen and preview. Without the second image, the default logo keeps its white protection in dark mode. Each image has its own removal control; removing the dark image restores the previous behavior.
+
+An organization that uploads its own default logo stops inheriting the installation’s dark image, preventing accidental mixing of brands. Without its own logos, it inherits the installation’s pair. Sign-in always uses the installation brand. [Compatibility and rollback](runbooks/logo-por-tema.md).

@@ -41,8 +41,11 @@ import { describe, expect, it } from "vitest";
 
 const RAIZ = path.resolve(__dirname, "../..");
 
-/** Os documentos que ENSINAM a instalar. É a lista inteira do gênero, não uma amostra. */
-const DOCUMENTOS = ["README.md", "docs/SETUP.md", "README.en.md"];
+/**
+ * Os documentos que ENSINAM a instalar. É a lista inteira do gênero, não uma amostra.
+ * `README.en.md` saiu da lista quando o README passou a existir só em inglês, no próprio `README.md`.
+ */
+const DOCUMENTOS = ["README.md", "docs/SETUP.md"];
 
 /** O documento que os outros têm de espelhar. Se ele mudar, os outros o seguem. */
 const REFERENCIA = "README.md";
@@ -154,10 +157,6 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
     expect(conjunto(REFERENCIA).join(" ")).toBe(
       ["citext@public", "pg_trgm@public", "vector@public"].join(" "),
     );
-
-    // Confere que o README.en.md, o último a receber o bloco (#3930), é LIDO: ele
-    // tem prosa própria e a régua abaixo é medida nele de verdade.
-    expect(linhas("README.en.md").join("\n")).toContain("baseline.sql");
   });
 
   it("⭐ os documentos que ensinam a instalar declaram o MESMO conjunto de extensões", () => {

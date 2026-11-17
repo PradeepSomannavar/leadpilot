@@ -34,7 +34,7 @@ import {
  * Porque a marca vive no BANCO (`platform_branding`), não no `.env`. O
  * `marca-emails.sh` renderiza lendo o `.env`, então trocar nome ou cor em
  * **Configurações › Marca** não reescreve os e-mails de acesso — buraco que o
- * próprio produto documenta em `docs/white-label.en.md`. Servindo daqui, a
+ * próprio produto documenta em `docs/white-label.md`. Servindo daqui, a
  * marca é resolvida a cada busca, e o GoTrue re-busca sozinho a cada
  * `GOTRUE_MAILER_TEMPLATE_MAX_AGE` (10 min por padrão): a troca chega sem
  * reiniciar nada e sem rodar script.

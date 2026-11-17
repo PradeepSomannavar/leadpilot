@@ -313,10 +313,8 @@ for doc in "$RAIZ/README.md" "$RAIZ/CHANGELOG.md" "$RAIZ"/.changes/*.md; do
   saida="$(cat "$SCRIPT" | eval "$desfaz" 2>&1)"; code=$?
   checa "[ $code = 0 ] && [ ! -e \"\$HOME/.agents/skills/deskcomm-instalar\" ]" "o comando de $(basename "$doc") desfaz de verdade (é: $desfaz)"
 done
-checa "[ $documentos -ge 2 ]" "o comando foi lido de pelo menos dois documentos (guarda de vacuidade)"
-# A outra metade que só vive em prosa: a forma de chamar em cada CLI e a defasagem da cópia.
-checa "grep -qF '\$deskcomm-instalar' \"\$RAIZ/README.md\" && ! grep -qE 'digite .?/deskcomm-' \"\$RAIZ/README.md\"" "o README ensina a forma do Codex e não manda digitar / em todos"
-checa "grep -q 'se atualizam sozinhos' \"\$RAIZ/README.md\" && grep -q 'vale mais que o do clone' \"\$RAIZ/README.md\"" "o README diz que a cópia não se atualiza sozinha e que no Claude Code ela vence o clone"
+# O README (LeadPilot, só em inglês) não ensina mais a instalar os guias; o comando segue no CHANGELOG.
+checa "[ $documentos -ge 1 ]" "o comando foi lido de pelo menos um documento (guarda de vacuidade)"
 
 # Os deskcomm-* que sobraram nas três pastas, fora o link que a pessoa fez à mão.
 # shellcheck disable=SC2329  # chamada de dentro das condições que o `checa` avalia
