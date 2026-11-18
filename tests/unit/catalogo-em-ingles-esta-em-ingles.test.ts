@@ -76,11 +76,21 @@ const PALAVRAS_DO_PORTUGUES = new Set(
  * Dado que o banco grava em português e a tela cita como é: o nome que a
  * anonimização dá ao contato (`fn_lgpd_cascade_redact_contact`, no baseline).
  */
-const DADO_GRAVADO_EM_PORTUGUES = ["Cliente Anonimizado #N"];
+const DADO_GRAVADO_EM_PORTUGUES = ["Cliente Anonimizado #N", 'de: "nós"'];
+
+/**
+ * Marcadores que o código preenche ou interpreta: `{nome}`, `{{primeiro_nome}}`,
+ * `{{contato.<campo>}}`, `{{campo|data}}`, `{{#campo}}`. O nome do marcador é
+ * identificador, não prosa — trocá-lo quebraria o modelo que a pessoa escreveu.
+ */
+const MARCADOR = /\{\{[^{}]*\}\}|\{[A-Za-z_][A-Za-z0-9_.]*\}/g;
 
 /** As palavras em português que a tradução carrega sem serem nome próprio nem dado citado. */
 function sobraDePortugues(valor: string): string[] {
-  const semDado = DADO_GRAVADO_EM_PORTUGUES.reduce((texto, dado) => texto.split(dado).join(" "), valor);
+  const semDado = DADO_GRAVADO_EM_PORTUGUES.reduce((texto, dado) => texto.split(dado).join(" "), valor).replace(
+    MARCADOR,
+    " ",
+  );
   return palavras(semDado).filter(
     (palavra) =>
       (LETRA_DO_PORTUGUES.test(palavra) && !NOMES_PROPRIOS_COM_ACENTO.has(palavra)) ||

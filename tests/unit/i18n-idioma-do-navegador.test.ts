@@ -13,7 +13,8 @@ describe("idiomaDelNavegador", () => {
   });
 
   it("usa o primeiro idioma servido na ordem do navegador", () => {
-    expect(idiomaDelNavegador(["en-US", "es-AR"])).toBe("es");
+    expect(idiomaDelNavegador(["en-US", "es-AR"])).toBe("en");
+    expect(idiomaDelNavegador(["fr-FR", "es-AR", "en-US"])).toBe("es");
   });
 
   it("cai no padrão sem idioma servido ou com lista vazia", () => {

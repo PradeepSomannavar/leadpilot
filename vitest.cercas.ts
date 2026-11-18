@@ -75,6 +75,14 @@ function resolver(raiz: string, arquivo: string, especificador: string): string 
   return candidato ?? null;
 }
 
+function resolverJson(raiz: string, arquivo: string, especificador: string): boolean {
+  let caminho: string;
+  if (especificador.startsWith("@/")) caminho = join(raiz, especificador.slice(2));
+  else if (especificador.startsWith(".")) caminho = join(dirname(arquivo), especificador);
+  else return false;
+  return existsSync(caminho) && statSync(caminho).isFile();
+}
+
 // Memo por caminho absoluto. Ciclo conta como NÃO cerca (o valor provisório é
 // `false`): conservador — no pior caso o teste fica no `produto`, mais lento.
 function classificador(raiz: string): (arquivo: string) => boolean {
@@ -87,6 +95,9 @@ function classificador(raiz: string): (arquivo: string) => boolean {
     const resultado =
       !USA_DOM.test(fonte) &&
       ehCerca(fonte, (especificador) => {
+        // JSON é dado puro (sem código nem DOM): o catálogo de tradução `en.json`
+        // não pode tirar da seleção quem importa a camada de i18n.
+        if (especificador.endsWith(".json")) return resolverJson(raiz, arquivo, especificador);
         const alvo = resolver(raiz, arquivo, especificador);
         return alvo !== null && classificar(alvo);
       });

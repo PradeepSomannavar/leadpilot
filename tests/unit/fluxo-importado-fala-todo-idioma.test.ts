@@ -28,7 +28,8 @@ describe("importar fluxo: os problemas saem no idioma de quem lê", () => {
     if (!r.success) {
       const problemas = problemasDoArquivo(r.error);
       expect(problemas.length).toBeGreaterThan(0);
-      expect(problemas.filter((linha) => PALAVRA_EM_INGLES.test(linha))).toEqual([]);
+      // Em inglês, a mensagem genérica do Zod em inglês é a certa.
+      if (idioma !== "en") expect(problemas.filter((linha) => PALAVRA_EM_INGLES.test(linha))).toEqual([]);
     }
   });
 });
