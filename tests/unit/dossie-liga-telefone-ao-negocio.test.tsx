@@ -92,7 +92,7 @@ describe("dossiê — os outros números do cliente", () => {
     const lista = screen.getByTestId("pessoas-relacionadas");
     expect(within(lista).getByText("+5511987654321")).toBeInTheDocument();
     expect(within(lista).getByText("+551133224455")).toBeInTheDocument();
-    const links = within(lista).getAllByRole("link", { name: /Abrir conversa com/ });
+    const links = within(lista).getAllByRole("link", { name: /Open conversation with/ });
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["/app/inbox?id=conv-ana"]);
     expect(links[0]).toHaveAccessibleName("Abrir conversa com Ana");
   });

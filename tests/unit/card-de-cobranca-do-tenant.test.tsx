@@ -69,7 +69,7 @@ describe("card Cobrança do tenant", () => {
     render(<CardDeCobranca orgId={ORG} planos={[BASICO]} assinatura={null} suspensaPorCobranca rotuloAntigo="pro" />);
     expect(screen.getByRole("status").textContent).toContain("Suspended for non-payment");
     expect(screen.getByRole("button", { name: "Make exempt" })).toBeTruthy();
-    expect(screen.getByText(/Rótulo antigo:/).textContent).toContain("pro");
+    expect(screen.getByText(/Old label:/).textContent).toContain("pro");
     await u.click(screen.getByRole("button", { name: "Make exempt" }));
     await waitFor(() => expect(h.invalidate).toHaveBeenCalledWith({ queryKey: ["admin", "tenant", ORG] }));
   });
@@ -83,8 +83,8 @@ describe("card Cobrança do tenant", () => {
     await u.selectOptions(screen.getByLabelText("Company plan"), PRO.id);
     await u.click(screen.getByRole("button", { name: "Change plan" }));
     const alerta = await screen.findByRole("alert");
-    expect(alerta.textContent).toContain("Revogue o acesso de 2 pessoa(s) em Equipe.");
-    expect(alerta.textContent).toContain("Exclua 1 número(s) em Conexões.");
+    expect(alerta.textContent).toContain("Revoke access for 2 person(s) in Team.");
+    expect(alerta.textContent).toContain("Delete 1 number(s) in Connections.");
     expect(h.showApiError).not.toHaveBeenCalled();
     expect(h.refresh).not.toHaveBeenCalled();
   });

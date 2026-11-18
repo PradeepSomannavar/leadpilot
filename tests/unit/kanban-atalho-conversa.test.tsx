@@ -64,7 +64,7 @@ describe("mostra a última mensagem", () => {
 
   it("sem não lidas não pinta contador", () => {
     render(<ConversaSlot conversa={conversa({ unread: 0 })} />);
-    expect(screen.queryByLabelText(/sem ler/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/unread/)).not.toBeInTheDocument();
   });
 
   it("conversa existente mas vazia diz isso, em vez de linha em branco", () => {

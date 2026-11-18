@@ -39,7 +39,7 @@ describe("ModelosDeProposta", () => {
   it("lista mostra Da plataforma e Personalizar", async () => {
     render(<ModelosDeProposta />);
     await waitFor(() => expect(screen.getByText("Site institucional")).toBeInTheDocument());
-    expect(screen.getByText(/Da plataforma/)).toBeInTheDocument();
+    expect(screen.getByText(/Platform's/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Customize" })).toBeInTheDocument();
   });
 
@@ -136,10 +136,10 @@ describe("ModelosDeProposta", () => {
     consulta.params = "salvo=Portal";
     render(<ModelosDeProposta />);
     const faixa = await screen.findByRole("status");
-    expect(faixa).toHaveTextContent("Modelo «Portal» salvo.");
+    expect(faixa).toHaveTextContent("Template «Portal» saved.");
 
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByText("Modelo «Portal» salvo.")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Template «Portal» saved.")).toBeNull());
   });
 
   it("com as propostas desligadas (404 not_found) mostra estado próprio com o caminho, não fica em Carregando…", async () => {

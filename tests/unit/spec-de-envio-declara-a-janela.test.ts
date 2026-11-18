@@ -83,10 +83,10 @@ const DISPENSADAS: Record<string, string> = {};
 function dependeDeAutomacaoExecutar(fonte: string): boolean {
   // Cria ou dispara automação, e afirma sobre o DESFECHO dela.
   const mexeComAutomacao =
-    /automation-rules|Nova automação|Nova regra|aba-atividade|ActivityTab/.test(fonte) ||
+    /automation-rules|Nova automação|Nova regra|New automation|New rule|aba-atividade|ActivityTab/.test(fonte) ||
     /event-log-drain/.test(fonte);
   const afirmaSobreODesfecho =
-    /getByText\("(Sucesso|Falhou|Parcial|Aguardando envio)"\)/.test(fonte) ||
+    /getByText\("(Sucesso|Falhou|Parcial|Aguardando envio|Success|Failed|Partial|Waiting to send)"\)/.test(fonte) ||
     /automation_rule_runs|status.*Sucesso na aba/.test(fonte);
   return mexeComAutomacao && afirmaSobreODesfecho;
 }

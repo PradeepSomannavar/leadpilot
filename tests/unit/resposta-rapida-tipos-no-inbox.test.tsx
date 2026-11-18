@@ -331,7 +331,7 @@ describe("envio (#3009): combinada vai para a fila e sai pelo caminho de sempre"
     expect(h.fetch).toHaveBeenCalledWith(`/api/v1/message-templates/${COMBINADA_ID}/midias/1`);
     // O corpo virou LEGENDA (não pode estar nos dois lugares: sairia duplicado).
     expect(within(fila).getByLabelText("Caption")).toHaveValue("Olha os dois, Ana");
-    expect(screen.getByLabelText(/mensagem/i)).toHaveValue("");
+    expect(screen.getByLabelText(/Message/i)).toHaveValue("");
     // Escolher não envia — quem decide é o operador.
     expect(h.enviar).not.toHaveBeenCalled();
 
@@ -355,7 +355,7 @@ describe("envio (#3009): combinada vai para a fila e sai pelo caminho de sempre"
     fireEvent.click(screen.getByRole("button", { name: /resposta vazia/i }));
 
     expect(h.toastErro).toHaveBeenCalledWith(MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO);
-    expect(screen.getByLabelText(/mensagem/i)).toHaveValue("");
+    expect(screen.getByLabelText(/Message/i)).toHaveValue("");
     expect(h.fetch).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(h.enviar).not.toHaveBeenCalled();
@@ -365,7 +365,7 @@ describe("envio (#3009): combinada vai para a fila e sai pelo caminho de sempre"
     renderComposer();
 
     fireEvent.click(screen.getByRole("button", { name: /^Boas vindas$/ }));
-    const campo = screen.getByLabelText(/mensagem/i);
+    const campo = screen.getByLabelText(/Message/i);
     expect(campo).toHaveValue("Oi Ana, tudo bem?");
     expect(screen.queryByRole("dialog")).toBeNull();
 

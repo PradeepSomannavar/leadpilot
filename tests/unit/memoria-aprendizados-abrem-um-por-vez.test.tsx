@@ -145,7 +145,7 @@ describe("Aprendizados recolhidos", () => {
     const user = userEvent.setup();
     montar();
     await user.click(cabecalho(/Cardápio muda às sextas/));
-    await user.click(screen.getByRole("button", { name: /Arquivar/ }));
+    await user.click(screen.getByRole("button", { name: /Archive/ }));
     expect(h.arquivar).toHaveBeenCalledWith({ id: "a2", status: "archived" });
     expect(h.toast).toHaveBeenCalledWith("Learning archived.");
   });
@@ -156,7 +156,7 @@ describe("Aprendizados recolhidos", () => {
   it("abrir o formulário de novo aprendizado não abre nenhuma linha", async () => {
     const user = userEvent.setup();
     montar();
-    await user.click(screen.getByRole("button", { name: /Novo aprendizado/ }));
+    await user.click(screen.getByRole("button", { name: /New learning/ }));
     expect(screen.getByLabelText("Title")).toBeTruthy();
     for (const titulo of [
       /Não prometer frete grátis/,

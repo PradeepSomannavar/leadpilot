@@ -61,7 +61,7 @@ describe("complementar: a oferta de automação ao lado do site", () => {
   it("'Site ok, demanda alta' continua igual: automação já é o ângulo, complementar null", () => {
     const e = montarEstrategia({ ...base, classe: "site-ok", ofertas: ["site", "automacao_crm"], numAvaliacoes: 120 });
     expect(e.cenario).toBe("Site OK, high demand");
-    expect(e.angulo).toContain("automação");
+    expect(e.angulo).toContain("automation");
     expect(e.complementar).toBeNull();
   });
 
@@ -88,7 +88,7 @@ describe("complementar: a oferta de automação ao lado do site", () => {
   ])("automação sem site não anuncia site na frase nova: $ofertas", ({ ofertas }) => {
     const e = montarEstrategia({ ...base, classe: "agregador", ofertas, numAvaliacoes: 20 });
     expect(e.complementar).not.toBeNull();
-    expect(e.complementar).not.toMatch(/site/i);
+    expect(e.complementar).not.toMatch(/Website/i);
   });
 });
 

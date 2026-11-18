@@ -221,7 +221,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     const botao = cabecalhoDe(DONO);
 
     // O nome acessível do controle é o nome do funil — nenhuma string nova.
-    expect(botao).toHaveAccessibleName(/Vendas/);
+    expect(botao).toHaveAccessibleName(/Sales/);
     expect(botao.tagName).toBe("BUTTON");
 
     botao.focus();
@@ -282,7 +282,7 @@ describe("a tela dos funis — o editor de vocabulário não some quando o funil
     // precisa abrir as etapas (e a #3176 continua valendo, com o editor montando
     // sob demanda).
     expect(
-      screen.getAllByRole("button", { name: /Editar vocabulário e campos deste funil/i }),
+      screen.getAllByRole("button", { name: /Edit this pipeline's vocabulary and fields/i }),
     ).toHaveLength(2);
   });
 });

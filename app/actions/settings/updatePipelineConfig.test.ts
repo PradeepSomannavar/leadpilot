@@ -113,7 +113,7 @@ describe("updatePipelineConfig — campo que vira Contato e o gatilho por data",
     expect(r).toEqual({
       ok: false,
       error:
-        'A regra "Parabéns" usa no gatilho por data um campo que você marcou como Contato, e o gatilho só lê campos do negócio: ela deixaria de disparar. Troque o campo da regra ou desligue-a antes.',
+        'The rule "Parabéns" uses, in the date trigger, a field you marked as Contact, and the trigger only reads deal fields: it would stop firing. Change the rule\'s field or turn it off first.',
     });
     expect(h.gravou).toBeNull();
     expect(h.filtrosDasRegras).toContainEqual(["organization_id", ORG]);

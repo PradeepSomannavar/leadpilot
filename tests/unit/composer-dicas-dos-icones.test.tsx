@@ -75,7 +75,7 @@ beforeEach(() => {
 const ICONES = [
   {
     nome: "anexos",
-    rotulo: /anexar/i,
+    rotulo: /Attach/i,
     dica: "Attach",
     // A dica de outro ícone não pode vazar para este.
     alheia: "Suggest reply",
@@ -90,7 +90,7 @@ const ICONES = [
   },
   {
     nome: "Suggest reply",
-    rotulo: /sugerir resposta/i,
+    rotulo: /Suggest reply/i,
     dica: "Suggest reply",
     alheia: "Attach",
     montar: () => <DraftReplyButton conversationId="conv-1" onDraft={vi.fn()} />,
@@ -147,13 +147,13 @@ describe("a dica não muda a linha de ações do compositor", () => {
       </QueryClientProvider>,
     );
 
-    const anexos = screen.getByRole("button", { name: /anexar/i });
+    const anexos = screen.getByRole("button", { name: /Attach/i });
     const linha = anexos.parentElement;
     // A fileira é a mesma (`flex items-end gap-2`) e nada foi inserido entre ela
     // e os botões: Provider/Tooltip/Trigger do Radix não criam nó no DOM.
     expect(linha?.className).toContain("items-end");
     expect(screen.getByRole("button", { name: /emoji/i }).parentElement).toBe(linha);
-    expect(screen.getByRole("button", { name: /sugerir resposta/i }).parentElement).toBe(linha);
+    expect(screen.getByRole("button", { name: /Suggest reply/i }).parentElement).toBe(linha);
 
     // O balão fechado não ocupa lugar nenhum na fileira.
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
@@ -161,7 +161,7 @@ describe("a dica não muda a linha de ações do compositor", () => {
 
   it("o botão do 'Sugerir resposta' mantém exatamente a classe de um Button size=\"icon\" sem dica", () => {
     render(wrap(<DraftReplyButton conversationId="conv-1" onDraft={vi.fn()} />));
-    const comDica = screen.getByRole("button", { name: /sugerir resposta/i });
+    const comDica = screen.getByRole("button", { name: /Suggest reply/i });
 
     const { unmount } = render(
       <Button

@@ -95,7 +95,7 @@ export function validarNomeDeFunil(
   // seria um erro sem saída — o usuário não consegue nem ver o que colidiu.
   const colisao = ativos(funis).find((f) => f.id !== funilId && chaveDeNome(f.name) === chave);
   if (colisao) {
-    return { ok: false, erro: `Já existe um funil chamado «${colisao.name}». Escolha outro nome.` };
+    return { ok: false, erro: `A pipeline named «${colisao.name}» already exists. Choose another name.` };
   }
 
   return { ok: true };

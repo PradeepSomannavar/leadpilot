@@ -41,14 +41,14 @@ describe("CommandPalette", () => {
     const user = userEvent.setup();
     abrir();
     await user.type(screen.getByRole("combobox"), "conhec");
-    expect(screen.getByRole("option", { name: /Conhecimento/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Knowledge/ })).toBeTruthy();
   });
 
   it("ignora acento, porque ninguém digita acento com pressa", async () => {
     const user = userEvent.setup();
     abrir();
     await user.type(screen.getByRole("combobox"), "orcamento");
-    expect(screen.getByRole("option", { name: /Uso e orçamento/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Usage and budget/ })).toBeTruthy();
   });
 
   it("busca também na descrição, não só no rótulo", async () => {
@@ -65,7 +65,7 @@ describe("CommandPalette", () => {
     // O cartão dele mora em Provedores; sem o nome na descrição, quem ouviu
     // falar do Jev digitava "jev" e não achava nada.
     await user.type(screen.getByRole("combobox"), "jev");
-    const opcao = screen.getByRole("option", { name: /Provedores/ });
+    const opcao = screen.getByRole("option", { name: /Providers/ });
     // E VÊ o nome: a descrição longa cortava antes do "Jev" (medido em campo).
     const descricao = opcao.querySelector("p")!.textContent!;
     expect(descricao.indexOf("Jev"), descricao).toBeGreaterThanOrEqual(0);
@@ -122,18 +122,18 @@ describe("CommandPalette", () => {
     abrir();
     await user.type(screen.getByRole("combobox"), "zzzzzz");
     expect(screen.queryAllByRole("option")).toHaveLength(0);
-    expect(screen.getByText(/Nada encontrado/i)).toBeTruthy();
+    expect(screen.getByText(/Nothing found/i)).toBeTruthy();
   });
 
   it("permite filtrar por categorias através dos botões", async () => {
     const user = userEvent.setup();
     abrir();
-    const btnAtendimento = screen.getByRole("button", { name: /Atendimento/i });
+    const btnAtendimento = screen.getByRole("button", { name: /Support/i });
     expect(btnAtendimento).toBeTruthy();
     await user.click(btnAtendimento);
     // Ao filtrar por Atendimento, itens de CRM ou Funcionários não devem aparecer
     expect(screen.getByRole("option", { name: /Inbox/ })).toBeTruthy();
-    expect(screen.queryByRole("option", { name: /Contatos/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /Contacts/ })).toBeNull();
   });
 
   it("no catálogo, abre em Atendimento e a seta segue a ordem da tela", async () => {

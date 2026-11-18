@@ -284,7 +284,7 @@ describe("#3732 — o aviso da conversa que continua (puro, sem banco)", () => {
   it("sem nome gravado, a frase não inventa um nome", () => {
     const modelo = modeloDaContinua({ nome: null, propria: false });
     expect(modelo).not.toMatch(/\{nome\}/);
-    expect(modelo).toMatch(/outro atendente/);
+    expect(modelo).toMatch(/another agent/);
   });
 
   it("o detalhe da recusa vira o aviso da tela, com o id da conversa nova", () => {

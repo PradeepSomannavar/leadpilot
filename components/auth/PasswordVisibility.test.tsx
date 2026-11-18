@@ -31,7 +31,7 @@ describe("visibilidade de senha no acesso", () => {
   // As specs e2e entram com getByLabel(/senha/i); nome do botão em aria-label o faria casar junto do campo.
   it("o botão não entra na busca por rótulo de senha", () => {
     render(<LoginForm />);
-    expect(screen.getAllByLabelText(/senha/i)).toEqual([screen.getByLabelText("Password")]);
+    expect(screen.getAllByLabelText(/Password/i)).toEqual([screen.getByLabelText("Password")]);
   });
 
   it.each(["cadastro", "convite"])(

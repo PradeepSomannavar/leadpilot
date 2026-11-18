@@ -296,7 +296,7 @@ describe("KnowledgeSourceCard — só oferece controle onde existe ação", () =
       />,
     );
     expect(screen.getByText("Waiting for the key")).toBeInTheDocument();
-    expect(screen.getByText(/Por que não entrou/)).toBeInTheDocument();
+    expect(screen.getByText(/Why it wasn't included/)).toBeInTheDocument();
   });
 });
 

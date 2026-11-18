@@ -295,6 +295,6 @@ describe("tela de Credenciais — o que excluir a chave do Jev faz", () => {
   it("a chave do Jev não mostra 'Em uso por 0' ao lado do 'Usada em'", async () => {
     await abrir([JEV]);
     const cartao = screen.getByTestId("credencial-usada-em").parentElement as HTMLElement;
-    expect(cartao).not.toHaveTextContent(/Em uso por/);
+    expect(cartao).not.toHaveTextContent(/In use by/);
   });
 });

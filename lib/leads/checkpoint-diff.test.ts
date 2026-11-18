@@ -59,8 +59,8 @@ describe("o que ENTRA na timeline", () => {
 describe("o que FICA DE FORA (o ponto do 2.4)", () => {
   it("só o resumo reescrito: a IA resumindo de novo não é fato novo", () => {
     const r = diffCheckpoint(
-      vazio({ objections: ["preço"], rolling_summary: "cliente avaliando" }),
-      vazio({ objections: ["preço"], rolling_summary: "cliente segue avaliando, citou concorrente" }),
+      vazio({ objections: ["price"], rolling_summary: "cliente avaliando" }),
+      vazio({ objections: ["price"], rolling_summary: "cliente segue avaliando, citou concorrente" }),
     );
     expect(r.emit).toBe(false);
     expect(r.reason).toContain("só reescreveu o resumo");
@@ -101,8 +101,8 @@ describe("o que FICA DE FORA (o ponto do 2.4)", () => {
   });
 
   it("item repetido DENTRO do mesmo checkpoint conta uma vez", () => {
-    const r = diffCheckpoint(vazio(), vazio({ objections: ["preço", "Price", " preço "] }));
-    expect(r.addedObjections).toEqual(["preço"]);
+    const r = diffCheckpoint(vazio(), vazio({ objections: ["price", "Price", "Price"] }));
+    expect(r.addedObjections).toEqual(["price"]);
   });
 
   it("string vazia não vira objeção", () => {
@@ -135,11 +135,11 @@ describe("primeiro checkpoint", () => {
  */
 describe("curadoria sob volume (o teto de 12/dia, só para ator de máquina)", () => {
   it("40 turnos que só reescrevem o resumo produzem ZERO atividades", () => {
-    let anterior: CheckpointContent = vazio({ objections: ["preço"], next_action: "aguardar" });
+    let anterior: CheckpointContent = vazio({ objections: ["price"], next_action: "aguardar" });
     let emitidas = 0;
     for (let i = 0; i < 40; i++) {
       const atual = vazio({
-        objections: ["preço"],
+        objections: ["price"],
         next_action: "aguardar",
         rolling_summary: `resumo versão ${i}`,
       });

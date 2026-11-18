@@ -348,7 +348,7 @@ describe("POST /api/v1/products/import — estoque inválido não chega ao banco
     expect(corpo.data).toMatchObject({ total_linhas: 2, criados: 1, atualizados: 0 });
     expect(corpo.data.erros).toEqual([{
       linha: 2,
-      motivo: 'quantidade inválida ("-5") — use um inteiro de 0 a 2147483647',
+      motivo: 'invalid quantity ("-5") — use a whole number from 0 to 2147483647',
     }]);
   });
 });
@@ -566,7 +566,7 @@ describe("POST /api/v1/products/import — foto por URL", () => {
 
     expect(res.status).toBe(200);
     expect(corpo.data.erros).toEqual([
-      { linha: 2, motivo: `o endereço não devolveu uma foto JPG ou PNG: ${URL_DA_FOTO}` },
+      { linha: 2, motivo: `the address didn't return a JPG or PNG photo: ${URL_DA_FOTO}` },
     ]);
     expect(upserts.flat()).toEqual([]);
     expect(sonda.uploads).toEqual([]);
@@ -602,7 +602,7 @@ describe("POST /api/v1/products/import — foto por URL", () => {
 
     expect(res.status).toBe(200);
     expect(corpo.data.erros).toEqual([
-      { linha: 2, motivo: `a foto passa de 5 MB: ${URL_DA_FOTO}` },
+      { linha: 2, motivo: `the photo is over 5 MB: ${URL_DA_FOTO}` },
     ]);
     expect(cancelado).toBe(true);
     // 6 pedaços bastam para passar do teto; a folga é a leitura antecipada do stream.

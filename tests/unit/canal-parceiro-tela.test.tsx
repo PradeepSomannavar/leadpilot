@@ -99,7 +99,7 @@ describe("estado inicial", () => {
   it("com chave gravada, o campo diz que existe — nunca mostra qual é", async () => {
     getMock.mockResolvedValue(conectado);
     render(<CanalParceiroClient />);
-    const campo = await screen.findByLabelText(/Chave de API/);
+    const campo = await screen.findByLabelText(/API key/);
     // O campo existe no PRIMEIRO render, antes de a leitura do estado voltar —
     // e é só depois dela que o placeholder passa a dizer "gravada". Afirmar
     // isso na linha seguinte ao `findByLabelText` é uma corrida: ela é ganha
@@ -115,20 +115,20 @@ describe("estado inicial", () => {
   it("falha ao ler o estado não trava a tela — o formulário continua servindo", async () => {
     getMock.mockRejectedValue(new Error("500"));
     render(<CanalParceiroClient />);
-    expect(await screen.findByLabelText(/Chave de API/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/API key/)).toBeInTheDocument();
   });
 });
 
 describe("conectar", () => {
   const preencher = async () => {
     fireEvent.change(await screen.findByLabelText("Account"), { target: { value: "acc_1" } });
-    fireEvent.change(screen.getByLabelText(/Chave de API/), { target: { value: "sk_live_x" } });
+    fireEvent.change(screen.getByLabelText(/API key/), { target: { value: "sk_live_x" } });
   };
 
   it("o botão fica desabilitado sem os dois campos", async () => {
     getMock.mockResolvedValue(desconectado);
     render(<CanalParceiroClient />);
-    const botao = await screen.findByRole("button", { name: /conectar/i });
+    const botao = await screen.findByRole("button", { name: /Connect/i });
     expect(botao).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Account"), { target: { value: "acc_1" } });
     expect(botao).toBeDisabled();
@@ -146,7 +146,7 @@ describe("conectar", () => {
     });
     render(<CanalParceiroClient />);
     await preencher();
-    fireEvent.click(screen.getByRole("button", { name: /conectar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
     await waitFor(() =>
       expect(postMock).toHaveBeenCalledWith("/api/v1/channels/partner", {
@@ -168,15 +168,15 @@ describe("conectar", () => {
     });
     render(<CanalParceiroClient />);
     await preencher();
-    fireEvent.click(screen.getByRole("button", { name: /conectar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
-    expect(await screen.findByText(/Falta ligar a volta/)).toBeInTheDocument();
+    expect(await screen.findByText(/Receiving isn't connected yet/)).toBeInTheDocument();
     expect(
       screen.getByText("https://crm.exemplo/api/v1/webhooks/channel/tok123"),
     ).toBeInTheDocument();
     expect(screen.getByText("segredo-do-webhook")).toBeInTheDocument();
     // O aviso é o que impede o operador parar no passo 1 e achar que terminou.
-    expect(screen.getByText(/envia mas não recebe/)).toBeInTheDocument();
+    expect(screen.getByText(/sends but doesn't receive/)).toBeInTheDocument();
   });
 
   it("a chave sai do campo depois de gravada — não deixa uma cópia a mais do segredo", async () => {
@@ -184,10 +184,10 @@ describe("conectar", () => {
     postMock.mockResolvedValue({ data: { webhook_url: "https://x/w/1", webhook_secret: "s" } });
     render(<CanalParceiroClient />);
     await preencher();
-    fireEvent.click(screen.getByRole("button", { name: /conectar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
     await waitFor(() =>
-      expect((screen.getByLabelText(/Chave de API/) as HTMLInputElement).value).toBe(""),
+      expect((screen.getByLabelText(/API key/) as HTMLInputElement).value).toBe(""),
     );
   });
 
@@ -196,11 +196,11 @@ describe("conectar", () => {
     postMock.mockRejectedValue(new Error("Chave recusada pelo provedor."));
     render(<CanalParceiroClient />);
     await preencher();
-    fireEvent.click(screen.getByRole("button", { name: /conectar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
     await waitFor(() => expect(toastErro).toHaveBeenCalledWith("Chave recusada pelo provedor."));
     // E NÃO mostra o passo 2: não há webhook a colar se a conexão falhou.
-    expect(screen.queryByText(/Falta ligar a volta/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Receiving isn't connected yet/)).not.toBeInTheDocument();
   });
 
   it("já conectado mostra a URL do webhook mas NÃO o segredo", async () => {
@@ -209,7 +209,7 @@ describe("conectar", () => {
     expect(
       await screen.findByText("https://crm.exemplo/api/v1/webhooks/channel/tok123"),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Segredo \(assinatura\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Secret \(signature\)/)).not.toBeInTheDocument();
   });
 });
 
@@ -230,17 +230,17 @@ describe("um clique, pela conta do provedor da instalação", () => {
     expect(
       await screen.findByRole("button", { name: "Connect my WhatsApp" }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText(/O número já usa o app WhatsApp Business/)).toBeChecked();
-    expect(screen.queryByLabelText(/Chave de API/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/The number already uses the WhatsApp Business app/)).toBeChecked();
+    expect(screen.queryByLabelText(/API key/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /usar a minha chave/ }));
-    expect(screen.getByLabelText(/Chave de API/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/API key/)).toBeInTheDocument();
   });
 
   it("o botão pede a página ao servidor, com a escolha de coexistência, e navega para ela", async () => {
     getMock.mockResolvedValue(comUmClique);
     postMock.mockResolvedValue({ data: { url: "https://provedor.test/cadastro?x=1" } });
     render(<CanalParceiroClient />);
-    fireEvent.click(await screen.findByLabelText(/Número novo, ou que já está na API oficial/));
+    fireEvent.click(await screen.findByLabelText(/New number, or one already on the official API/));
     fireEvent.click(screen.getByRole("button", { name: "Connect my WhatsApp" }));
     await waitFor(() =>
       expect(postMock).toHaveBeenCalledWith("/api/v1/channels/partner/um-clique", {
@@ -307,7 +307,7 @@ describe("um clique, pela conta do provedor da instalação", () => {
     expect(
       await screen.findByRole("button", { name: "Reconnect my WhatsApp" }),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Chave de API/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/API key/)).not.toBeInTheDocument();
     expect(screen.getByText(/Configurado automaticamente no provedor/)).toBeInTheDocument();
     // Nada a colar: o webhook não é do operador.
     expect(
@@ -330,9 +330,9 @@ describe("chave própria com webhook registrado pela rota", () => {
     });
     render(<CanalParceiroClient />);
     fireEvent.change(await screen.findByLabelText("Account"), { target: { value: "acc_1" } });
-    fireEvent.change(screen.getByLabelText(/Chave de API/), { target: { value: "sk_live_x" } });
-    fireEvent.click(screen.getByRole("button", { name: /conectar/i }));
+    fireEvent.change(screen.getByLabelText(/API key/), { target: { value: "sk_live_x" } });
+    fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
     expect(await screen.findByText("Webhook configured")).toBeInTheDocument();
-    expect(screen.queryByText(/Falta ligar a volta/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Receiving isn't connected yet/)).not.toBeInTheDocument();
   });
 });

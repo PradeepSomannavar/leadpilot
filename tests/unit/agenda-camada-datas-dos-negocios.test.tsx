@@ -265,7 +265,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
 
     expect((await screen.findByTestId("camada-datas-vazio")).textContent).toContain(
-      "Nenhum negócio com esse campo de data neste período",
+      "No deals with that date field in this period",
     );
   });
 });

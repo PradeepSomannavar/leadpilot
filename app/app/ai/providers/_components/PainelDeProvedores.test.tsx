@@ -575,7 +575,7 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
     {
       id: "anthropic",
       rotulo: "Anthropic (Claude)",
-      quandoUsar: "Padrão.",
+      quandoUsar: "Default.",
       ondePegarAChave: "https://console.anthropic.com/settings/keys",
       aceitaEndpointProprio: false,
       // A sede declarada vem do catálogo, sem fonte por provedor — como o #4520

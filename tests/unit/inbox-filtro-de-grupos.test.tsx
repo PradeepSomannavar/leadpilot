@@ -85,7 +85,7 @@ describe("inbox: o filtro Grupos (#2103)", () => {
     await clicarEmGrupos();
     // O vazio tem de EXPLICAR por que não há conversa de grupo nenhuma:
     // nenhuma existe até o operador ligar um grupo do número em Conexões › Grupos.
-    await screen.findByText(/Nenhuma conversa com esses filtros/);
+    await screen.findByText(/No conversations with these filters/);
     await screen.findByText(/Conexões › Grupos/);
   });
 });

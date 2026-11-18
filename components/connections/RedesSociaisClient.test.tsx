@@ -139,7 +139,7 @@ it("asks before unlinking the profile and posts unlink on confirm", async () => 
   fireEvent.click(await screen.findByRole("button", { name: "Unlink profile" }));
   expect(h.post).not.toHaveBeenCalled();
   await screen.findByText("Unlink the profile?");
-  fireEvent.click(screen.getByRole("button", { name: /^Desvincular$/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Unlink$/ }));
   await vi.waitFor(() =>
     expect(h.post).toHaveBeenCalledWith("/api/v1/channels/social", { action: "unlink" }),
   );

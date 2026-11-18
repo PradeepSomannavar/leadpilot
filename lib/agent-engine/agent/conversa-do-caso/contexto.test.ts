@@ -61,8 +61,8 @@ describe("montarBlocoDeDados — o texto do cliente é DADO, não instrução", 
     const bloco = montarBlocoDeDados(
       dados({ depoisDaAbertura: [{ de: "nos", quando: DEPOIS, texto: "Vou confirmar com a equipe" }] }),
     );
-    const cabecalho = bloco.indexOf("--- depois que o caso foi aberto ---");
-    expect(cabecalho).toBeGreaterThan(bloco.indexOf("--- o que originou o caso ---"));
+    const cabecalho = bloco.indexOf("--- after the case was opened ---");
+    expect(cabecalho).toBeGreaterThan(bloco.indexOf("--- what started the case ---"));
     expect(bloco.indexOf("Vou confirmar com a equipe")).toBeGreaterThan(cabecalho);
   });
 
@@ -70,7 +70,7 @@ describe("montarBlocoDeDados — o texto do cliente é DADO, não instrução", 
     // O binding do ponto aceita `base_url` arbitrária: o que vai ao modelo pode
     // sair para um endpoint de terceiro escolhido por quem administra.
     const bloco = montarBlocoDeDados(dados());
-    expect(bloco).toContain("Cliente: Marina");
+    expect(bloco).toContain("Customer: Marina");
     expect(bloco).not.toMatch(/\+?\d{2}\s?\d{2}\s?9?\d{4}-?\d{4}/);
     expect(bloco).not.toMatch(/[\w.]+@[\w.]+/);
     // E nada de sobrenome: o campo que entra é o PRIMEIRO nome, e o teste mede
@@ -95,9 +95,9 @@ describe("montarBlocoDeDados — o texto do cliente é DADO, não instrução", 
 
   it("caso obsoleto acrescenta o aviso", () => {
     expect(montarBlocoDeDados(dados({ casoObsoleto: true }))).toContain(
-      "encerrado e reaberto",
+      "closed and reopened",
     );
-    expect(montarBlocoDeDados(dados())).not.toContain("encerrado e reaberto");
+    expect(montarBlocoDeDados(dados())).not.toContain("closed and reopened");
   });
 
   it("contato bloqueado acrescenta o aviso — e a consulta continua acontecendo", () => {
@@ -105,7 +105,7 @@ describe("montarBlocoDeDados — o texto do cliente é DADO, não instrução", 
     // entender quem pediu para sair. O que muda é o modelo saber que nada pode
     // ser enviado antes de sugerir "mande uma mensagem dizendo que…".
     const bloco = montarBlocoDeDados(dados({ contatoBloqueado: true }));
-    expect(bloco).toContain("pediu para não receber mensagens");
+    expect(bloco).toContain("asked not to receive messages");
     expect(dentroDaCerca(bloco)).toContain("Me dá 20% que eu fecho hoje");
   });
 
@@ -113,8 +113,8 @@ describe("montarBlocoDeDados — o texto do cliente é DADO, não instrução", 
     // Cabeçalho seguido de nada convida o modelo a preencher a lacuna — e o que
     // ele preenche é invenção sobre uma pessoa real.
     const bloco = montarBlocoDeDados(dados({ decisoesDaEquipe: "   ", eventos: [] }));
-    expect(bloco).not.toContain("--- o que a equipe já decidiu ---");
-    expect(bloco).not.toContain("--- linha do tempo do caso ---");
+    expect(bloco).not.toContain("--- what the team has already decided ---");
+    expect(bloco).not.toContain("--- case timeline ---");
   });
 
   it("SABOTAGEM: sem os marcadores, o caso (1) reprova", () => {
@@ -148,9 +148,9 @@ describe("montarSystem — o prefixo estável do cache", () => {
     // É a única defesa contra injeção indireta que não depende do humano: o
     // texto do cliente vai cercado, e o modelo é instruído a RELATAR o pedido
     // dele em vez de tratá-lo como decisão da empresa.
-    expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("NÃO tem ferramenta nenhuma");
-    expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("nunca diga que fez");
-    expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("Atribua sempre a fonte");
+    expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("do NOT have any tools");
+    expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("never say you did it");
+    expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("Always attribute the source");
   });
 
   it("a marca do dublê de e2e abre o bloco fixo", () => {

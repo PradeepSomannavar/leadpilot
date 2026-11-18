@@ -248,7 +248,7 @@ describe("PUT /connections/:id/recipes", () => {
       error: { details: { fieldErrors: Record<string, string[]> } };
     };
     expect(corpo.error.details.fieldErrors["esconder.meta_key"]?.[0]).toContain(
-      "nome do campo",
+      "field name",
     );
     expect(deps.audit).not.toHaveBeenCalled();
     expect(deps.admin.mock.calls).toHaveLength(0);

@@ -67,11 +67,11 @@ describe("Casos — a tela vazia explica por que está vazia", () => {
     render(wrap(<CaseList aviso={DESLIGADO} />));
 
     const bloco = screen.getByTestId("casos-sem-chave");
-    expect(bloco).toHaveTextContent(/Nenhum agente está liberado para abrir casos/i);
+    expect(bloco).toHaveTextContent(/No agent in this organization is allowed to open cases/i);
     // O NOME do recurso, como está no cartão do agente — é o que a pessoa
     // precisa procurar quando abrir o formulário.
-    expect(bloco).toHaveTextContent(/Deixar o agente pedir uma tarefa a alguém e seguir conversando/);
-    expect(bloco).toHaveTextContent(/Pedir ajuda sem sair da conversa/);
+    expect(bloco).toHaveTextContent(/Let the agent ask someone for a task and keep talking/);
+    expect(bloco).toHaveTextContent(/Ask for help without leaving the conversation/);
     // O MOTIVO, dito por extenso.
     expect(bloco).toHaveTextContent(/está desligada/);
 
@@ -114,9 +114,9 @@ describe("Casos — a tela vazia explica por que está vazia", () => {
     );
 
     const bloco = screen.getByTestId("casos-sem-chave");
-    expect(bloco).toHaveTextContent(/Nenhum agente está liberado para abrir casos/i);
+    expect(bloco).toHaveTextContent(/No agent in this organization is allowed to open cases/i);
     expect(within(bloco).queryByRole("link")).not.toBeInTheDocument();
-    expect(bloco).toHaveTextContent(/Só um administrador da organização pode ligar esta opção/);
+    expect(bloco).toHaveTextContent(/Only an organization administrator can turn this option on/);
   });
 
   it("gestor (vê o agente, não edita): link existe, rótulo não promete edição", () => {
@@ -152,6 +152,6 @@ describe("Casos — a tela vazia explica por que está vazia", () => {
     filaVazia();
     render(wrap(<CaseList aviso={{ ...DESLIGADO, motivo: "sem_agente", alvo: "lista", href: "/app/ai/agents" }} />));
 
-    expect(screen.getByTestId("casos-sem-chave")).toHaveTextContent(/Nenhum agente configurado ainda/i);
+    expect(screen.getByTestId("casos-sem-chave")).toHaveTextContent(/No agent configured yet/i);
   });
 });

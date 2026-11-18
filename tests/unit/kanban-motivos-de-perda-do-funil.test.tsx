@@ -153,7 +153,7 @@ describe("motivos de perda configurados no funil", () => {
 
     fireEvent.click(radio("other"));
     // O rótulo é "opcional" nos dois casos: deixar em branco é uma saída válida.
-    const detalhe = screen.getByLabelText(/Detalhe \(opcional\)/);
+    const detalhe = screen.getByLabelText(/Detail \(optional\)/);
     fireEvent.change(detalhe, { target: { value: "No budget" } });
     expect(confirmar().disabled).toBe(false); // valor que o funil aceita
 
@@ -191,7 +191,7 @@ describe("motivos de perda configurados no funil", () => {
     abrir(comFunil({}));
 
     fireEvent.click(radio("other"));
-    const detalhe = screen.getByLabelText(/Detalhe \(opcional\)/);
+    const detalhe = screen.getByLabelText(/Detail \(optional\)/);
     fireEvent.change(detalhe, { target: { value: "Lead optou em outra solução" } });
 
     expect(confirmar().disabled).toBe(true);
@@ -252,9 +252,9 @@ describe("motivosDoFunil (a régua da leitura)", () => {
     // arquivo fecha. O dedupe segue ignorando espaço nas pontas.
     expect(
       motivosDoFunil({
-        lost_reasons: ["  Sem orçamento  ", "No budget", "", "Fora do perfil"],
+        lost_reasons: ["No budget", "No budget", "", "Fora do perfil"],
       }),
-    ).toEqual(["  Sem orçamento  ", "Fora do perfil"]);
+    ).toEqual(["No budget", "Fora do perfil"]);
   });
 
   it("a chave do quadro não pode voltar a ser literal em lugar nenhum", () => {

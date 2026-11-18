@@ -108,7 +108,7 @@ describe("labels.ts nomeia apply_task_plan", () => {
   it("está no ACTION_LABELS e no ActionType, com frase própria", () => {
     const tipos = Object.keys(ACTION_LABELS) as ActionType[];
     expect(tipos).toContain("apply_task_plan");
-    expect(ACTION_LABELS.apply_task_plan).toMatch(/plano de tarefas/i);
+    expect(ACTION_LABELS.apply_task_plan).toMatch(/Task plan/i);
   });
 });
 

@@ -108,7 +108,7 @@ describe("o catálogo em inglês", () => {
     // Palavra portuguesa esquecida no meio da frase, mesmo copiada da chave.
     expect(sobraDePortugues("Save alterações")).toEqual(["alterações"]);
     // Frase colada sem tradução, começando por maiúscula.
-    expect(sobraDePortugues("Configurações da organização")).toEqual(["Settings", "organização"]);
+    expect(sobraDePortugues("Configurações da organização")).toEqual(["Settings", "organization"]);
     // Português sem acento.
     expect(sobraDePortugues("Save signature")).toEqual(["Save"]);
     // Nome próprio e dado citado passam.

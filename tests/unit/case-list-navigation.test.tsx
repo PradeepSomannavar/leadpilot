@@ -17,7 +17,7 @@ beforeEach(() => { state.selectedInUrl = null; });
 describe('navegação de Casos entre lista e detalhe', () => {
   it('não rouba foco ao carregar a lista', () => {
     render(<CaseList />);
-    expect(screen.getByRole('tab', { name: /Abertos/ })).not.toHaveFocus();
+    expect(screen.getByRole('tab', { name: /Open/ })).not.toHaveFocus();
     expect(screen.getByTestId('selected-case')).toHaveTextContent('Sem seleção');
   });
   it('abre o caso e volta à lista, devolvendo foco ao botão de origem', () => {
@@ -33,7 +33,7 @@ describe('navegação de Casos entre lista e detalhe', () => {
     expect(screen.getByTestId('selected-case')).toHaveTextContent('linked-case');
     fireEvent.click(screen.getByRole('button', { name: 'Back to cases' }));
     expect(screen.getByTestId('selected-case')).toHaveTextContent('Sem seleção');
-    expect(screen.getByRole('tab', { name: /Abertos/ })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: /Open/ })).toHaveFocus();
   });
   it('voltar preserva o filtro de concluídos', () => {
     render(<CaseList />);

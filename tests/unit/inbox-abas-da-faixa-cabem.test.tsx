@@ -119,7 +119,7 @@ describe("faixa da Inbox — quebra em vez de esconder aba (#2745)", () => {
     render(<InboxFilters value={VALUE} onChange={onChange} />);
     // A quebra é de layout; o valor continua o MESMO contrato de antes.
     // O Radix `TabsTrigger` aciona no `mousedown`, não no `click`.
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Arquivadas/ }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Archived/ }));
     expect(onChange).toHaveBeenCalledWith({ ...VALUE, tab: "archived" });
   });
 

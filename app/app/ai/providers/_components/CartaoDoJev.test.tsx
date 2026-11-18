@@ -137,7 +137,7 @@ describe("CartaoDoJev — (1) sem chave", () => {
     montar(semChave());
     expect(cartao()).toHaveAttribute("data-estado", "sem_chave");
     expect(screen.getByText(/toma decisões rápidas e baratas/)).toBeInTheDocument();
-    const pegar = screen.getByRole("link", { name: /Pegar a chave na TypeSafe/ });
+    const pegar = screen.getByRole("link", { name: /Get the key from TypeSafe/ });
     expect(pegar).toHaveAttribute("href", "https://console.typesafe.ai/keys");
     expect(pegar).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("button", { name: "Paste the key" })).toBeInTheDocument();
@@ -187,7 +187,7 @@ describe("CartaoDoJev — (2) chave que não passou no teste", () => {
     montar(dados({ chave: { validada: false, erro_de_validacao: null } }));
     // A frase não promete que se resolve sozinha: aponta o botão.
     expect(screen.getByText(/A chave está sendo testada\. .*Testar de novo/)).toBeInTheDocument();
-    expect(screen.queryByText(/recusou/)).toBeNull();
+    expect(screen.queryByText(/declined/)).toBeNull();
   });
 
   it("código sem tradução não vai para a frase: fica só no title", () => {
@@ -273,7 +273,7 @@ describe("CartaoDoJev — (3) pronto para ligar", () => {
     expect(screen.getByTestId("jev-ao-ligar")).toHaveTextContent(/tarefas pausadas continuam assim/);
     // Sem a IA de sempre, religar o clima é deixá-lo decidir sozinho: o aviso
     // vem ANTES de ligar, e só nesse caso.
-    if (ia) expect(cartao()).not.toHaveTextContent(/decidindo sozinho/);
+    if (ia) expect(cartao()).not.toHaveTextContent(/deciding on its own/);
     else expect(screen.getByTestId("jev-ao-ligar")).toHaveTextContent(/clima religado volta decidindo sozinho/);
   });
 
@@ -392,7 +392,7 @@ describe("CartaoDoJev — (5) ligado, decidindo", () => {
 
   it("o link para as decisões tem alvo de toque maior que o texto", () => {
     montar(decidindo());
-    expect(screen.getByRole("link", { name: /Ver as decisões do Jev/ }).className).toMatch(/\binline-block\b.*\bpy-1\b/);
+    expect(screen.getByRole("link", { name: /See Jev’s decisions/ }).className).toMatch(/\binline-block\b.*\bpy-1\b/);
   });
 
   it("a grade de números acompanha a largura do cartão, não a da tela", () => {
@@ -409,7 +409,7 @@ describe("CartaoDoJev — (5) ligado, decidindo", () => {
 
   it("leva às decisões do Jev em Execuções, já filtradas", () => {
     montar(decidindo());
-    expect(screen.getByRole("link", { name: /Ver as decisões do Jev/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /See Jev’s decisions/ })).toHaveAttribute(
       "href",
       "/app/ai/runs?provider=typesafe",
     );
@@ -807,11 +807,11 @@ describe("CartaoDoJev — por tarefa", () => {
       );
       const frase = screen.getByTestId("jev-percebidos-humano");
       expect(frase).toHaveTextContent(
-        "Nos últimos 30 dias, o Jev percebeu 1 mensagem pedindo para falar com uma pessoa em que a regra de hoje não reconheceu o pedido.",
+        "In the last 30 days, Jev detected 1 message asking to talk to a person in which today's rule didn't recognize the request.",
       );
       const links = within(screen.getByTestId("jev-percebidos-conversas-humano")).getAllByRole("link");
       expect(links.map((l) => l.getAttribute("href"))).toEqual(["/app/inbox/c-1"]);
-      expect(links[0]).toHaveAccessibleName(/^Abrir a conversa do pedido de /);
+      expect(links[0]).toHaveAccessibleName(/^Open the conversation for the request from/);
       expect(screen.queryByTestId("jev-concordancia-humano")).toBeNull();
     });
 
@@ -832,13 +832,13 @@ describe("CartaoDoJev — por tarefa", () => {
         }),
       );
       expect(screen.getByTestId("jev-percebidos-humano")).toHaveTextContent(
-        "Nos últimos 30 dias, o Jev percebeu 7 mensagens pedindo para falar com uma pessoa em que a regra de hoje não reconheceu o pedido.",
+        "In the last 30 days, Jev detected 7 messages asking to talk to a person in which today's rule didn't recognize the request.",
       );
       expect(within(screen.getByTestId("jev-percebidos-conversas-humano")).getAllByRole("link")).toHaveLength(3);
       // Zero não é "percebeu 0": lia-se como defeito, e a frase é outra.
       const nenhuma = screen.getByTestId("jev-percebidos-opt_out");
       expect(nenhuma).toHaveTextContent(
-        "Nos últimos 30 dias, o Jev ainda não percebeu nenhuma mensagem pedindo para parar de receber mensagens em que a regra de hoje não reconheceu o pedido.",
+        "In the last 30 days, Jev hasn't yet detected any message asking to stop receiving messages in which today's rule didn't recognize the request.",
       );
       expect(nenhuma).not.toHaveTextContent(/\b0\b/);
       expect(screen.queryByTestId("jev-percebidos-conversas-opt_out")).toBeNull();
@@ -1278,7 +1278,7 @@ describe("CartaoDoJev — por tarefa", () => {
     // O nome que a tela do agente mostra ("Segurança" é só o nosso), com o caminho.
     const semCamada = screen.getByTestId("jev-sem-camada-manipulacao");
     expect(semCamada).toHaveTextContent(/Detectar tentativa de manipular o assistente.*empresa toda.*aba “Confere antes de enviar”/);
-    expect(semCamada).not.toHaveTextContent(/Segurança/);
+    expect(semCamada).not.toHaveTextContent(/Security/);
     expect(within(semCamada).getByRole("link", { name: "Open the agents" })).toHaveAttribute("href", "/app/ai/agents");
     expect(screen.queryByTestId("jev-concordancia-manipulacao")).toBeNull();
     expect(within(nova).queryByRole("button", { name: "Let Jev decide" })).toBeNull();
@@ -1500,7 +1500,7 @@ describe("CartaoDoJev — a tarefa do follow-up, que só observa", () => {
     montar(dados({ config: { ligado: true, modo: "observacao" }, por_tarefa: [{ ...CLIMA, estado: "desligada" }, FOLLOWUP] }));
     const frase = screen.getByTestId("jev-tarefas").previousElementSibling;
     expect(frase).toHaveTextContent("Observing — your usual AI decides, and Jev is only compared with it.");
-    expect(frase).not.toHaveTextContent(/deixar o Jev decidir/);
+    expect(frase).not.toHaveTextContent(/let Jev decide/);
   });
 
   it.each([

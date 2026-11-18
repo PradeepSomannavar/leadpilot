@@ -60,7 +60,7 @@ describe("AtalhosDoNegocio — a faixa de botões do card", () => {
     comContato({});
     render(<AtalhosDoNegocio atalhos={ATALHOS} lead={NEGOCIO} contactId="contato-1" />);
 
-    const ligar = screen.getByRole("link", { name: /Ligar/ });
+    const ligar = screen.getByRole("link", { name: /Turn on/ });
     expect(ligar).toHaveAttribute("href", "tel:+5511999999999");
     // `tel:` entrega o clique ao softphone: não é aba nova.
     expect(ligar).not.toHaveAttribute("target");
@@ -89,7 +89,7 @@ describe("AtalhosDoNegocio — a faixa de botões do card", () => {
         contactId="contato-1"
       />,
     );
-    expect(screen.getByRole("link", { name: /Ligar/ })).toHaveAttribute("href", "tel:11988887777");
+    expect(screen.getByRole("link", { name: /Turn on/ })).toHaveAttribute("href", "tel:11988887777");
   });
 
   it("`javascript:` gravado por fora NÃO vira link na tela", () => {
@@ -118,7 +118,7 @@ describe("AtalhosDoNegocio — a faixa de botões do card", () => {
     };
     render(<AtalhosDoNegocio atalhos={ATALHOS} lead={NEGOCIO} contactId="contato-1" />);
 
-    expect(screen.queryByRole("link", { name: /Ligar/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Turn on/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Tirar pedido/ })).toBeInTheDocument();
   });
 

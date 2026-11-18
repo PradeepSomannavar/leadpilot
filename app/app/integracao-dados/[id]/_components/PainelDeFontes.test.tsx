@@ -149,7 +149,7 @@ describe("PainelDeFontes", () => {
   it("7. modo 'tudo' mostra o aviso forte e esconde a árvore", () => {
     preparar({ modo: "all" });
     montar();
-    expect(screen.getByText(/O assistente enxerga todas as tabelas que o usuário do banco enxerga/)).toBeTruthy();
+    expect(screen.getByText(/The assistant sees all the tables the database user sees/)).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: "Liberar public.pedidos" })).toBeNull();
   });
 
@@ -177,7 +177,7 @@ describe("PainelDeFontes", () => {
     montar({ colunaDoCliente: "telefone" });
     await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.wp_users" }));
     await userEvent.click(screen.getByRole("button", { name: "Details" }));
-    expect(screen.getByText(/Esta tabela não tem a coluna que identifica o cliente:/)).toBeTruthy();
+    expect(screen.getByText(/This table doesn't have the column that identifies the customer:/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

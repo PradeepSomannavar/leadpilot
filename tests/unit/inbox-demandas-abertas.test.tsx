@@ -148,7 +148,7 @@ describe("painel do inbox — demandas abertas", () => {
     renderPainel();
 
     const sem = await screen.findByTestId("demanda-sem-proximo-passo");
-    expect(sem.textContent).toMatch(/sem próximo passo definido/i);
+    expect(sem.textContent).toMatch(/No next step set/i);
     // E a que TEM mostra qual é — listar sem dizer o que foi combinado obrigaria
     // o atendente a abrir outra tela para descobrir.
     const com = await screen.findByTestId("demanda-com-proximo-passo");
@@ -163,7 +163,7 @@ describe("painel do inbox — demandas abertas", () => {
     await waitFor(() => expect(secao.textContent).toMatch(/não consegui ler/i));
     // A afirmação sobre o negócio não pode ser feita em cima de um erro de
     // leitura — é o defeito que a rota `crm-summary` inteira veio curar.
-    expect(secao.textContent).not.toMatch(/nenhuma demanda aberta/i);
+    expect(secao.textContent).not.toMatch(/No open cases/i);
   });
 
   it("contato SEM demanda aberta diz isso — e não some da tela", async () => {
@@ -171,7 +171,7 @@ describe("painel do inbox — demandas abertas", () => {
     renderPainel();
 
     const secao = await screen.findByTestId("inbox-demandas");
-    await waitFor(() => expect(secao.textContent).toMatch(/nenhuma demanda aberta/i));
+    await waitFor(() => expect(secao.textContent).toMatch(/No open cases/i));
     // Some da tela seria pior que dizer: o atendente não distinguiria "não tem"
     // de "esta versão não mostra".
     expect(screen.queryByTestId("demanda-sem-proximo-passo")).toBeNull();

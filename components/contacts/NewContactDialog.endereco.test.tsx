@@ -171,7 +171,7 @@ describe("cadastro com endereço", () => {
     await waitFor(() => expect(screen.getByLabelText("City")).toHaveValue("Curitiba"));
     await user.type(screen.getByLabelText("Number"), "120");
     await user.type(screen.getByLabelText("Address line 2"), "apto 42");
-    await user.click(screen.getByRole("button", { name: /Criar contato/i }));
+    await user.click(screen.getByRole("button", { name: /Create contact/i }));
 
     await waitFor(() => expect(corpoDoPost).not.toBeNull());
     expect(corpoDoPost).toMatchObject({
@@ -190,7 +190,7 @@ describe("cadastro com endereço", () => {
     const user = userEvent.setup();
     envolver(<NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" />);
 
-    await user.click(screen.getByRole("button", { name: /Criar contato/i }));
+    await user.click(screen.getByRole("button", { name: /Create contact/i }));
 
     await waitFor(() => expect(corpoDoPost).not.toBeNull());
     for (const campo of [
@@ -216,7 +216,7 @@ describe("cadastro com endereço", () => {
     expect(await screen.findByText("Postal code must have 8 digits.")).toBeInTheDocument();
     expect(chamadasDeCep).toBe(0);
 
-    await user.click(screen.getByRole("button", { name: /Criar contato/i }));
+    await user.click(screen.getByRole("button", { name: /Create contact/i }));
     await waitFor(() => expect(corpoDoPost).not.toBeNull());
     expect(corpoDoPost).toMatchObject({ zip_code: "8000000" });
   });
@@ -231,7 +231,7 @@ describe("cadastro com endereço", () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
     expect(chamadasDeCep).toBe(0);
-    await user.click(screen.getByRole("button", { name: /Criar contato/i }));
+    await user.click(screen.getByRole("button", { name: /Create contact/i }));
     await waitFor(() => expect(corpoDoPost).not.toBeNull());
     expect(corpoDoPost).toMatchObject({ zip_code: "12345678" });
   });

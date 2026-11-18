@@ -18,7 +18,7 @@ describe("estoque da planilha não inventa uma quantidade", () => {
     "2.5",
     "1e3",
     "12 unidades",
-    "indisponível",
+    "unavailable",
     "1.2.3",
     "1,000.000",
     "2147483648",
@@ -29,7 +29,7 @@ describe("estoque da planilha não inventa uma quantidade", () => {
     expect(r.erros).toEqual([
       {
         linha: 2,
-        motivo: `quantidade inválida ("${texto}") — use um inteiro de 0 a 2147483647`,
+        motivo: `invalid quantity ("${texto}") — use a whole number from 0 to 2147483647`,
       },
     ]);
   });

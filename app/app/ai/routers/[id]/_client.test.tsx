@@ -170,7 +170,7 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
     expect(screen.getByTestId("teste-escolha-do-jev").textContent).toContain("Agente Suporte");
     expect(screen.getByTestId("teste-escolha-do-jev").textContent).toContain("suporte · 91%");
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Financiamento");
-    expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/só observa/);
+    expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/only observes/);
   });
 
   it("decidindo: quem atende é o escolhido pelo Jev", () => {
@@ -265,7 +265,7 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
   it("observando, e a sua IA não respondeu: vale a regra de sempre, e não 'a escolha da sua IA'", () => {
     comResultado({ ...RESULTADO, intent_name: null, confidence: null, agent_id: "a9", agent_name: "Agente Reserva", jev: DO_JEV });
     const quemDecide = screen.getByTestId("teste-quem-decide").textContent;
-    expect(quemDecide).toMatch(/só observa/);
+    expect(quemDecide).toMatch(/only observes/);
     expect(quemDecide).toMatch(/regra de sempre/);
     expect(quemDecide).not.toMatch(/vale a escolha da sua IA/);
   });
@@ -566,7 +566,7 @@ describe('regras por remetente', () => {
     const phone = screen.getByLabelText('Phone with country code');
     expect(phone).toHaveValue('+5511999998888');
     fireEvent.change(phone, { target: { value: '+5511888887777' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Salvar$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
     expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ config: expect.objectContaining({
       sender_routes: [{ phone: '+5511888887777', agent_id: agentId }],
     }) }));

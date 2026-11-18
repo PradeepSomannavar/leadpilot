@@ -141,12 +141,12 @@ describe("editor do agente — o canal em modo de teste", () => {
     abrirEditor();
 
     const aviso = screen.getByTestId("aviso-modo-de-teste");
-    expect(aviso).toHaveTextContent(/modo de teste/i);
+    expect(aviso).toHaveTextContent(/TEST MODE/i);
     expect(aviso).toHaveTextContent(/nenhum número autorizado neste canal/i);
 
     // O destino é o cartão do canal em Conexões, onde o painel de acesso mora
     // (`components/connections/ChannelAiAccess.tsx`), e não uma tela nova.
-    const link = screen.getByRole("link", { name: /configurar acesso da ia/i });
+    const link = screen.getByRole("link", { name: /Configure AI access/i });
     expect(link).toHaveAttribute("href", "/app/connections");
   });
 
@@ -173,7 +173,7 @@ describe("editor do agente — o canal em modo de teste", () => {
     // O painel de acesso exige administrador (`GET /api/v1/channel-sessions/
     // [id]/ai-access` → 403 abaixo disso): quem não pode editar recebe o
     // caminho por escrito, não um link que quebra.
-    expect(screen.queryByRole("link", { name: /configurar acesso da ia/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Configure AI access/i })).toBeNull();
     expect(aviso).toHaveTextContent(/peça a um administrador/i);
   });
 

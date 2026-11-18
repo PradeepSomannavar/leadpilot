@@ -115,7 +115,7 @@ describe("nota interna com anexo apagado pela política de retenção", () => {
         note={nota({ media_expired_at: "2026-04-10T12:00:00.000Z", media_retention_days: 90 })}
       />,
     );
-    visivel("Anexo da nota apagado pela política de retenção (90 dias)");
+    visivel("Note attachment deleted by the retention policy (90 days)");
     // O motivo SUBSTITUI o genérico: "indisponível" sem o porquê era o defeito.
     expect(screen.queryByText("Media unavailable")).toBeNull();
   });
@@ -146,8 +146,8 @@ describe("nota interna com anexo apagado pela política de retenção", () => {
     );
     // O texto que diz POR QUE é o único que muda: a nota fala do anexo dela, a
     // mensagem da mídia da conversa — e cada um cita os SEUS dias, à vista.
-    const daNota = visivel("Anexo da nota apagado pela política de retenção (90 dias)");
-    const daMensagem = visivel("Mídia apagada pela política de retenção (365 dias)");
+    const daNota = visivel("Note attachment deleted by the retention policy (90 days)");
+    const daMensagem = visivel("Media deleted by the retention policy (365 days)");
     // Um só componente (`MediaUnavailable`): o cartão em volta dos dois avisos
     // é o mesmo. Reprova se alguém reintroduzir um cartão próprio na nota.
     expect(daNota.parentElement?.className).toBe(daMensagem.parentElement?.className);
@@ -159,7 +159,7 @@ describe("nota interna com anexo apagado pela política de retenção", () => {
         message={mensagem({ metadata: { media_status: "expired", media_retention_days: 365 } })}
       />,
     );
-    visivel("Mídia apagada pela política de retenção (365 dias)");
+    visivel("Media deleted by the retention policy (365 days)");
     expect(screen.queryByText("Media unavailable")).toBeNull();
     // Mídia expirada não ganha imagem nem player: o cartão ocupa o lugar dela.
     expect(screen.queryByRole("img")).toBeNull();

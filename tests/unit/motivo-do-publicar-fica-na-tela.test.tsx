@@ -124,7 +124,7 @@ function renderizarEditorComPublicacaoBloqueada(locale?: string) {
   );
   render(locale ? <IdiomaProvider locale={locale}>{editor}</IdiomaProvider> : editor);
 
-  const botao = screen.getByRole("button", { name: /^Publicar/ });
+  const botao = screen.getByRole("button", { name: /^Publish/ });
   expect(botao, "o caso do relato exige o botão Publicar desabilitado").toBeDisabled();
   return botao;
 }

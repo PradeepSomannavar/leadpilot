@@ -206,7 +206,7 @@ describe("POST /api/v1/ai/knowledge/sources — tipo pedido é o tipo gravado", 
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("unprocessable_entity");
-    expect(body.error.message.toLowerCase()).toContain("catálogo");
+    expect(body.error.message.toLowerCase()).toContain("catalog");
     // O defeito antigo era 201 com fonte vazia: recusar sem gravar é o ponto.
     expect(escritas).toHaveLength(0);
   });

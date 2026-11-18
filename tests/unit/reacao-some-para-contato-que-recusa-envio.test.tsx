@@ -61,6 +61,6 @@ describe("reação no fio x contato que recusa envio", () => {
     await user.click(screen.getByRole("button", { name: "Message options" }));
     expect(screen.queryAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(quantos);
     // O menu continua: só a reação sai.
-    expect(screen.getByRole("menuitem", { name: /Responder/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Reply/ })).toBeInTheDocument();
   });
 });

@@ -75,13 +75,13 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     const db = makeDb({ stages: funil() });
     const { POST } = await import("./route");
     // "proposta" difere de «Proposta» só por caixa — o usuário lê como a mesma coluna.
-    const res = await POST(reqPost({ name: "proposta" }), ctx);
+    const res = await POST(reqPost({ name: "proposal" }), ctx);
 
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("unprocessable_entity");
     expect(body.error.message).toBe(
-      "Já existe uma etapa chamada «Proposta» neste funil. Escolha outro nome.",
+      "A stage named «Proposal» already exists in this pipeline. Choose another name.",
     );
     expect(db.escritas).toEqual([]);
   });
@@ -133,14 +133,14 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     const db = makeDb({
       stages: [
         ...funil(),
-        etapa({ id: "e9", name: "Retorno antigo", slug: "retorno", position: 9000, is_archived: true }),
+        etapa({ id: "e9", name: "Retorno antigo", slug: "follow-up", position: 9000, is_archived: true }),
       ],
     });
     const { POST } = await import("./route");
     const res = await POST(reqPost({ name: "Follow-up" }), ctx);
 
     expect(res.status).toBe(201);
-    expect(db.escritas[0]?.patch).toMatchObject({ slug: "retorno-2" });
+    expect(db.escritas[0]?.patch).toMatchObject({ slug: "follow-up-2" });
   });
 
   it("caminho feliz audita pipeline.stage_created", async () => {

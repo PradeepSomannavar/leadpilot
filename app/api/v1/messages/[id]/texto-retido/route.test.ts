@@ -143,7 +143,7 @@ describe("sem permissão", () => {
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     const bruto = await res.text();
     expect(bruto).not.toContain(TEXTO_FICTICIO);
-    expect(bruto.toLowerCase()).toContain("permissão");
+    expect(bruto.toLowerCase()).toContain("permission");
   });
 });
 

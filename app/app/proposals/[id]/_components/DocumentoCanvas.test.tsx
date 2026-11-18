@@ -75,15 +75,15 @@ describe("DocumentoCanvas", () => {
   it("mostra a sugestão da IA com botão de confirmar, quando não há modelo confirmado", async () => {
     responderDocumento(docBase({ modeloSlugSugerido: "site_institucional" }));
     render(<DocumentoCanvas propostaId="p1" />);
-    expect(await screen.findByText(/A IA sugeriu o modelo/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /usar este modelo/i })).toBeInTheDocument();
+    expect(await screen.findByText(/The AI suggested the template/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Use this template/i })).toBeInTheDocument();
   });
 
   it("ao confirmar, chama PATCH /modelo com o slug sugerido", async () => {
     responderDocumento(docBase({ modeloSlugSugerido: "site_institucional" }));
     patch.mockResolvedValue({ data: { template_slug: "site_institucional" } });
     render(<DocumentoCanvas propostaId="p1" />);
-    fireEvent.click(await screen.findByRole("button", { name: /usar este modelo/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Use this template/i }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith("/api/v1/proposals/p1/modelo", { template_slug: "site_institucional" }),
     );
@@ -94,7 +94,7 @@ describe("DocumentoCanvas", () => {
     patch.mockResolvedValue({ data: { template_slug: "site_institucional" } });
     const onModeloConfirmado = vi.fn();
     render(<DocumentoCanvas propostaId="p1" onModeloConfirmado={onModeloConfirmado} />);
-    fireEvent.click(await screen.findByRole("button", { name: /usar este modelo/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Use this template/i }));
     await waitFor(() => expect(onModeloConfirmado).toHaveBeenCalledWith("site_institucional"));
   });
 
@@ -103,7 +103,7 @@ describe("DocumentoCanvas", () => {
     patch.mockRejectedValue(new Error("falha de rede"));
     const onModeloConfirmado = vi.fn();
     render(<DocumentoCanvas propostaId="p1" onModeloConfirmado={onModeloConfirmado} />);
-    fireEvent.click(await screen.findByRole("button", { name: /usar este modelo/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Use this template/i }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith("/api/v1/proposals/p1/modelo", { template_slug: "site_institucional" }),
     );

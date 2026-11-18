@@ -106,7 +106,7 @@ describe("#4312 — a lista das conversas do contato no diálogo de Transferir",
     abrirDialogo();
 
     const item = await screen.findByTestId("conversa-do-contato-conv-outra");
-    const botao = within(item).getByRole("button", { name: /Abrir/ });
+    const botao = within(item).getByRole("button", { name: /Open/ });
     fireEvent.click(botao);
 
     expect(abrir).toHaveBeenCalledWith("conv-outra");

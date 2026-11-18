@@ -184,8 +184,8 @@ const ROTULOS = [
   "Cliente: ",
   "Telefone: ",
   "Valor: ",
-  "Pontuação: ",
-  "Abrir negócio: ",
+  "Score:",
+  "Open deal:",
 ];
 
 beforeEach(() => {
@@ -211,7 +211,7 @@ describe.each([
     expect(saida).toContain("Cliente: Maria");
     expect(saida).not.toContain("da Silva");
     expect(saida).toContain("Telefone: +5511988887777");
-    expect(saida, "o título do negócio é texto livre").not.toContain("Negócio: ");
+    expect(saida, "o título do negócio é texto livre").not.toContain("Deal:");
     expect(saida).toContain(`Valor: ${formatarMoeda(120_000, "BRL")}`);
     expect(saida.split("\n")).toContain("Pontuação: 72%");
     expect(saida).toContain(`Abrir negócio: https://crm.acme.com.br/app/leads/${LEAD}`);

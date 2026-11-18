@@ -68,7 +68,7 @@ describe("montarAvisoDeAgendamento", () => {
       origem: "system",
     });
     expect(texto).not.toContain("Cliente:");
-    expect(texto).not.toContain("Serviço:");
+    expect(texto).not.toContain("Service:");
     expect(texto).not.toContain("Profissional:");
     expect(texto).toContain("Quando:");
     expect(texto).toContain("Origem: Sistema");

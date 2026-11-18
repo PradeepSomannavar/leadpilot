@@ -84,7 +84,7 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
     const estrito = textoDaOpcao("own");
     expect(estrito).toContain("conversas e os negócios direcionados a ele");
     expect(estrito).toContain("nem a fila");
-    expect(estrito).toContain("rodízio");
+    expect(estrito).toContain("rotation");
 
     // E nenhum modo promete esconder o cadastro: é a mentira que a #4381 mediu.
     for (const modo of ["all", ...MODOS_RESTRITIVOS] as const) {

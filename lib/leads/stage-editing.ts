@@ -108,7 +108,7 @@ export function validarNomeDeEtapa(
   if (colisao) {
     return {
       ok: false,
-      erro: `Já existe uma etapa chamada «${colisao.name}» neste funil. Escolha outro nome.`,
+      erro: `A stage named «${colisao.name}» already exists in this pipeline. Choose another name.`,
     };
   }
 

@@ -66,7 +66,7 @@ describe("BuscarEEscolher — o botão principal cria quem não existe", () => {
     const botao = await screen.findByRole("button", { name: "Criar nova pessoa: William" });
     await waitFor(() => expect(botao).toBeEnabled());
     // Só um botão de criar: o do meio do formulário não existe mais.
-    expect(screen.getAllByRole("button", { name: /Criar nova pessoa/ })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /Create new person/ })).toHaveLength(1);
 
     fireEvent.click(botao);
     await waitFor(() => expect(acao).toHaveBeenCalledWith("William"));
@@ -205,7 +205,7 @@ describe("NovoContato — telefone e e-mail no MESMO contato", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Create contact" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Telefone inválido");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid phone number");
     expect(f).not.toHaveBeenCalled();
   });
 });

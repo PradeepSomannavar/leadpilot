@@ -91,7 +91,7 @@ describe("Sidebar agrupado", () => {
     //
     // O que este teste prende é a porta EXISTIR no grupo certo do sidebar; que
     // ela desemboca na tela é o e2e `navegacao.spec.ts` que percorre, clicando.
-    const hub = screen.getByRole("link", { name: /Ver tudo em CRM/ });
+    const hub = screen.getByRole("link", { name: /See all in CRM/ });
     expect(hub).toHaveAttribute("href", "/app/crm");
     expect(screen.queryByRole("link", { name: "Pipeline stages" })).toBeNull();
   });
@@ -140,7 +140,7 @@ describe("Sidebar agrupado", () => {
     //
     // Canal oficial não está aqui de propósito: virou aba de Conexões no PR
     // #105, e Conexões é a porta.
-    const hubAnalise = screen.getByRole("link", { name: /Ver tudo em Análise/ });
+    const hubAnalise = screen.getByRole("link", { name: /See all in Analytics/ });
     expect(hubAnalise).toHaveAttribute("href", "/app/analise");
     expect(screen.queryByRole("link", { name: /Audit Log/ })).toBeNull();
 
@@ -158,7 +158,7 @@ describe("Sidebar agrupado", () => {
   it("Configurações fica no rodapé, nunca dependendo de scroll", () => {
     comoPapel("admin");
     render(<Sidebar collapsed={false} />);
-    const config = screen.getByRole("link", { name: /Configurações/ });
+    const config = screen.getByRole("link", { name: /Settings/ });
     expect(config).toHaveAttribute("href", "/app/settings");
     // Fora da <nav> que rola.
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
@@ -177,7 +177,7 @@ describe("Sidebar agrupado", () => {
   it("oferece o hub dos grupos que têm um", () => {
     comoPapel("admin");
     render(<Sidebar collapsed={false} />);
-    expect(screen.getByRole("link", { name: /Ver tudo em IA/ })).toHaveAttribute("href", "/app/ai");
+    expect(screen.getByRole("link", { name: /See all in AI/ })).toHaveAttribute("href", "/app/ai");
   });
 
   it("colapsado esconde os títulos mas mantém os links", () => {

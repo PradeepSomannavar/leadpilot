@@ -215,7 +215,7 @@ describe("#669 — painel não morre mudo quando a conexão sumiu da lista", () 
     render(wrap(<AntiBanSheet item={itemDePacing()} canWrite onClose={vi.fn()} />));
 
     expect(await screen.findByTestId("anti-ban-form")).toBeInTheDocument();
-    expect(screen.getByText(/Proteção de envio —/)).toBeInTheDocument();
+    expect(screen.getByText(/Sending protection —/)).toBeInTheDocument();
     expect(screen.queryByTestId("anti-ban-indisponivel")).toBeNull();
   });
 
@@ -228,7 +228,7 @@ describe("#669 — painel não morre mudo quando a conexão sumiu da lista", () 
     // Antes de abrir, nada de painel fantasma (o Sheet só monta quando pedido).
     expect(screen.queryByTestId("anti-ban-indisponivel")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /Proteção de envio/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Send protection/ }));
 
     expect(await screen.findByTestId("anti-ban-indisponivel")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();

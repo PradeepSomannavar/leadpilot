@@ -123,7 +123,7 @@ describe("sincronizar", () => {
     // no próprio fim do teste (não no "dia 28"), e fala de teste grátis.
     const aviso = rpcs("fn_cobranca_registrar_aviso")[0]?.args;
     expect(aviso).toMatchObject({ p_org: ORG, p_aviso: "suspende_em_breve", p_severidade: "critical" });
-    expect(aviso?.p_corpo).toContain("teste grátis");
+    expect(aviso?.p_corpo).toContain("free trial");
     expect(enviarAviso).toHaveBeenCalledOnce();
   });
 

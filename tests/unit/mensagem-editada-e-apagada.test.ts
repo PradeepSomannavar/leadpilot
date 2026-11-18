@@ -192,11 +192,11 @@ describe("os elos que somem sem barulho", () => {
   it("a bolha DIZ que foi editada, e consulta a régua do texto apagado", () => {
     const fonte = readFileSync("components/inbox/MessageBubble.tsx", "utf8");
     expect(fonte).toMatch(/revoked_at/);
-    expect(fonte).toMatch(/editada/);
+    expect(fonte).toMatch(/edited/);
     // Quem decide se o texto da apagada aparece na bolha é
     // `lib/messaging/apagada.ts`, não uma condição solta dentro dela.
     expect(fonte).toMatch(/textoDaApagadaApareceNaInbox/);
     const regua = readFileSync("lib/messaging/apagada.ts", "utf8");
-    expect(regua).toMatch(/Esta mensagem foi apagada pelo contato/);
+    expect(regua).toMatch(/This message was deleted by the contact/);
   });
 });

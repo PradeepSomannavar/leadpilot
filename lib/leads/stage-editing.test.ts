@@ -19,7 +19,7 @@ describe('validarNomeDeEtapa', () => {
   it('recusa nome repetido no mesmo funil, citando o nome', () => {
     const r = validarNomeDeEtapa('Proposal', etapas, null);
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erro).toMatch(/Proposta/);
+    expect(r.ok === false && r.erro).toMatch(/Proposal/);
   });
 
   it('aceita o próprio nome ao renomear (não colide consigo mesma)', () => {
@@ -80,7 +80,7 @@ describe('validarMarcacao', () => {
     // O CHECK crm_stages_hint_coerente_com_won_lost proibiria, com erro cru.
     const r = validarMarcacao(etapas, 'e3', { is_won: false });
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erro).toMatch(/Fechado/);
+    expect(r.ok === false && r.erro).toMatch(/Closed/);
   });
 
   it('recusa marcar como ganho uma etapa que já representa outro passo', () => {
@@ -200,7 +200,7 @@ describe('validarArquivamento', () => {
     expect(r.ok).toBe(false);
     // Mede o MOTIVO, não só o `ok:false`: sem isso, a regra de "destino fora do
     // funil" recusaria igual e o teste passaria com esta regra removida.
-    expect(r.ok === false && r.erro).toMatch(/de perda/);
+    expect(r.ok === false && r.erro).toMatch(/lost stage/);
   });
 
   it('aceita destino em aberto no mesmo funil', () => {
@@ -212,7 +212,7 @@ describe('validarArquivamento', () => {
     // fechado SERIA MOVIDO para uma coluna fora do quadro, em silêncio.
     const r = validarArquivamento(etapas, 'e3', { negocios: 0, destinoId: null });
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erro).toMatch(/ganho/);
+    expect(r.ok === false && r.erro).toMatch(/won/);
   });
 
   it('recusa arquivar a ÚLTIMA etapa do funil', () => {

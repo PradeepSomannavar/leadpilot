@@ -391,12 +391,12 @@ describe("GruposSheet", () => {
     const linhaLigado = screen.getByText("A").closest("li")!;
     const linhaDesligado = screen.getByText("B").closest("li")!;
     const chaveLigado = within(linhaLigado).getByRole("switch", {
-      name: /Permitir que a IA responda neste grupo/i,
+      name: /Allow the AI to reply in this group/i,
     });
     expect(chaveLigado).toBeChecked();
 
     expect(
-      within(linhaDesligado).queryByRole("switch", { name: /Permitir que a IA responda neste grupo/i }),
+      within(linhaDesligado).queryByRole("switch", { name: /Allow the AI to reply in this group/i }),
     ).not.toBeInTheDocument();
 
     // A descrição do topo já não promete a calos total da regra antiga.
@@ -410,7 +410,7 @@ describe("GruposSheet", () => {
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     const chave = within(screen.getByText("A").closest("li")!).getByRole("switch", {
-      name: /Permitir que a IA responda neste grupo/i,
+      name: /Allow the AI to reply in this group/i,
     });
     expect(chave).not.toBeChecked();
 
@@ -441,7 +441,7 @@ describe("GruposSheet", () => {
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     const chave = within(screen.getByText("A").closest("li")!).getByRole("switch", {
-      name: /Permitir que a IA responda neste grupo/i,
+      name: /Allow the AI to reply in this group/i,
     });
 
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
@@ -450,7 +450,7 @@ describe("GruposSheet", () => {
     });
 
     fireEvent.click(chave);
-    expect(await screen.findByText(/Não foi possível salvar/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Couldn't save/i)).toBeInTheDocument();
     expect(chave).not.toBeChecked();
   });
 });

@@ -27,13 +27,13 @@ describe("PropostasDoNegocio", () => {
   it("sem propostas: mostra o atalho 'Nova proposta', nunca uma lista vazia muda (manager+)", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: [] } as never);
     renderComQuery(<PropostasDoNegocio leadId="lead-1" pipelineId="pipe-1" podeCriar />);
-    expect(await screen.findByRole("link", { name: /nova proposta/i })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /New proposal/i })).toBeInTheDocument();
   });
 
   it("papel sem permissão de criar: não mostra o atalho", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: [] } as never);
     renderComQuery(<PropostasDoNegocio leadId="lead-1" pipelineId="pipe-1" podeCriar={false} />);
     await waitFor(() => expect(apiClient.get).toHaveBeenCalled());
-    expect(screen.queryByRole("link", { name: /nova proposta/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /New proposal/i })).not.toBeInTheDocument();
   });
 });

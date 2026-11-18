@@ -25,7 +25,7 @@ const ENTRADA = {
   tenantId: "org-1",
   contactId: "c-1",
   system: "system montado",
-  blocoDeDados: "=== DADOS DO CASO === ... === FIM DOS DADOS ===",
+  blocoDeDados: "=== CASE DATA === ... === END OF DATA ===",
   historico: [],
   pergunta: "Why didn't the AI resolve this on its own?",
 };

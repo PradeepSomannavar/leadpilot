@@ -138,7 +138,7 @@ describe("D1 — o Novo negócio reaberto sem recarregar nasce sem a mensalidade
     comQuery(<Pai />);
 
     await user.type(screen.getByLabelText("Title"), "Plano clínica");
-    await user.type(screen.getByLabelText(/^Valor recorrente \(mensal\)/), "500");
+    await user.type(screen.getByLabelText(/^Recurring value \(monthly\)/), "500");
     await user.type(screen.getByLabelText("Duration (months)"), "12");
     await user.click(screen.getByRole("button", { name: "Create deal" }));
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Deal created"));
@@ -146,7 +146,7 @@ describe("D1 — o Novo negócio reaberto sem recarregar nasce sem a mensalidade
 
     await user.click(screen.getByRole("button", { name: "reabrir" }));
 
-    expect(await screen.findByLabelText(/^Valor recorrente \(mensal\)/)).toHaveValue("");
+    expect(await screen.findByLabelText(/^Recurring value \(monthly\)/)).toHaveValue("");
     expect(screen.getByLabelText("Duration (months)")).toHaveValue("");
   });
 });
@@ -159,8 +159,8 @@ describe("D2 — apagar a mensalidade leva a duração junto", () => {
     const user = userEvent.setup();
     comQuery(montar());
 
-    await user.clear(screen.getByLabelText(/^Valor recorrente \(mensal\)/));
-    await user.click(screen.getByRole("button", { name: /Salvar/ }));
+    await user.clear(screen.getByLabelText(/^Recurring value \(monthly\)/));
+    await user.click(screen.getByRole("button", { name: /Save/ }));
 
     await waitFor(() => expect(editar.mutateAsync).toHaveBeenCalled());
     expect(patchGravado()).toMatchObject({
@@ -179,7 +179,7 @@ describe("D2 — apagar a mensalidade leva a duração junto", () => {
     comQuery(montar());
 
     await user.type(screen.getByLabelText("Duration (months)"), "12");
-    await user.click(screen.getByRole("button", { name: /Salvar/ }));
+    await user.click(screen.getByRole("button", { name: /Save/ }));
 
     expect(await screen.findByText("Enter the monthly fee to use the duration")).toBeInTheDocument();
     expect(editar.mutateAsync).not.toHaveBeenCalled();

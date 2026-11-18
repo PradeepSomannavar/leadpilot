@@ -139,7 +139,7 @@ describe("a faixa fechada no mês", () => {
       "14:00–15:30 Fechado",
     );
     expect(within(screen.getByTestId("celula-mes-2026-11-05")).getByTestId("fechamento-mes-dia-todo")).toHaveTextContent(
-      /^Fechado$/,
+      /^Closed$/,
     );
     expect(within(screen.getByTestId("celula-mes-2026-11-04")).queryByTestId(/^fechamento-mes-/)).toBeNull();
   });

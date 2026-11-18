@@ -32,7 +32,7 @@ vi.mock("@tanstack/react-query", () => ({
             language: "pt_BR",
             status: "APPROVED",
             slots: [
-              { key: "1", expects: "image", onde: "cabeçalho", valueKey: "header:1" },
+              { key: "1", expects: "image", onde: "header", valueKey: "header:1" },
             ],
             savedValues: salvos.valores,
             components: [{ type: "BODY", text: "Aviso automático." }],
@@ -85,7 +85,7 @@ describe("JanelaFechadaAviso", () => {
       "aviso_debriefing_adv|pt_BR",
     );
 
-    expect(screen.getByRole("button", { name: /Enviar modelo/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Send template/ })).toBeDisabled();
     expect(mutate).not.toHaveBeenCalled();
   });
 
@@ -99,7 +99,7 @@ describe("JanelaFechadaAviso", () => {
     );
     await user.type(screen.getByRole("textbox"), "https://exemplo.com/capa.jpg");
 
-    const botao = screen.getByRole("button", { name: /Enviar modelo/ });
+    const botao = screen.getByRole("button", { name: /Send template/ });
     expect(botao).toBeEnabled();
     await user.click(botao);
 
@@ -123,7 +123,7 @@ describe("JanelaFechadaAviso", () => {
     );
 
     expect(screen.getByRole("textbox")).toHaveValue("https://exemplo.com/salva.jpg");
-    expect(screen.getByRole("button", { name: /Enviar modelo/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Send template/ })).toBeEnabled();
   });
 
   async function enviarERecusar(error_code: string, error_message: string) {
@@ -131,7 +131,7 @@ describe("JanelaFechadaAviso", () => {
     const user = userEvent.setup();
     montar();
     await user.selectOptions(screen.getByRole("combobox"), "aviso_debriefing_adv|pt_BR");
-    await user.click(screen.getByRole("button", { name: /Enviar modelo/ }));
+    await user.click(screen.getByRole("button", { name: /Send template/ }));
     const { onSuccess } = mutate.mock.calls[0]![1] as { onSuccess: (r: unknown) => void };
     act(() => onSuccess({ data: { status: "failed", error_code, error_message } }));
     return vi.mocked(toast.error).mock.calls.at(-1) as [string, { description: string }];

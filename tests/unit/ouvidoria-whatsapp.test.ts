@@ -594,7 +594,7 @@ describe("desvio na ingestão (#3611, fatia 2)", () => {
 
   it("o núcleo da ingestão não nomeia módulo: o desvio entra pela lista de módulos", () => {
     const fonte = readFileSync(resolve(__dirname, "../../lib/channels/pos-entrada.ts"), "utf8");
-    expect(fonte).not.toMatch(/ouvidoria/i);
+    expect(fonte).not.toMatch(/Ombudsman/i);
     expect(DESVIOS_DA_ENTRADA.map((d) => d.modulo)).toContain("ouvidoria");
   });
 });

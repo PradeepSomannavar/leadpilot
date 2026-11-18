@@ -169,7 +169,7 @@ describe("Painel Iniciar conversa no Inbox (#2813)", () => {
     await abrirComTelefone("(11) 99999-0001");
 
     // O painel confirma que é contato NOVO, e já mostra o número normalizado.
-    expect(screen.getByText(/Novo contato/)).toHaveTextContent("+5511999990001");
+    expect(screen.getByText(/New contact/)).toHaveTextContent("+5511999990001");
 
     fireEvent.click(screen.getByRole("button", { name: "Create conversation" }));
 
@@ -191,7 +191,7 @@ describe("Painel Iniciar conversa no Inbox (#2813)", () => {
     await abrirComTelefone("(11) 99999-0001");
 
     // A busca encontra a ficha; o painel avisa que vai usá-la.
-    await waitFor(() => expect(screen.getByText(/Contato existente/)).toHaveTextContent("Ana Souza"));
+    await waitFor(() => expect(screen.getByText(/Existing contact/)).toHaveTextContent("Ana Souza"));
 
     fireEvent.click(screen.getByRole("button", { name: "Create conversation" }));
 
@@ -224,7 +224,7 @@ describe("Painel Iniciar conversa no Inbox (#2813)", () => {
     expect(within(seletor).queryByRole("radio", { name: /Instagram/ })).toBeNull();
     expect(within(seletor).getAllByRole("radio")).toHaveLength(2);
 
-    fireEvent.click(within(seletor).getByRole("radio", { name: /Vendas/ }));
+    fireEvent.click(within(seletor).getByRole("radio", { name: /Sales/ }));
     fireEvent.click(within(seletor).getByRole("button", { name: "Start conversation" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));

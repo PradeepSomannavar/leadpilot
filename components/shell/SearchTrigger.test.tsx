@@ -21,7 +21,7 @@ import { SearchTrigger } from "./SearchTrigger";
 describe("lupa da busca no topo", () => {
   it("o rótulo fica na árvore de acessibilidade abaixo de md", () => {
     render(<SearchTrigger />);
-    const botao = screen.getByRole("button", { name: /Buscar\.\.\./ });
+    const botao = screen.getByRole("button", { name: /Search\.\.\./ });
     const rotulo = within(botao).getByText("Search...");
     const c = (rotulo.getAttribute("class") ?? "").split(/\s+/);
     expect(c).toContain("max-md:sr-only");

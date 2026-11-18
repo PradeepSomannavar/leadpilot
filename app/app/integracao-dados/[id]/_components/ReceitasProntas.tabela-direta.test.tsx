@@ -86,7 +86,7 @@ function renderComQuery(receitas: InstanciaDeReceita[], canWrite = true) {
 /** A tela de ESCOLHER a receita: clica "Adicionar receita" e escolhe a tabela direta. */
 async function adicionarReceitaTabelaDireta() {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar receita/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Add recipe/i }));
   });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: /Tabela direta/ }));
@@ -95,7 +95,7 @@ async function adicionarReceitaTabelaDireta() {
 
 /** Salva e devolve os "fixos" que foram para o PUT. */
 async function salvarEObterFixos(): Promise<Record<string, unknown>> {
-  const botaoSalvar = screen.getByRole("button", { name: /Salvar/i });
+  const botaoSalvar = screen.getByRole("button", { name: /Save/i });
   await act(async () => {
     fireEvent.click(botaoSalvar);
   });
@@ -124,7 +124,7 @@ describe("Receitas prontas — tabela direta", () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /JetEngine — tipo de conteúdo próprio \(CCT\)/ }));
+      fireEvent.click(screen.getByRole("button", { name: /JetEngine — custom content type \(CCT\)/ }));
     });
     expect(screen.getByLabelText("Table")).toHaveValue("wp_jet_cct_imovel");
     expect(screen.getByLabelText("Id column")).toHaveValue("_ID");
@@ -154,18 +154,18 @@ describe("Receitas prontas — tabela direta", () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Adicionar campo/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Add field/i }));
     });
     // Aparece uma segunda linha de campo.
-    const grupos = screen.getAllByRole("group", { name: /Campo/ });
+    const grupos = screen.getAllByRole("group", { name: /Field/ });
     expect(grupos).toHaveLength(2);
     // Remove o primeiro.
     await act(async () => {
       fireEvent.click(
-        within(grupos[0]!).getByRole("button", { name: /Remover/i }),
+        within(grupos[0]!).getByRole("button", { name: /Remove/i }),
       );
     });
-    const gruposDepois = screen.getAllByRole("group", { name: /Campo/ });
+    const gruposDepois = screen.getAllByRole("group", { name: /Field/ });
     expect(gruposDepois).toHaveLength(1);
   });
 
@@ -188,7 +188,7 @@ describe("Receitas prontas — tabela direta", () => {
       });
     });
     // Preenche o primeiro campo.
-    const grupo = screen.getAllByRole("group", { name: /Campo/ })[0]!;
+    const grupo = screen.getAllByRole("group", { name: /Field/ })[0]!;
     await act(async () => {
       fireEvent.input(within(grupo).getByLabelText("Label"), {
         target: { value: "Price" },
@@ -226,7 +226,7 @@ describe("Receitas prontas — tabela direta", () => {
   it("editar uma instância salva carrega o editor da tabela direta", async () => {
     renderComQuery([INSTANCIA_TABELA], true);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Editar/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
     });
     expect(screen.getByLabelText("Table")).toHaveValue("wp_jet_cct_imovel");
     expect(screen.getByLabelText("Id column")).toHaveValue("_ID");
@@ -251,7 +251,7 @@ describe("Receitas prontas — tabela direta", () => {
         target: { value: "titulo" },
       });
     });
-    const grupo = screen.getAllByRole("group", { name: /Campo/ })[0]!;
+    const grupo = screen.getAllByRole("group", { name: /Field/ })[0]!;
     await act(async () => {
       fireEvent.input(within(grupo).getByLabelText("Label"), {
         target: { value: "Neighborhood" },
@@ -267,17 +267,17 @@ describe("Receitas prontas — tabela direta", () => {
       fireEvent.click(within(grupo).getByLabelText("Type"));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("option", { name: /Texto/ }));
+      fireEvent.click(screen.getByRole("option", { name: /Text/ }));
     });
     const filtro = within(grupo).getByLabelText("Filter");
     expect(filtro).toHaveValue("nenhum");
     await act(async () => {
       fireEvent.click(filtro);
     });
-    expect(screen.getByRole("option", { name: /Igual/ })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /Contém/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Equals/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Contains/ })).toBeInTheDocument();
     // Não aparece Mínimo/Máximo para texto.
-    expect(screen.queryByRole("option", { name: /Mínimo/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: /Máximo/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Minimum/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Maximum/ })).not.toBeInTheDocument();
   });
 });

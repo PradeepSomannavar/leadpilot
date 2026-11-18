@@ -46,7 +46,7 @@ import { UserMenu } from "@/components/shell/UserMenu";
 async function abrirOMenu() {
   const user = userEvent.setup();
   render(<UserMenu />);
-  await user.click(screen.getByRole("button", { name: /menu do usuário/i }));
+  await user.click(screen.getByRole("button", { name: /User menu/i }));
   return { user, porta: await screen.findByTestId("porta-modo-administrador") };
 }
 

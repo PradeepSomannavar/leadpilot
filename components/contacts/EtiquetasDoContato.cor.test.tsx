@@ -312,7 +312,7 @@ describe("EditContactDialog — a ficha entrega a paleta a quem pode mexer no vo
       />,
     );
 
-    expect(screen.queryByRole("button", { name: /^Cor da etiqueta/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Tag color/ })).toBeNull();
 
     await user.click(await screen.findByTestId("sugestao-vip"));
     // Sem paleta: o chip entra na ficha, que é o comportamento de antes.

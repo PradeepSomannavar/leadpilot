@@ -36,7 +36,7 @@ describe("PainelDaAssinatura", () => {
   it("em teste: o plano, a data do fim do teste e o uso contra os limites", () => {
     const { container } = render(<PainelDaAssinatura dados={EM_TESTE} idioma="en" />);
     expect(screen.getByRole("heading").textContent).toContain("Básico");
-    expect(screen.getByText(/^Teste grátis até /)).toBeTruthy();
+    expect(screen.getByText(/^Free trial until/)).toBeTruthy();
     expect(container.querySelector('[data-uso="assentos"]')?.textContent).toBe("1 de 1");
     expect(container.querySelector('[data-uso="canais"]')?.textContent).toBe("2 · sem limite");
     expect(container.querySelector('[data-uso="ia"]')?.textContent).toContain("US$");
@@ -45,13 +45,13 @@ describe("PainelDaAssinatura", () => {
   it("primeiro pagamento pendente é separado do atraso de renovação", () => {
     render(<PainelDaAssinatura dados={{ ...EM_TESTE, assinatura: { ...ASSINATURA_EM_TESTE, estado: "em_atraso", pagamento_inicial_pendente: true } }} idioma="en" />);
     expect(screen.getByText("Awaiting the first payment. Access will be granted after confirmation.")).toBeTruthy();
-    expect(screen.queryByText(/^Em atraso desde/)).toBeNull();
+    expect(screen.queryByText(/^Overdue since/)).toBeNull();
   });
 
   it("em dia: o rótulo do estado, sem data de teste", () => {
     render(<PainelDaAssinatura dados={{ ...EM_TESTE, assinatura: { ...ASSINATURA_EM_TESTE, estado: "ativa", trial_ate: null } }} idioma="en" />);
     expect(screen.getByText("Up to date")).toBeTruthy();
-    expect(screen.queryByText(/Teste grátis até/)).toBeNull();
+    expect(screen.queryByText(/Free trial until/)).toBeNull();
   });
 
 

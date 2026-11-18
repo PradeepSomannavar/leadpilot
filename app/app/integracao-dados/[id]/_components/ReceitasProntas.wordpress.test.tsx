@@ -95,12 +95,12 @@ function renderComQuery(receitas: InstanciaDeReceita[], canWrite = true) {
 /** A tela de ESCOLHER a receita: clica "Adicionar receita" e escolhe uma. */
 async function adicionarReceita(escolha: "wordpress" | "woocommerce") {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar receita/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Add recipe/i }));
   });
   const botao =
     escolha === "wordpress"
       ? screen.getByRole("button", { name: /Conteúdo do WordPress/ })
-      : screen.getByRole("button", { name: /Produtos da loja WooCommerce/ });
+      : screen.getByRole("button", { name: /WooCommerce store products/ });
   await act(async () => {
     fireEvent.click(botao);
   });
@@ -108,7 +108,7 @@ async function adicionarReceita(escolha: "wordpress" | "woocommerce") {
 
 /** Salva e devolve os "fixos" que foram para o PUT. */
 async function salvarEObterFixos(): Promise<Record<string, unknown>> {
-  const botaoSalvar = screen.getByRole("button", { name: /Salvar/i });
+  const botaoSalvar = screen.getByRole("button", { name: /Save/i });
   await act(async () => {
     fireEvent.click(botaoSalvar);
   });
@@ -126,13 +126,13 @@ describe("Receitas prontas — escolher a receita ao adicionar", () => {
     renderComQuery([], true);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Adicionar receita/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Add recipe/i }));
     });
 
     expect(screen.getByText("Which recipe do you want to use?")).toBeInTheDocument();
     // As duas receitas do registro aparecem, com o rótulo e a descrição.
     expect(screen.getByRole("button", { name: /Conteúdo do WordPress/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Produtos da loja WooCommerce/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /WooCommerce store products/ })).toBeInTheDocument();
     // E NENHUMA instância foi criada ainda.
     expect(deps.salvarReceitas).not.toHaveBeenCalled();
   });
@@ -162,7 +162,7 @@ describe("Receitas prontas — escolher a receita ao adicionar", () => {
     renderComQuery([INSTANCIA_WORDPRESS], true);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Editar/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
     });
 
     expect(screen.queryByText("Which recipe do you want to use?")).toBeNull();
@@ -256,7 +256,7 @@ describe("Receitas prontas — a lista de campos", () => {
     expect(screen.getAllByRole("group")).toHaveLength(1);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Adicionar campo/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Add field/i }));
     });
     expect(screen.getAllByRole("group")).toHaveLength(2);
 
@@ -272,7 +272,7 @@ describe("Receitas prontas — a lista de campos", () => {
     await adicionarReceita("wordpress");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Adicionar categoria/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Add category/i }));
     });
     expect(screen.getAllByRole("group")).toHaveLength(2);
 
@@ -296,7 +296,7 @@ describe("Receitas prontas — a lista de campos", () => {
 
     // A chave aparece no "avançado".
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Chaves \(avançado\)/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Keys \(advanced\)/i }));
     });
     expect(screen.getByLabelText("Key")).toHaveValue("quilometragem");
   });
@@ -313,7 +313,7 @@ describe("Receitas prontas — a lista de campos", () => {
     });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Chaves \(avançado\)/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Keys \(advanced\)/i }));
     });
     expect(screen.getByLabelText("Key")).toHaveValue("titulo_2");
   });
@@ -339,7 +339,7 @@ describe("Receitas prontas — a lista de campos", () => {
     });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Salvar/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Save/i }));
     });
 
     expect(deps.salvarReceitas).not.toHaveBeenCalled();
@@ -369,7 +369,7 @@ describe("Receitas prontas — o que vai para o PUT", () => {
       });
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Adicionar categoria/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Add category/i }));
     });
     const grupoCat = screen.getByRole("group", { name: "Category" });
     await act(async () => {
@@ -418,7 +418,7 @@ describe("Receitas prontas — o que vai para o PUT", () => {
     });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Salvar/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Save/i }));
     });
 
     expect(deps.salvarReceitas).not.toHaveBeenCalled();
@@ -430,7 +430,7 @@ describe("Receitas prontas — o que vai para o PUT", () => {
     renderComQuery([INSTANCIA_WORDPRESS], true);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Editar/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
     });
     const grupo = screen.getByRole("group", { name: "Selling price" });
     await act(async () => {
@@ -438,7 +438,7 @@ describe("Receitas prontas — o que vai para o PUT", () => {
     });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Salvar/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Save/i }));
     });
 
     // A recusa do editor impede a gravação: salvarReceitas nunca é chamado.
@@ -455,7 +455,7 @@ describe("Receitas prontas — o filtro de campo do WordPress", () => {
     renderComQuery([INSTANCIA_WORDPRESS], true);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Editar/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
     });
     const grupo = screen.getByRole("group", { name: "Bedrooms" });
     await act(async () => {

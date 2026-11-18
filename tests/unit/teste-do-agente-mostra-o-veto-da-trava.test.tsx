@@ -80,7 +80,7 @@ describe("Testar agente — o veto da trava tem nome na tela (#4592)", () => {
     fireEvent.change(screen.getByLabelText(/mensagem do cliente/i), {
       target: { value: "meu voo foi cancelado, e agora?" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /executar teste/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Run test/i }));
 
     const bloco = await screen.findByTestId("teste-vetos-1");
     expect(bloco).toBeInTheDocument();

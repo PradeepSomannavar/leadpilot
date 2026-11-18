@@ -118,7 +118,7 @@ describe("TelefonesDaFicha — a mensagem do servidor chega à tela (#4242)", ()
               "invalid_phone",
               undefined,
               "req-1",
-              "Telefone deve estar em formato E.164 (+351912345678)",
+              "Phone must be in E.164 format (+351912345678)",
             ),
           ),
       ),
@@ -128,7 +128,7 @@ describe("TelefonesDaFicha — a mensagem do servidor chega à tela (#4242)", ()
     await adicionarNumero("912345678");
 
     const alerta = screen.getByRole("alert");
-    expect(alerta.textContent).toContain("Telefone deve estar em formato E.164 (+351912345678)");
+    expect(alerta.textContent).toContain("Phone must be in E.164 format (+351912345678)");
     expect(alerta.textContent).not.toContain("DDD");
   });
 

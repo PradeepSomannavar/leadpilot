@@ -101,7 +101,7 @@ describe("MessageBubble — pulo da agenda", () => {
 
     const bloco = screen.getByTestId("pulo-da-agenda");
     expect(bloco).toHaveTextContent(FRASE_AGENDADO);
-    expect(bloco).toHaveTextContent("Compromisso: Avaliação inicial");
+    expect(bloco).toHaveTextContent("Appointment: Avaliação inicial");
     expect(bloco).toHaveTextContent(
       "To send anyway, change the flow's setting or write in the reply field.",
     );

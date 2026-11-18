@@ -362,11 +362,11 @@ describe("#3008 — reordenar persiste", () => {
 
     const { u, dialogo } = await abrirDialogo();
     const subir = within(within(dialogo).getByTestId("modulo-acervo")).getByRole("button", {
-      name: /Mover para cima/,
+      name: /Move up/,
     });
     // Um clique por posição: `acervo` é o último de dezesseis.
     for (let i = 0; i < LATERAL_DE_HOJE.length - 1; i += 1) {
-      await u.click(within(within(dialogo).getByTestId("modulo-acervo")).getByRole("button", { name: /Mover para cima/ }));
+      await u.click(within(within(dialogo).getByTestId("modulo-acervo")).getByRole("button", { name: /Move up/ }));
     }
     expect(subir).toBeInTheDocument();
 

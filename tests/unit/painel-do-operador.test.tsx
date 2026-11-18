@@ -74,7 +74,7 @@ describe("painel do Operador — disciplina de informação", () => {
     expect(aviso.textContent).toMatch(/continua atendendo/i);
     expect(aviso.textContent).toMatch(/registrado sozinho/i);
     // E o que PARA de acontecer.
-    expect(aviso.textContent).toMatch(/decidir sobre a operação/i);
+    expect(aviso.textContent).toMatch(/deciding on the operation/i);
   });
 
   it("DESLIGADO: não mostra configuração que não vai valer", () => {
@@ -168,7 +168,7 @@ describe("o papel funcionando aparece na tela", () => {
     expect((await screen.findByTestId("operador-metrica-acao")).textContent).toContain("31");
     const promessas = screen.getByTestId("operador-metrica-promessas");
     // "assumidas", nunca "cumpridas": o sistema não apura cumprimento.
-    expect(promessas.textContent).toContain("responsável");
+    expect(promessas.textContent).toContain("owner");
     expect(promessas.textContent?.toLowerCase()).not.toContain("cumprid");
     // O único número que aponta ação de configuração vem com o caminho.
     expect(screen.getByTestId("operador-metrica-sem-mao").textContent).toContain("marcar abaixo");

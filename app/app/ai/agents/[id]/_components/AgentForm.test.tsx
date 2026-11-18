@@ -123,10 +123,10 @@ function abrirEditor(followup: Record<string, unknown>) {
     </QueryClientProvider>,
   );
   return {
-    botaoSalvar: () => screen.getByRole("button", { name: /salvar rascunho/i }),
-    botaoAdiar: () => screen.getByRole("radio", { name: /adiar e enviar depois do horário/i }),
-    botaoEnviar: () => screen.getByRole("radio", { name: /enviar mesmo assim/i }),
-    botaoNaoEnviar: () => screen.getByRole("radio", { name: /^não enviar/i }),
+    botaoSalvar: () => screen.getByRole("button", { name: /Save draft/i }),
+    botaoAdiar: () => screen.getByRole("radio", { name: /Delay and send after the appointment/i }),
+    botaoEnviar: () => screen.getByRole("radio", { name: /Send anyway/i }),
+    botaoNaoEnviar: () => screen.getByRole("radio", { name: /^Don't send/i }),
   };
 }
 
@@ -143,7 +143,7 @@ function sujarOPrompt() {
 }
 
 async function salvarEVerPayload() {
-  fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
+  fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
   await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
   const enviado = acoes.salvar.mock.calls[0]?.[1] as {
     followup?: Record<string, unknown>;

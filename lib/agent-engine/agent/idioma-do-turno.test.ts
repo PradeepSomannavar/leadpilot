@@ -57,7 +57,7 @@ const TODAS_AS_FERRAMENTAS_DE_AGENDA = [
  * `pt-BR` são a chave: `blocosNoIdioma` devolve a lista como está.
  */
 const BLOCOS_RESIDENTES_PT = [
-  "Memória da organização.",
+  "Organization memory.",
   TRANSPARENCIA_SYSTEM_BLOCK,
   AUTORIA_SYSTEM_BLOCK,
   CASES_SYSTEM_BLOCK,

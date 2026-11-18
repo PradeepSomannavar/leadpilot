@@ -375,7 +375,7 @@ describe("POST /message-templates/importar", () => {
     expect(res.status).toBe(422);
     const corpo = await res.json();
     expect(corpo.error.code).toBe("validation_failed");
-    expect(corpo.error.message).toMatch(/áudio/);
+    expect(corpo.error.message).toMatch(/audio/);
     expect(corpo.error.details).toEqual({ sem_texto: 2 });
     expect(db.chamadas).toHaveLength(0);
     expect(db.inserts).toHaveLength(0);
@@ -390,7 +390,7 @@ describe("POST /message-templates/importar", () => {
     expect(res.status).toBe(422);
     const corpo = await res.json();
     expect(corpo.error.code).toBe("validation_failed");
-    expect(corpo.error.message).toMatch(/versão/);
+    expect(corpo.error.message).toMatch(/version/);
     expect(db.inserts).toHaveLength(0);
   });
 

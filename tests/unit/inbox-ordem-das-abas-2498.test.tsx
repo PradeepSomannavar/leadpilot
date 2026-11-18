@@ -102,12 +102,12 @@ describe("as seis abas, na ordem pedida pela #2498", () => {
 
   it("cada aba continua com o SEU contador (nada trocou de chave)", () => {
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
-    expect(screen.getByRole("tab", { name: /^Automático/ })).toHaveTextContent("7");
-    expect(screen.getByRole("tab", { name: /^Fila/ })).toHaveTextContent("3");
-    expect(screen.getByRole("tab", { name: /^Minhas/ })).toHaveTextContent("2");
-    expect(screen.getByRole("tab", { name: /^Todas/ })).toHaveTextContent("5");
-    expect(screen.getByRole("tab", { name: /^Fechadas/ })).toHaveTextContent("4");
-    expect(screen.getByRole("tab", { name: /^Arquivadas/ })).toHaveTextContent("1");
+    expect(screen.getByRole("tab", { name: /^Automatic/ })).toHaveTextContent("7");
+    expect(screen.getByRole("tab", { name: /^Queue/ })).toHaveTextContent("3");
+    expect(screen.getByRole("tab", { name: /^Mine/ })).toHaveTextContent("2");
+    expect(screen.getByRole("tab", { name: /^All/ })).toHaveTextContent("5");
+    expect(screen.getByRole("tab", { name: /^Closed/ })).toHaveTextContent("4");
+    expect(screen.getByRole("tab", { name: /^Archived/ })).toHaveTextContent("1");
   });
 });
 
@@ -151,6 +151,6 @@ describe("só a ordem muda — as permissões continuam quem eram", () => {
     // que embaralhasse os índices devolveria o operador à vizinha errada.
     render(<InboxFilters value={{ ...VALUE, tab: "closed" }} onChange={() => {}} />);
     const ativa = screen.getByRole("tab", { selected: true });
-    expect(ativa.textContent ?? "").toMatch(/^Fechadas/);
+    expect(ativa.textContent ?? "").toMatch(/^Closed/);
   });
 });

@@ -88,7 +88,7 @@ describe("lacuna de funil — o botão fecha o ciclo, e o ciclo tem guarda", () 
   it("o verbo do botão é de ação, não de observação", () => {
     const l = lacunaDe(["new"]);
     expect(l.cta).toBe("Escolher a etapa de cada passo");
-    expect(l.cta).not.toMatch(/^Ver/);
+    expect(l.cta).not.toMatch(/^View/);
   });
 
   it("nomeia os passos com o MESMO vocabulário da tela de destino", () => {

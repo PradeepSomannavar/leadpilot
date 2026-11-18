@@ -376,7 +376,7 @@ describe("POST /api/v1/contacts/import — a planilha segue o PAÍS da organiza�
     const db = banco();
     const { corpo } = await importarCom("nome,telefone,cpf", [`Ana,${PHONE},111.111.111-11`]);
 
-    expect(corpo.data?.errors[0]?.motivo).toContain("CPF inválido");
+    expect(corpo.data?.errors[0]?.motivo).toContain("Invalid CPF");
     expect(db.tentativas).toHaveLength(0);
   });
 });

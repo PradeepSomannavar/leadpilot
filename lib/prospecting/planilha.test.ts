@@ -32,7 +32,7 @@ describe("lerPlanilhaDeProspeccao", () => {
 
   it("lê cabeçalho em português e normaliza o telefone para E.164", () => {
     const r = ok({
-      headers: ["Business", "Phone", "Website", "Segment", "City"],
+      headers: ["Empresa", "Telefone", "Site", "Segmento", "Cidade"],
       rows: [["Padaria Exemplo", "(11) 99999-0000", "https://exemplo.com.br", "padaria", "São Paulo"]],
     });
     expect(r.erros).toEqual([]);

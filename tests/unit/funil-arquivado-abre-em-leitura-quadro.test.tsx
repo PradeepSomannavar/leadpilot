@@ -104,8 +104,8 @@ describe("a página de um funil arquivado (#1298, item 1)", () => {
     await montarPagina();
 
     const aviso = screen.getByTestId("funil-arquivado-aviso");
-    expect(aviso.textContent).toMatch(/arquivado/i);
-    expect(aviso.textContent).toMatch(/leitura/i);
+    expect(aviso.textContent).toMatch(/Archived/i);
+    expect(aviso.textContent).toMatch(/Read/i);
     expect(screen.getByTestId("funil-arquivado-ir-para-funis")).toHaveAttribute(
       "href",
       "/app/kanban",
@@ -115,7 +115,7 @@ describe("a página de um funil arquivado (#1298, item 1)", () => {
   it("não oferece criar negócio nem as abas que escrevem (Lista e Calendário)", async () => {
     await montarPagina();
 
-    expect(screen.queryByRole("button", { name: /Novo negócio/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /New deal/ })).toBeNull();
     expect(screen.queryByTestId("visao-quadro")).toBeNull();
     expect(screen.queryByTestId("visao-lista")).toBeNull();
     expect(screen.queryByTestId("visao-calendario")).toBeNull();
@@ -141,7 +141,7 @@ describe("a página de um funil arquivado (#1298, item 1)", () => {
     await montarPagina();
 
     expect(screen.getByTestId("funil-arquivado-aviso")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Novo negócio/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /New deal/ })).toBeNull();
     expect(screen.queryByTestId("visao-lista")).toBeNull();
   });
 
@@ -150,7 +150,7 @@ describe("a página de um funil arquivado (#1298, item 1)", () => {
     await montarPagina();
 
     expect(screen.queryByTestId("funil-arquivado-aviso")).toBeNull();
-    expect(screen.getByRole("button", { name: /Novo negócio/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /New deal/ })).toBeTruthy();
     expect(screen.getByTestId("visao-quadro")).toBeTruthy();
     expect(visto.somenteLeitura).toBe(false);
     expect(visto.podeRenomearEtapa).toBe(true);

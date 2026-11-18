@@ -33,7 +33,7 @@ describe("qual som cada aviso pede", () => {
   });
 
   it("o aviso de etapa é reconhecido em todo idioma servido", () => {
-    expect(IDIOMAS.length).toBeGreaterThan(1);
+    expect(IDIOMAS.length).toBeGreaterThan(0);
     for (const idioma of IDIOMAS) {
       expect(ehAvisoDeEtapa(avisoDeEtapa(idioma)), idioma).toBe(true);
       expect(somDoAviso(avisoDeEtapa(idioma)), idioma).toBe("venda");

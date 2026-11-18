@@ -241,7 +241,7 @@ describe("(c) o Atendente lê a lista de pessoas da agenda", () => {
     expect(aviso).toContain("atendente");
     // A frase genérica do aviso de 403 é o que a issue chama de "sem motivo".
     expect(aviso).not.toBe("You don't have permission for this action.");
-    expect(aviso).not.toContain("Você não tem permissão para esta ação");
+    expect(aviso).not.toContain("You don't have permission for this action");
 
     const hook = fonte("hooks/agenda/usePessoasDaAgenda.ts");
     expect(hook).toContain("motivoDaFalhaNaLista");

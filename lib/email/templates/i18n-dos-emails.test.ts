@@ -120,8 +120,8 @@ describe("(a) acesso: assunto e corpo no mesmo idioma", () => {
     const confirmacao = montarTemplateDeAcesso("confirmation", MARCA, idioma);
     const recuperacao = montarTemplateDeAcesso("recovery", MARCA, idioma);
 
-    expect(assuntoDoModelo("confirmation", MARCA, idioma)).toBe("Confirme seu e-mail · Acme");
-    expect(assuntoDoModelo("recovery", MARCA, idioma)).toBe("Redefinir sua senha · Acme");
+    expect(assuntoDoModelo("confirmation", MARCA, idioma)).toBe("Confirm your email · Acme");
+    expect(assuntoDoModelo("recovery", MARCA, idioma)).toBe("Reset your password · Acme");
     expect(confirmacao).toContain('<html lang="pt-BR">');
     expect(confirmacao).toContain("Sua conta no Acme está quase pronta.");
     expect(confirmacao).toContain("Confirm email");
@@ -161,13 +161,13 @@ describe("(a) convite de time: assunto e corpo no mesmo idioma", () => {
     const idioma = idiomaDe("pt-BR");
     const { subject, html, text } = buildInviteEmail({ ...CONVITE, idioma });
 
-    expect(subject).toBe("Ana convidou você para a Equipe Sintética no Acme");
+    expect(subject).toBe("Ana invited you to Equipe Sintética on Acme");
     expect(html).toContain('<html lang="pt-BR">');
-    expect(html).toContain("Você foi convidado para a Equipe Sintética");
+    expect(html).toContain("You've been invited to Equipe Sintética");
     expect(html).toContain("<strong>Atendente</strong>");
     expect(html).toContain("Accept invitation");
     expect(text.split("\n")[0]).toBe(
-      "Você foi convidado para a Equipe Sintética como Atendente no Acme.",
+      "You've been invited to Equipe Sintética as Atendente on Acme.",
     );
     // Sem `idioma`, o convite continua idêntico ao de antes.
     expect(buildInviteEmail(CONVITE)).toEqual({ subject, html, text });
@@ -180,7 +180,7 @@ describe("(a) alerta de orçamento de IA: assunto e corpo no mesmo idioma", () =
     const { subject, html, text } = buildBudgetAlarmEmail({ ...ALARME, idioma });
 
     expect(subject.startsWith("Alerta IA: el presupuesto alcanzó 80.00%")).toBe(true);
-    expect(subject).not.toContain("orçamento");
+    expect(subject).not.toContain("budget");
     expect(html).toContain('<html lang="es">');
     expect(html).toContain("El presupuesto mensual de IA alcanzó 80.00%");
     expect(html).toContain("Organización:");
@@ -205,12 +205,12 @@ describe("(a) alerta de orçamento de IA: assunto e corpo no mesmo idioma", () =
     const idioma = idiomaDe("pt-BR");
     const { subject, html, text } = buildBudgetAlarmEmail({ ...ALARME, idioma });
 
-    expect(subject.startsWith("Alerta IA: orçamento atingiu 80.00%")).toBe(true);
+    expect(subject.startsWith("AI alert: budget reached 80.00%")).toBe(true);
     expect(subject).not.toContain("presupuesto");
     expect(html).toContain('<html lang="pt-BR">');
-    expect(html).toContain("Orçamento mensal de IA atingiu 80.00%");
+    expect(html).toContain("Monthly AI budget reached 80.00%");
     expect(html).toContain("View usage dashboard");
-    expect(text).toContain("Orçamento mensal de IA atingiu 80.00%.");
+    expect(text).toContain("Monthly AI budget reached 80.00%.");
     expect(buildBudgetAlarmEmail(ALARME)).toEqual({ subject, html, text });
   });
 });

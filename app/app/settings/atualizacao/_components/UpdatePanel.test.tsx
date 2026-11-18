@@ -372,7 +372,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
       screen.getByRole("button", { name: "Go back to the previous version" }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/que é a que está no ar agora/)).toBeNull();
-    expect(screen.getByText(/o sistema pode estar rodando a versão/)).toBeInTheDocument();
+    expect(screen.getByText(/the system may be running version/)).toBeInTheDocument();
   });
 });
 
@@ -419,7 +419,7 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
     renderTela(RETRATO_VELHO);
 
     expect(screen.queryByText("It's the latest. There's nothing to do.")).toBeNull();
-    expect(screen.queryByText(/Você está na versão/)).toBeNull();
+    expect(screen.queryByText(/You're on version/)).toBeNull();
 
     expect(screen.getByText("I don't know if there's a new version")).toBeInTheDocument();
     expect(screen.getByText(/não posso afirmar que esta é a mais recente/)).toBeInTheDocument();
@@ -465,7 +465,7 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
   it("retrato velho ainda diz qual é a versão instalada — só não afirma que ela é a última", () => {
     renderTela(RETRATO_VELHO);
 
-    expect(screen.getByText(/Versão instalada:/)).toBeInTheDocument();
+    expect(screen.getByText(/Installed version:/)).toBeInTheDocument();
   });
 });
 

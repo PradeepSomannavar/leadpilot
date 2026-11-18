@@ -172,7 +172,7 @@ describe("SyncPhoneContactsDialog — o motivo da falha (#4102)", () => {
     const aviso = await screen.findByRole("alert");
     expect(aviso).toHaveTextContent("Keep history from before linking");
     // O dano do relato era justamente a frase de número fora do ar.
-    expect(aviso).not.toHaveTextContent(/não respondeu/i);
+    expect(aviso).not.toHaveTextContent(/did not respond/i);
     expect(aviso).not.toHaveTextContent(/está conectado/i);
     // E o caminho: um atalho para a tela onde a opção mora.
     expect(screen.getByRole("link", { name: "Open Connections" })).toHaveAttribute("href", "/app/connections");

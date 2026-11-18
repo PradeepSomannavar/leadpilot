@@ -95,7 +95,7 @@ describe("cadastro: a chave só aparece na criação", () => {
     // A chave sai da tela junto com a revelação: deixá-la no campo faria o
     // segredo sobreviver sem ninguém ter pedido.
     expect(valorDoCampoDaChave()).toBe("");
-    expect(screen.getByTestId("aviso").textContent).toContain("Configuração salva");
+    expect(screen.getByTestId("aviso").textContent).toContain("Configuration saved");
     expect(screen.queryByTestId("erro")).toBeNull();
   });
 });

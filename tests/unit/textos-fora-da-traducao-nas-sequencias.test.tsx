@@ -85,7 +85,7 @@ describe("o cartão da lista", () => {
     const { container } = render(noIdioma("en", <FlowsList initialData={[FLUXO]} canWrite />));
     const tela = textoDaTela(container);
     expect(tela).toContain("Handoff");
-    expect(tela).toMatch(/Atualizado em/);
+    expect(tela).toMatch(/Updated on/);
     expect(tela).toContain("Pause");
     expect(tela).not.toMatch(/\bpause\b/);
   });

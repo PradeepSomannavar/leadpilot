@@ -72,7 +72,7 @@ function abrirAbaTeste(opcoes: {
       />
     </QueryClientProvider>,
   );
-  return () => screen.getByLabelText(/telefone \(opcional\)/i);
+  return () => screen.getByLabelText(/Phone \(optional\)/i);
 }
 
 describe("aba Teste — modo de teste do canal", () => {
@@ -86,13 +86,13 @@ describe("aba Teste — modo de teste do canal", () => {
     fireEvent.change(telefone(), { target: { value: DE_FORA } });
 
     const aviso = await screen.findByTestId("aviso-modo-de-teste");
-    expect(aviso).toHaveTextContent(/modo de teste/i);
+    expect(aviso).toHaveTextContent(/TEST MODE/i);
     expect(aviso).toHaveTextContent(new RegExp(DE_FORA.replace("+", "\\+")));
     expect(aviso).toHaveTextContent(/não está na lista de teste deste canal/i);
     // O dry-run não passa pelo canal: sem esta frase, o aviso pareceria dizer
     // que o teste falhou.
     expect(aviso).toHaveTextContent(/não passa pelo canal/i);
-    expect(screen.getByRole("link", { name: /configurar acesso da ia/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Configure AI access/i })).toHaveAttribute(
       "href",
       "/app/connections",
     );

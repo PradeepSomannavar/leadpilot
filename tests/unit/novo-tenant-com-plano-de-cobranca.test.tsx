@@ -25,8 +25,8 @@ beforeEach(() => {
 
 async function preencherEEnviar(): Promise<Record<string, unknown>> {
   const u = userEvent.setup();
-  await u.type(screen.getByLabelText(/Nome de exibição/), "Loja Teste");
-  await u.type(screen.getByLabelText(/E-mail do responsável/), "dono@loja.test");
+  await u.type(screen.getByLabelText(/Display name/), "Loja Teste");
+  await u.type(screen.getByLabelText(/Responsible party’s email/), "dono@loja.test");
   await u.click(screen.getByRole("button", { name: "Create organization" }));
   await waitFor(() => expect(h.criar).toHaveBeenCalledTimes(1));
   return h.criar.mock.calls[0]![0] as Record<string, unknown>;

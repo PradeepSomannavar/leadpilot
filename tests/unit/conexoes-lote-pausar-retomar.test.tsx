@@ -213,13 +213,13 @@ describe("Pausar todas / Retomar todas", () => {
     listagem.data = [canal(A), canal(B)];
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
     expect(screen.getByRole("button", { name: "Pausar todas (2)" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Retomar todas/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Resume all/ })).not.toBeInTheDocument();
     cleanup();
 
     // Todos pausados: não há o que pausar.
     listagem.data = [canal(A, { metadata: { disabled: true } })];
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
-    expect(screen.queryByRole("button", { name: /Pausar todas/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pause all/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retomar todas (1)" })).toBeInTheDocument();
   });
 
@@ -243,8 +243,8 @@ describe("Pausar todas / Retomar todas", () => {
   it("lista vazia não oferece ação em lote nenhuma", () => {
     listagem.data = [];
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
-    expect(screen.queryByRole("button", { name: /Pausar todas/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Retomar todas/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pause all/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Resume all/ })).not.toBeInTheDocument();
   });
 });
 

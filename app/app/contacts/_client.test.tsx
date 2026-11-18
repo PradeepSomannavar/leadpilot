@@ -75,7 +75,7 @@ function renderLista() {
   );
 }
 
-const caixas = () => screen.queryAllByRole("checkbox", { name: /^Selecionar/ });
+const caixas = () => screen.queryAllByRole("checkbox", { name: /^Select/ });
 
 beforeEach(() => {
   podeEditar = true;

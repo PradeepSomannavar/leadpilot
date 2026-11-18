@@ -181,7 +181,7 @@ describe("a bolha da mensagem nascida do clique mostra o anúncio", () => {
     const cartao = screen.getByTestId("anuncio-card");
     expect(cartao).toHaveTextContent("FRETE GRÁTIS");
     expect(cartao).toHaveTextContent("Lavadora de alta pressão. Pague na entrega.");
-    expect(screen.getByRole("link", { name: /Ver anúncio/ })).toHaveAttribute("href", "https://fb.me/lavadora");
+    expect(screen.getByRole("link", { name: /View ad/ })).toHaveAttribute("href", "https://fb.me/lavadora");
     expect(cartao.querySelector("img")).toHaveAttribute("src", "https://scontent.example.fbcdn.net/lavadora.jpg");
     // Acima do que o cliente escreveu, como o WhatsApp mostra no celular.
     const texto = screen.getByText("Qual é o preço?");
@@ -195,7 +195,7 @@ describe("a bolha da mensagem nascida do clique mostra o anúncio", () => {
       />,
     );
     expect(screen.getByTestId("anuncio-card")).toHaveTextContent("ENTREGA RÁPIDA");
-    expect(screen.queryByRole("link", { name: /Ver anúncio/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /View ad/ })).toBeNull();
     expect(screen.getByTestId("anuncio-card").querySelector("img")).toBeNull();
   });
 

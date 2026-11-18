@@ -137,8 +137,8 @@ function abrirEditor(
       />
     </QueryClientProvider>,
   );
-  const botaoSalvar = () => screen.getByRole("button", { name: /salvar rascunho/i });
-  const botaoPublicar = () => screen.getByRole("button", { name: /publicar/i });
+  const botaoSalvar = () => screen.getByRole("button", { name: /Save draft/i });
+  const botaoPublicar = () => screen.getByRole("button", { name: /Publish/i });
   return { botaoSalvar, botaoPublicar, container };
 }
 
@@ -177,8 +177,8 @@ describe("editor do agente sem número conectado", () => {
 
   it("explica o que falta sem acusar erro, e aponta onde conectar", () => {
     abrirEditor();
-    expect(screen.getByText(/nenhum número conectado ainda/i)).toBeInTheDocument();
-    const atalho = screen.getByRole("link", { name: /conectar whatsapp/i });
+    expect(screen.getByText(/No numbers connected yet/i)).toBeInTheDocument();
+    const atalho = screen.getByRole("link", { name: /Connect WhatsApp/i });
     expect(atalho).toHaveAttribute("href", "/app/connections");
   });
 
@@ -186,7 +186,7 @@ describe("editor do agente sem número conectado", () => {
     const { botaoPublicar } = abrirEditor();
     expect(botaoPublicar()).toBeDisabled();
     const dica = botaoPublicar().closest("span")?.getAttribute("title") ?? "";
-    expect(dica).toMatch(/número de WhatsApp/i);
+    expect(dica).toMatch(/WhatsApp number/i);
     expect(dica, "a dica não diz que o trabalho está guardado").toMatch(/rascunho está salvo/i);
   });
 

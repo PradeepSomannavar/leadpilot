@@ -13,13 +13,13 @@ describe("ImageMedia", () => {
 
   it("desabilita o botão até a imagem carregar", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
-    const btn = screen.getByRole("button", { name: /ampliar imagem/i });
+    const btn = screen.getByRole("button", { name: /Zoom image/i });
     expect(btn).toBeDisabled();
   });
 
   it("habilita o botão após a imagem carregar", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
-    const btn = screen.getByRole("button", { name: /ampliar imagem/i });
+    const btn = screen.getByRole("button", { name: /Zoom image/i });
     fireEvent.load(screen.getByAltText("Image received"));
     expect(btn).not.toBeDisabled();
   });
@@ -27,7 +27,7 @@ describe("ImageMedia", () => {
   it("abre o lightbox ao clicar depois que carrega", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
     fireEvent.load(screen.getByAltText("Image received"));
-    fireEvent.click(screen.getByRole("button", { name: /ampliar imagem/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Zoom image/i }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
@@ -41,14 +41,14 @@ describe("ImageMedia", () => {
   it("[DISCRIMINA] a miniatura carregada tem 'Baixar imagem' pelo ?baixar=1", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
     fireEvent.load(screen.getByAltText("Image received"));
-    const link = screen.getByRole("link", { name: /baixar imagem/i });
+    const link = screen.getByRole("link", { name: /Download image/i });
     expect(link).toHaveAttribute("href", "/api/v1/messages/m1/media?baixar=1");
   });
 
   it("[DISCRIMINA] a foto ampliada tem o botão 'Baixar'", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
     fireEvent.load(screen.getByAltText("Image received"));
-    fireEvent.click(screen.getByRole("button", { name: /ampliar imagem/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Zoom image/i }));
     const dialogo = screen.getByRole("dialog");
     const link = Array.from(dialogo.querySelectorAll("a")).find((a) => a.textContent === "Download");
     expect(link).toHaveAttribute("href", "/api/v1/messages/m1/media?baixar=1");
@@ -56,11 +56,11 @@ describe("ImageMedia", () => {
 
   it("enquanto carrega não oferece baixar, e a mídia de nota (outra rota) nunca oferece", () => {
     const { unmount } = render(<ImageMedia messageId="m1" alt="Image received" />);
-    expect(screen.queryByRole("link", { name: /baixar imagem/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Download image/i })).toBeNull();
     unmount();
     render(<ImageMedia messageId="m1" alt="Imagem da nota" src="/api/v1/notas/n1/midia" />);
     fireEvent.load(screen.getByAltText("Imagem da nota"));
-    expect(screen.queryByRole("link", { name: /baixar imagem/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Download image/i })).toBeNull();
   });
 });
 
@@ -135,7 +135,7 @@ describe("ImageMedia — zoom da imagem ampliada", () => {
   function abrirLightbox() {
     render(<ImageMedia messageId="m1" alt={ALT} />);
     fireEvent.load(screen.getByAltText(ALT));
-    fireEvent.click(screen.getByRole("button", { name: /ampliar imagem/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Zoom image/i }));
     return screen.getByRole("dialog");
   }
 

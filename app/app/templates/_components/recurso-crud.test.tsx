@@ -347,7 +347,7 @@ function montarBarra(recursos: Recurso[]) {
 }
 
 const abrirNovo = () =>
-  fireEvent.click(screen.getByRole("button", { name: /nova resposta rápida/i }));
+  fireEvent.click(screen.getByRole("button", { name: /New quick reply/i }));
 
 const enviarFormulario = () =>
   fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
@@ -446,7 +446,7 @@ describe("editar e desativar pela tela (#2833)", () => {
     fireEvent.change(screen.getByLabelText("Message"), {
       target: { value: "Olá {{nome}}, seu pedido saiu para entrega." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^salvar$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() =>
       expect(h.linhas[0]!.body).toBe("Olá {{nome}}, seu pedido saiu para entrega."),
@@ -469,7 +469,7 @@ describe("editar e desativar pela tela (#2833)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Edit quick reply" }));
     fireEvent.click(screen.getByRole("switch", { name: "Show in the Inbox bar" }));
-    fireEvent.click(screen.getByRole("button", { name: /^salvar$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() => expect(h.linhas[0]!.mostrar_na_barra).toBe(false));
 

@@ -87,7 +87,7 @@ describe("'Enviar teste' diz para onde foi", () => {
     resultado.atual = r;
     montar();
 
-    fireEvent.click(screen.getByRole("button", { name: /Enviar teste/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Send test/ }));
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith("Test alert sent to the number and the group. Check WhatsApp."),
     );
@@ -104,12 +104,12 @@ describe("'Enviar teste' diz para onde foi", () => {
     } satisfies ResultadoDoTesteDeAgendamento);
     montar();
 
-    fireEvent.click(screen.getByRole("button", { name: /Enviar teste/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Send test/ }));
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith("Test alert sent. Check the WhatsApp for that number."),
     );
     expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(String(toast.error.mock.calls[0]?.[0])).toMatch(/^O teste não chegou ao grupo\. /);
+    expect(String(toast.error.mock.calls[0]?.[0])).toMatch(/^The test didn't reach the group\./);
   });
 
   // QA v3: o número não saiu e o grupo saiu — a tela não pode esconder o
@@ -124,12 +124,12 @@ describe("'Enviar teste' diz para onde foi", () => {
     resultado.atual = r;
     montar();
 
-    fireEvent.click(screen.getByRole("button", { name: /Enviar teste/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Send test/ }));
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith("Test alert sent to the group. Check WhatsApp."),
     );
     expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(String(toast.error.mock.calls[0]?.[0])).not.toMatch(/grupo/);
+    expect(String(toast.error.mock.calls[0]?.[0])).not.toMatch(/group/);
     expect(screen.getByTestId("teste-enviado-para").textContent).toBe("Enviado para o grupo Equipe da agenda");
   });
 

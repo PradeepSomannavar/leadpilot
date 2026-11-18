@@ -80,7 +80,7 @@ describe("ReceitasProntas — erro na leitura", () => {
     });
 
     expect(screen.getByText("We couldn't load the recipes.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /tentar de novo/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Try again/i })).toBeInTheDocument();
     expect(screen.queryByText("Loading recipes…")).not.toBeInTheDocument();
   });
 });
@@ -115,10 +115,10 @@ describe("ReceitasProntas — o 422 da gravação", () => {
     );
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Editar/i })!);
+      fireEvent.click(screen.getByRole("button", { name: /Edit/i })!);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Salvar/i })!);
+      fireEvent.click(screen.getByRole("button", { name: /Save/i })!);
     });
 
     expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1);
@@ -151,10 +151,10 @@ describe("ReceitasProntas — o 422 da gravação", () => {
     );
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Editar/i })!);
+      fireEvent.click(screen.getByRole("button", { name: /Edit/i })!);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Salvar/i })!);
+      fireEvent.click(screen.getByRole("button", { name: /Save/i })!);
     });
 
     const texto = vi.mocked(toast.error).mock.calls[0]![0] as string;

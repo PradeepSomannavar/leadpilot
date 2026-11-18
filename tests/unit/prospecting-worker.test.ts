@@ -784,7 +784,7 @@ describe("tick da prospecção × organização que para no meio do envio", () =
   });
 
   it("controle: falha inesperada do envio continua pausando a campanha e marcando o candidato failed", async () => {
-    const { db, rodar } = tickComEnvioQueFalha(new Error("provedor fora do ar"));
+    const { db, rodar } = tickComEnvioQueFalha(new Error("provider down"));
     await rodar();
     expect(gravou(db, "status='paused'")).toBe(true);
     expect(gravou(db, "update prospecting_candidates set status='failed',error=$3")).toBe(true);
@@ -927,7 +927,7 @@ describe("#4170: a recusa do canal pausa a campanha com texto de gente", () => {
     }
     expect(erro).toBeInstanceOf(ProspectingError);
     const mensagem = (erro as ProspectingError).message;
-    expect(mensagem).toContain("modo de teste");
+    expect(mensagem).toContain("TEST MODE");
     expect(mensagem).toContain("só fala com os números da lista de teste");
     expect(mensagem).toContain("Configure AI access");
     expect(mensagem).toContain("Open support to the public");

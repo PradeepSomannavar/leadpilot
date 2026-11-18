@@ -86,18 +86,18 @@ function renderComposer() {
 
 function abrirModoNota() {
   renderComposer();
-  fireEvent.click(screen.getByRole("button", { name: /nota interna/i }));
-  return screen.getByLabelText(/mensagem/i);
+  fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
+  return screen.getByLabelText(/Message/i);
 }
 
 async function digitar(texto: string) {
-  const campo = screen.getByLabelText(/mensagem/i);
+  const campo = screen.getByLabelText(/Message/i);
   fireEvent.change(campo, { target: { value: texto } });
   return campo;
 }
 
 async function listaDeMencao() {
-  return await screen.findByRole("listbox", { name: /atendentes para mencionar/i });
+  return await screen.findByRole("listbox", { name: /Agents to mention/i });
 }
 
 describe("Composer — menção de atendentes em nota interna", () => {
@@ -146,7 +146,7 @@ describe("Composer — menção de atendentes em nota interna", () => {
 
     // O campo mostra o mesmo rótulo — nada de `mencao:sem-nome…` no texto.
     expect(campo).toHaveValue("fala com @Atendente 3CK9 ");
-    fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     await waitFor(() => expect(createNoteMock).toHaveBeenCalled());
     const enviado = createNoteMock.mock.calls[0]![0] as { body: string };
@@ -168,7 +168,7 @@ describe("Composer — menção de atendentes em nota interna", () => {
 
     // Continua a frase depois de escolher — o `@` já não está aberto.
     fireEvent.change(campo, { target: { value: "fala com @Ana Lima sobre o orçamento" } });
-    fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     await waitFor(() => expect(createNoteMock).toHaveBeenCalled());
     const enviado = createNoteMock.mock.calls[0]![0] as { conversation_id: string; body: string };
@@ -198,7 +198,7 @@ describe("Composer — menção de atendentes em nota interna", () => {
     await listaDeMencao();
 
     fireEvent.keyDown(campo, { key: "Escape" });
-    expect(screen.queryByRole("listbox", { name: /atendentes para mencionar/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("listbox", { name: /Agents to mention/i })).not.toBeInTheDocument();
 
     fireEvent.keyDown(campo, { key: "Enter" });
     expect(createNoteMock).toHaveBeenCalledWith(
@@ -209,11 +209,11 @@ describe("Composer — menção de atendentes em nota interna", () => {
 
   it("em RESPOSTA o @ não abre lista nenhuma: menção é assunto de nota", () => {
     renderComposer();
-    const campo = screen.getByLabelText(/mensagem/i);
+    const campo = screen.getByLabelText(/Message/i);
     fireEvent.change(campo, { target: { value: "oi @an" } });
 
-    expect(screen.queryByRole("listbox", { name: /atendentes para mencionar/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
+    expect(screen.queryByRole("listbox", { name: /Agents to mention/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
     expect(sendMock).toHaveBeenCalledWith(
       expect.objectContaining({ conversation_id: "conv-1", body: "oi @an", type: "text" }),
       expect.anything(),
@@ -223,8 +223,8 @@ describe("Composer — menção de atendentes em nota interna", () => {
 
   it("nota sem @ nenhum continua saindo igual, sem token algum", () => {
     abrirModoNota();
-    fireEvent.change(screen.getByLabelText(/mensagem/i), { target: { value: "cliente ligou" } });
-    fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
+    fireEvent.change(screen.getByLabelText(/Message/i), { target: { value: "cliente ligou" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     expect(createNoteMock).toHaveBeenCalledWith(
       expect.objectContaining({ conversation_id: "conv-1", body: "cliente ligou" }),

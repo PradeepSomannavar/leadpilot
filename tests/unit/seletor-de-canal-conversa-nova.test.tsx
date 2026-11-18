@@ -141,7 +141,7 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
 
     // Nome, número e tipo de cada opção — e não só o provider.
     const pecas = screen.getByRole("radio", { name: /Peças/ });
-    const vendas = screen.getByRole("radio", { name: /Vendas/ });
+    const vendas = screen.getByRole("radio", { name: /Sales/ });
     expect(pecas).toBeInTheDocument();
     expect(vendas).toBeInTheDocument();
     expect(screen.getByText("WAHA (QR Code)")).toBeInTheDocument();

@@ -85,7 +85,7 @@ describe("o dossiê não lê falha do motor como contato com o cliente (#2014)",
     dados.data.attempts = 2;
     dados.data.max_attempts = 5;
     render(<DossieDoFollowup id={dados.data.id} canWrite={true} />);
-    const aviso = screen.getByText(/Falha ao processar a etapa/);
+    const aviso = screen.getByText(/Failed to process the step/);
     expect(aviso.textContent).toContain('wait node "n1" has no outbound edge after elapsing');
     expect(aviso.textContent).toContain("automatic retry");
     expect(aviso.textContent).toContain("2");
@@ -105,7 +105,7 @@ describe("o dossiê não lê falha do motor como contato com o cliente (#2014)",
     dados.data.last_error = null;
     dados.data.outcome = "exhausted";
     render(<DossieDoFollowup id={dados.data.id} canWrite={true} />);
-    const desfecho = screen.getByText(/Desfecho/);
+    const desfecho = screen.getByText(/Outcome/);
     expect(desfecho.textContent).toContain("Ended without conversion");
     expect(desfecho.textContent).not.toContain("exhausted");
   });

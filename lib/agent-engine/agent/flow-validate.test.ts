@@ -194,7 +194,7 @@ describe("validarRespostaDoFluxo", () => {
   });
 
   it("falha do modelo → indefinido (o turno segue)", async () => {
-    runModelCallMock.mockRejectedValue(new Error("sem chave"));
+    runModelCallMock.mockRejectedValue(new Error("no key"));
     const r = await validarRespostaDoFluxo(
       db,
       cfg,

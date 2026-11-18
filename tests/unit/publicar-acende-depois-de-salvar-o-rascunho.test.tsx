@@ -185,7 +185,7 @@ function abrir(cena: Cena = {}) {
     // O prompt é o único textarea em fonte monoespaçada (`font-mono`); o campo
     // de descrição também é textarea, e casar por valor quebraria no segundo uso.
     prompt: () => container.querySelector<HTMLTextAreaElement>("textarea.font-mono")!,
-    publicar: () => screen.getByRole("button", { name: /^Publicar/ }),
+    publicar: () => screen.getByRole("button", { name: /^Publish/ }),
     salvar: () => screen.getByRole("button", { name: /salvar rascunho|salvando/i }),
     motivo: () => container.querySelector('[data-testid="motivo-do-publicar"]')?.textContent ?? null,
   };

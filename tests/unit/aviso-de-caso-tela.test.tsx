@@ -299,10 +299,10 @@ describe("o switch e o botão de teste", () => {
 
   it("o botão de teste só fica ativo com configuração SALVA", () => {
     montar(estado({ config: null }));
-    expect(screen.getByRole("button", { name: /teste/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /test/i })).toBeDisabled();
 
     montar(estado());
-    expect(screen.getAllByRole("button", { name: /teste/i }).at(-1)).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: /test/i }).at(-1)).toBeEnabled();
   });
 
   it("o preço do teste está escrito ANTES do clique", () => {
@@ -403,11 +403,11 @@ describe("o que a tela diz sem ninguém perguntar", () => {
 describe("a remoção do destinatário (issue #3338)", () => {
   it("só aparece com configuração SALVA — antes disso não há o que remover", () => {
     montar(estado({ config: null }));
-    expect(screen.queryByRole("button", { name: /remover destinatário/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Remove recipient/i })).toBeNull();
 
     montar(estado());
     expect(
-      screen.getAllByRole("button", { name: /remover destinatário/i }).at(-1),
+      screen.getAllByRole("button", { name: /Remove recipient/i }).at(-1),
     ).toBeInTheDocument();
   });
 

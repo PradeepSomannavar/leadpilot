@@ -35,7 +35,7 @@ describe("diasDeTesteRestantes", () => {
 describe("fraseDaFaixa", () => {
   it("1 dia não vira '1 dias' nem 'dia(s)': é 'nas próximas 24 horas' (ceil: pode ser daqui a 2 horas)", () => {
     expect(fraseDaFaixa(1)).toBe("Your free trial ends in the next 24 hours.");
-    expect(fraseDaFaixa(5).replace("{n}", "5")).toBe("Seu teste grátis termina em 5 dias.");
+    expect(fraseDaFaixa(5).replace("{n}", "5")).toBe("Your free trial ends in 5 days.");
   });
 });
 

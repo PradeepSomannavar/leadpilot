@@ -83,26 +83,26 @@ describe("quais filtros a tela nomeia", () => {
 describe("o vazio por FILTRO não se disfarça de caixa vazia", () => {
   it("sem filtro e sem conversa: diz que a caixa está vazia", () => {
     montar({} as ConversationsFilters);
-    expect(screen.getByText(/Sem conversas por aqui/i)).toBeInTheDocument();
+    expect(screen.getByText(/No conversations here yet/i)).toBeInTheDocument();
   });
 
   it("COM filtro e sem resultado: NÃO diz que a caixa está vazia, e nomeia o filtro", () => {
     montar({ unread: true } as ConversationsFilters);
-    expect(screen.queryByText(/Sem conversas por aqui/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Nenhuma conversa com esses filtros/i)).toBeInTheDocument();
-    expect(screen.getByText(/Não lidos/i)).toBeInTheDocument();
+    expect(screen.queryByText(/No conversations here yet/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/No conversations with these filters/i)).toBeInTheDocument();
+    expect(screen.getByText(/Unread/i)).toBeInTheDocument();
   });
 
   it("⭐ COM filtro, sem resultado e com próxima página: o 'Carregar mais' CONTINUA lá", () => {
     // O defeito original em uma frase: o `return` do vazio vinha ANTES do bloco do
     // botão. Este é o caso que a sabotagem tem de derrubar.
     montar({ unread: true } as ConversationsFilters, true);
-    expect(screen.getByRole("button", { name: /Carregar mais/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Load more/i })).toBeInTheDocument();
   });
 
   it("CONTROLE: sem filtro e sem conversa, o 'Carregar mais' não é oferecido", () => {
     // Sem este caso, desenhar o botão SEMPRE passaria no de cima.
     montar({} as ConversationsFilters, false);
-    expect(screen.queryByRole("button", { name: /Carregar mais/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Load more/i })).not.toBeInTheDocument();
   });
 });

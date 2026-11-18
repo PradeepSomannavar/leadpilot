@@ -18,7 +18,7 @@ describe("motivoDaFalhaDaMensagem: a frase nossa aparece", () => {
   it("canal excluído: a frase do envio, sem falar de automação", () => {
     const m = motivo("channel_archived", "This number was removed from the Connections Center.");
     expect(m).toBe("This number was removed from the Connections Center.");
-    expect(m).not.toMatch(/automação/);
+    expect(m).not.toMatch(/automation/);
   });
 
   it("título de um código que nenhum mapa conhece é a única pista: aparece", () => {
@@ -89,9 +89,9 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
   // Acesso quebrado: aqui a conexão está de fato com problema, e a frase manda
   // para Conexões em vez de mostrar o texto do provedor em inglês.
   it.each([
-    ["meta_190: Error validating access token: Session has expired", /^O acesso ao WhatsApp Oficial expirou ou foi revogado\. Reconecte o número em Conexões\.$/],
-    ["meta_10: Application does not have permission for this action", /^Falta permissão para este envio no WhatsApp Oficial\. Revise as permissões do número em Conexões\.$/],
-    ["meta_200: Permissions error", /^Falta permissão para este envio no WhatsApp Oficial\. Revise as permissões do número em Conexões\.$/],
+    ["meta_190: Error validating access token: Session has expired", /^Access to the Official WhatsApp expired or was revoked\. Reconnect the number in Connections\.$/],
+    ["meta_10: Application does not have permission for this action", /^Permission for this send is missing on the Official WhatsApp\. Review the number's permissions in Connections\.$/],
+    ["meta_200: Permissions error", /^Permission for this send is missing on the Official WhatsApp\. Review the number's permissions in Connections\.$/],
   ])("acesso: %s manda reconectar/rever permissões", (texto, frase) => {
     expect(motivo("meta_error", texto)).toMatch(frase);
   });

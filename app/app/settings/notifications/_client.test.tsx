@@ -251,7 +251,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     await clicar(container, "Nova mensagem via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).not.toBeNull();
-    expect(container.textContent).toContain("Não consegui falar com o servidor");
+    expect(container.textContent).toContain("Couldn't reach the server");
     expect(container.textContent).not.toContain("O servidor recusou");
     expect(container.innerHTML).toContain('data-testid="alerts-enable"');
     expect(container.innerHTML).not.toContain('data-testid="alerts-toggle"');

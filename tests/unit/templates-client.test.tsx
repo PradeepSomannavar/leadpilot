@@ -58,7 +58,7 @@ describe("TemplatesClient", () => {
     busca = "";
     render(wrap(<TemplatesClient canShare={true} currentUserId="u1" />));
     expect(screen.getByText("Meu Pessoal")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /nova resposta rápida/i }));
+    fireEvent.click(screen.getByRole("button", { name: /New quick reply/i }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
@@ -123,8 +123,8 @@ describe("TemplatesClient", () => {
     render(wrap(<TemplatesClient canShare={true} currentUserId="u1" />));
     const itemDe = (titulo: string) => screen.getByText(titulo).closest("li") as HTMLElement;
 
-    expect(within(itemDe("Áudio Boas-vindas")).getByText(/Áudio$/)).toBeInTheDocument();
-    expect(within(itemDe("Áudio Boas-vindas")).queryByText(/Imagens/)).toBeNull();
-    expect(within(itemDe("Table")).getByText(/Imagens/)).toBeInTheDocument();
+    expect(within(itemDe("Áudio Boas-vindas")).getByText(/Audio$/)).toBeInTheDocument();
+    expect(within(itemDe("Áudio Boas-vindas")).queryByText(/Images/)).toBeNull();
+    expect(within(itemDe("Table")).getByText(/Images/)).toBeInTheDocument();
   });
 });

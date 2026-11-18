@@ -51,6 +51,6 @@ describe("EditorDeAtalhos — a forma da discagem", () => {
         onChange={() => {}}
       />,
     );
-    expect(screen.queryByRole("combobox", { name: /Discagem do atalho/ })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /Shortcut dialing/ })).toBeNull();
   });
 });

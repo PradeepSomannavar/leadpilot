@@ -79,7 +79,7 @@ describe("mensagemDeBloqueioPorVinculo", () => {
 
   it("plural com o número", () => {
     expect(mensagemDeBloqueioPorVinculo({ por_tabela: { calendar_appointments: 3 } }, pt)).toBe(
-      "Este contato tem 3 compromissos na Agenda. Cancele ou apague os compromissos antes de excluir.",
+      "This contact has 3 appointments in the Calendar. Cancel or delete the appointments before deleting the contact.",
     );
   });
 

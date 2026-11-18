@@ -169,7 +169,7 @@ describe("painel do inbox — campos do lead", () => {
 
     const secao = await screen.findByTestId("inbox-campos-lead");
     await waitFor(() => expect(secao.textContent).toMatch(/não consegui ler/i));
-    expect(secao.textContent).not.toMatch(/sem negócios/i);
+    expect(secao.textContent).not.toMatch(/No deals/i);
   });
 });
 

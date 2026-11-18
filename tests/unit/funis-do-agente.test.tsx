@@ -110,7 +110,7 @@ describe("linguagem", () => {
       <FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} />,
     );
     const texto = container.textContent ?? "";
-    for (const proibida of ["escopo", "pipeline_ids", "pipeline", "uuid", "array", "permissão"]) {
+    for (const proibida of ["escopo", "pipeline_ids", "pipeline", "uuid", "array", "permission"]) {
       expect(texto.toLowerCase(), `a palavra "${proibida}" vazou para a tela`).not.toContain(
         proibida,
       );

@@ -30,7 +30,7 @@ describe("a chave da venda pelo canal na tela de Conversões (#4552)", () => {
     const chave = screen.getByRole("switch", { name: ROTULO });
     fireEvent.click(chave);
     await waitFor(() => expect(deps.definir).toHaveBeenCalledWith(true));
-    expect(screen.queryByText(/Indisponível/)).toBeNull();
+    expect(screen.queryByText(/Unavailable/)).toBeNull();
   });
 
   it("sem canal que envie e com a chave desligada, não oferece a chave e aponta a conexão direta", () => {

@@ -114,7 +114,7 @@ async function preencherOFormulario(nome: string) {
 }
 
 async function criar() {
-  fireEvent.click(screen.getByRole("button", { name: /criar agente/i }));
+  fireEvent.click(screen.getByRole("button", { name: /Create agent/i }));
   await waitFor(() => expect(acoes.criar).toHaveBeenCalled());
 }
 

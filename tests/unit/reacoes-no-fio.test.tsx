@@ -114,7 +114,7 @@ describe("separarReacoes", () => {
 describe("MessageBubble com reação", () => {
   it("mostra o emoji junto do balão alvo, com rótulo acessível", () => {
     render(<MessageBubble message={msg()} reacoes={[{ emoji: "👍", direction: "inbound" }]} />);
-    const marca = screen.getByRole("img", { name: "Cliente reagiu com 👍" });
+    const marca = screen.getByRole("img", { name: "Client reacted with 👍" });
     expect(marca.textContent).toBe("👍");
     // A marca mora DENTRO do balão alvo — não é um balão novo.
     expect(screen.getAllByTestId("message-bubble")).toHaveLength(1);

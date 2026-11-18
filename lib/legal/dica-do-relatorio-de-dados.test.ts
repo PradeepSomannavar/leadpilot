@@ -24,7 +24,7 @@ const PT = { lei: "RGPD", rotuloNomeLegal: "Corporate name" };
 
 /** A frase que a tela escrevia em duro até este PR — a régua do Brasil. */
 const LITERAL_ANTIGO =
-  'O relatório de LGPD entregue ao cliente traz a RAZÃO SOCIAL da sua empresa, e não o nome aqui de cima — é ela que responde legalmente pelos dados. Confira o campo "Razão social" em Configurações → Organização.';
+  'The LGPD report delivered to the client shows your company\'s RAZÃO SOCIAL, not the name above — it\'s the legal name that\'s liable for the data. Check the "Razão social" field in Settings → Organization.';
 
 describe("a dica do relatório fala a língua do país", () => {
   it("⭐ no Brasil o texto não muda um byte", () => {
@@ -35,7 +35,7 @@ describe("a dica do relatório fala a língua do país", () => {
     const texto = dicaDoRelatorio((texto) => texto, PT);
 
     expect(texto).toContain("RGPD");
-    expect(texto).toContain("DENOMINAÇÃO SOCIAL");
+    expect(texto).toContain("Corporate name");
     expect(texto).toContain('"Denominação social"');
     expect(texto, "a dica ainda fala de LGPD para uma organização portuguesa").not.toContain("LGPD");
     expect(texto, "a dica ainda manda conferir Razão social").not.toContain("Legal name");
@@ -50,7 +50,7 @@ describe("a dica do relatório fala a língua do país", () => {
     const normalizar = (texto: string) =>
       texto
         .replace("LGPD", "L").replace("RGPD", "L")
-        .replace("RAZÃO SOCIAL", "X").replace("DENOMINAÇÃO SOCIAL", "X")
+        .replace("Legal name", "X").replace("Corporate name", "X")
         .replace('"Razão social"', "Y").replace('"Denominação social"', "Y");
     expect(normalizar(dicaDoRelatorio((texto) => texto, BR))).toBe(
       normalizar(dicaDoRelatorio((texto) => texto, PT)),

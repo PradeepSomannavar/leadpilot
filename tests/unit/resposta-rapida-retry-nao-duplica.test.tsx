@@ -69,7 +69,7 @@ async function escolherTemplate() {
   await screen.findByRole("dialog");
 }
 
-const enviar = () => fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
+const enviar = () => fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 const corpos = () => sendMock.mock.calls.map(([v]) => (v as { body?: string }).body);
 const arquivos = () => uploadMock.mock.calls.map(([v]) => v.file.name);
 
@@ -106,8 +106,8 @@ describe("resposta rápida com imagem — retry e remoção na prévia (#2526)",
   it("(2) remover a 1ª imagem na prévia: só a 2ª sai, levando a legenda", async () => {
     await escolherTemplate();
 
-    fireEvent.click(screen.getAllByRole("button", { name: /remover imagem/i })[0]!);
-    expect(screen.getAllByRole("button", { name: /remover imagem/i })).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole("button", { name: /Remove image/i })[0]!);
+    expect(screen.getAllByRole("button", { name: /Remove image/i })).toHaveLength(1);
     enviar();
 
     await waitFor(() => expect(sendMock).toHaveBeenCalledTimes(1));
@@ -118,8 +118,8 @@ describe("resposta rápida com imagem — retry e remoção na prévia (#2526)",
   it("(3) remover todas: a prévia fecha e o texto volta para o campo, sem envio", async () => {
     await escolherTemplate();
 
-    fireEvent.click(screen.getAllByRole("button", { name: /remover imagem/i })[0]!);
-    fireEvent.click(screen.getByRole("button", { name: /remover imagem/i }));
+    fireEvent.click(screen.getAllByRole("button", { name: /Remove image/i })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: /Remove image/i }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Veja o modelo");

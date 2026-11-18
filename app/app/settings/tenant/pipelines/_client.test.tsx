@@ -68,7 +68,7 @@ import {
  */
 function abrirEditores(): void {
   const botoes = screen.queryAllByRole("button", {
-    name: /Editar vocabulário e campos deste funil/i,
+    name: /Edit this pipeline's vocabulary and fields/i,
   });
   for (const botao of botoes) fireEvent.click(botao);
 }
@@ -349,7 +349,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     const opcoes = screen.getByLabelText(/Opções do campo 1/i) as HTMLInputElement;
     // A vírgula final deixa um terceiro item vazio, que o input agora preserva.
     digitar(opcoes, "Dor, Orçamento,");
-    fireEvent.click(screen.getByRole("button", { name: /Salvar vocabulário e campos/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
 
     // O save roda dentro de `startTransition`; o mock resolve num microtask.
     await vi.waitFor(() => expect(updatePipelineConfig).toHaveBeenCalledTimes(1));
@@ -371,7 +371,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     // O espaço antes da vírgula sobrevive à digitação (a pessoa ainda pode
     // estar no meio da palavra); é o salvar que o apara.
     digitar(opcoes, "Clareamento Dental , Implantes ,");
-    fireEvent.click(screen.getByRole("button", { name: /Salvar vocabulário e campos/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
 
     await vi.waitFor(() => expect(updatePipelineConfig).toHaveBeenCalledTimes(1));
 
@@ -409,7 +409,7 @@ describe("lista pesquisável: editar as opções à mão depois de importar (#25
     // Cada tecla reconstrói a lista a partir dos rótulos: é aqui que `maceio-al`
     // virava `Maceió (AL)` e os apelidos sumiam.
     digitar(opcoes, ", Recife");
-    fireEvent.click(screen.getByRole("button", { name: /Salvar vocabulário e campos/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
 
     await vi.waitFor(() => expect(updatePipelineConfig).toHaveBeenCalledTimes(1));
     const patch = vi.mocked(updatePipelineConfig).mock.calls[0]?.[1];
@@ -789,7 +789,7 @@ describe("editor: duas condições de mostrar no mesmo campo (#4041)", () => {
     expect(screen.getByLabelText("Campo da condição Localizador do voo 2")).toBeDefined();
     expect(screen.getByLabelText("Modo da condição Localizador do voo")).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: /\+ condição/i }));
+    fireEvent.click(screen.getByRole("button", { name: /\+ condition/i }));
 
     expect(screen.getByLabelText("Campo da condição Localizador do voo 3")).toBeDefined();
   });
@@ -797,7 +797,7 @@ describe("editor: duas condições de mostrar no mesmo campo (#4041)", () => {
   it("salvar grava a lista como veio, e não uma condição por campo", async () => {
     render(<PipelinesClient pipelines={[COM_OU]} etapas={{}} podeEditarConfig />);
     abrirEditores();
-    fireEvent.click(screen.getByRole("button", { name: /Salvar vocabulário e campos/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
 
     await vi.waitFor(() => expect(updatePipelineConfig).toHaveBeenCalled());
     await vi.waitFor(() => expect(updatePipelineConfig).toHaveBeenCalledTimes(1));
@@ -879,7 +879,7 @@ describe("'Este campo pertence a' só no funil padrão (#2791)", () => {
 describe("lista pesquisável: o controle de múltipla escolha no funil (#3182)", () => {
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
   const salvar = () =>
-    fireEvent.click(screen.getByRole("button", { name: /Salvar vocabulário e campos/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
 
   const CAMPO_FORNECEDORES = {
     key: "fornecedores",
@@ -964,13 +964,13 @@ describe("o botão de acrescentar campo e a cota do negócio (#3111)", () => {
   it("os campos do contato não escondem o botão: 20 do negócio + 30 do contato ainda acrescenta", () => {
     render(<PipelinesClient pipelines={[funilCom(20, 30)]} podeEditarConfig />);
     abrirEditores();
-    expect(screen.getByRole("button", { name: /Adicionar campo/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Add field/i })).toBeInTheDocument();
   });
 
   it("50 campos do negócio escondem o botão, com ou sem contato junto", () => {
     render(<PipelinesClient pipelines={[funilCom(50, 5)]} podeEditarConfig />);
     abrirEditores();
-    expect(screen.queryByRole("button", { name: /Adicionar campo/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add field/i })).toBeNull();
   });
 });
 
@@ -1018,7 +1018,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
     const recolhido = container.querySelectorAll("*").length;
 
     // Recolhido: nem o seletor de tipo dos campos, nem o resumo das listas.
-    expect(screen.queryAllByLabelText(/^Tipo do campo/)).toHaveLength(0);
+    expect(screen.queryAllByLabelText(/^Field type/)).toHaveLength(0);
     expect(screen.queryAllByTestId(/^resumo-opcoes-/)).toHaveLength(0);
 
     // Expandir UM funil monta o editor DELE, e só dele.
@@ -1064,7 +1064,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
 
     // E NADA das opções está montado: nem o input de edição da lista, nem a
     // caixa de importação CSV, nem os rótulos das 297+756 opções.
-    expect(screen.queryAllByLabelText(/^Opções do campo/)).toHaveLength(0);
+    expect(screen.queryAllByLabelText(/^Field options/)).toHaveLength(0);
     expect(container.querySelectorAll("textarea")).toHaveLength(0);
     expect(container.textContent).not.toContain("hotel 755");
     expect(container.textContent).not.toContain("destino 296");
@@ -1105,7 +1105,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
       />,
     );
     expect(container.querySelectorAll("textarea")).toHaveLength(0);
-    expect(screen.queryAllByLabelText(/^Opções do campo/)).toHaveLength(0);
+    expect(screen.queryAllByLabelText(/^Field options/)).toHaveLength(0);
     expect(screen.queryAllByTestId(/^lista-opcoes-/)).toHaveLength(0);
   });
 
@@ -1240,7 +1240,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
       />,
     );
     abrirEditores();
-    expect(screen.getAllByRole("button", { name: /Salvar vocabulário e campos/i })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /Save vocabulary and fields/i })).toHaveLength(2);
     expect(screen.queryAllByLabelText(rotulo)).toHaveLength(1);
     unmount();
 
@@ -1299,8 +1299,8 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
 
     await user.click(seletor());
     expect(await screen.findByRole("option", { name: "In progress" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: /Antiga/ })).toBeNull();
-    expect(screen.queryByRole("option", { name: /Fechado/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /Old/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /Closed/ })).toBeNull();
   });
 
   it("funil que nunca declarou nada NÃO ganha a chave morta no patch", async () => {
@@ -1330,7 +1330,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
   it("etapa que deixou de valer: AVISO visível, e a escolha continua à mostra", () => {
     montar(funilCom({ entrada_do_inbox: { ativa: true, stage_id: ETAPA_ARQUIVADA } }));
 
-    expect(screen.getByRole("alert").textContent).toContain("primeira etapa do funil");
+    expect(screen.getByRole("alert").textContent).toContain("pipeline's first stage");
     expect(seletor().textContent?.trim()).toBe("Antiga (indisponível)");
   });
 
@@ -1375,9 +1375,9 @@ describe("o recorte de encerrados antigos do quadro (#2995)", () => {
   const caixa = () =>
     screen.getByRole("checkbox", { name: /Esconder do quadro os negócios encerrados/i });
   const campoDeDias = () =>
-    screen.getByLabelText(/Dias de encerrado para esconder do quadro/i) as HTMLInputElement;
+    screen.getByLabelText(/Days closed before hiding from the board/i) as HTMLInputElement;
   const salvar = () =>
-    fireEvent.click(screen.getByRole("button", { name: /Salvar vocabulário e campos/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
 
   it("relê o que está salvo: caixa marcada e os dias do settings", () => {
     render(
@@ -1510,12 +1510,12 @@ describe("a janela do negócio perdido que volta (#4076)", () => {
 
   const caixa = () =>
     screen.getByRole("checkbox", {
-      name: /Reabrir o negócio perdido quando o contato volta a escrever/i,
+      name: /Reopen the lost deal when the contact writes again/i,
     });
   const campoDeDias = () =>
-    screen.getByLabelText(/Dias para reabrir o negócio perdido/i) as HTMLInputElement;
+    screen.getByLabelText(/Days to reopen the lost deal/i) as HTMLInputElement;
   const salvar = () =>
-    fireEvent.click(screen.getByRole("button", { name: /Salvar vocabulário e campos/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
   const patchSalvo = () => vi.mocked(updatePipelineConfig).mock.calls.at(-1)![1];
 
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
@@ -1595,7 +1595,7 @@ describe("a janela do negócio perdido que volta (#4076)", () => {
     // secundário ela nunca seria consultada, e a tela mentiria.
     expect(
       screen.queryAllByRole("checkbox", {
-        name: /Reabrir o negócio perdido quando o contato volta a escrever/i,
+        name: /Reopen the lost deal when the contact writes again/i,
       }),
     ).toHaveLength(1);
   });

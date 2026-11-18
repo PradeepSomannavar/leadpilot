@@ -188,7 +188,7 @@ describe("BulkActionBar — o card é o NEGÓCIO do funil (#3811)", () => {
       />,
     );
     expect(screen.getByText(/^1 Pedido selecionado$/)).toBeInTheDocument();
-    expect(screen.queryByText(/Cliente/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Client/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Excluir 1 Pedido?")).toBeInTheDocument();

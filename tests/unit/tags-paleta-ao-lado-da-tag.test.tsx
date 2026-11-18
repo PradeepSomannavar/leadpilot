@@ -146,7 +146,7 @@ describe("paleta ao lado da tag presente (#2771)", () => {
     // Espera pela VOCABULÁRIO (que o editor busca) para não afirmar ausência
     // antes de a tela estar pronta.
     await waitFor(() => expect(gets).toHaveBeenCalledWith("/api/v1/contact-tags"), { timeout: 5000 });
-    expect(screen.queryByRole("button", { name: /Cor da etiqueta/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Tag color/ })).toBeNull();
     expect(posts).not.toHaveBeenCalled();
   });
 });

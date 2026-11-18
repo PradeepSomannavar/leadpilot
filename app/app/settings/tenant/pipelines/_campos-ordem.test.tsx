@@ -79,7 +79,7 @@ const FUNIL: PipelineRow = {
 /** Abre o editor do funil — é onde os campos moram. */
 function abrirEditor(): void {
   for (const botao of screen.queryAllByRole("button", {
-    name: /Editar vocabulário e campos deste funil/i,
+    name: /Edit this pipeline's vocabulary and fields/i,
   })) {
     fireEvent.click(botao);
   }
@@ -93,7 +93,7 @@ function chavesNaTela(): string[] {
 }
 
 async function salvar(): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: /Salvar vocabulário e campos/i }));
+  fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
 }
 
 beforeEach(() => {
@@ -170,7 +170,7 @@ describe("o editor do funil reordena os campos (#4043)", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditor();
 
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar campo/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Add field/i }));
     await salvar();
 
     await vi.waitFor(() => expect(updatePipelineConfig).toHaveBeenCalledTimes(1));
@@ -212,7 +212,7 @@ describe("o editor do funil reordena os campos (#4043)", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditor();
 
-    const alcas = screen.getAllByLabelText(/Arrastar para reordenar/);
+    const alcas = screen.getAllByLabelText(/Drag to reorder/);
     expect(alcas).toHaveLength(3);
     // O `@hello-pangea/dnd` liga o sensor de teclado na alça: `tabIndex` 0 é o
     // que prova que ela é um alvo de verdade, e não um ícone decorativo.

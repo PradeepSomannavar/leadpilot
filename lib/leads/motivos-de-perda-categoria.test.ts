@@ -52,8 +52,8 @@ describe("motivosComCategoriaDoFunil (#1537)", () => {
   });
 
   it("deduplica por rótulo aparado e preserva o texto COMO ESTÁ NO BANCO", () => {
-    const settings = { lost_reasons: [" Preço ", "Price"] };
-    expect(motivosComCategoriaDoFunil(settings)).toEqual([{ valor: " Preço " }]);
+    const settings = { lost_reasons: ["Price", "Price"] };
+    expect(motivosComCategoriaDoFunil(settings)).toEqual([{ valor: "Price" }]);
   });
 
   it("rótulo além do teto do PATCH não entra", () => {

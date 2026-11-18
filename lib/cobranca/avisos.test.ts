@@ -25,11 +25,11 @@ describe("textoDoAviso", () => {
   const base = { data: MEIA_NOITE_E_MEIA_UTC, idioma: "en" as const, fuso: SP };
 
   it.each([
-    ["trial_acabando", "teste", "info", "Seu teste grátis termina em 05/10"],
-    ["venceu", "atraso", "warn", "Não identificamos o pagamento de 05/10"],
-    ["venceu", "teste", "warn", "Seu teste grátis acabou em 05/10"],
-    ["suspende_em_breve", "atraso", "critical", "Sua conta será suspensa em 05/10"],
-    ["suspende_em_breve", "teste", "critical", "Sua conta será suspensa em 05/10"],
+    ["trial_acabando", "teste", "info", "Your free trial ends on 05/10"],
+    ["venceu", "atraso", "warn", "We haven't detected the payment for 05/10"],
+    ["venceu", "teste", "warn", "Your free trial ended on 05/10"],
+    ["suspende_em_breve", "atraso", "critical", "Your account will be suspended on 05/10"],
+    ["suspende_em_breve", "teste", "critical", "Your account will be suspended on 05/10"],
     ["suspensa", "atraso", "critical", "Account suspended for non-payment"],
     ["suspensa", "teste", "critical", "Account suspended: the free trial ended"],
     ["liberada", "atraso", "info", "Your account has been released"],
@@ -49,11 +49,11 @@ describe("textoDoAviso", () => {
   it("⭐ trial vencido sem pagamento lê 'teste grátis' + 'assine'; pagamento atrasado lê 'pagamento' + 'pague' (#2753)", () => {
     const doTrial = textoDoAviso("suspende_em_breve", { ...base, origem: "teste" }).corpo;
     const doAtraso = textoDoAviso("suspende_em_breve", { ...base, origem: "atraso" }).corpo;
-    expect(doTrial).toContain("teste grátis");
+    expect(doTrial).toContain("free trial");
     expect(doTrial).toContain("Assine em Plano e cobrança");
     expect(doTrial).not.toContain("Pague pelo link");
     expect(doAtraso).toContain("Pague pelo link");
-    expect(doAtraso).not.toContain("teste grátis");
+    expect(doAtraso).not.toContain("free trial");
 
     // Na suspensão a diferença é ainda maior: não há pagamento pendente para
     // esperar, então a conta volta a funcionar quando ele ASSINA.

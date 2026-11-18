@@ -110,8 +110,8 @@ describe("DocumentCard", () => {
   it("XLSX sem nome nem path mostra o fallback legível antes do worker", () => {
     render(<DocumentCard messageId="mime-only" mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       sizeBytes={2048} storagePath={null} isOutbound={false} />);
-    expect(screen.getByText("Documento XLSX")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Documento XLSX \(2,0 KB\)$/ })).toHaveAttribute("href", "/api/v1/messages/mime-only/media");
+    expect(screen.getByText("Document XLSX")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Document XLSX \(2,0 KB\)$/ })).toHaveAttribute("href", "/api/v1/messages/mime-only/media");
   });
 
   const NOME_LONGO = "Relatorio_Vendas_Outubro_Consolidado_Por_Regiao_Versao_Final.xlsx";
@@ -147,7 +147,7 @@ describe("DocumentCard", () => {
         isOutbound={false}
       />,
     );
-    expect(screen.getByText("Documento PDF")).toBeInTheDocument();
+    expect(screen.getByText("Document PDF")).toBeInTheDocument();
     expect(screen.queryByText("PDF")).toBeNull();
 
     rerender(
@@ -160,7 +160,7 @@ describe("DocumentCard", () => {
         fileName={null}
       />,
     );
-    expect(screen.getByText("Documento XLSX")).toBeInTheDocument();
+    expect(screen.getByText("Document XLSX")).toBeInTheDocument();
 
     rerender(
       <DocumentCard
@@ -172,7 +172,7 @@ describe("DocumentCard", () => {
         fileName={"   "}
       />,
     );
-    expect(screen.getByText("Documento XLS")).toBeInTheDocument();
+    expect(screen.getByText("Document XLS")).toBeInTheDocument();
   });
 
   it("sem extensão nenhuma, o fallback é `Documento` e não uma extensão inventada", () => {

@@ -110,7 +110,7 @@ describe("listagem que falhou não vira 'primeira instalação'", () => {
     expect(screen.getByText("Couldn't load your numbers.")).toBeInTheDocument();
     expect(screen.getByText(/esta lista não está mostrando o que existe/)).toBeInTheDocument();
     expect(screen.queryByText(/Conecte seu primeiro número/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Nenhum número conectado ainda/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No numbers connected yet/)).not.toBeInTheDocument();
   });
 
   it("org realmente sem número continua vendo o convite de primeira conexão", () => {
@@ -168,7 +168,7 @@ describe("Reconectar não é oferecido a quem não vive no transporte", () => {
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
-    expect(screen.queryByRole("button", { name: /Reconectar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Reconnect/ })).not.toBeInTheDocument();
     // Não-vacuidade: o card É o do canal oficial, e as ações dele continuam lá.
     expect(screen.getByRole("button", { name: "Excluir Oficial" })).toBeInTheDocument();
   });
@@ -176,7 +176,7 @@ describe("Reconectar não é oferecido a quem não vive no transporte", () => {
   it("número pareado por QR continua recebendo o botão", () => {
     render(wrap(<ConnectionsClient wahaConfigured />));
 
-    expect(screen.getByRole("button", { name: /Reconectar/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Reconnect/ })).toBeEnabled();
   });
 });
 

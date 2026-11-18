@@ -25,7 +25,7 @@ describe("traduzirLimiteDoPlano", () => {
     ).toEqual({
       code: "plan_limit_reached",
       message:
-        "Seu plano permite 2 números conectados. Exclua um número em Conexões ou troque de plano em Configurações › Plano e cobrança.",
+        "Your plan allows 2 connected numbers. Delete a number in Connections or change plans in Settings › Plan and billing.",
       details: { recurso: "canais", limite: 2 },
     });
   });

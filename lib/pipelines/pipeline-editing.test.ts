@@ -60,7 +60,7 @@ describe('validarArquivamento', () => {
     const soUm = [funis[0]!];
     const r = validarArquivamento(soUm, 'f1', semDependencia);
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erro).toMatch(/Pedidos/);
+    expect(r.ok === false && r.erro).toMatch(/Orders/);
   });
 
   it('recusa arquivar o funil padrão, mandando eleger outro antes', () => {
@@ -68,7 +68,7 @@ describe('validarArquivamento', () => {
     // criação de lead que resolve funil por default fica sem destino.
     const r = validarArquivamento(funis, 'f1', semDependencia);
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erro).toMatch(/padrão/i);
+    expect(r.ok === false && r.erro).toMatch(/Default/i);
   });
 
   it('recusa quando é destino de fonte de webhook, NOMEANDO a fonte', () => {
@@ -112,7 +112,7 @@ describe('validarArquivamento', () => {
     const r = validarArquivamento(comMarca, 'f2', semDependencia);
     expect(r.ok).toBe(false);
     const erro = r.ok === false ? r.erro : '';
-    expect(erro).toMatch(/funil de clientes/);
+    expect(erro).toMatch(/client pipeline/);
     expect(erro).toMatch(/Marque OUTRO funil como funil de clientes/);
     // O nome vem como {nome}: quem devolve à tela é quem traduz e preenche.
     expect(erro).toContain('{nome}');

@@ -67,7 +67,7 @@ describe("CredentialCard — editar/rotacionar", () => {
   it("mesmo em uso, o botão de editar está disponível e salva a chave nova", async () => {
     montar(3);
 
-    const editar = screen.getByRole("button", { name: /editar credencial/i });
+    const editar = screen.getByRole("button", { name: /Edit credential/i });
     expect(editar).toBeEnabled();
     fireEvent.click(editar);
 
@@ -78,7 +78,7 @@ describe("CredentialCard — editar/rotacionar", () => {
     fireEvent.change(screen.getByLabelText(/nova chave/i), {
       target: { value: "sk-ant-api03-NOVA-1234567890" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^salvar$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith(
@@ -91,10 +91,10 @@ describe("CredentialCard — editar/rotacionar", () => {
   it("só renomear manda apenas o rótulo — não gira a chave", async () => {
     montar(0);
 
-    fireEvent.click(screen.getByRole("button", { name: /editar credencial/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Edit credential/i }));
     const campoNome = await screen.findByLabelText("Name");
     fireEvent.change(campoNome, { target: { value: "Produção 2" } });
-    fireEvent.click(screen.getByRole("button", { name: /^salvar$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith(
@@ -106,9 +106,9 @@ describe("CredentialCard — editar/rotacionar", () => {
 
   it("sem mudança, salvar fica desabilitado (não há requisição vazia)", async () => {
     montar(0);
-    fireEvent.click(screen.getByRole("button", { name: /editar credencial/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Edit credential/i }));
     await screen.findByLabelText("Name");
-    expect(screen.getByRole("button", { name: /^salvar$/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Save$/i })).toBeDisabled();
     expect(api.patch).not.toHaveBeenCalled();
   });
 });

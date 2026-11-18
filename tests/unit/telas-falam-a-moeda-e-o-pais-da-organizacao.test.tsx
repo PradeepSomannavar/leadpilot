@@ -130,7 +130,7 @@ describe("o valor do negócio usa a moeda certa — e o eco embaixo do campo tam
   it("e quem está em real continua lendo 'Valor (R$)'", () => {
     orgAtiva.atual = { currency: "BRL", country: null };
     render(<LeadFieldsForm lead={{ ...(NEGOCIO as object), currency: "BRL" } as never} pipelineId={FUNIL} />);
-    expect(screen.getByText(/Valor \(R\$\)/)).toBeTruthy();
+    expect(screen.getByText(/Value \(R\$\)/)).toBeTruthy();
     expect(screen.getByText(/= R\$\s?249,90/)).toBeTruthy();
   });
 
@@ -165,9 +165,9 @@ describe("o documento e o exemplo de telefone seguem o país da organização", 
     const usuario = userEvent.setup();
     render(<NewContactDialog open onOpenChange={() => {}} />);
 
-    await usuario.type(screen.getByLabelText(/Telefone/i), "+351912345678");
+    await usuario.type(screen.getByLabelText(/Phone/i), "+351912345678");
     await usuario.type(screen.getByLabelText(/Bilhete/i), "003862011LA042");
-    await usuario.click(screen.getByRole("button", { name: /Criar contato/i }));
+    await usuario.click(screen.getByRole("button", { name: /Create contact/i }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalled());
   });
@@ -177,8 +177,8 @@ describe("o documento e o exemplo de telefone seguem o país da organização", 
     const usuario = userEvent.setup();
     render(<NewContactDialog open onOpenChange={() => {}} />);
 
-    await usuario.type(screen.getByLabelText(/Telefone/i), "912345678");
-    await usuario.click(screen.getByRole("button", { name: /Criar contato/i }));
+    await usuario.type(screen.getByLabelText(/Phone/i), "912345678");
+    await usuario.click(screen.getByRole("button", { name: /Create contact/i }));
 
     expect(await screen.findByText(/\+999123456789/)).toBeTruthy();
     expect(screen.queryByText(/\+5511999998888/)).toBeNull();
@@ -195,10 +195,10 @@ describe("o documento e o exemplo de telefone seguem o país da organização", 
       />,
     );
 
-    const telefone = screen.getByLabelText(/Telefone/i);
+    const telefone = screen.getByLabelText(/Phone/i);
     await usuario.clear(telefone);
     await usuario.type(telefone, "912345678");
-    await usuario.click(screen.getByRole("button", { name: /Salvar/i }));
+    await usuario.click(screen.getByRole("button", { name: /Save/i }));
 
     expect(await screen.findByText(/\+999123456789/)).toBeTruthy();
     expect(screen.queryByText(/\+5511999998888/)).toBeNull();
@@ -220,7 +220,7 @@ describe("o documento e o exemplo de telefone seguem o país da organização", 
   it("sem país declarado, vale o Brasil — nada muda para quem já usa", () => {
     orgAtiva.atual = { currency: "BRL", country: null };
     render(<NewContactDialog open onOpenChange={() => {}} />);
-    expect(screen.getByText(/CPF \(opcional\)/)).toBeTruthy();
+    expect(screen.getByText(/CPF \(optional\)/)).toBeTruthy();
     expect(screen.getByPlaceholderText("+5511999998888")).toBeTruthy();
   });
 });

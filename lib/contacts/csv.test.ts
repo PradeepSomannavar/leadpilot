@@ -68,7 +68,7 @@ describe("parseCsv", () => {
 
 describe("mapHeader", () => {
   it("mapeia apelidos pt-BR com acento e caixa", () => {
-    const { indices, motivo } = mapHeader(["Name", "WhatsApp", "E-Mail", "Data de Nascimento"]);
+    const { indices, motivo } = mapHeader(["Nome", "WhatsApp", "E-Mail", "Data de Nascimento"]);
     expect(motivo).toBeNull();
     expect(indices.name).toBe(0);
     expect(indices.phone_number).toBe(1);
@@ -77,8 +77,8 @@ describe("mapHeader", () => {
   });
 
   it("sem identificador (telefone/e-mail) falha aberto com motivo", () => {
-    const { motivo } = mapHeader(["Name", "Idade"]);
-    expect(motivo).toMatch(/sem coluna de telefone nem e-mail/);
+    const { motivo } = mapHeader(["Nome", "Idade"]);
+    expect(motivo).toMatch(/no phone or email column/);
   });
 });
 
@@ -156,14 +156,14 @@ describe("mapHeader — cabeçalho em espanhol como o Excel escreve", () => {
   });
 
   it("cabeçalho misto pt + es mapeia cada coluna", () => {
-    const { indices, motivo } = mapHeader(["Name", "Teléfono", "Correo", "Nascimento"]);
+    const { indices, motivo } = mapHeader(["Nome", "Teléfono", "Correo", "Nascimento"]);
     expect(motivo).toBeNull();
     expect(indices).toEqual({ name: 0, phone_number: 1, email: 2, birthdate: 3 });
   });
 
   it("em espanhol, sem telefone nem correo, falha aberto com o mesmo motivo", () => {
     const { motivo } = mapHeader(["Nombre", "Apodo", "Nacimiento"]);
-    expect(motivo).toMatch(/sem coluna de telefone nem e-mail/);
+    expect(motivo).toMatch(/no phone or email column/);
   });
 });
 
@@ -247,7 +247,7 @@ describe("normalizaData", () => {
 
 describe("o exemplo de telefone do erro vem do país da organização", () => {
   it("país com outro DDI não recebe o exemplo brasileiro", () => {
-    const { indices } = mapHeader(["Name", "Phone", "Email", "Tags"]);
+    const { indices } = mapHeader(["Nome", "Telefone", "Email", "Tags"]);
     const { motivo } = mapLinha(["Ana", "912", "", ""], indices, undefined, undefined, "+351912345678");
     expect(motivo).toContain("+351912345678");
     expect(motivo).not.toContain("+5511999998888");
@@ -255,7 +255,7 @@ describe("o exemplo de telefone do erro vem do país da organização", () => {
 });
 
 describe("mapLinha", () => {
-  const indices = mapHeader(["Name", "Phone", "Email", "Tags"]).indices;
+  const indices = mapHeader(["Nome", "Telefone", "Email", "Tags"]).indices;
 
   it("mapeia linha completa", () => {
     const { contato, motivo } = mapLinha(
@@ -271,17 +271,17 @@ describe("mapLinha", () => {
 
   it("linha sem telefone e sem e-mail é pulada com motivo", () => {
     const { motivo } = mapLinha(["Só Nome", "", "", ""], indices);
-    expect(motivo).toMatch(/sem telefone nem e-mail/);
+    expect(motivo).toMatch(/no phone or email/);
   });
 
   it("telefone malformado gera erro nominal da linha", () => {
     const { motivo } = mapLinha(["Ana", "123", "", ""], indices);
-    expect(motivo).toMatch(/telefone inválido/);
+    expect(motivo).toMatch(/invalid phone number/);
   });
 
   it("e-mail malformado gera erro nominal da linha", () => {
     const { motivo } = mapLinha(["Ana", "", "nao-e-email", ""], indices);
-    expect(motivo).toMatch(/e-mail inválido/);
+    expect(motivo).toMatch(/invalid email/);
   });
 
   it("células faltando no fim da linha não derrubam o mapeamento", () => {
@@ -299,24 +299,24 @@ describe("mapLinha", () => {
  * `lib/catalogo/planilha.test.ts` e `lib/leads/planilha.test.ts`.
  */
 describe("mapHeader / mapLinha — mensagens de erro passam por t()", () => {
-  const indices = mapHeader(["Name", "Phone", "Email", "Tags"]).indices;
+  const indices = mapHeader(["Nome", "Telefone", "Email", "Tags"]).indices;
   const DICIONARIO_FAKE: Record<string, string> = {
-    "cabeçalho sem coluna de telefone nem e-mail": "CABECERA SIN COLUMNA DE TELÉFONO NI E-MAIL",
-    "e-mail inválido: ": "E-MAIL INVÁLIDO: ",
-    "telefone inválido: ": "TELÉFONO INVÁLIDO: ",
-    " (use o número com o código do país, por exemplo ":
+    "header has no phone or email column": "CABECERA SIN COLUMNA DE TELÉFONO NI E-MAIL",
+    "invalid email: ": "E-MAIL INVÁLIDO: ",
+    "invalid phone number: ": "TELÉFONO INVÁLIDO: ",
+    " (use the number with the country code, for example ":
       " (USA EL NÚMERO CON EL CÓDIGO DEL PAÍS, POR EJEMPLO ",
-    "linha sem telefone nem e-mail": "LÍNEA SIN TELÉFONO NI E-MAIL",
+    "row with no phone or email": "LÍNEA SIN TELÉFONO NI E-MAIL",
   };
   const gritar = (texto: string): string => DICIONARIO_FAKE[texto] ?? texto;
 
   it("mapHeader: sem identificador traduz por completo", () => {
-    const { motivo } = mapHeader(["Name", "Idade"], gritar);
+    const { motivo } = mapHeader(["Nome", "Idade"], gritar);
     expect(motivo).toBe("CABECERA SIN COLUMNA DE TELÉFONO NI E-MAIL");
   });
 
   it("mapHeader: sem t, comportamento idêntico ao de antes", () => {
-    const { motivo } = mapHeader(["Name", "Idade"]);
+    const { motivo } = mapHeader(["Nome", "Idade"]);
     expect(motivo).toBe("header has no phone or email column");
   });
 
@@ -340,7 +340,7 @@ describe("mapHeader / mapLinha — mensagens de erro passam por t()", () => {
   it("mapLinha: sem t, comportamento idêntico ao de antes (degrada para o texto original)", () => {
     const { motivo } = mapLinha(["Ana", "123", "", ""], indices);
     expect(motivo).toBe(
-      'telefone inválido: "123" (use o número com o código do país, por exemplo +5511999998888)',
+      'invalid phone number: "123" (use the number with the country code, for example +5511999998888)',
     );
   });
 });

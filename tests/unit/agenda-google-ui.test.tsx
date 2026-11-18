@@ -132,8 +132,8 @@ describe("decisão de conflito e retry no detalhe", () => {
   it("mostra ambos horários e decide com os valores exatos, sem conversão bigint", async () => {
     const saved = vi.fn();
     open(<SincronizacaoDoCompromisso id="appointment" sync={initial} onSaved={saved} />);
-    expect(screen.getByText(/Aqui/)).toBeVisible();
-    expect(screen.getByText(/No Google/)).toBeVisible();
+    expect(screen.getByText(/Here/)).toBeVisible();
+    expect(screen.getByText(/On Google/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Use Google's time" }));
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith(

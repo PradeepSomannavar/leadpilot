@@ -178,7 +178,7 @@ describe("o aviso na Central", () => {
   it("⭐ não recebe: crítico, de número, com QUAL conexão no título", () => {
     const a = avisoDaConexao(NAO_RECEBE, "Loja Centro");
     expect(a).toMatchObject({ kind: "channel_number_alert", severity: "critical", episodio: "NAO_RECEBE" });
-    expect(a?.title).toBe('O número "Loja Centro" não recebe mensagens');
+    expect(a?.title).toBe('The number "Loja Centro" is not receiving messages');
     expect(a?.body).toContain("Reconecte o número em Conexões");
   });
 
@@ -186,10 +186,10 @@ describe("o aviso na Central", () => {
   it("envio restrito: o porquê pelo código, e que o aviso fecha sozinho", () => {
     const a = avisoDaConexao(RESTRITO, "Sales");
     expect(a).toMatchObject({ kind: "channel_number_alert", severity: "critical", episodio: "ENVIO_RESTRITO_131042" });
-    expect(a?.title).toBe('A Meta restringiu o envio do número "Vendas"');
+    expect(a?.title).toBe('Meta restricted sending from the number "Vendas"');
     expect(a?.body).toContain("pagamento");
     expect(a?.body).toContain("fecha sozinho");
-    expect(avisoDaConexao({ ...RESTRITO, detail: `${PREFIXO_ENVIO_RESTRITO}368` }, "Sales")?.body).toContain("política");
+    expect(avisoDaConexao({ ...RESTRITO, detail: `${PREFIXO_ENVIO_RESTRITO}368` }, "Sales")?.body).toContain("policy");
     expect(avisoDaConexao({ ...RESTRITO, detail: `${PREFIXO_ENVIO_RESTRITO}999` }, "Sales")?.body).toContain("código 999");
   });
 

@@ -81,20 +81,20 @@ describe("recusaNotaDeVoz — a matriz decide, canal a canal", () => {
 describe("Composer — o microfone só onde a nota de voz chega", () => {
   it("canal que recusa: sem microfone, e o Enviar ocupa o lugar desabilitado", () => {
     renderComposer({ recusaNotaDeVoz: true });
-    expect(screen.queryByRole("button", { name: /gravar áudio/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^enviar$/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Record audio/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Send$/i })).toBeDisabled();
   });
 
   it("canal que recusa: digitar habilita o Enviar, como em qualquer canal", () => {
     renderComposer({ recusaNotaDeVoz: true });
-    fireEvent.change(screen.getByLabelText(/mensagem/i), { target: { value: "oi" } });
-    expect(screen.getByRole("button", { name: /^enviar$/i })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText(/Message/i), { target: { value: "oi" } });
+    expect(screen.getByRole("button", { name: /^Send$/i })).toBeEnabled();
   });
 
   it("sem a marca (o padrão, e o WhatsApp): o microfone continua", () => {
     renderComposer();
-    expect(screen.getByRole("button", { name: /gravar áudio/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^enviar$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Record audio/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Send$/i })).not.toBeInTheDocument();
   });
 });
 

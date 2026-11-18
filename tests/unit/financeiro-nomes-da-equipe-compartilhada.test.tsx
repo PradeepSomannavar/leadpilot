@@ -108,7 +108,7 @@ describe("nomes financeiros no contrato compartilhado com o atendimento", () => 
     // `null` e id fora da equipe continuam "Sem responsável" (2 linhas); a
     // pessoa CONHECIDA sem nome ganha o rótulo do helper, não o genérico.
     expect(
-      within(tabela).getAllByRole("cell", { name: /^Sem responsável$/ }),
+      within(tabela).getAllByRole("cell", { name: /^No owner$/ }),
     ).toHaveLength(2);
     expect(
       within(tabela).getAllByRole("cell", { name: /^Atendente CIHS$/ }),

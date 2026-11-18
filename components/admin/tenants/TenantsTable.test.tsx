@@ -74,14 +74,14 @@ describe("atalhos da linha — os três botões", () => {
     expect(screen.getAllByLabelText(/^Editar os dados de /)).toHaveLength(2);
     expect(screen.getAllByLabelText(/^Suspender /)).toHaveLength(2);
 
-    const acompanhamento = screen.getByLabelText("Acompanhar a saúde de Acme");
-    expect(acompanhamento).toHaveAttribute("title", "Acompanhar a saúde de Acme");
+    const acompanhamento = screen.getByLabelText("Check the health of Acme");
+    expect(acompanhamento).toHaveAttribute("title", "Check the health of Acme");
 
-    const edicao = screen.getByLabelText("Editar os dados de Acme");
-    expect(edicao).toHaveAttribute("title", "Editar os dados de Acme");
+    const edicao = screen.getByLabelText("Edit the data of Acme");
+    expect(edicao).toHaveAttribute("title", "Edit the data of Acme");
 
-    const suspensao = screen.getByLabelText("Suspender Acme");
-    expect(suspensao).toHaveAttribute("title", "Suspender Acme");
+    const suspensao = screen.getByLabelText("Suspend Acme");
+    expect(suspensao).toHaveAttribute("title", "Suspend Acme");
     // Ícone só: o rótulo acessível é a ÚNICA coisa que o leitor de tela anuncia.
     expect(suspensao.tagName).toBe("BUTTON");
   });
@@ -89,10 +89,10 @@ describe("atalhos da linha — os três botões", () => {
   it("Acompanhar e Editar NAVEGAM: são links para a página certa do tenant", () => {
     montar(linha({}));
 
-    const acompanhamento = screen.getByLabelText("Acompanhar a saúde de Acme");
+    const acompanhamento = screen.getByLabelText("Check the health of Acme");
     expect(acompanhamento).toHaveAttribute("href", "/admin/tenants/11111111-1111-4111-8111-111111111111/health");
 
-    const edicao = screen.getByLabelText("Editar os dados de Acme");
+    const edicao = screen.getByLabelText("Edit the data of Acme");
     expect(edicao).toHaveAttribute("href", "/admin/tenants/11111111-1111-4111-8111-111111111111");
   });
 });
@@ -112,7 +112,7 @@ describe("o botão de ciclo de vida reage ao status da linha", () => {
       }),
     );
 
-    expect(screen.getByLabelText(/Reativar/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Reactivate/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Suspender/)).toBeNull();
   });
 
@@ -129,7 +129,7 @@ describe("o botão de ciclo de vida reage ao status da linha", () => {
       }),
     );
 
-    expect(screen.queryByLabelText(/Reativar/)).toBeNull();
+    expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
     expect(screen.queryByLabelText(/^Suspender/)).toBeNull();
     expect(screen.getByLabelText("Suspensa por falta de pagamento — Zeta")).toHaveAttribute(
       "href",
@@ -141,9 +141,9 @@ describe("o botão de ciclo de vida reage ao status da linha", () => {
     montar(linha({}));
 
     expect(screen.getByLabelText(/^Suspender/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Reativar/)).toBeNull();
-    expect(screen.getByLabelText(/Acompanhar/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Editar/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
+    expect(screen.getByLabelText(/Assist/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Edit/)).toBeInTheDocument();
   });
 });
 
@@ -162,10 +162,10 @@ describe("tenant redigido", () => {
       }),
     );
 
-    expect(screen.queryByLabelText(/Acompanhar/)).toBeNull();
-    expect(screen.queryByLabelText(/Editar/)).toBeNull();
+    expect(screen.queryByLabelText(/Assist/)).toBeNull();
+    expect(screen.queryByLabelText(/Edit/)).toBeNull();
     expect(screen.queryByLabelText(/Suspender/)).toBeNull();
-    expect(screen.queryByLabelText(/Reativar/)).toBeNull();
+    expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
   });
 
   it("continua alcançável: a linha mantém o link para a ficha", () => {
@@ -197,7 +197,7 @@ describe("suspender sem sair da listagem", () => {
     const urlAntes = window.location.href;
     montar(linha({ id: "55555555-5555-4555-8555-555555555555", display_name: "Delta" }));
 
-    await user.click(screen.getByLabelText("Suspender Delta"));
+    await user.click(screen.getByLabelText("Suspend Delta"));
 
     const dialogo = await screen.findByRole("alertdialog");
     // O nome do tenant TEM de estar no diálogo: suspender sem saber quem é o alvo
@@ -216,14 +216,14 @@ describe("suspender sem sair da listagem", () => {
     const user = userEvent.setup();
     montar(linha({ id: "66666666-6666-4666-8666-666666666666", display_name: "Épsilon" }));
 
-    await user.click(screen.getByLabelText("Suspender Épsilon"));
+    await user.click(screen.getByLabelText("Suspend Épsilon"));
     const dialogo = await screen.findByRole("alertdialog");
 
     await user.type(
       within(dialogo).getByRole("textbox"),
       "CNPJ duplicado na base, revisão manual.",
     );
-    await user.click(within(dialogo).getByRole("button", { name: /Confirmar suspensão/ }));
+    await user.click(within(dialogo).getByRole("button", { name: /Confirm suspension/ }));
 
     expect(suspender).toHaveBeenCalledTimes(1);
     expect(suspender).toHaveBeenCalledWith(

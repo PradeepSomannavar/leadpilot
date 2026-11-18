@@ -76,7 +76,7 @@ function cartao(dados: DadosNaTela) {
   );
 }
 
-const frase = () => screen.getByText(/Nome do lead/).textContent;
+const frase = () => screen.getByText(/Lead name/).textContent;
 
 describe("painel da caixa — operador sem valor não pede valor", () => {
   it.each(["is_empty", "is_not_empty"] as const)("não desenha o campo de valor em %s", (op) => {

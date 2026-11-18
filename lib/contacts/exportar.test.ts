@@ -34,7 +34,7 @@ const BASE: ContatoParaExportar[] = [
     email: "maria@exemplo.com.br",
     phone_number: "+5511999998888",
     cpf: CPF_VALIDO,
-    tags: ["vip", "orçamento"],
+    tags: ["vip", "budget"],
   },
   {
     name: "João Comércio",
@@ -98,7 +98,7 @@ describe("o CSV espelha as colunas que o importer aceita", () => {
       email: "maria@exemplo.com.br",
       phone_number: "+5511999998888",
       cpf: CPF_VALIDO,
-      tags: ["vip", "orçamento"],
+      tags: ["vip", "budget"],
     });
     // Coluna vazia vira campo AUSENTE do lado do import — é assim que o
     // importer trabalha hoje, e o round-trip tem de casar com ele, não com a
@@ -259,7 +259,7 @@ describe("a query do export é a da tela", () => {
     const qs = new URLSearchParams(
       queryDaExportacao("csv", {
         search: "maria silva",
-        tags: ["vip", "orçamento"],
+        tags: ["vip", "budget"],
         tagMode: "ou",
         source: "whatsapp",
         pessoais: true,
@@ -270,7 +270,7 @@ describe("a query do export é a da tela", () => {
 
     expect(qs.get("formato")).toBe("csv");
     expect(qs.get("search")).toBe("maria silva");
-    expect(qs.getAll("tag")).toEqual(["vip", "orçamento"]);
+    expect(qs.getAll("tag")).toEqual(["vip", "budget"]);
     expect(qs.get("modo")).toBe("ou");
     expect(qs.get("source")).toBe("whatsapp");
     expect(qs.get("pessoais")).toBe("true");

@@ -91,12 +91,12 @@ describe("Import pipelines", () => {
 
     await escolherEImportar('{"tipo":"funis"}');
 
-    expect(await screen.findByText("Funis criados: 2.")).toBeTruthy();
+    expect(await screen.findByText("Pipelines created: 2.")).toBeTruthy();
     expect(
-      screen.getByText("Criados como cópia, porque já havia um funil com o mesmo nome: 1."),
+      screen.getByText("Created as a copy, because there was already a pipeline with the same name: 1."),
     ).toBeTruthy();
     expect(
-      screen.getByText("Já estavam aqui, com as mesmas etapas, e ficaram como estavam: 3."),
+      screen.getByText("Were already here, with the same stages, and stayed as they were: 3."),
     ).toBeTruthy();
     expect(h.post).toHaveBeenCalledWith("/api/v1/pipelines/importar", { tipo: "funis" });
     expect(h.refresh).toHaveBeenCalledTimes(1);
@@ -107,7 +107,7 @@ describe("Import pipelines", () => {
 
     await escolherEImportar("{}");
 
-    expect(await screen.findByText("Funis criados: 0.")).toBeTruthy();
+    expect(await screen.findByText("Pipelines created: 0.")).toBeTruthy();
     expect(h.refresh).not.toHaveBeenCalled();
   });
 
@@ -121,7 +121,7 @@ describe("Import pipelines", () => {
     fireEvent.click(screen.getByTestId("importar-funis"));
 
     expect(await screen.findByLabelText("Pipelines file (.json)")).toBeTruthy();
-    expect(screen.queryByText("Funis criados: 1.")).toBeNull();
+    expect(screen.queryByText("Pipelines created: 1.")).toBeNull();
   });
 
   it("a recusa do servidor aparece como frase no diálogo", async () => {

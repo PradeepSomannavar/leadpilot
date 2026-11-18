@@ -159,7 +159,7 @@ describe("ExtensionGuide", () => {
     );
 
     expect(await screen.findByTestId("extension-guide-missing-card")).toHaveTextContent(
-      "O card indicado não existe na versão 1.0.0 desta extensão.",
+      "The indicated card doesn't exist in version 1.0.0 of this extension.",
     );
     rerender(
       <IdiomaProvider locale="pt-BR">

@@ -80,7 +80,7 @@ describe("labels.ts nomeia send_email", () => {
   it("está no ACTION_LABELS e no ActionType, com frase própria", () => {
     const tipos = Object.keys(ACTION_LABELS) as ActionType[];
     expect(tipos).toContain("send_email");
-    expect(ACTION_LABELS.send_email).toMatch(/e-mail/i);
+    expect(ACTION_LABELS.send_email).toMatch(/Email/i);
   });
 });
 

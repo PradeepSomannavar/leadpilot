@@ -196,7 +196,7 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
       expect(
         within(cadastro).queryByRole("button", { name: "Save and start conversation" }),
       ).not.toBeInTheDocument();
-      await user.type(within(cadastro).getByLabelText(/Telefone/i), "+5511987654321");
+      await user.type(within(cadastro).getByLabelText(/Phone/i), "+5511987654321");
       await user.click(
         within(cadastro).getByRole("button", { name: "Create contact" }),
       );
@@ -266,7 +266,7 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
     await user.type(screen.getByLabelText("Title"), "Negócio ainda em edição");
     await user.click(screen.getByRole("button", { name: "Create contact" }));
     const cadastro = screen.getByRole("dialog", { name: "New contact" });
-    await user.type(within(cadastro).getByLabelText(/Telefone/i), "+5511987654321");
+    await user.type(within(cadastro).getByLabelText(/Phone/i), "+5511987654321");
     await user.click(within(cadastro).getByRole("button", { name: "Create contact" }));
     await waitFor(() => expect(showApiErrorMock).toHaveBeenCalled());
     expect(
@@ -275,7 +275,7 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
         .map(([url]) => String(url)),
     ).toEqual(["/api/v1/contacts"]);
     expect(screen.getByRole("dialog", { name: "New contact" })).toBeVisible();
-    expect(within(cadastro).getByLabelText(/Telefone/i)).toHaveValue("+5511987654321");
+    expect(within(cadastro).getByLabelText(/Phone/i)).toHaveValue("+5511987654321");
     expect(caminhos(fetchMock)).toEqual([]);
     expect(pushMock).not.toHaveBeenCalled();
   });

@@ -83,9 +83,9 @@ describe("Composer + rascunho sugerido", () => {
   it("abre com o texto no campo e o aviso de origem — sem ter enviado nada", () => {
     renderComposer({ initialDraft: sugerido.leitura.estado === "sugerido" ? sugerido.leitura.texto : "", rascunho: sugerido });
 
-    expect(screen.getByLabelText(/mensagem/i)).toHaveValue("Sua cobrança venceu hoje.");
-    expect(screen.getByTestId("aviso-rascunho")).toHaveTextContent(/texto sugerido por/i);
-    expect(screen.getByTestId("aviso-rascunho")).toHaveTextContent(/revise antes de enviar/i);
+    expect(screen.getByLabelText(/Message/i)).toHaveValue("Sua cobrança venceu hoje.");
+    expect(screen.getByTestId("aviso-rascunho")).toHaveTextContent(/Text suggested by/i);
+    expect(screen.getByTestId("aviso-rascunho")).toHaveTextContent(/Review before sending/i);
     // Critério da issue: NENHUM envio aconteceu até aqui.
     expect(sendMock).not.toHaveBeenCalled();
     expect(postMock).not.toHaveBeenCalled();
@@ -98,7 +98,7 @@ describe("Composer + rascunho sugerido", () => {
       rascunho: sugerido,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     expect(sendMock).toHaveBeenCalledWith(
       expect.objectContaining({ conversation_id: CONV, body: "Sua cobrança venceu hoje." }),
@@ -120,7 +120,7 @@ describe("Composer + rascunho sugerido", () => {
       rascunho: sugerido,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     expect(postMock).not.toHaveBeenCalled();
     expect(screen.getByTestId("aviso-rascunho")).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe("Composer + rascunho sugerido", () => {
       },
     });
 
-    expect(screen.getByLabelText(/mensagem/i)).toHaveValue("");
+    expect(screen.getByLabelText(/Message/i)).toHaveValue("");
     expect(screen.getByTestId("aviso-rascunho")).toHaveTextContent(/expirou/i);
     expect(sendMock).not.toHaveBeenCalled();
   });
@@ -146,7 +146,7 @@ describe("Composer + rascunho sugerido", () => {
       rascunho: sugerido,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /nota interna/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
     // Em modo nota a faixa some — e o consumo continua não tendo acontecido.
     expect(screen.queryByTestId("aviso-rascunho")).not.toBeInTheDocument();
     expect(postMock).not.toHaveBeenCalled();

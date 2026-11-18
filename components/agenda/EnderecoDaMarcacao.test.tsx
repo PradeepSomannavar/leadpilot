@@ -49,7 +49,7 @@ describe("EnderecoDaMarcacao", () => {
     const user = userEvent.setup();
     envolver(<Campo />);
 
-    await user.type(screen.getByLabelText(/Endereço/i), "Sala");
+    await user.type(screen.getByLabelText(/Address/i), "Sala");
 
     await waitFor(() => expect(screen.getByRole("option", { name: "Sala 1" })).toBeInTheDocument());
     expect(screen.queryByRole("option", { name: "Unidade Centro" })).not.toBeInTheDocument();
@@ -60,7 +60,7 @@ describe("EnderecoDaMarcacao", () => {
     const user = userEvent.setup();
     envolver(<Campo />);
 
-    await user.type(screen.getByLabelText(/Endereço/i), "Sala 2");
+    await user.type(screen.getByLabelText(/Address/i), "Sala 2");
 
     await waitFor(() =>
       expect(screen.getByTestId("salvar-endereco")).toBeInTheDocument(),
@@ -71,7 +71,7 @@ describe("EnderecoDaMarcacao", () => {
     const user = userEvent.setup();
     envolver(<Campo />);
 
-    await user.type(screen.getByLabelText(/Endereço/i), "Sala 1");
+    await user.type(screen.getByLabelText(/Address/i), "Sala 1");
 
     await waitFor(() => expect(screen.getByRole("option", { name: "Sala 1" })).toBeInTheDocument());
     expect(screen.queryByTestId("salvar-endereco")).not.toBeInTheDocument();
@@ -82,7 +82,7 @@ describe("EnderecoDaMarcacao", () => {
     const user = userEvent.setup();
     envolver(<Campo onChange={onChange} />);
 
-    await user.type(screen.getByLabelText(/Endereço/i), "Sala");
+    await user.type(screen.getByLabelText(/Address/i), "Sala");
     await waitFor(() => expect(screen.getByRole("option", { name: "Sala 1" })).toBeInTheDocument());
     await user.click(screen.getByRole("option", { name: "Sala 1" }));
 
@@ -95,7 +95,7 @@ describe("EnderecoDaMarcacao", () => {
     const user = userEvent.setup();
     envolver(<Campo onChange={onChange} />);
 
-    await user.type(screen.getByLabelText(/Endereço/i), "Sala 2");
+    await user.type(screen.getByLabelText(/Address/i), "Sala 2");
     await waitFor(() => expect(screen.getByTestId("salvar-endereco")).toBeInTheDocument());
     await user.click(screen.getByTestId("salvar-endereco"));
 

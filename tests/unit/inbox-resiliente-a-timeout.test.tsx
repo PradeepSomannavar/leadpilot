@@ -115,7 +115,7 @@ describe("1. duas falhas e a terceira responde — a tela mostra o dado", () => 
       data: { pages: [{ data: resposta.data, meta: { has_more: false } }] },
     });
     expect(screen.getByTestId("linha")).toHaveTextContent("conv-1");
-    expect(screen.queryByText(/Sem conversas por aqui/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No conversations here yet/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
@@ -144,7 +144,7 @@ describe("2. três falhas seguidas — falha visível, nunca lista vazia", () =>
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 
     // O desfecho que a issue chama de pior: dizer que a caixa está vazia.
-    expect(screen.queryByText(/Sem conversas por aqui/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No conversations here yet/i)).not.toBeInTheDocument();
   });
 
   it("o aviso da falha transitória não é 'Erro inesperado'", () => {
@@ -166,7 +166,7 @@ describe("2. três falhas seguidas — falha visível, nunca lista vazia", () =>
 describe("3. erro de contrato — nenhuma retentativa", () => {
   it("400 é enviado UMA vez só", async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse(400, { error: { code: "invalid_request", message: "cursor inválido" } }),
+      jsonResponse(400, { error: { code: "invalid_request", message: "invalid cursor" } }),
     );
 
     const erro: unknown = await apiClient
@@ -200,7 +200,7 @@ describe("3. erro de contrato — nenhuma retentativa", () => {
   it("a tela de 400 nomeia o pedido recusado, e não um timeout", () => {
     montarLista({
       isError: true,
-      error: new ApiError(400, "invalid_request", undefined, "r-1", "cursor inválido"),
+      error: new ApiError(400, "invalid_request", undefined, "r-1", "invalid cursor"),
     });
     expect(screen.getByRole("alert")).toHaveTextContent(
       "The conversation list request was rejected.",

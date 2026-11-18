@@ -35,7 +35,7 @@ describe("CaseReplyPanel", () => {
     renderWith("awaiting_lead");
 
     expect(screen.getByText(/aguardando o cliente responder/i)).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /concluí/i })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Complete/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(screen.getByPlaceholderText(/escreva sua resposta/i)).toBeDisabled();
   });
@@ -61,7 +61,7 @@ describe("CaseReplyPanel", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(screen.getByText(/escolha uma das opções acima/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("radio", { name: /preciso de info do cliente/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /I need info from the customer/i }));
     expect(screen.getByRole("button", { name: "Send" })).not.toBeDisabled();
   });
 
@@ -69,7 +69,7 @@ describe("CaseReplyPanel", () => {
     postMock.mockResolvedValue({ data: { status: "awaiting_lead" } });
     const { invalidateSpy } = renderWith("awaiting_human");
 
-    fireEvent.click(screen.getByRole("radio", { name: /preciso de info do cliente/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /I need info from the customer/i }));
     fireEvent.change(screen.getByPlaceholderText(/escreva sua resposta/i), {
       target: { value: "Qual seu CPF?" },
     });
@@ -91,7 +91,7 @@ describe("CaseReplyPanel", () => {
     postMock.mockRejectedValue(new Error("conflito"));
     renderWith("awaiting_human");
 
-    fireEvent.click(screen.getByRole("radio", { name: /concluí/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /Complete/i }));
     fireEvent.change(screen.getByPlaceholderText(/escreva sua resposta/i), {
       target: { value: "Concluído, avisei o cliente." },
     });
@@ -109,7 +109,7 @@ describe("CaseReplyPanel", () => {
     postMock.mockResolvedValue({ data: { status: "cancelled" } });
     const { invalidateSpy } = renderWith("awaiting_human");
 
-    fireEvent.click(screen.getByRole("radio", { name: /encerrar sem avisar o cliente/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /Close without notifying the customer/i }));
     fireEvent.change(
       screen.getByPlaceholderText(/por que este caso não precisa mais de resposta/i),
       { target: { value: "o cliente comprou em outra loja" } },
@@ -132,7 +132,7 @@ describe("CaseReplyPanel", () => {
   it("a nota do encerramento é obrigatória: sem texto o botão fica desabilitado", () => {
     renderWith("awaiting_human");
 
-    fireEvent.click(screen.getByRole("radio", { name: /encerrar sem avisar o cliente/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /Close without notifying the customer/i }));
     expect(screen.getByRole("button", { name: "Close case" })).toBeDisabled();
 
     fireEvent.change(

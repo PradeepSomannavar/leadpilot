@@ -179,7 +179,7 @@ describe("painel do inbox — seção de follow-up", () => {
 
     const secao = await screen.findByTestId("inbox-followup");
     // O status é dito por escrito, não só por cor.
-    expect(secao.textContent).toMatch(/ativo/i);
+    expect(secao.textContent).toMatch(/Active/i);
 
     await userEvent.click(screen.getByTestId("parar-followup"));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
@@ -217,7 +217,7 @@ describe("painel do inbox — seção de follow-up", () => {
     renderPainel();
 
     const secao = await screen.findByTestId("inbox-followup");
-    expect(secao.textContent).toMatch(/ativo/i);
+    expect(secao.textContent).toMatch(/Active/i);
     expect(screen.queryByTestId("parar-followup")).toBeNull();
   });
 

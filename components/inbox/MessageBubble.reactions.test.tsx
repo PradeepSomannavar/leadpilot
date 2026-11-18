@@ -28,7 +28,7 @@ it("mostra os cinco mais usados antes do modal e atualiza após reagir", async (
   unmount();
   render(<MessageBubble message={message} onReagir={onReagir} />);
   await user.click(screen.getByRole("button", { name: "Message options" }));
-  expect(screen.getAllByRole("menuitem", { name: /^Reagir com / })[0]).toHaveAccessibleName("Reagir com 🤩");
+  expect(screen.getAllByRole("menuitem", { name: /^Reagir com / })[0]).toHaveAccessibleName("React with 🤩");
 });
 
 it("abre seletor completo e só exibe emoji após confirmação do servidor", async () => {

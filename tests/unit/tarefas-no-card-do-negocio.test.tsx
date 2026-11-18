@@ -127,7 +127,7 @@ describe("TarefasDoNegocio — a seção Tarefas do dossiê", () => {
     ];
     render(<TarefasDoNegocio leadId="l-1" contactId="c-1" podeEditar aberto />);
 
-    const cabecalho = screen.getByRole("heading", { name: /Tarefas/ });
+    const cabecalho = screen.getByRole("heading", { name: /Tasks/ });
     expect(cabecalho.textContent).toContain("2 abertas");
     expect(cabecalho.textContent).toContain("1 atrasada");
   });

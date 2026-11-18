@@ -70,7 +70,7 @@ describe("ClientePelaAgenda", () => {
 
   it("desligada diz o que acontece desligada", () => {
     render(<ClientePelaAgenda ligadoInicial={false} podeLigar />);
-    expect(screen.getByTestId("cliente-pela-agenda-estado")).toHaveTextContent(/^Desligado:/);
+    expect(screen.getByTestId("cliente-pela-agenda-estado")).toHaveTextContent(/^Off:/);
   });
 
   it("ligar abre o diálogo, e cancelar não chama a action", async () => {
@@ -102,12 +102,12 @@ describe("ClientePelaAgenda", () => {
 
     await waitFor(() =>
       expect(screen.getByTestId("cliente-pela-agenda-resultado")).toHaveTextContent(
-        "3 contatos ganharam a etiqueta “cliente”.",
+        "3 contacts got the “client” tag.",
       ),
     );
     expect(definir).toHaveBeenCalledWith(true);
     expect(screen.getByTestId("cliente-pela-agenda-interruptor")).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByTestId("cliente-pela-agenda-estado")).toHaveTextContent(/^Ligado:/);
+    expect(screen.getByTestId("cliente-pela-agenda-estado")).toHaveTextContent(/^On:/);
   });
 
   it("nenhum contato com horário: diz que quem marcar daqui em diante ganha", async () => {
@@ -135,7 +135,7 @@ describe("ClientePelaAgenda", () => {
   it("religar sem nada novo, com clientes: diz quantos já eram, e NUNCA que ninguém tinha horário", async () => {
     // O corpo medido na sonda P5 da revisão: desligar e religar sem mudança.
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 2 }));
-    expect(resultado).toHaveTextContent("Nenhum contato novo ganhou a etiqueta: 2 contatos já eram clientes.");
+    expect(resultado).toHaveTextContent("No new contact got the tag: 2 contacts were already clients.");
     expect(resultado).not.toHaveTextContent(/Nenhum contato tinha horário/);
   });
 

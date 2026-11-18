@@ -280,7 +280,7 @@ describe("GET /api/v1/pipelines/[id]/forecast — visibilidade", () => {
 
     expect(res.status).toBe(404);
     const body = (await res.json()) as { error: { message: string } };
-    expect(body.error.message).toContain("Funil não encontrado");
+    expect(body.error.message).toContain("Pipeline not found");
   });
 
   it("fonte 'ia_quando_houver' lê a pontuação da IA junto", async () => {

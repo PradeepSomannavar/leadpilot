@@ -147,7 +147,7 @@ describe("aviso de mensagem nova — o que a bandeja do sistema mostra", () => {
   it.each([
     ["rota falhando", () => resposta(false, { error: { code: "internal_error" } })],
     ["sem o campo", () => resposta(true, { data: { avisar: true } })],
-    ["valor inválido", () => resposta(true, { data: { avisar: true, conteudo: "tudo" } })],
+    ["invalid value", () => resposta(true, { data: { avisar: true, conteudo: "tudo" } })],
   ])("%s → avisa, com a bandeja no modo oculto", async (_caso, veredito) => {
     servidor(veredito);
     await entrega();

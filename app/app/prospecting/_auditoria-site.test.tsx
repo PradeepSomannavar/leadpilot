@@ -110,7 +110,7 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
       tentativas: 0,
     } as NonNullable<Prospect["site"]>;
     const { container } = render(<AuditoriaDoCandidato {...props(candidato(semSite))} />);
-    const ocorrencias = container.textContent?.match(/sem site próprio/gi) ?? [];
+    const ocorrencias = container.textContent?.match(/No website of their own/gi) ?? [];
     expect(ocorrencias).toHaveLength(1);
   });
 

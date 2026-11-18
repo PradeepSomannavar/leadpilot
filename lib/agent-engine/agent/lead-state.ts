@@ -72,7 +72,7 @@ export type UpdateLeadStateInput = z.infer<typeof updateLeadStateInputSchema>;
 // passa. As listas são curtas de propósito: o alvo é a frase que não diz nada,
 // não julgar o texto do modelo. Verbos e substantivos aqui valem em espanhol
 // também ("Responder al cliente"), idioma em que o agente igualmente opera.
-const VERBOS_DE_RESPOSTA = new Set(['responder', 'atender', 'retornar']);
+const VERBOS_DE_RESPOSTA = new Set(['responder', 'atender', 'retornar', 'respond', 'reply', 'answer', 'serve']);
 const SO_FIGURANTES = new Set([
   'cliente',
   'lead',
@@ -82,6 +82,13 @@ const SO_FIGURANTES = new Set([
   'pergunta',
   'agora',
   'logo',
+  // inglês
+  'client',
+  'customer',
+  'contact',
+  'message',
+  'question',
+  'now',
 ]);
 const DE_LIGACAO = new Set([
   'a',
@@ -105,6 +112,14 @@ const DE_LIGACAO = new Set([
   'los',
   'las',
   'del',
+  // inglês
+  'to',
+  'the',
+  'an',
+  's',
+  'new',
+  'last',
+  'latest',
 ]);
 
 /**

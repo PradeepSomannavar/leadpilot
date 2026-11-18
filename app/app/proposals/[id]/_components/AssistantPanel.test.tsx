@@ -27,7 +27,7 @@ describe("AssistantPanel — disponibilidade antes do clique (N5)", () => {
     const campo = screen.getByPlaceholderText(/baixa 10%/i);
     expect(campo).toBeDisabled();
     expect(screen.getByText(/orçamento mensal de IA desta organização foi atingido/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^gerar$/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Generate$/i })).toBeDisabled();
   });
 
   it("orçamento disponível: campo habilitado, sem motivo", async () => {
@@ -60,10 +60,10 @@ describe("AssistantPanel — prévia de mudanças (M4)", () => {
     await waitFor(() => expect(screen.getByPlaceholderText(/baixa 10%/i)).toBeEnabled());
 
     fireEvent.change(screen.getByPlaceholderText(/baixa 10%/i), { target: { value: "preenche o briefing" } });
-    fireEvent.click(screen.getByRole("button", { name: /^gerar$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Generate$/i }));
 
     await waitFor(() => expect(screen.getByText(/project.name/)).toBeInTheDocument());
-    expect(screen.getByText(/\(sem valor\)/)).toBeInTheDocument();
+    expect(screen.getByText(/\(no value\)/)).toBeInTheDocument();
     expect(screen.getByText(/Site Catálogo/)).toBeInTheDocument();
   });
 });

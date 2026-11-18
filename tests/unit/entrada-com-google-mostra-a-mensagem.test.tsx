@@ -78,7 +78,7 @@ afterEach(() => {
 
 async function clicar() {
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: /entrar com google/i }));
+  await user.click(screen.getByRole("button", { name: /Sign in with Google/i }));
 }
 
 describe("Entrar com Google com o provedor desligado", () => {
@@ -112,7 +112,7 @@ describe("Entrar com Google com o provedor desligado", () => {
     expect(redirect).not.toHaveBeenCalled();
     expect(signInWithOAuth).toHaveBeenCalledTimes(1);
     // Enquanto o navegador troca de página, o botão não volta a ficar clicável.
-    expect(screen.getByRole("button", { name: /abrindo o google/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Opening Google/i })).toBeDisabled();
     expect(screen.queryByText(/O Google não está habilitado/i)).toBeNull();
   });
 

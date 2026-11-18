@@ -594,7 +594,7 @@ describe("ExtensionsManager", () => {
     expect(screen.getByText("Switch undone")).toBeVisible();
     expect(screen.getByText("Removal")).toBeVisible();
     expect(
-      screen.getByText("equipe-exemplo/rotina-comercial 1.0.0 → 1.1.0 · 2 organizações com ela ativa"),
+      screen.getByText("equipe-exemplo/rotina-comercial 1.0.0 → 1.1.0 · 2 organizations with it active"),
     ).toBeVisible();
     expect(screen.getByText("equipe-exemplo/rotina-comercial@1.0.0 · 1 organização desativada")).toBeVisible();
     expect(
@@ -648,10 +648,10 @@ describe("ExtensionsManager", () => {
     renderManager();
 
     expect(await screen.findByTestId(`extension-platform-${INSTALLATION}`)).toHaveTextContent(
-      "3 organizações estão com esta extensão ativa.",
+      "3 organizations have this extension active.",
     );
     expect(screen.getByTestId(`extension-revert-${INSTALLATION}`)).toBeDisabled();
-    expect(screen.getByText("A versão 1.0.0 não é compatível com esta versão do CRM.")).toBeVisible();
+    expect(screen.getByText("Version 1.0.0 isn't compatible with this version of the CRM.")).toBeVisible();
     expect(screen.getByTestId(`extension-remove-${INSTALLATION}`)).toBeEnabled();
   });
 
@@ -712,16 +712,16 @@ describe("ExtensionsManager", () => {
     await user.click(await screen.findByTestId(`extension-revert-${INSTALLATION}`));
     const dialogo = await screen.findByTestId(`extension-revert-dialog-${INSTALLATION}`);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(dialogo).toHaveTextContent("Voltar Rotina comercial para a versão 1.0.0?");
+    expect(dialogo).toHaveTextContent("Revert Rotina comercial to version 1.0.0?");
     expect(dialogo).toHaveTextContent("1 organization has this extension active.");
-    expect(dialogo).toHaveTextContent("A versão 1.0.0 não está mais no catálogo admitido.");
+    expect(dialogo).toHaveTextContent("Version 1.0.0 is no longer in the admitted catalog.");
     await user.click(screen.getByTestId(`extension-revert-confirm-${INSTALLATION}`));
 
     await waitFor(() => expect(corpo).toEqual({ expected_installation_revision: 2 }));
     expect(destino).toContain(`/api/v1/extensions/${INSTALLATION}/revert`);
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "Troca desfeita: a versão 1.0.0 voltou a valer em todas as organizações.",
+        "Switch undone: version 1.0.0 took effect again in all organizations.",
       ),
     );
   });
@@ -749,7 +749,7 @@ describe("ExtensionsManager", () => {
 
     await user.click(await screen.findByTestId(`extension-remove-${INSTALLATION}`));
     expect(await screen.findByTestId(`extension-remove-dialog-${INSTALLATION}`)).toHaveTextContent(
-      "2 organizações com ela ativa deixam de ver os guias agora; a configuração de cada uma fica guardada.",
+      "2 organizations with it active stop seeing the guides now; each one's configuration stays saved.",
     );
     await user.click(screen.getByTestId(`extension-remove-confirm-${INSTALLATION}`));
 
@@ -1756,7 +1756,7 @@ describe("ExtensionsManager", () => {
     await user.click(await screen.findByRole("tab", { name: "Catalog" }));
     const identidade = "equipe-exemplo-rotina-comercial-1.1.0";
     const botao = await screen.findByTestId(`extension-install-${identidade}`);
-    expect(botao).toHaveTextContent("Atualizar para 1.1.0");
+    expect(botao).toHaveTextContent("Update to 1.1.0");
     await user.click(botao);
     expect(await screen.findByTestId(`extension-install-dialog-${identidade}`)).toHaveTextContent(
       "1 organization has this extension active and will keep it active, with today's configuration.",

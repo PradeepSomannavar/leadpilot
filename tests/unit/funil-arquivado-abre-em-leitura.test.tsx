@@ -88,6 +88,6 @@ describe("abrir um funil arquivado (#1298, item 1)", () => {
 
     await user.click(screen.getByTestId("arquivados-abrir"));
 
-    expect(screen.getByTestId("arquivados-explicacao").textContent).toMatch(/leitura/i);
+    expect(screen.getByTestId("arquivados-explicacao").textContent).toMatch(/Read/i);
   });
 });

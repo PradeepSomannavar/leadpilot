@@ -88,7 +88,7 @@ describe("Abrir conversa no card do funil (#1993)", () => {
       <ConversaSlot conversa={null} contactId="contato-1" phone="+5581999999999" />,
     );
 
-    await user.click(screen.getByRole("button", { name: /Abrir conversa/ }));
+    await user.click(screen.getByRole("button", { name: /Open conversation/ }));
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
@@ -101,7 +101,7 @@ describe("Abrir conversa no card do funil (#1993)", () => {
 
     // Enquanto a rota não responde o botão está carregando — e DESABILITADO,
     // senão um segundo clique pediria uma segunda conversa.
-    const durante = screen.getByRole("button", { name: /Abrindo/ });
+    const durante = screen.getByRole("button", { name: /Opening/ });
     expect(durante).toBeDisabled();
 
     liberar({ ok: true, json: async () => ({ data: { conversation_id: "conv-nova" } }) });
@@ -112,10 +112,10 @@ describe("Abrir conversa no card do funil (#1993)", () => {
   it("sem telefone, não chama a API e explica o motivo na linha", async () => {
     montar(<ConversaSlot conversa={null} contactId="contato-1" phone={null} />);
 
-    const botao = screen.getByRole("button", { name: /Abrir conversa/ });
+    const botao = screen.getByRole("button", { name: /Open conversation/ });
     expect(botao).toBeDisabled();
-    expect(screen.getByText(/sem telefone/)).toBeInTheDocument();
-    expect(String(botao.getAttribute("title"))).toMatch(/telefone/i);
+    expect(screen.getByText(/no phone/)).toBeInTheDocument();
+    expect(String(botao.getAttribute("title"))).toMatch(/Phone/i);
 
     // Nem o clique que o jsdom ainda entrega num botão desabilitado pode pôr a
     // mão no telefone: a guarda é do handler, não só do atributo.

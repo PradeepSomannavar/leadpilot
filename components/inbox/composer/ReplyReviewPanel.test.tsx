@@ -91,7 +91,7 @@ describe("o painel diz QUAL veto barrou a sugestão (issue #2975)", () => {
       /não receber mensagens/,
       /CONTRADIZ|sem apoio/,
     ],
-    ["LGPD anonimizado", "lgpd_anonymized", /anonimizado/, /CONTRADIZ|sem apoio/],
+    ["LGPD anonimizado", "lgpd_anonymized", /anonymized/, /CONTRADIZ|sem apoio/],
     ["janela de 24h fechada", "messaging_window_closed", /janela de 24 horas/, /CONTRADIZ/],
     ["promessa fora da tabela", "promise_out_of_table", /fora da tabela aprovada/, /CONTRADIZ/],
     [
@@ -212,7 +212,7 @@ describe("o aviso da versão barrada não manda agir nem afirma o que não sabe 
       const aviso = await screen.findByText(REESCRITA);
       const causa = motivoDoVeto(codigo)!.causa!;
       expect(aviso.textContent).toBe(
-        `Uma versão anterior desta sugestão foi barrada: ${causa}. Confira antes de enviar.`,
+        `An earlier version of this suggestion was blocked: ${causa}. Check it before sending.`,
       );
       expect(aviso.textContent).not.toMatch(/gere de novo/i);
       expect(aviso.textContent).not.toMatch(/nada foi enviado/i);

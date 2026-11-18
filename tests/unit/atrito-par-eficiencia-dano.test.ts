@@ -270,7 +270,7 @@ describe("repetição e espera (Fase 3)", () => {
     const dano = pares
       .find((p) => p.chave === "automacao")!
       .danos.find((d) => d.chave === "taxa_de_repergunta")!;
-    expect(dano.nota).toMatch(/piso/i);
+    expect(dano.nota).toMatch(/Floor/i);
     expect(dano.nota).toMatch(/escapa/i);
   });
 

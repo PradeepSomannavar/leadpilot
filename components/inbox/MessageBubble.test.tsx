@@ -422,7 +422,7 @@ describe("MessageBubble — rótulo de origem", () => {
         })}
       />,
     );
-    expect(screen.queryByText(/Atendente/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Agent/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Andreia/)).not.toBeInTheDocument();
   });
 
@@ -543,7 +543,7 @@ describe("pino compartilhado pelo cliente", () => {
         })}
       />,
     );
-    const link = screen.getByRole("link", { name: /Abrir no mapa/ });
+    const link = screen.getByRole("link", { name: /Open in map/ });
     expect(link.getAttribute("href")).toBe("https://maps.google.com/?q=-25.33,-57.54");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(screen.queryByText("📍 https://maps.google.com/?q=-25.33,-57.54")).toBeNull();
@@ -552,7 +552,7 @@ describe("pino compartilhado pelo cliente", () => {
   it("sem coordenadas, o corpo aparece como sempre", () => {
     render(<MessageBubble message={msg({ direction: "inbound", type: "location", body: "📍 Location" })} />);
     expect(screen.getByText("📍 Location")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /Abrir no mapa/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open in map/ })).toBeNull();
   });
 });
 
@@ -699,7 +699,7 @@ describe("MessageBubble — mensagem que falhou", () => {
     fireEvent.focus(screen.getByText("Failed"));
     expect(await screen.findByRole("tooltip")).toHaveTextContent(frase);
     expect(screen.getByTestId("motivo-da-falha")).toHaveTextContent(frase);
-    expect(document.body.textContent).not.toContain("automação");
+    expect(document.body.textContent).not.toContain("automation");
   });
 
   it("código sem frase cai na frase genérica", () => {

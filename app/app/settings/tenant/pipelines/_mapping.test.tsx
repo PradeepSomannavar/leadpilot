@@ -191,7 +191,7 @@ describe("mensagemDeErro — nem toda frase do servidor é texto de tela", () =>
       new ApiError(403, "forbidden_role", undefined, "r", "Insufficient permission. Requires role >= manager."),
     );
     expect(m).not.toContain("role");
-    expect(m).toContain("permissão");
+    expect(m).toContain("permission");
   });
 
   it("401 explica a sessão em vez de repetir «Auth required.»", () => {

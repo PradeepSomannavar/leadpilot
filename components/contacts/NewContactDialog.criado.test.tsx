@@ -111,8 +111,8 @@ describe("NewContactDialog · onCriado", () => {
       <NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" onCriado={onCriado} />,
     );
 
-    await user.type(screen.getByLabelText(/Telefone/i), "+5511999998888");
-    await user.click(screen.getByRole("button", { name: /Criar contato/i }));
+    await user.type(screen.getByLabelText(/Phone/i), "+5511999998888");
+    await user.click(screen.getByRole("button", { name: /Create contact/i }));
 
     await waitFor(() => expect(onCriado).toHaveBeenCalledTimes(1));
 
@@ -141,8 +141,8 @@ describe("NewContactDialog · onCriado", () => {
     const user = userEvent.setup();
     envolver(<NewContactDialog open onOpenChange={vi.fn()} onCriado={onCriado} />);
 
-    await user.type(screen.getByLabelText(/Telefone/i), "+5511999998888");
-    await user.click(screen.getByRole("button", { name: /Criar contato/i }));
+    await user.type(screen.getByLabelText(/Phone/i), "+5511999998888");
+    await user.click(screen.getByRole("button", { name: /Create contact/i }));
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     expect(onCriado).not.toHaveBeenCalled();

@@ -34,14 +34,14 @@ describe("ChannelHistorico", () => {
   it("sem guardar_historico mostra o aviso e esconde o botão", async () => {
     get.mockResolvedValue(resposta(false, null));
     tela();
-    expect(await screen.findByText(/Ligue 'Guardar o histórico' e conecte o número de novo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Turn on 'Keep history' and connect the number again/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "View preview" })).toBeNull();
   });
 
   it("a prévia mostra os quatro números e a frase da IA", async () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "previa", dias: 30, previa }));
     tela();
-    expect(await screen.findByText("12 conversas, 340 mensagens, 20 áudios e 5 imagens")).toBeInTheDocument();
+    expect(await screen.findByText("12 conversations, 340 messages, 20 audios and 5 images")).toBeInTheDocument();
     expect(screen.getByText("No old message will be answered by the AI or trigger automations.")).toBeInTheDocument();
     expect(screen.getByText("Old audios and images that WhatsApp no longer keeps appear as unavailable.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Import" })).toBeInTheDocument();
@@ -50,7 +50,7 @@ describe("ChannelHistorico", () => {
   it("prévia parcial usa a frase 'Pelo menos'", async () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "previa", dias: 90, previa: { ...previa, parcial: true } }));
     tela();
-    expect(await screen.findByText("Pelo menos 12 conversas, 340 mensagens, 20 áudios e 5 imagens")).toBeInTheDocument();
+    expect(await screen.findByText("At least 12 conversations, 340 messages, 20 audios and 5 images")).toBeInTheDocument();
   });
 
   it("clicar em Importar usa o id da prévia do GET", async () => {
@@ -64,7 +64,7 @@ describe("ChannelHistorico", () => {
   it("durante rodando mostra o progresso e o botão Cancelar", async () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "rodando", dias: 30, previa, conversas_feitas: 4 }));
     tela();
-    expect(await screen.findByText("Importando: 4 de 12 conversas")).toBeInTheDocument();
+    expect(await screen.findByText("Importing: 4 of 12 conversations")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
   });
 
@@ -103,7 +103,7 @@ describe("ChannelHistorico", () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "erro", dias: 30, previa, erro: longo }));
     post.mockResolvedValue({ data: { importacao: { id: "i1", status: "cancelada" } } });
     const { container } = tela();
-    const detalhe = await screen.findByText(/^Detalhe: messages_consulta: canal devolveu 414/);
+    const detalhe = await screen.findByText(/^Detail: messages_consulta: canal devolveu 414/);
     expect(detalhe.textContent!.length).toBeLessThan(200);
     expect(container.textContent).not.toMatch(new RegExp(["wa", "ha"].join(""), "i"));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -146,7 +146,7 @@ describe("ChannelHistorico", () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "concluida", dias: 30, previa, mensagens_gravadas: 300, midias_indisponiveis: 7 }));
     tela();
     expect(await screen.findByText("Import completed")).toBeInTheDocument();
-    expect(screen.getByText("300 mensagens trazidas; 7 áudios ou imagens não estavam mais disponíveis.")).toBeInTheDocument();
+    expect(screen.getByText("300 messages brought in; 7 audios or images were no longer available.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View preview" })).toBeInTheDocument();
   });
 

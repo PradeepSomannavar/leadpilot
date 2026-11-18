@@ -67,18 +67,18 @@ function abrirModoNota() {
       <Composer conversationId="conv-1" />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: /nota interna/i }));
-  return screen.getByLabelText(/mensagem/i);
+  fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
+  return screen.getByLabelText(/Message/i);
 }
 
 async function digitar(texto: string) {
-  const campo = screen.getByLabelText(/mensagem/i);
+  const campo = screen.getByLabelText(/Message/i);
   fireEvent.change(campo, { target: { value: texto } });
   return campo;
 }
 
 async function escolherNaLista(indice: number) {
-  const lista = await screen.findByRole("listbox", { name: /atendentes para mencionar/i });
+  const lista = await screen.findByRole("listbox", { name: /Agents to mention/i });
   // As duas opções têm o MESMO rótulo: quem distingue é a POSIÇÃO na lista,
   // que segue a ordem dos membros (`membros[0]` → 0001, `membros[1]` → 0002).
   fireEvent.click(within(lista).getAllByRole("option", { name: /ana lima/i })[indice]!);
@@ -93,7 +93,7 @@ async function escolherNaLista(indice: number) {
 }
 
 async function enviarNota() {
-  fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
+  fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
   await waitFor(() => expect(createNoteMock).toHaveBeenCalled());
   return createNoteMock.mock.calls[0]![0] as { conversation_id: string; body: string };
 }
@@ -109,7 +109,7 @@ describe("menção apagada não notifica a pessoa errada", () => {
     abrirModoNota();
     await digitar("fala com @an");
     await escolherNaLista(0); // pessoa 1
-    expect(screen.getByLabelText(/mensagem/i)).toHaveValue("fala com @Ana Lima ");
+    expect(screen.getByLabelText(/Message/i)).toHaveValue("fala com @Ana Lima ");
 
     // O gesto da issue: apaga a menção inteira do texto.
     await digitar("fala com ");
@@ -144,14 +144,14 @@ describe("menção apagada não notifica a pessoa errada", () => {
   it("apagar Ana e depois escolhê-la de novo não deixa a escolha antiga roubar o nome contido em Ana Lima", async () => {
     abrirModoNota();
     await digitar("fala com @an");
-    const lista = await screen.findByRole("listbox", { name: /atendentes para mencionar/i });
+    const lista = await screen.findByRole("listbox", { name: /Agents to mention/i });
     fireEvent.click(within(lista).getAllByRole("option", { name: /^Ana$/i })[0]!);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     await digitar("fala com @Ana e @an");
     await escolherNaLista(0);
     await digitar("fala com @Ana Lima");
     await digitar("fala com @Ana Lima e @an");
-    const outraLista = await screen.findByRole("listbox", { name: /atendentes para mencionar/i });
+    const outraLista = await screen.findByRole("listbox", { name: /Agents to mention/i });
     fireEvent.click(within(outraLista).getAllByRole("option", { name: /^Ana$/i })[1]!);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const enviado = await enviarNota();
@@ -217,7 +217,7 @@ describe("menção apagada não notifica a pessoa errada", () => {
     await digitar("fala com @an");
     await escolherNaLista(0); // Ana Lima (pessoa 1)
     await digitar("fala com @Ana Lima e @ca");
-    const lista = await screen.findByRole("listbox", { name: /atendentes para mencionar/i });
+    const lista = await screen.findByRole("listbox", { name: /Agents to mention/i });
     fireEvent.click(within(lista).getAllByRole("option", { name: /carlos/i })[0]!);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -243,7 +243,7 @@ describe("menção apagada não notifica a pessoa errada", () => {
 
     await digitar("x"); // a próxima nota começa enquanto a 1ª ainda está no ar
     act(() => opcoes.onError());
-    expect(screen.getByLabelText(/mensagem/i)).toHaveValue("fala com @Ana Lima oi\nx");
+    expect(screen.getByLabelText(/Message/i)).toHaveValue("fala com @Ana Lima oi\nx");
 
     createNoteMock.mockClear();
     const retry = await enviarNota();
@@ -269,7 +269,7 @@ describe("menção apagada não notifica a pessoa errada", () => {
     await escolherNaLista(0);
     act(() => opcoes.onSuccess());
 
-    expect(screen.getByLabelText(/mensagem/i)).toHaveValue("outra @Ana Lima ");
+    expect(screen.getByLabelText(/Message/i)).toHaveValue("outra @Ana Lima ");
     createNoteMock.mockClear();
     const segunda = await enviarNota();
     expect(segunda.body, "o sucesso da anterior apagou a escolha desta — sai sem id").toBe(

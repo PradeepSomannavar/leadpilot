@@ -65,7 +65,7 @@ function abrir(lista = [...imagens, antigo], body = "Mensagem útil") {
   render(<QueryClientProvider client={new QueryClient()}><Tela /></QueryClientProvider>);
 }
 
-const salvar = () => fireEvent.click(screen.getByRole("button", { name: /^salvar$/i }));
+const salvar = () => fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 const escolher = () => fireEvent.change(document.getElementById("tpl-audio")!, {
   target: { files: [new File([new Uint8Array([1, 2, 3])], "voz nova ç +%.ogg", { type: "audio/ogg" })] },
 });
@@ -112,7 +112,7 @@ describe("troca e remoção de áudio sem perder o arquivo anterior", () => {
 
   it("remover uma imagem e trocar áudio no teto não deixa dois áudios gravados", async () => {
     abrir();
-    fireEvent.click(screen.getAllByRole("button", { name: /remover imagem/i })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: /Remove image/i })[0]!);
     escolher();
     salvar();
     await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Quick reply updated."));

@@ -255,7 +255,7 @@ describe("o push que chega ao celular", () => {
       expect([leadId, papel]).toEqual(["l1", "agent"]);
       // O que a gestão recebe: o número LITERAL, na moeda do negócio.
       expect(plano(textos.ampla.title)).toBe("Negócio entrou em «Pago» · R$ 1.250,00");
-      expect(plano(textos.ampla.body)).toBe("Hoje nesta etapa: 2 (R$ 1.500,00)");
+      expect(plano(textos.ampla.body)).toBe("Today in this stage: 2 (R$ 1.500,00)");
       expect(textos.ampla.corpoSemPrevia).toBe(corpoDoAvisoDeEtapa("en"));
       expect(db.filtros).toContainEqual(["crm_leads", "eq", "organization_id", ORG]);
     },
@@ -348,7 +348,7 @@ describe("o push que chega ao celular", () => {
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i8" }, "agent_inbox_item"));
     const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
     expect(textos.daCarteira).toEqual(textos.ampla);
-    expect(plano(textos.ampla.body)).toBe("Hoje nesta etapa: 2 (R$ 1.500,00)");
+    expect(plano(textos.ampla.body)).toBe("Today in this stage: 2 (R$ 1.500,00)");
   });
 
   it("etapa que avisa sem valor e sem resumo: o texto de antes, intacto", async () => {
@@ -396,9 +396,9 @@ describe("o push que chega ao celular", () => {
   });
 
   it.each([
-    ["agent", {}, "Ganhos hoje: 2 (R$ 1.350,00)"],
-    ["agent", { visibility_mode: "own" }, "Ganhos hoje: 1 (R$ 1.250,00)"],
-    ["manager", {}, "Ganhos hoje: 3 (R$ 2.100,00)"],
+    ["agent", {}, "Won today: 2 (R$ 1.350,00)"],
+    ["agent", { visibility_mode: "own" }, "Won today: 1 (R$ 1.250,00)"],
+    ["manager", {}, "Won today: 3 (R$ 2.100,00)"],
   ])("lead.won para um %s (%j): só soma os ganhos que ele veria na tela", async (papel, settings, linha) => {
     vi.mocked(createAdminClient).mockReturnValue(
       banco(

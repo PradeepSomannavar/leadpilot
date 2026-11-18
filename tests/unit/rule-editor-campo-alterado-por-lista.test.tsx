@@ -100,11 +100,11 @@ describe("condição 'foi alterado' no editor (#1749)", () => {
       </QueryClientProvider>,
     );
 
-    const operadores = screen.getAllByRole("combobox").find((c) => c.textContent?.trim() === "é");
+    const operadores = screen.getAllByRole("combobox").find((c) => c.textContent?.trim() === "is");
     expect(operadores, "não achei o seletor de operador").toBeTruthy();
     fireEvent.click(operadores!);
     const lista = await screen.findByRole("listbox");
     expect(within(lista).queryByRole("option", { name: "was changed" })).toBeNull();
-    expect(within(lista).getByRole("option", { name: "contém" })).toBeTruthy();
+    expect(within(lista).getByRole("option", { name: "contains" })).toBeTruthy();
   });
 });

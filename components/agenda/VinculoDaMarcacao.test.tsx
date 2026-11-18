@@ -63,9 +63,9 @@ describe("VinculoDaMarcacao", () => {
     const user = userEvent.setup();
     envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={vi.fn()} />);
 
-    await user.type(screen.getByLabelText(/Quem será atendido/i), "Joana");
+    await user.type(screen.getByLabelText(/Who will be attended to/i), "Joana");
 
-    await waitFor(() => expect(screen.getByRole("button", { name: /Criar/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: /Create/i })).toBeInTheDocument());
     expect(screen.getByRole("button", { name: /Joana/ })).toBeInTheDocument();
   });
 
@@ -74,10 +74,10 @@ describe("VinculoDaMarcacao", () => {
     const user = userEvent.setup();
     envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={vi.fn()} />);
 
-    await user.type(screen.getByLabelText(/Quem será atendido/i), "Joana");
+    await user.type(screen.getByLabelText(/Who will be attended to/i), "Joana");
 
     await waitFor(() => expect(screen.getByRole("option", { name: "Joana Prado" })).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: /Criar/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Create/i })).not.toBeInTheDocument();
   });
 
   it("leva o nome digitado e devolve o contato JÁ SELECIONADO", async () => {
@@ -86,9 +86,9 @@ describe("VinculoDaMarcacao", () => {
     const user = userEvent.setup();
     envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={onChange} />);
 
-    await user.type(screen.getByLabelText(/Quem será atendido/i), "Joana");
-    await waitFor(() => expect(screen.getByRole("button", { name: /Criar/i })).toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: /Criar/i }));
+    await user.type(screen.getByLabelText(/Who will be attended to/i), "Joana");
+    await waitFor(() => expect(screen.getByRole("button", { name: /Create/i })).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /Create/i }));
 
     // o que foi digitado chega ao diálogo, para não redigitar
     expect(screen.getByTestId("nome-recebido")).toHaveTextContent("Joana");
@@ -103,14 +103,14 @@ describe("VinculoDaMarcacao", () => {
     responderCom([]);
     envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={vi.fn()} />);
 
-    expect(screen.queryByRole("button", { name: /Criar/i })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Buscar cliente/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Create/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Search client/i)).not.toBeInTheDocument();
   });
 
   it("o rótulo aponta para o input que carrega o id do contato", () => {
     responderCom([]);
     envolver(<VinculoDaMarcacao contactId="c-1" conversationId="" onChange={vi.fn()} />);
-    expect(screen.getByLabelText(/Quem será atendido/i)).toHaveAttribute("data-contact-id", "c-1");
+    expect(screen.getByLabelText(/Who will be attended to/i)).toHaveAttribute("data-contact-id", "c-1");
   });
 
   it("escolher na lista vincula o contato", async () => {
@@ -119,7 +119,7 @@ describe("VinculoDaMarcacao", () => {
     const user = userEvent.setup();
     envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={onChange} />);
 
-    await user.type(screen.getByLabelText(/Quem será atendido/i), "Joana");
+    await user.type(screen.getByLabelText(/Who will be attended to/i), "Joana");
     await waitFor(() => expect(screen.getByRole("option", { name: "Joana Prado" })).toBeInTheDocument());
     await user.click(screen.getByRole("option", { name: "Joana Prado" }));
 

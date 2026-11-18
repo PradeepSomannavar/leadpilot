@@ -225,7 +225,7 @@ describe('prepararRoteiroDoTurno', () => {
     );
     expect(r?.iniciadoNesteTurno).toBe(true);
     expect(r?.estado.situacao.pendentes.map((n) => n.config.key)).toEqual(['nome_completo']);
-    expect(r?.bloco).toContain('Roteiro de atendimento ativo — Cadastro');
+    expect(r?.bloco).toContain('Roteiro de atendimento ativo — Sign-up');
     expect(b.sqls.some((s) => /update contacts/.test(s))).toBe(false);
   });
 
@@ -626,7 +626,7 @@ describe('garantirPerguntaDoRoteiro', () => {
     const enviar = vi.fn(async () => true);
     await garantirPerguntaDoRoteiro(
       { pool: b.pool, log: log() as never },
-      { organizationId: 'org', roteiro, corposEnviados: ['Legal! Qual é o seu nome completo?'], enviar },
+      { organizationId: 'org', roteiro, corposEnviados: ['Great! What is your full name?'], enviar },
     );
     expect(enviar).not.toHaveBeenCalled();
   });
@@ -638,7 +638,7 @@ describe('garantirPerguntaDoRoteiro', () => {
       { pool: b.pool, log: log() as never },
       { organizationId: 'org', roteiro, corposEnviados: ['Temos várias opções de financiamento.'], enviar },
     );
-    expect(enviar).toHaveBeenCalledWith('Nome completo?');
+    expect(enviar).toHaveBeenCalledWith('Full name?');
   });
 });
 

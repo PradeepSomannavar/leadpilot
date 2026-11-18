@@ -286,7 +286,7 @@ describe("alarme ao encarregado", () => {
   it("Portugal: sem LGPD; prazo declarado interno e mais curto que o do RGPD", async () => {
     for (const { subject, html, text } of await alarmesPara("PT")) {
       expect(`${subject}\n${html}\n${text}`).not.toMatch(/LGPD|13\.709|Base legal/);
-      expect(subject).toMatch(/^\[Pedido de titular\] /);
+      expect(subject).toMatch(/^\[Data subject request\]/);
       for (const corpo of [html, text])
         expect(corpo).toContain(
           "System internal deadline, shorter than the legal deadline (GDPR: one month, Art. 12(3)).",
@@ -305,7 +305,7 @@ describe("alarme ao encarregado", () => {
     // art. 12.º, n.º 3 rege só os pedidos dos arts. 15.º a 22.º.
     for (const { subject, html, text } of await alarmesPara("PT", "store_redact")) {
       const tudo = `${subject}\n${html}\n${text}`;
-      expect(subject).toMatch(/^\[Apagamento da loja\] /);
+      expect(subject).toMatch(/^\[Store erasure\]/);
       expect(tudo).not.toMatch(/Pedido de titular|RGPD|LGPD|13\.709/);
       expect(text).toContain("System internal deadline.");
     }

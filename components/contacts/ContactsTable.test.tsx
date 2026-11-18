@@ -103,7 +103,7 @@ describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
     const botoes = within(linhaDoContato()).getAllByRole("button");
     const rotulos = botoes.map((b) => b.getAttribute("aria-label"));
     expect(rotulos).toHaveLength(3);
-    expect(rotulos[0]).toMatch(/conversa/i);
+    expect(rotulos[0]).toMatch(/Conversation/i);
     expect(rotulos[1]).toBe("Editar contato Web Speed");
     expect(rotulos[2]).toBe("Excluir contato Web Speed");
   });
@@ -142,7 +142,7 @@ describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
     };
     renderTabela([contato, anonimizado]);
     const linhaAnon = screen.getByText("Cliente Anonimizado #7").closest("tr") as HTMLElement;
-    expect(within(linhaAnon).queryByRole("button", { name: /Editar contato/ })).toBeNull();
+    expect(within(linhaAnon).queryByRole("button", { name: /Edit contact/ })).toBeNull();
     expect(
       within(linhaDoContato()).getByRole("button", { name: "Editar contato Web Speed" }),
     ).toBeInTheDocument();

@@ -124,7 +124,7 @@ describe("NÃO mostra quando não ajuda", () => {
   it("canal sem número E sem nome não vira badge vazio", () => {
     pintar(comCanal({ phone_number: null, display_name: null }), true);
     expect(screen.getByText("Client")).toBeInTheDocument();
-    expect(screen.queryByTitle(/Entrou por/)).not.toBeInTheDocument();
+    expect(screen.queryByTitle(/Came in through/)).not.toBeInTheDocument();
   });
 });
 

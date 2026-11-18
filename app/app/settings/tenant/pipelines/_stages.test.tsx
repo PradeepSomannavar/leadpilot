@@ -385,7 +385,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({ won: "e3" }) });
     vi.mocked(apiClient.patch).mockRejectedValue(
-      new ApiError(422, "unprocessable_entity", undefined, "r", "Já existe uma etapa chamada «Cancelado» neste funil. Escolha outro nome."),
+      new ApiError(422, "unprocessable_entity", undefined, "r", "A stage named «Cancelado» already exists in this pipeline. Choose another name."),
     );
     montar();
     const campo = await screen.findByTestId("nome-e3");
@@ -394,7 +394,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     await user.tab();
 
     const aviso = await screen.findByTestId("etapa-erro-e3");
-    expect(aviso).toHaveTextContent("Escolha outro nome");
+    expect(aviso).toHaveTextContent("Choose another name");
     expect(within(aviso).queryByRole("link")).toBeNull();
   });
 
@@ -894,7 +894,7 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     expect(linha).toHaveTextContent(
       "20 negócios encerrados passaram por esta etapa; 8 foram ganhos (40%).",
     );
-    expect(linha).toHaveTextContent("Período: de 03/10/2025 a 03/10/2026");
+    expect(linha).toHaveTextContent("Period: from 03/10/2025 to 03/10/2026");
     // A etapa certa: a de Proposta (e2) tem a conta DELA, não esta.
     expect(screen.getByTestId("taxa-e2")).toHaveTextContent("7 negócios");
     expect(screen.getByTestId("taxa-e2")).not.toHaveTextContent("20 negócios");
@@ -954,7 +954,7 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     montarTaxa({ ...RESPOSTA, tempo_na_etapa: { ...RESPOSTA.tempo_na_etapa, truncado: true } });
     const linha = await screen.findByTestId("tempo-etapa-e1");
     expect(linha).toHaveTextContent("Limited sample: this figure covers only part of the pipeline's open deals.");
-    expect(linha).not.toHaveTextContent("período");
+    expect(linha).not.toHaveTextContent("period");
   });
 
   it("bloco inteiro não fala em amostra limitada", async () => {

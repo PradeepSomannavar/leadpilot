@@ -89,7 +89,7 @@ describe("preview da apresentação do catálogo usa o plano executável", () =>
     expect(messages[2]?.querySelector("img")?.getAttribute("src")).toBe(
       "https://storage.test/sala.jpg",
     );
-    expect(messages[3]?.textContent).toContain("Preço:");
+    expect(messages[3]?.textContent).toContain("Price:");
     expect(messages[3]?.textContent).toContain("850.000,00");
   });
 

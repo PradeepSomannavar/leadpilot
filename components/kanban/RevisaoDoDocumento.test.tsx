@@ -62,12 +62,12 @@ describe("a revisão do documento no card (#3316)", () => {
 
     // O valor que a IA leu e o que está no card hoje, lado a lado.
     expect(await screen.findByText("ABC123")).toBeInTheDocument();
-    expect(screen.getByText(/hoje:/)).toBeInTheDocument();
+    expect(screen.getByText(/today:/)).toBeInTheDocument();
     // O trecho é a coluna que permite CONFERIR em vez de acreditar: sem ele a
     // proposta não nasce no servidor, e sem ele a tela não deveria confirmá-la.
     expect(screen.getByText(/Localizador: ABC123/)).toBeInTheDocument();
     // O arquivo, para abrir o documento ao lado do trecho.
-    expect(screen.getByRole("link", { name: /Abrir o documento/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Open the document/ })).toHaveAttribute(
       "href",
       "/api/v1/leads/l1/attachments/a1/media",
     );

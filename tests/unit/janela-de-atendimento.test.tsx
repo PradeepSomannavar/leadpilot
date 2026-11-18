@@ -107,7 +107,7 @@ describe("o selo na tela", () => {
     // "Janela fechada" sozinho deixa o operador sem saída. O texto nomeia a
     // saída que existe: modelo aprovado.
     render(<JanelaSelo provider="zernio" lastInboundAt={new Date(Date.now() - 30 * 3_600_000).toISOString()} />);
-    expect(screen.getByText(/só modelo/i)).toBeInTheDocument();
+    expect(screen.getByText(/template only/i)).toBeInTheDocument();
   });
 
   it("e diz HÁ QUANTO fechou — 20 minutos e um mês pedem decisões diferentes", () => {
@@ -213,6 +213,6 @@ describe("os elos que somem sem barulho", () => {
 
 it("rede social com janela fechada orienta aguardar o cliente sem oferecer modelo", () => {
   render(<JanelaSelo provider="zernio_social" lastInboundAt={null} />);
-  expect(screen.getByText(/aguardando o cliente/)).toBeInTheDocument();
-  expect(screen.queryByText(/só modelo/)).not.toBeInTheDocument();
+  expect(screen.getByText(/waiting for the client/)).toBeInTheDocument();
+  expect(screen.queryByText(/template only/)).not.toBeInTheDocument();
 });

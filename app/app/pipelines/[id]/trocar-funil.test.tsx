@@ -278,7 +278,7 @@ describe("a terceira aba do funil (Lista)", () => {
     // "página 1", e só: o "de {total}" saiu porque a rota parou de contar (a
     // contagem exata varria o funil inteiro — ver o cabeçalho da rota). O que
     // não pode voltar é a promessa de um total que ninguém mediu.
-    expect(screen.getByText("página 1")).toBeTruthy();
+    expect(screen.getByText("page 1")).toBeTruthy();
     expect(screen.queryByText(/de \d/)).toBeNull();
   });
 

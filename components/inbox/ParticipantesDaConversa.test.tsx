@@ -205,7 +205,7 @@ describe("ParticipantesDaConversa — remoção e saída", () => {
     renderTela(true, "u1", true);
     await screen.findByTestId("participante-u2");
     expect(screen.queryByTestId("convidar-participante")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Quem participa desta conversa:/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Who is participating in this conversation:/ })).toBeNull();
   });
 });
 

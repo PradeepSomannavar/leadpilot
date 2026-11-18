@@ -31,7 +31,7 @@ describe('validarMapeamento', () => {
   it('recusa "ganho" apontando para etapa que não é de ganho, citando a etapa', () => {
     const r = validarMapeamento({ won: 'e2' }, etapas);
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erros[0]).toMatch(/Proposta/);
+    expect(r.ok === false && r.erros[0]).toMatch(/Proposal/);
   });
 
   it('recusa etapa de ganho recebendo passo que não é "ganho"', () => {
@@ -43,7 +43,7 @@ describe('validarMapeamento', () => {
   it('recusa a mesma etapa recebendo dois passos (o índice único do banco)', () => {
     const r = validarMapeamento({ new: 'e1', contacted: 'e1' }, etapas);
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erros[0]).toMatch(/Novo/);
+    expect(r.ok === false && r.erros[0]).toMatch(/New/);
   });
 
   it('recusa etapa que não é deste pipeline', () => {
@@ -76,19 +76,19 @@ describe('validarMapeamento', () => {
     // por isso os dois testes abaixo, em etapa livre, é que seguram a regra.
     const r = validarMapeamento({ lost: 'e1' }, etapas);
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erros[0]).toMatch(/Novo/);
+    expect(r.ok === false && r.erros[0]).toMatch(/New/);
   });
 
   it('recusa "ganho" em etapa livre — a mesma regra sem o conflito por perto', () => {
     const r = validarMapeamento({ won: 'e1' }, etapas);
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erros[0]).toMatch(/Novo/);
+    expect(r.ok === false && r.erros[0]).toMatch(/New/);
   });
 
   it('recusa etapa de perda recebendo passo que não é "perdido"', () => {
     const r = validarMapeamento({ qualifying: 'e4' }, etapas);
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erros[0]).toMatch(/Perdido/);
+    expect(r.ok === false && r.erros[0]).toMatch(/Lost/);
   });
 
   it('recusa ocupar etapa que já representa um passo que a entrada nem menciona', () => {
@@ -97,7 +97,7 @@ describe('validarMapeamento', () => {
     const r = validarMapeamento({ negotiating: 'p1' }, permutaveis);
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.erros[0]).toMatch(/Avaliação/);
-    expect(r.ok === false && r.erros[0]).toMatch(/Qualificado/);
+    expect(r.ok === false && r.erros[0]).toMatch(/Qualified/);
   });
 
   it('aceita permuta — o passo largado está na entrada, ninguém perde configuração', () => {

@@ -50,7 +50,7 @@ describe("renomear para um nome que já existe na organização", () => {
     abrir();
     const campo = document.getElementById("agent-name") as HTMLInputElement;
     fireEvent.change(campo, { target: { value: "Recepção" } });
-    fireEvent.click(screen.getByRole("button", { name: /salvar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save/i }));
     await waitFor(() => expect(renomear).toHaveBeenCalledWith("agente-1", "Recepção"));
 
     const frase = await screen.findByRole("alert");
@@ -68,7 +68,7 @@ describe("renomear para um nome que já existe na organização", () => {
   it("outra falha continua indo para o toast", async () => {
     renomear.mockResolvedValue({ ok: false, error: "internal_error", message: "boom" });
     abrir();
-    fireEvent.click(screen.getByRole("button", { name: /salvar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save/i }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("boom"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

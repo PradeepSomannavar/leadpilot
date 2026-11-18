@@ -59,28 +59,28 @@ describe("busca do painel do administrador", () => {
     // reprovar este caso. Cobrança é condicional e fica de fora sem módulo.
     expect(screen.getAllByRole("option").length).toBe(destinosDoAdmin([]).length);
     expect(screen.getByRole("option", { name: /Dashboard/ })).toBeTruthy();
-    expect(screen.getByRole("option", { name: /Módulos/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Modules/ })).toBeTruthy();
   });
 
   it("acha por intenção: 'smtp' leva a E-mail", async () => {
     const user = userEvent.setup();
     abrir();
     await user.type(screen.getByRole("combobox"), "smtp");
-    expect(screen.getByRole("option", { name: /E-mail/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Email/ })).toBeTruthy();
   });
 
   it("ignora acento, porque ninguém digita acento com pressa", async () => {
     const user = userEvent.setup();
     abrir();
     await user.type(screen.getByRole("combobox"), "modulos");
-    expect(screen.getByRole("option", { name: /Módulos/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Modules/ })).toBeTruthy();
   });
 
   it("acha pelo nome que a pessoa conhece, não pelo rótulo interno", async () => {
     const user = userEvent.setup();
     abrir();
     await user.type(screen.getByRole("combobox"), "chave");
-    expect(screen.getByRole("option", { name: /Credenciais/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Credentials/ })).toBeTruthy();
   });
 
   it("acha tenant pelo nome da tela", async () => {
@@ -94,14 +94,14 @@ describe("busca do painel do administrador", () => {
     const user = userEvent.setup();
     abrir();
     await user.type(screen.getByRole("combobox"), "cobranca");
-    expect(screen.queryByRole("option", { name: /Cobrança/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /Billing/ })).toBeNull();
   });
 
   it("mostra Cobrança com o módulo ligado", async () => {
     const user = userEvent.setup();
     abrir(["cobranca"]);
     await user.type(screen.getByRole("combobox"), "cobranca");
-    expect(screen.getByRole("option", { name: /Cobrança/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Billing/ })).toBeTruthy();
   });
 
   it("Enter navega para o destino destacado", async () => {
@@ -117,13 +117,13 @@ describe("busca do painel do administrador", () => {
     abrir();
     await user.type(screen.getByRole("combobox"), "zzzzzz");
     expect(screen.queryAllByRole("option")).toHaveLength(0);
-    expect(screen.getByText(/Nada encontrado/i)).toBeTruthy();
+    expect(screen.getByText(/Nothing found/i)).toBeTruthy();
   });
 
   it("o gatilho anuncia o nome acessível mesmo com o rótulo escondido no celular", () => {
     render(<BuscaDoAdmin />);
     expect(
-      screen.getByRole("button", { name: /Buscar telas da instalação/i }),
+      screen.getByRole("button", { name: /Search installation screens/i }),
     ).toBeTruthy();
   });
 });
@@ -146,6 +146,6 @@ describe("a casca do painel monta a busca", () => {
         </AdminShell>
       </ThemeProvider>,
     );
-    expect(screen.getByRole("button", { name: /Buscar telas da instalação/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Search installation screens/i })).toBeTruthy();
   });
 });

@@ -51,11 +51,11 @@ describe("POST /api/v1/pipelines", () => {
     authOk();
     const db = makeDb({ pipelines: umFunil() });
     const { POST } = await import("./route");
-    const res = await POST(reqPost({ name: "pedidos" }));
+    const res = await POST(reqPost({ name: "orders" }));
 
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { message: string } };
-    expect(body.error.message).toBe("Já existe um funil chamado «Pedidos». Escolha outro nome.");
+    expect(body.error.message).toBe("A pipeline named «Orders» already exists. Choose another name.");
     expect(db.escritas).toEqual([]);
   });
 

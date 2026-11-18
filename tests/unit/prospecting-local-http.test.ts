@@ -359,7 +359,7 @@ describe("#2942 provedor local-http (engine de scraping self-hosted)", () => {
     // Engine no ar mas sem confirmar: fecha fechado e NÃO grava a credencial.
     vi.clearAllMocks();
     const dbRuim = fakeDb({ [ORG_LOCAL]: { prospecting: { provider: "local-http" } } });
-    engine({ health: () => new Response("indisponível", { status: 503 }) });
+    engine({ health: () => new Response("unavailable", { status: 503 }) });
 
     const falha = await configureCredential(
       dbRuim.pool as never,

@@ -97,7 +97,7 @@ it("sent só desabilita na fronteira atual; mesmo UUID reaberto aceita novo cliq
   const reenviar = screen.getByRole("button", { name: "Send again" });
   expect(reenviar).toBeEnabled();
   fireEvent.click(reenviar);
-  expect(screen.getByRole("dialog")).toHaveTextContent(/Mandar de novo/i);
+  expect(screen.getByRole("dialog")).toHaveTextContent(/Send again/i);
   expect(api.post).not.toHaveBeenCalled();
   view.unmount();
   show({ ...sent, delivery_authorization_current: false });
@@ -165,15 +165,15 @@ it("⛔ compromisso PRESENCIAL oferece mandar os dados, sem falar em link", () =
   // "link" onde não há reunião online é prometer o que não existe.
   show({ ...initial, location_kind: "in_person", state: "not_requested", delivery_state: "none" });
   expect(screen.getByRole("button", { name: "Send to client" })).toBeEnabled();
-  expect(screen.queryByText(/Link ainda não solicitado/i)).not.toBeInTheDocument();
-  expect(screen.getByText(/Dados não enviados ainda/i)).toBeInTheDocument();
+  expect(screen.queryByText(/Link not requested yet/i)).not.toBeInTheDocument();
+  expect(screen.getByText(/Data not sent yet/i)).toBeInTheDocument();
 });
 it("⛔ CONTROLE: com Meet, o botão continua esperando o link ficar pronto", () => {
   // O par que impede o afrouxamento de virar buraco na tela: onde o Meet é o
   // local, oferecer envio antes do link é oferecer uma reunião sem porta.
   show({ ...initial, state: "pending", delivery_state: "none" });
   expect(screen.getByRole("button", { name: "Send when ready" })).toBeInTheDocument();
-  expect(screen.getByText(/Link não enviado ainda/i)).toBeInTheDocument();
+  expect(screen.getByText(/Link not sent yet/i)).toBeInTheDocument();
 });
 it("bloqueios explicam autonomia versus opt-out sem sugerir repetir a mesma ação", () => {
   const view = show({ ...initial, delivery_state: "blocked", delivery_error: "force_human" });

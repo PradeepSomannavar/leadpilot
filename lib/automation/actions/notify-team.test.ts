@@ -352,7 +352,7 @@ describe("notify_team — o resumo é MONTADO, não gravado", () => {
     const texto = montarResumoParaAEquipe({ idioma: "en", regra: "Avisa o closer", lead, pontuacao: 80 });
     expect(texto).not.toContain("phish.example.com");
     expect(texto).not.toContain("529.982.247-25");
-    expect(texto).not.toContain("Negócio: ");
+    expect(texto).not.toContain("Deal:");
   });
 
   it("campo vazio não vira linha: `Pontuação: ` vazio afirmaria pontuação nenhuma", () => {
@@ -363,8 +363,8 @@ describe("notify_team — o resumo é MONTADO, não gravado", () => {
       pontuacao: null,
       link: "   ",
     });
-    expect(texto).not.toContain("Pontuação:");
-    expect(texto).not.toContain("Abrir negócio:");
+    expect(texto).not.toContain("Score:");
+    expect(texto).not.toContain("Open deal:");
     expect(texto).not.toContain("Regra:");
   });
 });

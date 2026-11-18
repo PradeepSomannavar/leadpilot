@@ -176,7 +176,7 @@ function abrirEditor(locale?: string) {
 }
 
 async function salvarRascunho() {
-  fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
+  fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
   await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
   // O cadastro é o SEGUNDO argumento; antes do conserto só existia o primeiro.
   return acoes.salvar.mock.calls[0]?.[2] as Record<string, unknown> | undefined;
@@ -240,7 +240,7 @@ describe("editor de agente — a tela", () => {
     // só reprovaria no servidor, e o aviso chegaria como erro genérico.
     const { campo } = abrirEditor();
     fireEvent.change(campo("priority"), { target: { value: "5000" } });
-    fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
     await waitFor(() =>
       expect(screen.getByText(/ordem de preferência vai de 0 a 1000/i)).toBeInTheDocument(),
     );
@@ -275,7 +275,7 @@ describe("editor de agente — skills por agente (9107)", () => {
     const nome = container.querySelector("#name");
     if (!nome) throw new Error("campo #name não existe na tela");
     fireEvent.change(nome, { target: { value: "Recepção 2" } });
-    fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
     await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
     return acoes.salvar.mock.calls[0]?.[1] as Record<string, unknown>;
   }
@@ -320,7 +320,7 @@ describe("editor de agente — ver as fotos que o cliente envia (9108)", () => {
       if (!nome) throw new Error("campo #name não existe na tela");
       fireEvent.change(nome, { target: { value: "Recepção 2" } });
     }
-    fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
     await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
     return acoes.salvar.mock.calls[0]?.[1] as Record<string, unknown>;
   }
@@ -645,7 +645,7 @@ describe("editor de agente — quando falar: o cliente pede (#4345)", () => {
     fireEvent.change(container.querySelector("#name") as HTMLInputElement, {
       target: { value: "Recepção que fala" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
     await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
     // Argumento 1 é o payload da VERSÃO (o 2 é o cadastro de `ai_agents`).
     expect(acoes.salvar.mock.calls[0]?.[1]).toHaveProperty("voz_quando", "quando_pede");

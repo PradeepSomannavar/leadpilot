@@ -134,7 +134,7 @@ describe("a escolta do orçamento", () => {
 
   it("erro que NÃO é de orçamento passa direto — sem handoff, sem engolir", async () => {
     const { pool, chamadas } = poolFalso();
-    const outro = new Error("provedor fora do ar");
+    const outro = new Error("provider down");
 
     await expect(
       comHandoffSeOrcamentoAcabar(contexto(pool, logFalso()), async () => {

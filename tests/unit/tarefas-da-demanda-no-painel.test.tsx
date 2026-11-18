@@ -124,7 +124,7 @@ describe("painel do inbox — a seção de tarefas da demanda (#2842)", () => {
     renderPainel();
 
     const demandas = await screen.findByTestId("inbox-demandas");
-    await waitFor(() => expect(demandas.textContent).toMatch(/nenhuma demanda aberta/i));
+    await waitFor(() => expect(demandas.textContent).toMatch(/No open cases/i));
     expect(screen.queryByTestId("duble-tarefas")).toBeNull();
   });
 

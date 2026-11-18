@@ -160,8 +160,8 @@ describe("a tela, ao lado do interruptor", () => {
     );
     const bloco = screen.getByTestId("assinatura-das-entregas").textContent;
     expect(bloco).toContain("chegaram assinadas: não.");
-    expect(bloco).toContain("Última assinada: 05/10/2026, 08:00.");
-    expect(bloco).toContain("Última sem assinatura: 06/10/2026, 10:00.");
+    expect(bloco).toContain("Last signed: 05/10/2026, 08:00.");
+    expect(bloco).toContain("Last unsigned: 06/10/2026, 10:00.");
     expect(bloco).not.toContain("Pode ligar");
   });
 

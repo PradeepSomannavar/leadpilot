@@ -468,7 +468,7 @@ describe("o card do funil", () => {
     montarCard(lead());
     const valor = screen.getByTestId("card-valor");
     expect(valor).toHaveTextContent(/3\.000/);
-    expect(valor).not.toHaveTextContent(/mês/);
+    expect(valor).not.toHaveTextContent(/month/);
   });
 });
 
@@ -607,7 +607,7 @@ describe("o painel lateral do atendimento", () => {
 
     const soUnico = screen.getByTestId("inbox-lead-l-unico");
     expect(soUnico).toHaveTextContent(/1\.200/);
-    expect(soUnico).not.toHaveTextContent(/mês/);
+    expect(soUnico).not.toHaveTextContent(/month/);
   });
 });
 

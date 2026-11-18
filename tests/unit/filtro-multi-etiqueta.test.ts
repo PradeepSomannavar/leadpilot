@@ -224,7 +224,7 @@ describe("a query string leva as várias etiquetas até o schema", () => {
     const r = listConversationsQuerySchema.parse({
       tag: spDe("?tag=vip&tag=orçamento").getAll("tag"),
     });
-    expect(r.tag).toEqual(["vip", "orçamento"]);
+    expect(r.tag).toEqual(["vip", "budget"]);
   });
 
   it("`?tag=vip` (um só) continua sendo ACEITO, e vira lista de um", () => {
@@ -243,7 +243,7 @@ describe("a query string leva as várias etiquetas até o schema", () => {
 
   it("o marcador é normalizado item a item (`?tag=VIP` acha o que gravou `vip`)", () => {
     const r = listConversationsQuerySchema.parse({ tag: ["  VIP ", "Budget"] });
-    expect(r.tag).toEqual(["vip", "orçamento"]);
+    expect(r.tag).toEqual(["vip", "budget"]);
   });
 
   it("`modo` fora dos dois é RECUSADO (422) — quem chama precisa corrigir", () => {
@@ -356,13 +356,13 @@ describe("o funil: E e OU dão listas DIFERENTES", () => {
 
 describe("o deep-link do funil leva as várias etiquetas e volta", () => {
   it("ida e volta: `?tag=vip&tag=orçamento&modo=ou` sobrevive ao F5", () => {
-    const params = filtersToParams({ tag: ["vip", "orçamento"], tagMode: "ou" });
+    const params = filtersToParams({ tag: ["vip", "budget"], tagMode: "ou" });
     const sp = new URLSearchParams(params);
     // A URL precisa Trazer as DUAS: com `set`, a segunda substituiria a primeira.
-    expect(sp.getAll("tag")).toEqual(["vip", "orçamento"]);
+    expect(sp.getAll("tag")).toEqual(["vip", "budget"]);
     expect(sp.get("modo")).toBe("ou");
     const lido = filtersFromParams(sp);
-    expect(marcadoresDoFiltro(lido.tag)).toEqual(["vip", "orçamento"]);
+    expect(marcadoresDoFiltro(lido.tag)).toEqual(["vip", "budget"]);
     expect(lido.tagMode).toBe("ou");
   });
 

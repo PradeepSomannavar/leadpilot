@@ -145,7 +145,7 @@ function abrirEditor() {
 async function salvarRascunho() {
   acoes.salvar.mockClear();
   acoes.salvar.mockResolvedValue({ ok: true, data: { version_id: "v2", version_number: 2 } });
-  fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
+  fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
   await vi.waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
   // saveAgentDraftAction(agentId, toVersionPayload, cadastro) — a CHAVE vai no 2º.
   return acoes.salvar.mock.calls[0]?.[1] as Record<string, unknown> | undefined;

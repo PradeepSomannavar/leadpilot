@@ -216,7 +216,7 @@ describe("a seção desenhada", () => {
 
   it("leitura que FALHA não vira 'sem compras'", () => {
     render(<UltimasCompras compras={[]} erro onTentarDeNovo={() => {}} />);
-    expect(screen.getByTestId("ultimas-compras").textContent).toMatch(/Não consegui ler as compras/);
+    expect(screen.getByTestId("ultimas-compras").textContent).toMatch(/I couldn't read the purchases/);
   });
 });
 

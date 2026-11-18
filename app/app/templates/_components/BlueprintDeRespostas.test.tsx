@@ -56,7 +56,7 @@ describe("Export", () => {
     await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith("Quick replies exported."));
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     expect(h.aviso).toHaveBeenCalledWith(
-      "Mídias que ficaram de fora, porque o arquivo leva só o texto: 3.",
+      "Media left out, because the file carries only the text: 3.",
     );
   });
 
@@ -100,10 +100,10 @@ describe("Import", () => {
 
     await escolherEImportar('{"formato":"respostas-rapidas.blueprint"}');
 
-    expect(await screen.findByText("Respostas importadas como compartilhadas: 4.")).toBeTruthy();
+    expect(await screen.findByText("Replies imported as shared: 4.")).toBeTruthy();
     expect(
       screen.getByText(
-        "Respostas só de áudio que ficaram de fora, porque o arquivo não leva a mídia: 1.",
+        "Audio-only replies left out, because the file doesn't carry the media: 1.",
       ),
     ).toBeTruthy();
     expect(h.post).toHaveBeenCalledWith("/api/v1/message-templates/importar", {

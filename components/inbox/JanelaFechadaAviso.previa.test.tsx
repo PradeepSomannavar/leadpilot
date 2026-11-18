@@ -46,7 +46,7 @@ const COMPONENTES_PROMO = [
 
 /** Um slot por endereço — a MESMA lista que a rota entrega à tela. */
 const SLOTS_PROMO = [
-  { key: "1", expects: "text", onde: "cabeçalho", valueKey: "header:1" },
+  { key: "1", expects: "text", onde: "header", valueKey: "header:1" },
   { key: "1", expects: "text", onde: "corpo", valueKey: "1" },
   { key: "2", expects: "text", onde: "corpo", valueKey: "2" },
   { key: "1", expects: "url_suffix", onde: "botão 2 (url)", valueKey: "button1:1" },
@@ -72,7 +72,7 @@ const MODELOS = [
     name: "aviso_debriefing_adv",
     language: "pt_BR",
     status: "APPROVED",
-    slots: [{ key: "1", expects: "image", onde: "cabeçalho", valueKey: "header:1" }],
+    slots: [{ key: "1", expects: "image", onde: "header", valueKey: "header:1" }],
     savedValues: {},
     components: COMPONENTES_AVISO,
   },
@@ -191,7 +191,7 @@ describe("prévia em tempo real do modelo na janela fechada", () => {
     montar();
     await escolher(user, PROMO);
 
-    expect(screen.getByRole("button", { name: /Enviar modelo/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Send template/ })).toBeDisabled();
     expect(mutate).not.toHaveBeenCalled();
   });
 
@@ -203,9 +203,9 @@ describe("prévia em tempo real do modelo na janela fechada", () => {
     await user.type(screen.getByLabelText("cabeçalho — {{1}}"), "Ana");
     await user.type(screen.getByLabelText("corpo — {{1}}"), "R$20");
     await user.type(screen.getByLabelText("corpo — {{2}}"), "30/11");
-    await user.type(screen.getByLabelText(/sufixo da URL/), "black-friday");
+    await user.type(screen.getByLabelText(/URL suffix/), "black-friday");
 
-    const botao = screen.getByRole("button", { name: /Enviar modelo/ });
+    const botao = screen.getByRole("button", { name: /Send template/ });
     expect(botao).toBeEnabled();
     await user.click(botao);
 

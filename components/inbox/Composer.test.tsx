@@ -190,7 +190,7 @@ async function enviarDigitando(texto: string, via: "botao" | "enter" = "botao") 
   const campo = screen.getByRole("textbox");
   fireEvent.change(campo, { target: { value: texto } });
   if (via === "botao") {
-    await userEvent.click(screen.getByRole("button", { name: /enviar/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Send/i }));
   } else {
     fireEvent.keyDown(campo, { key: "Enter" });
   }
@@ -325,7 +325,7 @@ describe("o que o conserto NÃO muda (preservado, medido)", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Oi {{primeiro_nome}}" } });
 
     rerender(<Composer conversationId="conv-2" initialDraft="" contactName="Ana Paula" contactDisplayName={null} />);
-    await userEvent.click(screen.getByRole("button", { name: /enviar/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Send/i }));
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({ conversation_id: "conv-2", body: "Oi Ana" });
@@ -400,7 +400,7 @@ describe("campo e alvos pensados para o toque (F2)", () => {
   it("o botão Enviar não fixa h-9: herda os 44px do size=icon abaixo do lg", () => {
     renderComposer({ contactName: "Rafael Melgaço" });
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "oi" } });
-    const enviar = screen.getByRole("button", { name: /enviar/i });
+    const enviar = screen.getByRole("button", { name: /Send/i });
     expect(enviar.className).not.toMatch(/(^|\s)h-9(\s|$)/);
     expect(enviar.className).toContain("h-11");
   });

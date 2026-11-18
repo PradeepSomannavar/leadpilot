@@ -101,7 +101,7 @@ describe("os elos que somem sem barulho", () => {
     // Sem porta, a tela não é alcançável — e o CI já reprova tela sem porta.
     const fonte = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
     expect(fonte).toMatch(/\n\s*<TemplatesParceiroClient \/>/);
-    expect(fonte).toMatch(/Modelos do parceiro/);
+    expect(fonte).toMatch(/Partner templates/);
   });
 
   it("a aba Graph GERENCIA modelo — o gerenciar={false} saiu (#1734)", () => {

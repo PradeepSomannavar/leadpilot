@@ -24,10 +24,10 @@ describe("FaixaDaCobranca — a data sai no fuso da empresa, não no do servidor
   const fim = { tipo: "cancelamento" as const, ate: "2026-11-10T02:59:59Z" };
   it("⭐ 02:59:59Z de 10/11 é 09/11 em São Paulo, igual ao painel", () => {
     render(<FaixaDaCobranca faixa={fim} fuso="America/Sao_Paulo" />);
-    expect(screen.getByText("Sua assinatura termina em 09/11.")).toBeTruthy();
+    expect(screen.getByText("Your subscription ends on 09/11.")).toBeTruthy();
   });
   it("sem fuso cai no de São Paulo (não no UTC do servidor)", () => {
     render(<FaixaDaCobranca faixa={fim} />);
-    expect(screen.getByText("Sua assinatura termina em 09/11.")).toBeTruthy();
+    expect(screen.getByText("Your subscription ends on 09/11.")).toBeTruthy();
   });
 });

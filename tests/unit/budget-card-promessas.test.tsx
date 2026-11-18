@@ -116,7 +116,7 @@ describe("o card diz a verdade sobre a PARADA", () => {
         enforcement_effective_at: "2026-01-01T00:00:00.000Z",
       }),
     );
-    const frase = screen.getByText(/A IA para de responder ao chegar em/);
+    const frase = screen.getByText(/The AI stops responding when it reaches/);
     expect(frase.textContent ?? "").toMatch(/fila de atendimento humano/iu);
     expect(
       frase.textContent ?? "",
@@ -139,7 +139,7 @@ describe("o card diz a verdade sobre a PARADA", () => {
     expect(
       faixa.textContent ?? "",
       "sem o destino, a pessoa sabe que o controle não vale e não sabe onde religar",
-    ).toMatch(/Comportamento/u);
+    ).toMatch(/Behavior/u);
   });
 
   it("no modo só-avisar, a faixa diz que a IA continua respondendo — e onde foi escolhido", () => {
@@ -149,6 +149,6 @@ describe("o card diz a verdade sobre a PARADA", () => {
     montar(estado({ enforcement_mode: "bloquear", enforcement_env: "avisar" }));
     const faixa = screen.getByText(/proteção só avisa/iu);
     expect(faixa.textContent ?? "").toMatch(/continuar respondendo/iu);
-    expect(faixa.textContent ?? "").toMatch(/Comportamento/u);
+    expect(faixa.textContent ?? "").toMatch(/Behavior/u);
   });
 });

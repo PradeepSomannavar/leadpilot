@@ -105,7 +105,7 @@ const arquivo = (nome: string) => new File(["conteudo"], nome, { type: "applicat
 /** Escolhe os arquivos pelo menu "+" REAL — popover, opção e input. */
 async function escolherPeloMenu(container: HTMLElement, arquivos: File[]) {
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: /anexar/i }));
+  await user.click(screen.getByRole("button", { name: /Attach/i }));
   await user.click(await screen.findByRole("button", { name: "Document" }));
   const input = container.querySelector<HTMLInputElement>('input[type="file"][accept*=".pdf"]')!;
   fireEvent.change(input, { target: { files: arquivos } });

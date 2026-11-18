@@ -137,7 +137,7 @@ describe("o fechamento do turno corrige antes de repetir o turno", () => {
     const fonte = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
     expect(fonte).toContain("await fecharOTurno({");
     expect(fonte).toMatch(/\{ role: 'user', content: CHECKPOINT_INSTRUCTION \},\s*\.\.\.correcao,/);
-    expect(CHECKPOINT_INSTRUCTION).toContain("Sem texto fora do JSON.");
+    expect(CHECKPOINT_INSTRUCTION).toContain("No text outside the JSON.");
   });
   it("corrige o_what no segundo compromisso sem apagar a promessa", async () => {
     const promessa = { o_que: "retornar a resposta da equipe", prazo: null };

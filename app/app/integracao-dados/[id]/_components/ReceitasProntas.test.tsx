@@ -117,7 +117,7 @@ function renderComQuery(receitas: InstanciaDeReceita[], canWrite = true) {
 /** Abre a escolha da receita e escolhe a que tem o rótulo pedido. */
 async function adicionarReceita(rotulo: RegExp): Promise<void> {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar receita/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Add recipe/i }));
   });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: rotulo }));
@@ -133,13 +133,13 @@ describe("Receitas prontas — comportamento da lista", () => {
   it("com 0 salvas: adicionar → escolher → aparece na lista → salvar chama o PUT com a nova (não apaga nada)", async () => {
     renderComQuery([], true);
 
-    await adicionarReceita(/Produtos da loja WooCommerce/);
+    await adicionarReceita(/WooCommerce store products/);
 
     // Após escolher, o input do rótulo mostra o nome da receita
-    expect(screen.getByLabelText(/Nome da receita/i)).toHaveValue("WooCommerce store products");
+    expect(screen.getByLabelText(/Recipe name/i)).toHaveValue("WooCommerce store products");
 
     // Clicar em Salvar
-    const botaoSalvar = screen.getByRole("button", { name: /Salvar/i });
+    const botaoSalvar = screen.getByRole("button", { name: /Save/i });
     await act(async () => {
       fireEvent.click(botaoSalvar);
     });
@@ -156,18 +156,18 @@ describe("Receitas prontas — comportamento da lista", () => {
     renderComQuery([], true);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Adicionar receita/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Add recipe/i }));
     });
 
     // A escolha está na tela, e nada foi criado ainda.
     expect(screen.getByText("Which recipe do you want to use?")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Nome da receita/i)).toBeNull();
+    expect(screen.queryByLabelText(/Recipe name/i)).toBeNull();
   });
 
   it("woocommerce mostra o campo Prefixo das tabelas (regressão da R3: só ACF e JetEngine o tinham)", async () => {
     renderComQuery([], true);
-    await adicionarReceita(/Produtos da loja WooCommerce/);
-    expect(screen.getByLabelText(/Prefixo das tabelas/i)).toHaveValue("wp_");
+    await adicionarReceita(/WooCommerce store products/);
+    expect(screen.getByLabelText(/Table prefix/i)).toHaveValue("wp_");
   });
 
   it("monta em carregando, depois a query resolve com 1 receita → ela aparece; adicionar outra e salvar → PUT recebe as 2", async () => {
@@ -210,7 +210,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     await adicionarReceita(/Clientes WooCommerce/);
 
     // Salvar
-    const botaoSalvar = screen.getByRole("button", { name: /Salvar/i });
+    const botaoSalvar = screen.getByRole("button", { name: /Save/i });
     await act(async () => {
       fireEvent.click(botaoSalvar);
     });
@@ -235,7 +235,7 @@ describe("Receitas prontas — comportamento da lista", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByText("Ready-made recipes")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Adicionar receita/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add recipe/i })).toBeNull();
   });
 
   it("com 1 salva: adicionar outra → salvar chama o PUT com as 2", async () => {
@@ -245,7 +245,7 @@ describe("Receitas prontas — comportamento da lista", () => {
 
     // SABOTAGEM (i): se salvar enviar só a nova instância, este teste fica vermelho
     // porque o PUT deveria receber as 2 receitas (existente + nova)
-    const botaoSalvar = screen.getByRole("button", { name: /Salvar/i });
+    const botaoSalvar = screen.getByRole("button", { name: /Save/i });
     await act(async () => {
       fireEvent.click(botaoSalvar);
     });
@@ -267,13 +267,13 @@ describe("Receitas prontas — comportamento da lista", () => {
     };
     renderComQuery([INSTANCIA_SALVA, inst2], true);
 
-    const botoesRemover = screen.getAllByRole("button", { name: /Remover/i });
+    const botoesRemover = screen.getAllByRole("button", { name: /Remove/i });
     await act(async () => {
       fireEvent.click(botoesRemover[0]!);
     });
 
     // Após clicar em "Remover", aparecem os botões de confirmação "Sim / Não"
-    const botaoSim = screen.getByRole("button", { name: /Sim/i });
+    const botaoSim = screen.getByRole("button", { name: /Yes/i });
     await act(async () => {
       fireEvent.click(botaoSim);
     });
@@ -286,16 +286,16 @@ describe("Receitas prontas — comportamento da lista", () => {
   it("adicionar → o rótulo padrão é o da receita e getByLabelText acha o campo", async () => {
     renderComQuery([], true);
 
-    await adicionarReceita(/Produtos da loja WooCommerce/);
+    await adicionarReceita(/WooCommerce store products/);
 
-    const inputRotulo = screen.getByLabelText(/Nome da receita/i);
+    const inputRotulo = screen.getByLabelText(/Recipe name/i);
     expect(inputRotulo).toHaveValue("WooCommerce store products");
   });
 
   it("pré-visualizar chama previewReceita com parâmetros de busca, nunca com fixos", async () => {
     renderComQuery([INSTANCIA_SALVA], true);
 
-    const botoesPreview = screen.getAllByRole("button", { name: /Pré-visualizar/i });
+    const botoesPreview = screen.getAllByRole("button", { name: /Preview/i });
     fireEvent.click(botoesPreview[0]!);
 
     expect(deps.previewReceita).toHaveBeenCalledWith("conn-1", "inst-salva-1", expect.objectContaining({ limite: 5 }));
@@ -306,19 +306,19 @@ describe("Receitas prontas — comportamento da lista", () => {
   it("canWrite=false → nenhum botão de mudar", () => {
     renderComQuery([INSTANCIA_SALVA], false);
 
-    expect(screen.queryByRole("button", { name: /Adicionar receita/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Editar/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Remover/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Salvar/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add recipe/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Edit/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Remove/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save/i })).toBeNull();
   });
 
   it("adicionar e salvar sem editar envia descricao com no máximo 300 caracteres", async () => {
     renderComQuery([], true);
 
-    await adicionarReceita(/Produtos da loja WooCommerce/);
+    await adicionarReceita(/WooCommerce store products/);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Salvar/i })!);
+      fireEvent.click(screen.getByRole("button", { name: /Save/i })!);
     });
 
     const args = deps.salvarReceitas.mock.calls[0]![1] as InstanciaDeReceita[];
@@ -337,10 +337,10 @@ describe("Receitas prontas — comportamento da lista", () => {
       ),
     );
 
-    await adicionarReceita(/Produtos da loja WooCommerce/);
+    await adicionarReceita(/WooCommerce store products/);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Salvar/i })!);
+      fireEvent.click(screen.getByRole("button", { name: /Save/i })!);
     });
 
     expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1);

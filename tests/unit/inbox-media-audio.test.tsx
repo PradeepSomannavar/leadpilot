@@ -22,7 +22,7 @@ describe("AudioPlayer", () => {
   it("renderiza com src do endpoint e controles", () => {
     render(<AudioPlayer messageId="m3" isOutbound={false} />);
     expect(screen.getByRole("button", { name: /reproduzir/i })).toBeInTheDocument();
-    expect(screen.getByRole("slider", { name: /progresso/i })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /Progress/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /velocidade/i })).toHaveTextContent("1x");
   });
 
@@ -31,7 +31,7 @@ describe("AudioPlayer", () => {
     const btn = screen.getByRole("button", { name: /reproduzir/i });
     fireEvent.click(btn);
     // O rótulo só vira "Pausar" quando o play() RESOLVE — antes ele mentia.
-    expect(await screen.findByRole("button", { name: /pausar/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Pause/i })).toBeInTheDocument();
   });
 
   it("cicla a velocidade 1x → 1.5x → 2x → 1x", () => {
@@ -79,7 +79,7 @@ describe("AudioPlayer", () => {
       audio.dispatchEvent(new Event("error"));
     });
 
-    await waitFor(() => expect(screen.getByText(/mídia indisponível/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Media unavailable/i)).toBeInTheDocument());
   });
 });
 
@@ -142,7 +142,7 @@ describe("áudio que o aparelho não toca", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/messages/m3/media?formato=aac");
     await waitFor(() => expect(audio.src).toBe("blob:http://localhost/aac-1"));
-    expect(await screen.findByRole("button", { name: /pausar/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Pause/i })).toBeInTheDocument();
 
     unmount();
     expect(revogar).toHaveBeenCalledWith("blob:http://localhost/aac-1");
@@ -175,7 +175,7 @@ describe("áudio que o aparelho não toca", () => {
     const fetchMock = fetchDoAac();
     const { container } = render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
     fireEvent.click(screen.getByRole("button", { name: /reproduzir/i }));
-    await screen.findByRole("button", { name: /pausar/i });
+    await screen.findByRole("button", { name: /Pause/i });
     expect(fetchMock).not.toHaveBeenCalled();
     expect((container.querySelector("audio") as HTMLAudioElement).getAttribute("src")).toBe(
       "/api/v1/messages/m3/media",
@@ -190,14 +190,14 @@ describe("áudio que o aparelho não toca", () => {
     act(() => {
       audio.dispatchEvent(new Event("error"));
     });
-    expect(screen.queryByText(/mídia indisponível/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Media unavailable/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /reproduzir/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     // Se o arquivo convertido também falhar, aí sim: indisponível.
     act(() => {
       audio.dispatchEvent(new Event("error"));
     });
-    await waitFor(() => expect(screen.getByText(/mídia indisponível/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Media unavailable/i)).toBeInTheDocument());
   });
 
   it("conversão em curso: o botão diz que espera e o 2º toque não pede outra", async () => {
@@ -217,7 +217,7 @@ describe("áudio que o aparelho não toca", () => {
     await act(async () => {
       entregar({ ok: true, status: 200, blob: async () => new Blob(["mp4"]) } as Response);
     });
-    expect(await screen.findByRole("button", { name: /pausar/i })).not.toHaveAttribute("aria-busy", "true");
+    expect(await screen.findByRole("button", { name: /Pause/i })).not.toHaveAttribute("aria-busy", "true");
     expect(criar).toHaveBeenCalledTimes(1);
   });
 
@@ -232,12 +232,12 @@ describe("áudio que o aparelho não toca", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /reproduzir/i }));
     await waitFor(() => expect(aviso).toHaveBeenCalledWith("Too many audio conversions in a row. Try again in a minute."));
-    expect(screen.queryByText(/mídia indisponível/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Media unavailable/i)).not.toBeInTheDocument();
 
     const botao = await screen.findByRole("button", { name: /reproduzir/i });
     await waitFor(() => expect(botao).not.toHaveAttribute("aria-busy", "true"));
     fireEvent.click(botao);
-    expect(await screen.findByRole("button", { name: /pausar/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Pause/i })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -247,7 +247,7 @@ describe("áudio que o aparelho não toca", () => {
     render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
     fireEvent.click(screen.getByRole("button", { name: /reproduzir/i }));
     await waitFor(() => expect(aviso).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText(/mídia indisponível/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Media unavailable/i)).not.toBeInTheDocument();
   });
 
   it("navegador que toca ogg com certeza: mídia quebrada é 'indisponível' na hora, sem conversão", async () => {
@@ -262,7 +262,7 @@ describe("áudio que o aparelho não toca", () => {
     act(() => {
       audio.dispatchEvent(new Event("error"));
     });
-    await waitFor(() => expect(screen.getByText(/mídia indisponível/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Media unavailable/i)).toBeInTheDocument());
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -271,7 +271,7 @@ describe("áudio que o aparelho não toca", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 502 })));
     render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
     fireEvent.click(screen.getByRole("button", { name: /reproduzir/i }));
-    await waitFor(() => expect(screen.getByText(/mídia indisponível/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Media unavailable/i)).toBeInTheDocument());
     expect(criar).not.toHaveBeenCalled();
   });
 
@@ -282,7 +282,7 @@ describe("áudio que o aparelho não toca", () => {
       <AudioPlayer messageId="n1" isOutbound={false} mime="audio/ogg" src="/api/v1/notes/x/media" />,
     );
     fireEvent.click(screen.getByRole("button", { name: /reproduzir/i }));
-    await screen.findByRole("button", { name: /pausar/i });
+    await screen.findByRole("button", { name: /Pause/i });
     expect(fetchMock).not.toHaveBeenCalled();
     expect((container.querySelector("audio") as HTMLAudioElement).getAttribute("src")).toBe(
       "/api/v1/notes/x/media",
@@ -295,6 +295,6 @@ describe("áudio que o aparelho não toca", () => {
     fireEvent.click(screen.getByRole("button", { name: /reproduzir/i }));
     await waitFor(() => expect(playMock()).toHaveBeenCalled());
     expect(await screen.findByRole("button", { name: /reproduzir/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /pausar/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pause/i })).not.toBeInTheDocument();
   });
 });

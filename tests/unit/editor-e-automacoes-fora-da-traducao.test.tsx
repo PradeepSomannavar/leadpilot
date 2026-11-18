@@ -57,7 +57,7 @@ describe("a regra de resposta do editor", () => {
   it("em português, como antes", () => {
     render(noIdioma("en", <MatchReplyForm config={RESPOSTA as never} onChange={() => {}} />));
     expect(screen.getByPlaceholderText("text to match")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Adicionar regra/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Add rule/ })).toBeTruthy();
     expect(screen.getByLabelText("Comparação da regra 1")).toBeTruthy();
   });
 });

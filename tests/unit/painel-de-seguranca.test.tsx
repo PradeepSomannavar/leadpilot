@@ -220,7 +220,7 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
 
   it("a conferência de ENTRADA aparece separada da cadeia de saída", () => {
     renderPainel();
-    expect(screen.getByText(/antes de o assistente ler/i)).toBeTruthy();
+    expect(screen.getByText(/Before the assistant reads/i)).toBeTruthy();
     expect(screen.getByTestId(`item-conferencia-${CONFERENCIA_DE_ENTRADA.nome}`)).toBeTruthy();
   });
 

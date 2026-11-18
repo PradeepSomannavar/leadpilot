@@ -173,7 +173,7 @@ describe("recusa o que não dá para ler — e diz onde", () => {
 
     expect("erro" in r).toBe(true);
     if (!("erro" in r)) return;
-    expect(r.erro).toContain("preço");
+    expect(r.erro).toContain("price");
   });
 
   it("código repetido na mesma planilha é recusado, não sobrescrito em silêncio", () => {
@@ -214,7 +214,7 @@ describe("o código não diferencia maiúsculas", () => {
       {
         linha: 3,
         motivo:
-          'código repetido na planilha ("ip15") — já está na linha 2, escrito "IP15". Maiúsculas e minúsculas não mudam o código.',
+          'duplicate code in the spreadsheet ("ip15") — already on row 2, written "IP15". Upper and lower case don\'t change the code.',
       },
     ]);
   });
@@ -236,7 +236,7 @@ describe("o código não diferencia maiúsculas", () => {
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.erros[0]?.motivo).toBe(
-      'código repetido na planilha ("x{linha}$&") — já está na linha 2, escrito "X{linha}$&". Maiúsculas e minúsculas não mudam o código.',
+      'duplicate code in the spreadsheet ("x{linha}$&") — already on row 2, written "X{linha}$&". Upper and lower case don\'t change the code.',
     );
   });
 });

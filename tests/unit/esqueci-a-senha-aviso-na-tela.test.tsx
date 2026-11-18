@@ -36,13 +36,13 @@ vi.mock("@/app/actions/auth/requestPasswordReset", () => ({
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 
 const AVISO_NOVO = /A recuperação de senha não está disponível nesta instalação/i;
-const GENERICO = /Não foi possível enviar o e-mail\. Tente novamente\./i;
+const GENERICO = /Couldn't send the email\. Please try again/i;
 
 async function enviar(email = "dono@revenda.test") {
   const user = userEvent.setup();
   render(<ForgotPasswordForm />);
   await user.type(screen.getByLabelText(/^Email$/i), email);
-  await user.click(screen.getByRole("button", { name: /enviar link de redefinição/i }));
+  await user.click(screen.getByRole("button", { name: /Send reset link/i }));
 }
 
 beforeEach(() => {
@@ -84,7 +84,7 @@ describe("a tela de esqueci a senha", () => {
     await enviar();
 
     const alerta = await screen.findByRole("alert");
-    expect(alerta.textContent).toMatch(/Muitas tentativas/i);
+    expect(alerta.textContent).toMatch(/Too many attempts/i);
     expect(alerta.textContent).not.toMatch(AVISO_NOVO);
   });
 
@@ -93,7 +93,7 @@ describe("a tela de esqueci a senha", () => {
 
     await enviar();
 
-    await waitFor(() => expect(screen.getByText(/Verifique seu e-mail/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Check your email/i)).toBeTruthy());
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

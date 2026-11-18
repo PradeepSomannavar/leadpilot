@@ -164,7 +164,7 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
       corrida([{ type: "assign_owner", status: "success", detail: { user_id: "u-1", posicao: 2, nome: "Ana" } }], "success"),
     );
 
-    expect(tela).toContain("Vez de Ana, posição 2 da fila do rodízio.");
+    expect(tela).toContain("Ana's turn, position 2 in the rotation queue.");
   });
 
   it("a automação que barrou duas vezes mostra a frase própria, os dois textos e o trecho (Spec 34)", () => {

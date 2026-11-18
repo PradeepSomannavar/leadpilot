@@ -81,7 +81,7 @@ function campoDaMensagem() {
   return screen.getByLabelText(/mensagem do cliente/i);
 }
 
-async function enviar(texto: string, rotulo: RegExp = /executar teste/i) {
+async function enviar(texto: string, rotulo: RegExp = /Run test/i) {
   fireEvent.change(campoDaMensagem(), { target: { value: texto } });
   fireEvent.click(screen.getByRole("button", { name: rotulo }));
 }
@@ -115,7 +115,7 @@ describe("Testar agente — a conversa continua entre os turnos", () => {
     // A ferramenta que a IA usou no turno 1 aparece junto da resposta.
     expect(screen.getByText(/search_knowledge/)).toBeInTheDocument();
 
-    await enviar("e quantas sessões são?", /enviar mensagem/i);
+    await enviar("e quantas sessões são?", /Send message/i);
     expect(await screen.findByText("São três sessões, uma por mês.")).toBeInTheDocument();
 
     // 1) O payload do segundo disparo leva a conversa — não só a mensagem nova.
@@ -148,7 +148,7 @@ describe("Testar agente — a conversa continua entre os turnos", () => {
     await enviar("quanto custa?");
     expect(await screen.findByText("Custa R$ 600.")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /recomeçar conversa/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Restart conversation/i }));
 
     expect(screen.queryByText("quanto custa?")).toBeNull();
     expect(screen.queryByText("Custa R$ 600.")).toBeNull();

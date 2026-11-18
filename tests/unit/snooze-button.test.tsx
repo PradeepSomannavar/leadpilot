@@ -39,7 +39,7 @@ describe("SnoozeButton", () => {
 
     render(wrap(<SnoozeButton conversationId="conv-1" snoozeUntil={null} />));
 
-    openTrigger(screen.getByRole("button", { name: /lembrar/i }));
+    openTrigger(screen.getByRole("button", { name: /Remind/i }));
     fireEvent.click(await screen.findByText("In 3 hours"));
 
     await waitFor(() =>
@@ -55,8 +55,8 @@ describe("SnoozeButton", () => {
 
     render(wrap(<SnoozeButton conversationId="conv-1" snoozeUntil={futureIso} />));
 
-    expect(screen.getByRole("button", { name: /lembrete ativo/i })).toBeInTheDocument();
-    openTrigger(screen.getByRole("button", { name: /lembrete ativo/i }));
+    expect(screen.getByRole("button", { name: /Active reminder/i })).toBeInTheDocument();
+    openTrigger(screen.getByRole("button", { name: /Active reminder/i }));
     fireEvent.click(await screen.findByText("Cancel reminder"));
 
     await waitFor(() =>
@@ -66,14 +66,14 @@ describe("SnoozeButton", () => {
 
   it("disabled prop desabilita o botão", () => {
     render(wrap(<SnoozeButton conversationId="conv-1" snoozeUntil={null} disabled />));
-    expect(screen.getByRole("button", { name: /lembrar/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Remind/i })).toBeDisabled();
   });
 
   it("erro na mutation chama showApiError", async () => {
     postMock.mockRejectedValue(new Error("falhou"));
 
     render(wrap(<SnoozeButton conversationId="conv-1" snoozeUntil={null} />));
-    openTrigger(screen.getByRole("button", { name: /lembrar/i }));
+    openTrigger(screen.getByRole("button", { name: /Remind/i }));
     fireEvent.click(await screen.findByText("In 1 hour"));
 
     await waitFor(() => expect(showApiErrorMock).toHaveBeenCalled());

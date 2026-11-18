@@ -130,7 +130,7 @@ describe("menu do card — Excluir", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await screen.findByText('Excluir "Proposta da ACME"?');
 
-    expect(screen.queryByText(/continua em Propostas/)).toBeNull();
+    expect(screen.queryByText(/stays in Proposals/)).toBeNull();
   });
 
   it("cancelar fecha a confirmação e segue sem excluir", async () => {

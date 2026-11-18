@@ -230,7 +230,7 @@ describe("aviso da conexão do Google — cada desfecho no seu formato", () => {
         "pessoa procurar um problema que não existe",
     ).toBeNull();
     await waitFor(() => expect(toastFalso.success).toHaveBeenCalled(), { timeout: 5_000 });
-    expect(String(toastFalso.success.mock.calls[0]?.[0])).toMatch(/conectada/i);
+    expect(String(toastFalso.success.mock.calls[0]?.[0])).toMatch(/connected/i);
   });
 
   it("um `ok` que a tela não conhece continua sendo sucesso, nunca erro", async () => {
@@ -252,7 +252,7 @@ describe("aviso da conexão do Google — cada desfecho no seu formato", () => {
     const primeiroTitulo = String(
       toastFalso.success.mock.calls[0]?.[0] ?? toastFalso.mock.calls[0]?.[0],
     );
-    expect(primeiroTitulo).toMatch(/conectada/i);
+    expect(primeiroTitulo).toMatch(/connected/i);
   });
 
   it("cancelar na tela do Google não é tratado como falha", async () => {
@@ -287,7 +287,7 @@ describe("aviso da conexão do Google — cada desfecho no seu formato", () => {
     abrirAgendaCom("erro=retorno_nao_verificavel");
     const faixa = screen.getByTestId("aviso-conexao-google");
     expect(faixa.getAttribute("data-acao")).toBe("reconectar");
-    expect(screen.getByTestId("reconectar").textContent).toMatch(/conectar de novo/i);
+    expect(screen.getByTestId("reconectar").textContent).toMatch(/Connect again/i);
   });
 
   it("faltar permissão diz o que fazer na tela do Google, não só que faltou", () => {

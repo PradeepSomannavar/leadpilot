@@ -211,11 +211,11 @@ describe("CaseChatPanel — quem está respondendo", () => {
     comChat(dados({ persona: { fonte: "padrao_da_organizacao", nome: null, motivo: "pausado" } }));
     pintar();
 
-    expect(screen.getByText(/A IA que abriu este caso não está mais no ar/)).toBeInTheDocument();
-    expect(screen.getByText(/o agente está pausado/)).toBeInTheDocument();
+    expect(screen.getByText(/The AI that opened this case is no longer active/)).toBeInTheDocument();
+    expect(screen.getByText(/the agent is paused/)).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Quem responde aqui é o assistente padrão da organização — ele não tem as instruções daquele agente\./,
+        /Whoever responds here is the organization's default assistant — it doesn't have that agent's instructions\./,
       ),
     ).toBeInTheDocument();
   });
@@ -223,7 +223,7 @@ describe("CaseChatPanel — quem está respondendo", () => {
   it("agente no ar: nenhuma faixa de substituição aparece", () => {
     comChat(dados());
     pintar();
-    expect(screen.queryByText(/A IA que abriu este caso não está mais no ar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/The AI that opened this case is no longer active/)).not.toBeInTheDocument();
   });
 });
 

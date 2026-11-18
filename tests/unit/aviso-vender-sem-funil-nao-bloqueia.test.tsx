@@ -150,7 +150,7 @@ function abrirEditor(v: Record<string, unknown> = versao(), locale?: string) {
 
 /** O estado do "Publicar": habilitado? e qual motivo a tela mostra? */
 function situacaoDoPublicar() {
-  const botao = screen.getByRole("button", { name: /^Publicar/ });
+  const botao = screen.getByRole("button", { name: /^Publish/ });
   const motivo = screen.queryByTestId("motivo-do-publicar");
   return { habilitado: !(botao as HTMLButtonElement).disabled, motivo: motivo?.textContent ?? null };
 }
@@ -166,7 +166,7 @@ describe("agente com 'Vender e mover o funil' e nenhum funil marcado", () => {
     abrirEditor();
     const aviso = screen.getByTestId("aviso-vender-sem-funil");
     expect(aviso).toBeVisible();
-    expect(aviso).toHaveTextContent(/Vender e mover o funil/);
+    expect(aviso).toHaveTextContent(/Sell and move the pipeline/);
     expect(aviso).toHaveTextContent(/nenhum funil está marcado/);
     // A frase diz que NÃO é bloqueio — senão o aviso vira medo de publicar.
     expect(aviso).toHaveTextContent(/Não é bloqueio/);
@@ -178,7 +178,7 @@ describe("agente com 'Vender e mover o funil' e nenhum funil marcado", () => {
 
     const nome = document.querySelector("#name") as HTMLInputElement;
     fireEvent.change(nome, { target: { value: "Recepção nova" } });
-    fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
 
     await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
     expect(screen.getByTestId("aviso-vender-sem-funil")).toBeVisible();
@@ -199,7 +199,7 @@ describe("agente com 'Vender e mover o funil' e nenhum funil marcado", () => {
     expect(comAviso).toEqual(semAviso);
     // E o motivo que existir não pode ser o funil: essa é a correção do #4118,
     // não uma condição nova de publicação.
-    expect(comAviso.motivo ?? "").not.toMatch(/funil/i);
+    expect(comAviso.motivo ?? "").not.toMatch(/Pipeline/i);
   });
 
   it("some quando o primeiro funil é marcado", () => {

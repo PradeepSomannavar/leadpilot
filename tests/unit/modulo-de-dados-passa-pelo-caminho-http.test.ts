@@ -124,12 +124,12 @@ describe("a tela de consentimento diz que o módulo GUARDA informação", () => 
 
   it("com porta de navegação E dados, a frase diz as duas coisas", () => {
     const frase = portasLegiveis(["navigation.inbox", "dados.proprios"]);
-    expect(frase).toMatch(/Conversas/);
+    expect(frase).toMatch(/Conversations/);
     expect(frase).toMatch(/guarda/i);
   });
 
   it("só navegação continua com a frase de sempre, sem mencionar guardar", () => {
     const frase = portasLegiveis(["navigation.inbox"]);
-    expect(frase).toBe("Abre Conversas; não lê seus dados.");
+    expect(frase).toBe("Opens Conversas; doesn't read your data.");
   });
 });

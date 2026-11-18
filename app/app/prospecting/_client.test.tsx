@@ -186,7 +186,7 @@ afterEach(cleanup);
 describe("A4: contador da verificação e o sem-site derivado", () => {
   it("conta só quem precisa de rede e não deixa o sem-site em 'A verificar'", async () => {
     openPage();
-    const botao = await screen.findByRole("button", { name: /Verificar agora/ });
+    const botao = await screen.findByRole("button", { name: /Check now/ });
     // c1 (site na web, sem veredito) + c4 (provisório já elegível). c2 é derivado
     // sem-site; c3 é definitivo; c5 está desmarcado.
     expect(botao).toHaveTextContent("Verificar agora (2)");
@@ -366,7 +366,7 @@ describe("H: o preparo automático na lista", () => {
     ).toBeVisible();
     expect(within(linha).queryByText("Generating preview…")).toBeNull();
     // E o contador de prévias some: não há prévia a esperar.
-    expect(screen.queryByText(/Prévias:/)).toBeNull();
+    expect(screen.queryByText(/Previews:/)).toBeNull();
   });
 
   it("campanha antiga (sem as chaves do preparo): a prévia nasce desligada e o site segue verificado (doc 163, B)", async () => {
@@ -388,8 +388,8 @@ describe("H: o preparo automático na lista", () => {
       within(linha).getByText("Preview off for this search: the agent writes the message at send time."),
     ).toBeVisible();
     expect(within(linha).queryByText("Generating preview…")).toBeNull();
-    expect(screen.queryByText(/Prévias:/)).toBeNull();
-    expect(screen.getByText(/Sites verificados:/)).toBeVisible();
+    expect(screen.queryByText(/Previews:/)).toBeNull();
+    expect(screen.getByText(/Websites checked:/)).toBeVisible();
   });
 
   it("interruptor 'Avaliar o site' desligado: o contador avisa em vez de prometer verificação", async () => {
@@ -407,8 +407,8 @@ describe("H: o preparo automático na lista", () => {
     });
     openPage();
     await screen.findByRole("row", { name: /Sem avaliação/ });
-    expect(screen.getByText(/Avaliação automática desligada nesta busca/)).toBeVisible();
-    expect(screen.queryByText(/Sites verificados:/)).toBeNull();
+    expect(screen.getByText(/Automatic evaluation off for this search/)).toBeVisible();
+    expect(screen.queryByText(/Websites checked:/)).toBeNull();
   });
 
   it("formulário de busca: os dois interruptores nascem ligados e vão no pedido; sem avaliação a prévia vai desligada", async () => {
@@ -464,7 +464,7 @@ describe("H: o preparo automático na lista", () => {
       ]),
     }));
     openPage();
-    expect(await screen.findByText(/Sites verificados:/)).toHaveTextContent(
+    expect(await screen.findByText(/Websites checked:/)).toHaveTextContent(
       "Sites verificados: 3 de 4 · Prévias: 1 de 4",
     );
   });
@@ -472,9 +472,9 @@ describe("H: o preparo automático na lista", () => {
   it("campanha sem agente conta só os sites (a prévia não tem como sair)", async () => {
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: /Imobiliária parcial/ }));
-    const contador = await screen.findByText(/Sites verificados:/);
+    const contador = await screen.findByText(/Websites checked:/);
     expect(contador).toHaveTextContent("Sites verificados: 0 de 1");
-    expect(contador).not.toHaveTextContent("Prévias");
+    expect(contador).not.toHaveTextContent("Previews");
   });
 
   it("campanha antiga (prévia automática desligada): o botão manual 'Prévia da abordagem' segue habilitado (doc 163, B)", async () => {
@@ -517,7 +517,7 @@ describe("H: o preparo automático na lista", () => {
     fireEvent.click(within(linha).getByRole("button", { name: "View details" }));
     const modal = await screen.findByRole("dialog");
     // SITE_OK.verificado_em = 2026-10-10T12:00Z; o locale da sessão de teste é pt-BR.
-    expect(within(modal).getByText(/Verificado em/)).toHaveTextContent("10/10/2026");
+    expect(within(modal).getByText(/Checked on/)).toHaveTextContent("10/10/2026");
     expect(within(modal).queryByText(/Lead contatado sem resposta/)).toBeNull();
     expect(within(modal).getByText(/Gere a prévia da abordagem, revise com seu tom/)).toBeVisible();
   });
@@ -529,7 +529,7 @@ describe("H: o preparo automático na lista", () => {
     const modal = await screen.findByRole("dialog");
     // Controle positivo: a auditoria do derivado está na janela.
     expect(within(modal).getByText("No website of their own")).toBeVisible();
-    expect(within(modal).queryByText(/Verificado em/)).toBeNull();
+    expect(within(modal).queryByText(/Checked on/)).toBeNull();
   });
 
   it("veredito sem-site GRAVADO também não mostra data: vereditoPuro não abre conexão", async () => {
@@ -546,7 +546,7 @@ describe("H: o preparo automático na lista", () => {
     fireEvent.click(within(linha).getByRole("button", { name: "View details" }));
     const modal = await screen.findByRole("dialog");
     expect(within(modal).getByText("No website of their own")).toBeVisible();
-    expect(within(modal).queryByText(/Verificado em/)).toBeNull();
+    expect(within(modal).queryByText(/Checked on/)).toBeNull();
   });
 
   it("o botão manual 'Prévia da abordagem' continua no detalhe", async () => {
@@ -702,16 +702,16 @@ describe("WhatsApp conferido antes da abordagem (lib/prospecting/whatsapp.ts)", 
   it("sem nenhum veredito (módulo desligado ou sem conexão por QR), o contador do WhatsApp não aparece", async () => {
     api.get.mockImplementation(async () => ({ data: fixture() }));
     openPage();
-    await screen.findByText(/Sites verificados:/);
-    expect(screen.queryByText(/WhatsApp verificado:/)).toBeNull();
+    await screen.findByText(/Websites checked:/);
+    expect(screen.queryByText(/WhatsApp checked:/)).toBeNull();
   });
 
   it("quem não tem WhatsApp aparece só nas desmarcadas, com o motivo, e sem caixa para marcar de volta", async () => {
     api.get.mockImplementation(async () => ({ data: comWhatsapp() }));
     openPage();
-    await screen.findByText(/WhatsApp verificado:/);
+    await screen.findByText(/WhatsApp checked:/);
     expect(screen.queryByRole("row", { name: /Fixo sem zap/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Mostrar desmarcadas/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Show unchecked/ }));
     const linha = await screen.findByRole("row", { name: /Fixo sem zap/ });
     expect(within(linha).getByText("No WhatsApp")).toBeVisible();
     expect(within(linha).queryByRole("checkbox")).toBeNull();
@@ -737,10 +737,10 @@ describe("o aviso do agente (issue #4118)", () => {
       new ApiError(422, "prospecting_agent_incompleto", { agent_id: AGENT }, "req-4118", RECUSA),
     );
     openPage();
-    fireEvent.click(await screen.findByRole("button", { name: /Iniciar abordagens com IA/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Start AI outreach/ }));
 
     const alerta = await screen.findByRole("alert");
-    expect(alerta).toHaveTextContent(/versão publicada/);
+    expect(alerta).toHaveTextContent(/published version/);
     expect(within(alerta).getByTestId("abrir-o-agente")).toHaveAttribute(
       "href",
       `/app/ai/agents/${AGENT}`,
@@ -752,10 +752,10 @@ describe("o aviso do agente (issue #4118)", () => {
       new ApiError(422, "prospecting_agent_incompleto", undefined, "req-4118", RECUSA),
     );
     openPage();
-    fireEvent.click(await screen.findByRole("button", { name: /Iniciar abordagens com IA/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Start AI outreach/ }));
 
     const alerta = await screen.findByRole("alert");
-    expect(alerta).toHaveTextContent(/versão publicada/);
+    expect(alerta).toHaveTextContent(/published version/);
     expect(within(alerta).queryByTestId("abrir-o-agente")).toBeNull();
   });
 });

@@ -62,10 +62,10 @@ describe("DocumentCard", () => {
       />,
     );
     // Sem nome original, a extensão vem identificada como extensão (#2613).
-    expect(screen.getByText("Documento PDF")).toBeInTheDocument();
+    expect(screen.getByText("Document PDF")).toBeInTheDocument();
     expect(screen.getByText(/3,0 MB/)).toBeInTheDocument();
     // O caminho do arquivo abre a mídia; o ícone é o download, que pede o nome.
-    expect(screen.getByRole("link", { name: /^Documento PDF \(3,0 MB\)$/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^Document PDF \(3,0 MB\)$/ })).toHaveAttribute(
       "href",
       "/api/v1/messages/m5/media",
     );

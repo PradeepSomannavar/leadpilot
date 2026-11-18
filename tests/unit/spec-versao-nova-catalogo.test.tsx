@@ -153,7 +153,7 @@ describe("painel de Skills — versão nova do catálogo chega ao olho", () => {
     pintar([soCorpo]);
 
     expect(screen.getByText(TITULO)).toBeInTheDocument();
-    expect(screen.getByText(/Procedimento \(corpo\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Procedure \(body\)/)).toBeInTheDocument();
     expect(screen.queryByText("• Descrição")).toBeNull();
   });
 });

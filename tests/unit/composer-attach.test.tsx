@@ -46,7 +46,7 @@ describe("Composer + anexos", () => {
     // Sem ponteiro não há balão: a dica nasce do hover, não do render.
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
-    await user.hover(screen.getByRole("button", { name: /anexar/i }));
+    await user.hover(screen.getByRole("button", { name: /Attach/i }));
 
     const dica = await screen.findByRole("tooltip", {}, { timeout: 2000 });
     expect(dica).toHaveTextContent("Attach");
@@ -56,7 +56,7 @@ describe("Composer + anexos", () => {
 
   it("a dica não acrescenta caixa na linha de ações (mesma altura)", () => {
     renderComposer();
-    const botao = screen.getByRole("button", { name: /anexar/i });
+    const botao = screen.getByRole("button", { name: /Attach/i });
     // jsdom não calcula layout: o que dá para afirmar é o que DECIDE a altura —
     // (1) o botão segue filho DIRETO da linha (`flex items-end gap-2`), ou seja,
     // Provider/Tooltip/Trigger não inseriram nó nenhum na fileira; (2) a classe
@@ -74,21 +74,21 @@ describe("Composer + anexos", () => {
 
   it("botão Anexar abre o menu com as duas opções", () => {
     renderComposer();
-    fireEvent.click(screen.getByRole("button", { name: /anexar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Attach/i }));
     expect(screen.getByText("Photos and videos")).toBeInTheDocument();
     expect(screen.getByText("Document")).toBeInTheDocument();
   });
 
   it("selecionar arquivo abre preview e enviar dispara upload + send com caption", async () => {
     renderComposer();
-    fireEvent.click(screen.getByRole("button", { name: /anexar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Attach/i }));
     const input = document.querySelector('input[accept^="image"]') as HTMLInputElement;
     const file = new File([new Uint8Array([1, 2, 3])], "foto.jpg", { type: "image/jpeg" });
     fireEvent.change(input, { target: { files: [file] } });
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/legenda/i), { target: { value: "olha isso" } });
-    fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
+    fireEvent.change(screen.getByLabelText(/Caption/i), { target: { value: "olha isso" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     await waitFor(() => expect(uploadMock).toHaveBeenCalled());
     await waitFor(() =>
@@ -109,13 +109,13 @@ describe("Composer + anexos", () => {
   it("upload falho mantém o dialog aberto (sem disparar send)", async () => {
     uploadMock.mockRejectedValueOnce(new Error("upload_failed"));
     renderComposer();
-    fireEvent.click(screen.getByRole("button", { name: /anexar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Attach/i }));
     const input = document.querySelector('input[accept^="image"]') as HTMLInputElement;
     const file = new File([new Uint8Array([1, 2, 3])], "foto.jpg", { type: "image/jpeg" });
     fireEvent.change(input, { target: { files: [file] } });
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^enviar$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     await waitFor(() => expect(uploadMock).toHaveBeenCalled());
     expect(screen.getByRole("dialog")).toBeInTheDocument();

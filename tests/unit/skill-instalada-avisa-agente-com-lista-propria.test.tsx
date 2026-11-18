@@ -62,7 +62,7 @@ function instalar(nome: string) {
   render(<SkillsClient initialState={cena.estado} />);
   const item = screen.getByText(nome).closest("li");
   if (!item) throw new Error(`skill ${nome} não está no catálogo da tela`);
-  const botao = [...item.querySelectorAll("button")].find((b) => /instalar/i.test(b.textContent ?? ""));
+  const botao = [...item.querySelectorAll("button")].find((b) => /Install/i.test(b.textContent ?? ""));
   if (!botao) throw new Error("botão Instalar não achado");
   fireEvent.click(botao);
   return String(cena.toast.mock.calls.at(-1)?.[0] ?? "");

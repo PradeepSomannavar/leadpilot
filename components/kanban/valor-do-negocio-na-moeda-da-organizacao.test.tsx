@@ -105,7 +105,7 @@ describe("o valor do negócio é lido na moeda da organização (#3331)", () => 
     // O eco é a metade visível: `= $1,300.00`, e não `= $1.30`.
     expect(await screen.findByText(/= \$1,300\.00/)).toBeTruthy();
 
-    await usuario.click(screen.getByRole("button", { name: /Salvar/ }));
+    await usuario.click(screen.getByRole("button", { name: /Save/ }));
 
     await waitFor(() => expect(editar.mutateAsync).toHaveBeenCalled());
     expect(editar.mutateAsync).toHaveBeenCalledWith(
@@ -124,7 +124,7 @@ describe("o valor do negócio é lido na moeda da organização (#3331)", () => 
     const campo = screen.getByLabelText(/^Valor \(/);
     await usuario.clear(campo);
     await usuario.type(campo, "1,300");
-    await usuario.click(screen.getByRole("button", { name: /Salvar/ }));
+    await usuario.click(screen.getByRole("button", { name: /Save/ }));
 
     await waitFor(() => expect(editar.mutateAsync).toHaveBeenCalled());
     expect(valorGravado()).toBe(130000);
@@ -143,7 +143,7 @@ describe("o valor do negócio é lido na moeda da organização (#3331)", () => 
 
     expect(await screen.findByText(/= R\$\s?1,30/)).toBeTruthy();
 
-    await usuario.click(screen.getByRole("button", { name: /Salvar/ }));
+    await usuario.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(() => expect(editar.mutateAsync).toHaveBeenCalled());
     expect(valorGravado()).toBe(130);
   });

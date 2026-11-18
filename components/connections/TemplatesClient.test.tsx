@@ -32,7 +32,7 @@ vi.mock("@/hooks/channels/useTemplates", () => ({
             parameterFormat: "POSITIONAL",
             contractHash: "h",
             syncedAt: "2026-09-23T00:00:00Z",
-            slots: [{ key: "1", expects: "image", onde: "cabeçalho", valueKey: "header:1" }],
+            slots: [{ key: "1", expects: "image", onde: "header", valueKey: "header:1" }],
             previews: [],
             savedValues: salvos.valores,
           },
