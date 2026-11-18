@@ -84,7 +84,7 @@ export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto>
     } catch {
       return {
         ok: false,
-        motivo: "o endereço do feed não é permitido — use uma URL http(s) pública",
+        motivo: "the feed's address isn't allowed — use a public http(s) URL",
       };
     }
 
@@ -97,14 +97,14 @@ export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto>
       });
     } catch (erro) {
       const detalhe = erro instanceof Error ? erro.message : String(erro);
-      return { ok: false, motivo: `não foi possível buscar o feed (${detalhe.slice(0, 200)})` };
+      return { ok: false, motivo: `couldn't fetch the feed (${detalhe.slice(0, 200)})` };
     }
 
     // O salto é conferido no PRÓXIMO giro do laço, com a guarda rodando antes
     // de qualquer requisição ao endereço novo.
     if (resposta.status >= 300 && resposta.status < 400) {
       const local = resposta.headers.get("location");
-      if (!local) return { ok: false, motivo: `a origem respondeu ${resposta.status} sem destino` };
+      if (!local) return { ok: false, motivo: `the source responded ${resposta.status} without a destination` };
       destino = new URL(local, destino).toString();
       continue;
     }
@@ -119,7 +119,7 @@ export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto>
     } catch (erro) {
       // O prazo também vale para o corpo: origem que manda devagar é abortada aqui.
       const detalhe = erro instanceof Error ? erro.message : String(erro);
-      return { ok: false, motivo: `não foi possível ler o feed (${detalhe.slice(0, 200)})` };
+      return { ok: false, motivo: `couldn't read the feed (${detalhe.slice(0, 200)})` };
     }
     if (texto === null) {
       return {
@@ -131,7 +131,7 @@ export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto>
     // aqui dá a mensagem certa em vez de "feed vazio" — e "feed vazio" DESATIVA
     // o catálogo inteiro.
     if (/^\s*</.test(texto)) {
-      return { ok: false, motivo: "a origem respondeu uma página HTML, não um feed" };
+      return { ok: false, motivo: "the source responded with an HTML page, not a feed" };
     }
     if (texto.trim() === "") return { ok: false, motivo: "a origem respondeu um feed vazio" };
     return { ok: true, texto };

@@ -44,7 +44,7 @@ export async function POST(
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!linha) return fail("not_found", "Chamada não encontrada.", 404, { requestId });
+  if (!linha) return fail("not_found", "Call not found.", 404, { requestId });
 
   if ((linha as { provider: string }).provider === "sip") {
     let resultado;
@@ -53,9 +53,9 @@ export async function POST(
     } catch (err) {
       return fail("internal_error", err instanceof Error ? err.message : "recusa_falhou", 500, { requestId });
     }
-    if (resultado === "nao_encontrada") return fail("not_found", "Chamada não encontrada.", 404, { requestId });
+    if (resultado === "nao_encontrada") return fail("not_found", "Call not found.", 404, { requestId });
     if (resultado === "ja_atendida") {
-      return fail("state_conflict", "A chamada já foi atendida e não pode mais ser recusada.", 409, { requestId });
+      return fail("state_conflict", "The call has already been answered and can no longer be declined.", 409, { requestId });
     }
     // `ja_encerrada` é sucesso: quem clicou queria a ligação fora da tela, e ela está.
     if (resultado === "recusada") {
@@ -73,10 +73,10 @@ export async function POST(
   }
 
   const wacalls = getWacallsClient();
-  if (!wacalls) return fail("wacalls_not_configured", "Chamada de voz não configurada.", 503, { requestId });
+  if (!wacalls) return fail("wacalls_not_configured", "Voice calls aren't set up.", 503, { requestId });
 
   const call = await resolveVoiceCall(supabase, activeOrg.orgId, id);
-  if (!call) return fail("not_found", "Chamada não encontrada.", 404, { requestId });
+  if (!call) return fail("not_found", "Call not found.", 404, { requestId });
 
   try {
     await wacalls.rejectCall(call.wacallsSessionId, call.wacallsCallId);

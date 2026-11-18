@@ -35,7 +35,7 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Módulo indisponível.", 404, { requestId });
+  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const { id } = await ctx.params;
 
   const pagina = paginaSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
@@ -76,7 +76,7 @@ export async function POST(
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Módulo indisponível.", 404, { requestId });
+  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user, org } = authz;
   const { id: cadenceId } = await ctx.params;
@@ -99,15 +99,15 @@ export async function POST(
     p_actor: user.id, p_rastreio_consentido: rastreio_consentido,
   });
   if (error) {
-    if (error.code === "23505") return fail("cadencia_inscricao_existente", t("Este lead já está nesta cadência."), 409, { requestId });
+    if (error.code === "23505") return fail("cadencia_inscricao_existente", t("This lead is already in this cadence."), 409, { requestId });
     const mensagens: Record<string, { texto: string; status: number }> = {
-      cadencia_modulo_indisponivel: { texto: "Módulo indisponível.", status: 404 },
+      cadencia_modulo_indisponivel: { texto: "Module unavailable.", status: 404 },
       cadencia_nao_encontrada: { texto: "Sequence not found.", status: 404 },
-      cadencia_estado_invalido: { texto: "Só uma cadência ativa aceita novas inscrições.", status: 409 },
-      cadencia_lead_indisponivel: { texto: "Lead não encontrado nesta organização.", status: 409 },
-      cadencia_sem_email: { texto: "Este lead não tem e-mail para receber a cadência.", status: 409 },
+      cadencia_estado_invalido: { texto: "Only an active cadence accepts new enrollments.", status: 409 },
+      cadencia_lead_indisponivel: { texto: "Lead not found in this organization.", status: 409 },
+      cadencia_sem_email: { texto: "This lead has no email to receive the cadence.", status: 409 },
       cadencia_contato_restrito: { texto: "This contact can't receive sequences based on their recorded preferences.", status: 409 },
-      cadencia_descadastrado: { texto: "Este contato já pediu para não receber e-mails desta organização.", status: 409 },
+      cadencia_descadastrado: { texto: "This contact already asked not to receive emails from this organization.", status: 409 },
     };
     const recusa = mensagens[error.message];
     if (recusa) return fail(error.message, t(recusa.texto), recusa.status, { requestId });

@@ -129,7 +129,7 @@ async function conferirVagaDoPlano(
     .eq("organization_id", ctx.organizationId)
     .is("archived_at", null)
     .neq("provider", CHANNEL_PROVIDER_WACALLS);
-  if (error) throw new Error(`vaga do plano não conferida: ${error.message}`);
+  if (error) throw new Error(`plan slot not checked: ${error.message}`);
   if ((count ?? 0) >= limite) {
     throw new ErroDaConexaoUmClique(
       mensagemDoLimite("canais", limite, ctx.idioma),
@@ -188,7 +188,7 @@ async function gravarConexao(
     displayName,
   });
   // A mensagem crua sobe: é ela que carrega o limite do plano para a rota traduzir.
-  if (error || !id) throw new Error(error ?? "a sessão não foi gravada");
+  if (error || !id) throw new Error(error ?? "the session wasn't saved");
   const marca = await marcaDaInstalacaoParaOProvedor();
   const webhookId = await registrarNoWebhookDaInstalacao(admin, {
     organizationId: ctx.organizationId,

@@ -48,7 +48,7 @@ export async function estadoDaChaveDeMapas(
     .eq("organization_id", organizationId)
     .eq("provider", PROVEDOR_DE_MAPAS)
     .maybeSingle();
-  if (error) throw new Error(`leitura da chave de mapas falhou: ${error.message}`);
+  if (error) throw new Error(`reading the maps key failed: ${error.message}`);
   const linha = data as { api_key_last4: string; updated_at: string } | null;
   return {
     configurada: Boolean(linha),
@@ -116,7 +116,7 @@ export async function removerChaveDeMapas(admin: SupabaseClient, organizationId:
     .eq("organization_id", organizationId)
     .eq("provider", PROVEDOR_DE_MAPAS)
     .select("id");
-  if (error) throw new Error(`remoção da chave de mapas falhou: ${error.message}`);
+  if (error) throw new Error(`removing the maps key failed: ${error.message}`);
   return (data ?? []).length > 0;
 }
 

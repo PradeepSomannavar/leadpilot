@@ -787,7 +787,7 @@ export async function sendMessageHandler(
       "invalid_media_path",
       undefined,
       ctx.requestId,
-      "media_storage_path fora da conversa.",
+      "media_storage_path outside the conversation.",
     );
   }
 
@@ -802,7 +802,7 @@ export async function sendMessageHandler(
         "unsafe_media_url",
         { motivo: erro instanceof Error ? erro.message : "unsafe_url" },
         ctx.requestId,
-        "media_url recusada: o endereço não pode ser baixado pelo servidor.",
+        "media_url refused: the server can't download that address.",
       );
     }
   }
@@ -1193,7 +1193,7 @@ export async function sendMessageHandler(
         ? "We couldn't check the AI's access. No message was sent."
         : "Automatic sending blocked by the channel's test mode.",
     }).eq("organization_id", ctx.organization_id).eq("id", message.id).select(MSG_COLS).single();
-    if (error || !updated) throw new ApiError(500, "internal_error", undefined, ctx.requestId, "Não foi possível registrar o bloqueio do envio.");
+    if (error || !updated) throw new ApiError(500, "internal_error", undefined, ctx.requestId, "Couldn't record the sending block.");
     message = updated as unknown as Message;
   } else if (c.channel_sessions?.archived_at) {
     // Canal ARQUIVADO = canal excluído pelo usuário: a sessão já foi deslogada e
@@ -1227,7 +1227,7 @@ export async function sendMessageHandler(
       .update({
         status: "failed",
         error_code: "channel_disabled",
-        error_message: "Este canal está desativado. Reative-o na Central de Conexões para voltar a enviar.",
+        error_message: "This channel is turned off. Turn it back on in the Connections Hub to send again.",
       })
       .eq("id", message.id)
       .select(MSG_COLS)
@@ -1578,7 +1578,7 @@ export async function sendMessageHandler(
           .update({
             status: "failed",
             error_code: MOTIVO_DO_PULO,
-            error_message: "Não enviada: o contato tem horário marcado e o fluxo está configurado para não enviar.",
+            error_message: "Not sent: the contact has an appointment booked and the flow is set not to send.",
             metadata: {
               ...((message.metadata ?? {}) as Record<string, unknown>),
               [CHAVE_DO_PULO]: retratoDoPulo({

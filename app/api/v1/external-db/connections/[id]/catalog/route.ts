@@ -60,7 +60,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   } catch {
     return fail(
       "upstream_unavailable",
-      t("Não foi possível ler o catálogo do banco externo agora."),
+      t("Couldn't read the external database's catalog right now."),
       502,
       { requestId },
     );

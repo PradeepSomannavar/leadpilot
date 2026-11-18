@@ -30,22 +30,22 @@ export async function POST() {
 
   const taxa = await checkRateLimit(`cobranca-sincronizar:${orgId}`, 1, 30);
   if (!taxa.allowed) {
-    return fail("rate_limited", "Aguarde alguns segundos para conferir de novo.", 429, { requestId, headers: { "Retry-After": "30" } });
+    return fail("rate_limited", "Wait a few seconds to check again.", 429, { requestId, headers: { "Retry-After": "30" } });
   }
   const r = await sincronizar(admin, orgId);
   if (r.tipo === "isenta") return fail("not_found", "Your company has no billing plan.", 404, { requestId });
   if (r.tipo === "falhou" && !r.transitorio) {
     // Chave inválida ou leitura inválida é do dono do sistema: esperar não resolve.
-    return fail("provedor_recusou", "O provedor de pagamento recusou a conferência. Fale com quem administra o sistema.", 502, { requestId });
+    return fail("provedor_recusou", "The payment provider refused the check. Talk to whoever administers the system.", 502, { requestId });
   }
   if (r.tipo === "falhou") {
-    return fail("provedor_indisponivel", "Não conseguimos falar com o provedor de pagamento agora. Tente de novo em alguns minutos.", 503, { requestId });
+    return fail("provedor_indisponivel", "We can't reach the payment provider right now. Try again in a few minutes.", 503, { requestId });
   }
   const [linha, org] = await Promise.all([
     admin.from("cobranca_assinaturas").select("estado, assinaturas_vivas").eq("organization_id", orgId).maybeSingle(),
     admin.from("organizations").select("status").eq("id", orgId).maybeSingle(),
   ]);
-  if (linha.error || org.error) return fail("internal_error", "Não foi possível ler a situação.", 500, { requestId });
+  if (linha.error || org.error) return fail("internal_error", "Couldn't read the status.", 500, { requestId });
   const lida = linha.data as { estado: string; assinaturas_vivas: number } | null;
   return ok(
     {

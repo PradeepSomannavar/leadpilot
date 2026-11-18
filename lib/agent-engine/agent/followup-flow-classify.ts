@@ -20,19 +20,17 @@ import { fusoDaOrganizacao } from './fuso-da-org';
 import { renderAgora } from '@/lib/tempo/agora';
 
 const CLASSIFY_INSTRUCTION =
-  'Você é um classificador auxiliar de follow-up (NÃO responde ao lead). Classifique a ' +
-  'ÚLTIMA mensagem do lead abaixo em UMA das classes listadas. Responda SOMENTE com JSON, ' +
-  'sem explicação: {"class": "<uma das classes, exatamente como listada>"}.';
+  "You're an auxiliary follow-up classifier (you DON'T reply to the lead). Classify the lead's LAST message below into ONE of the listed classes. Reply ONLY with JSON, without explanation: {\"class\": \"<one of the classes, exactly as listed>\"}.";
 
 function buildClassifyMessage(candidate: string, classes: string[], hint?: string): string {
   return [
     CLASSIFY_INSTRUCTION,
     '',
-    '## Classes possíveis',
+    '## Possible classes',
     classes.map((c) => `- ${c}`).join('\n'),
-    ...(hint ? ['', '## Dica adicional do fluxo', hint] : []),
+    ...(hint ? ['', '## Additional hint from the flow', hint] : []),
     '',
-    '## Mensagem do lead a classificar',
+    '## Lead message to classify',
     candidate,
   ].join('\n');
 }
@@ -83,20 +81,14 @@ export async function classifyFollowupReply(
   const cls = parseFollowupClassification(call.result.text, args.classes);
   if (cls === null) {
     throw new Error(
-      'classificador de follow-up: saída do modelo sem classe reconhecível dentre as configuradas — turno re-tentado pela fila',
+      'follow-up classifier: model output with no recognizable class among the configured ones — turn retried by the queue',
     );
   }
   return cls;
 }
 
 const PLAN_INSTRUCTION =
-  'Você é um planejador auxiliar de follow-up (NÃO responde ao lead). Abaixo estão as ESPERAS ' +
-  'adaptativas de um fluxo de follow-up, na ordem em que vão acontecer. Escolha quanto tempo ' +
-  'esperar em CADA uma, pensando na sequência inteira — o ritmo entre as esperas importa tanto ' +
-  'quanto cada uma isolada. Respeite o intervalo (mínimo/máximo) de cada espera. ' +
-  'Responda SOMENTE com JSON, sem explicação: ' +
-  '{"esperas": [{"node_id": "<id da espera>", "aguardar_ms": <inteiro em milissegundos>, ' +
-  '"motivo": "<frase curta em pt-br explicando a escolha para um humano ler>"}]}.';
+  "You're an auxiliary follow-up planner (you DON'T reply to the lead). Below are the adaptive WAITS of a follow-up flow, in the order they'll happen. Choose how long to wait in EACH one, thinking about the whole sequence — the pace between waits matters as much as each one on its own. Respect each wait's range (minimum/maximum). Reply ONLY with JSON, without explanation: {\"esperas\": [{\"node_id\": \"<wait id>\", \"aguardar_ms\": <integer in milliseconds>, \"motivo\": \"<short sentence in English explaining the choice for a human to read>\"}]}.";
 
 /** Espera adaptativa como o planejador a enxerga (espelha `EsperaAdaptativa` de
  *  lib/followup/timing-plan.ts — agent-engine não importa followup/*). */
@@ -131,16 +123,16 @@ function buildPlanMessage(
     // porque dois formatos de "## Agora" no mesmo motor viram dois vocabulários.
     renderAgora(now, fuso),
     '',
-    '## Esperas do fluxo, na ordem',
+    '## Flow waits, in order',
     ...esperas.map((e, i) =>
       [
         `${i + 1}. node_id: ${e.node_id} — "${e.label}"`,
         `   intervalo permitido: de ${e.min_ms}ms a ${e.max_ms}ms`,
-        ...(e.guidance ? [`   orientação do fluxo: ${e.guidance}`] : []),
+        ...(e.guidance ? [`   flow guidance: ${e.guidance}`] : []),
       ].join('\n'),
     ),
     '',
-    '## Contexto do lead (contato + últimas mensagens)',
+    '## Lead context (contact + latest messages)',
     JSON.stringify(context),
   ].join('\n');
 }
@@ -177,7 +169,7 @@ export function parsePlanoDeEsperas(text: string, nodeIdsDoFluxo: string[]): Pro
       aguardar_ms: ms,
       motivo: typeof linha.motivo === 'string' && linha.motivo.trim() !== ''
         ? linha.motivo.trim()
-        : 'o modelo não explicou a escolha',
+        : 'the model didn\'t explain the choice',
     });
   }
   return propostas;
@@ -232,7 +224,7 @@ export async function planFollowupTiming(
   const propostas = parsePlanoDeEsperas(call.result.text, args.esperas.map((e) => e.node_id));
   if (propostas.length === 0) {
     throw new Error(
-      'planejador de tempo do follow-up: saída do modelo sem nenhuma espera reconhecível — turno re-tentado pela fila',
+      'follow-up timing planner: model output with no recognizable wait — turn retried by the queue',
     );
   }
   return { propostas, modelo: call.model };

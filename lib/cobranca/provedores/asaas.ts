@@ -295,7 +295,7 @@ export function verificarWebhookAsaas(corpoCru: string, headers: Headers, segred
 
 export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobranca {
   if (dep.baseUrl !== undefined && !baseDeLoopback(dep.baseUrl)) {
-    throw new Error("base da API do Asaas recusada: só a oficial ou loopback");
+    throw new Error("Asaas API base refused: only the official one or loopback");
   }
   const buscar = dep.fetch ?? fetch;
   const esperar = dep.esperar ?? ((ms: number) => new Promise<void>((pronto) => setTimeout(pronto, ms)));
@@ -403,7 +403,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
   }
 
   /** O webhook do Asaas não tem metadados: a marca DESTA instalação vai no nome. */
-  const nomeDoWebhook = `Cobrança do revendedor ${dep.marca}`;
+  const nomeDoWebhook = `Reseller billing ${dep.marca}`;
 
   /** 404 é o efeito desejado (alguém apagou antes, ou é a 2ª tentativa): não é falha. */
   async function apagarWebhook(id: string): Promise<void> {

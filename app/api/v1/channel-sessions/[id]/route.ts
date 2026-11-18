@@ -211,7 +211,7 @@ export async function GET(
       gravado: phoneNumber,
     });
   } catch {
-    return fail("connection_status_failed", "Não foi possível conferir a conexão. Tente novamente.", 502, { requestId });
+    return fail("connection_status_failed", "Couldn't check the connection. Try again.", 502, { requestId });
   }
 
   // Sincroniza o DB: sempre carimba o health check; atualiza status/telefone só se válido.
@@ -388,7 +388,7 @@ export async function DELETE(
       await waha.logoutSession(session.waha_session_name as string);
       await waha.deleteSession(session.waha_session_name as string);
     } catch (err) {
-      if (err instanceof ChannelConnectionError) return fail(err.code, "Uma conexão está em andamento. Aguarde e tente novamente.", err.status, { requestId });
+      if (err instanceof ChannelConnectionError) return fail(err.code, "A connection is in progress. Wait and try again.", err.status, { requestId });
       await supabase.from("channel_sessions").update({ status: "FAILED", status_reason: "connection_repair_required", last_status_change_at: now })
         .eq("organization_id", activeOrg.orgId).eq("id", id);
       return fail("waha_error", wahaFriendlyError(err), 502, { requestId });

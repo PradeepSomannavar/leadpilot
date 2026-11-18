@@ -80,18 +80,18 @@ const TIMEOUT_MS = 20_000;
  */
 export function baseDoEngine(url: string): string {
   const bruta = url.trim().replace(/\/+$/, "");
-  if (!bruta) throw new ProspectingError("Informe a URL do engine de busca local.");
+  if (!bruta) throw new ProspectingError("Enter the local search engine's URL.");
   let alvo: URL;
   try {
     alvo = new URL(bruta);
   } catch {
     throw new ProspectingError(
-      `A URL do engine de busca local não é válida: ${bruta}. Use o endereço completo, com http:// ou https://.`,
+      `The local search engine's URL isn't valid: ${bruta}. Use the full address, with http:// or https://.`,
     );
   }
   if (alvo.protocol !== "http:" && alvo.protocol !== "https:")
     throw new ProspectingError(
-      `A URL do engine de busca local precisa começar com http:// ou https:// (recebido: ${bruta}).`,
+      `The local search engine's URL must start with http:// or https:// (received: ${bruta}).`,
     );
   return bruta;
 }
@@ -118,8 +118,7 @@ export async function baseDoEngineDaInstalacao(): Promise<string> {
   const recusa = await motivoDaRecusaDeDestino(base, "instalacao");
   if (recusa)
     throw new ProspectingError(
-      `O endereço do engine de busca local não é um destino autorizado (${recusa}). ` +
-        `Ajuste PROSPECTING_LOCAL_HTTP_URL ou libere o destino em /admin/destinos-internos.`,
+      `The local search engine's address isn't an authorized destination (${recusa}). Adjust PROSPECTING_LOCAL_HTTP_URL or allow the destination in /admin/destinos-internos.`,
       422,
     );
   return base;
@@ -151,7 +150,7 @@ function statusDoEngine(status: string): string {
 /** O estado da execução, ou erro fechado quando o engine não o diz. */
 function estado(corpo: CorpoDoJob): string {
   if (typeof corpo.status !== "string" || !corpo.status.trim())
-    throw new ProspectingError("O engine de busca local respondeu sem o estado da execução.", 502);
+    throw new ProspectingError("The local search engine responded without the run's state.", 502);
   return statusDoEngine(corpo.status);
 }
 
@@ -173,15 +172,15 @@ async function pedir(
     });
   } catch {
     throw new ProspectingError(
-      `O engine de busca local não respondeu em ${url}. Confira se ele está no ar e se PROSPECTING_LOCAL_HTTP_URL aponta para ele.`,
+      `The local search engine didn't respond within ${url}. Check that it's up and that PROSPECTING_LOCAL_HTTP_URL points to it.`,
       502,
     );
   }
   if (!resposta.ok)
     throw new ProspectingError(
       resposta.status === 404
-        ? "O engine de busca local não conhece esta busca."
-        : `Engine de busca local indisponível (HTTP ${resposta.status}).`,
+        ? "The local search engine doesn't know this search."
+        : `Local search engine unavailable (HTTP ${resposta.status}).`,
       502,
     );
   return resposta;
@@ -199,7 +198,7 @@ async function corpoDoJob(url: string, id: string): Promise<CorpoDoJob> {
   const corpo = (await resposta.json()) as CorpoDoJob;
   if (typeof corpo?.job_id !== "string" || !corpo.job_id)
     throw new ProspectingError(
-      "O engine de busca local respondeu sem o identificador da execução.",
+      "The local search engine responded without the run's identifier.",
       502,
     );
   return corpo;
@@ -227,7 +226,7 @@ export const provedorLocalHttp: ProvedorDeBusca = {
     const corpo = (await resposta.json()) as CorpoDoJob;
     if (typeof corpo?.job_id !== "string" || !corpo.job_id)
       throw new ProspectingError(
-        "O engine de busca local aceitou a busca mas não devolveu o identificador da execução.",
+        "The local search engine accepted the search but didn't return the run's identifier.",
         502,
       );
     // Sem custo por lugar: o engine é da casa. O campo existe para a campanha
@@ -276,13 +275,13 @@ export async function validarCredencialLocalHttp(_chave: string): Promise<void> 
     corpo = (await resposta.json()) as { status?: unknown };
   } catch {
     throw new ProspectingError(
-      `O engine de busca local em ${base} respondeu ao health check com um corpo ilegível.`,
+      `The local search engine at ${base} responded to the health check with an unreadable body.`,
       502,
     );
   }
   if (corpo?.status !== "ok")
     throw new ProspectingError(
-      `O engine de busca local em ${base} não confirmou o health check. Confira PROSPECTING_LOCAL_HTTP_URL.`,
+      `The local search engine at ${base} didn't confirm the health check. Check PROSPECTING_LOCAL_HTTP_URL.`,
       502,
     );
 }

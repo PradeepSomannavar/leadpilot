@@ -108,8 +108,8 @@ interface NegocioComContato extends NegocioBruto {
 const querySchema = z.object({
   // `iso.date` confere o CALENDÁRIO, não só o formato: `2026-99-99` passava no
   // regex e virava `NaN` dias, furando o teto de 366.
-  de: z.iso.date({ message: "Data inicial inválida." }).optional(),
-  ate: z.iso.date({ message: "Data final inválida." }).optional(),
+  de: z.iso.date({ message: "Invalid start date." }).optional(),
+  ate: z.iso.date({ message: "Invalid end date." }).optional(),
 });
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -151,7 +151,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (deTexto > ateTexto) {
     // Invertido devolveria zero em tudo, e zero lê como "não vendemos nada" — a
     // resposta errada mais convincente que este relatório pode dar.
-    return fail("validation_failed", t("A data inicial é depois da final."), 422, { requestId });
+    return fail("validation_failed", t("The start date is after the end date."), 422, { requestId });
   }
 
   if (periodoPassaDoTeto(deTexto, ateTexto)) {

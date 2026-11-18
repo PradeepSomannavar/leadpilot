@@ -63,6 +63,6 @@ export async function GET(req: NextRequest): Promise<Response> {
       request_id: requestId,
       error: err instanceof Error ? err.message : String(err),
     });
-    return fail("internal_error", "A rodada de revogação falhou.", 500, { requestId });
+    return fail("internal_error", "The revocation round failed.", 500, { requestId });
   }
 }

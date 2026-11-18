@@ -120,7 +120,7 @@ export function digitosDoTelefone(valor: string): string {
 export function lerPublico(contatos: readonly string[] | undefined): PublicoDoStatus {
   if (!contatos || contatos.length === 0) {
     throw new Error(
-      "publico_ausente: informe a lista de contatos ou `todos: true`. O Status nunca sai para todos por omissão.",
+      "publico_ausente: provide the contact list or `todos: true`. A Status never goes out to everyone by default.",
     );
   }
   const numeros: string[] = [];
@@ -128,7 +128,7 @@ export function lerPublico(contatos: readonly string[] | undefined): PublicoDoSt
     const lido = Telefone.safeParse(digitosDoTelefone(bruto));
     if (!lido.success) {
       throw new Error(
-        `contato_invalido: a entrada ${posicao + 1} da lista não é um telefone em dígitos (8 a 15, com DDI).`,
+        `contato_invalido: entry ${posicao + 1} in the list isn't a phone number in digits (8 to 15, with country code).`,
       );
     }
     if (!numeros.includes(lido.data)) numeros.push(lido.data);
@@ -161,7 +161,7 @@ async function foiApagadoAPedido(
     p_lid: null,
   });
   if (error) throw new Error(`opt_out_ilegivel: ${error.message}`);
-  if (typeof data !== "boolean") throw new Error("opt_out_ilegivel: resposta sem booleano");
+  if (typeof data !== "boolean") throw new Error("opt_out_ilegivel: response without a boolean");
   return data;
 }
 
@@ -275,7 +275,7 @@ export async function publicarStatusDoWhatsapp(
   // Validar primeiro é o que impede a chamada de gastar uma ida ao banco (e uma
   // reserva de idempotência) para recusar por entrada inválida.
   if (input.todos && input.contatos && input.contatos.length > 0) {
-    throw new Error("publico_ambiguo: use a lista de contatos OU `todos: true`, não os dois.");
+    throw new Error("publico_ambiguo: use the contact list OR `todos: true`, not both.");
   }
   const publico: PublicoDoStatus = input.todos ? { tipo: "todos" } : lerPublico(input.contatos);
 
@@ -294,7 +294,7 @@ export async function publicarStatusDoWhatsapp(
   if (sessao.archived_at) throw new Error("canal_arquivado");
   if (canalDesativado(sessao.metadata)) {
     throw new Error(
-      "canal_desativado: este canal está desativado. Reative-o na Central de Conexões para publicar.",
+      "canal_desativado: this channel is turned off. Turn it back on in the Connections Hub to post.",
     );
   }
 
@@ -304,7 +304,7 @@ export async function publicarStatusDoWhatsapp(
     // "sem erro": a capability respondeu, e a resposta é que esta operação não
     // existe neste canal. A frase abaixo é a explicação para quem tentou.
     throw new Error(
-      "canal_sem_status: este canal não publica Status do WhatsApp. O Status é do app, e só um número conectado por QR Code publica.",
+      "canal_sem_status: this channel doesn't post WhatsApp Status. Status belongs to the app, and only a number connected by QR code posts it.",
     );
   }
   const adapter = getAdapter(provider);
@@ -312,12 +312,12 @@ export async function publicarStatusDoWhatsapp(
   if (!publicarStatus) {
     // Divergência entre a matriz e o adapter é defeito NOSSO, e falhar aqui é o
     // que faz aparecer no CI em vez de virar um botão que promete e não faz.
-    throw new Error(`canal_sem_publicacao: ${provider} declara statusUpdates mas não implementa publishStatus`);
+    throw new Error(`canal_sem_publicacao: ${provider} declares statusUpdates but doesn't implement publishStatus`);
   }
 
   if (sessao.status !== "WORKING") {
     throw new Error(
-      `canal_desconectado: o WhatsApp deste número não está conectado (estado: ${sessao.status ?? "desconhecido"}). Reconecte pelo QR Code.`,
+      `canal_desconectado: this number's WhatsApp isn't connected (state: ${sessao.status ?? "desconhecido"}). Reconnect it by QR code.`,
     );
   }
 
@@ -326,7 +326,7 @@ export async function publicarStatusDoWhatsapp(
     // operador decide: ligar na tela, ou informar a lista (que não depende do
     // acervo).
     throw new Error(
-      "acervo_desligado: publicar para todos os contatos depende de este número guardar histórico do WhatsApp, e essa opção está desligada nesta conexão. Ligue \"Guardar histórico\" na Central de Conexões, ou informe a lista de contatos.",
+      "acervo_desligado: posting to all contacts depends on this number keeping WhatsApp history, and that option is turned off on this connection. Turn on \"Keep history\" in the Connections Hub, or provide the contact list.",
     );
   }
 
@@ -349,7 +349,7 @@ export async function publicarStatusDoWhatsapp(
           };
     if (destino.tipo === "contatos" && destino.numeros.length === 0) {
       throw new Error(
-        "publico_vazio: todos os contatos da lista pediram para não ser incomodados, foram anonimizados ou são contatos pessoais. Nada foi publicado.",
+        "publico_vazio: all contacts in the list asked not to be disturbed, were anonymized or are personal contacts. Nothing was posted.",
       );
     }
     await input.freio?.segurar();
@@ -382,7 +382,7 @@ export async function publicarStatusDoWhatsapp(
   ): PublicacaoDeStatusFeita => {
     if (efeito.status === STATUS_INCERTO) {
       throw new Error(
-        "publicacao_incerta: o WhatsApp não respondeu, e a imagem pode ter saído. Confira o Status no celular do número antes de repetir. Se não saiu, publique com uma chave nova.",
+        "publicacao_incerta: WhatsApp didn't respond, and the image may have gone out. Check the Status on the number's phone before repeating. If it didn't go out, post with a new key.",
       );
     }
     return { ...efeito.resposta, deduplicado };
@@ -419,11 +419,11 @@ export async function publicarStatusDoWhatsapp(
       return concluir(desfecho, true);
     case "conflito":
       throw new Error(
-        "idempotency_conflict: esta chave já foi usada para outra publicação (número, público, legenda ou imagem diferentes). Use uma chave nova.",
+        "idempotency_conflict: this key was already used for another post (different number, audience, caption or image). Use a new key.",
       );
     case "em_curso":
       throw new Error(
-        "idempotency_in_progress: uma publicação com esta chave está em curso. Tente de novo em instantes.",
+        "idempotency_in_progress: a post with this key is in progress. Try again in a moment.",
       );
   }
 }

@@ -75,7 +75,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // silenciar o pedido errado aqui é como o operador descobre que a URL mudou.
   const formato = new URL(req.url).searchParams.get("formato") ?? "pdf";
   if (formato !== "pdf") {
-    return fail("validation_failed", t("Formato não suportado: use ?formato=pdf."), 422, { requestId });
+    return fail("validation_failed", t("Format not supported: use ?formato=pdf."), 422, { requestId });
   }
 
   // O da organização só conta pedido que a pessoa podia fazer: quem martela o
@@ -104,7 +104,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("id", id)
     .maybeSingle();
   if (erroDaConversa) {
-    return fail("internal_error", t("Erro ao ler a conversa."), 500, { requestId });
+    return fail("internal_error", t("Error reading the conversation."), 500, { requestId });
   }
   if (!conversa) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
@@ -135,7 +135,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("internal_error", t("Error reading the contact."), 500, { requestId });
   }
   if (semEnvio.error) {
-    return fail("internal_error", t("Erro ao ler as mensagens."), 500, { requestId });
+    return fail("internal_error", t("Error reading the messages."), 500, { requestId });
   }
 
   // A confirmação de envio pode mover a linha de uma região para a outra.
@@ -146,7 +146,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .order("id", { ascending: false })
     .limit(LIMITE_DE_MENSAGENS + 1);
   if (comEnvio.error) {
-    return fail("internal_error", t("Erro ao ler as mensagens."), 500, { requestId });
+    return fail("internal_error", t("Error reading the messages."), 500, { requestId });
   }
   const candidatas = [
     ...(semEnvio.data ?? []),

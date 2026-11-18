@@ -54,7 +54,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .lte("scheduled_at", agora.toISOString())
     .order("scheduled_at", { ascending: true })
     .limit(LOTE);
-  if (error) return fail("internal_error", "Erro ao ler as mensagens devidas.", 500, { requestId });
+  if (error) return fail("internal_error", "Error reading the due messages.", 500, { requestId });
 
   const paradas = new Set(await idsDeOrgsParadas(admin));
   const resumo = { processadas: 0, encaminhadas: 0, falhas: 0, canceladas: 0, esperando: 0 };

@@ -28,7 +28,7 @@ export async function insertDisclosureTemplateVersion(
   input: { tenantId: string; body: string },
 ): Promise<{ id: string }> {
   const body = input.body.trim();
-  if (body.length === 0) throw new Error('template de disclosure vazio: informe o texto do disclosure');
+  if (body.length === 0) throw new Error('empty disclosure template: enter the disclosure text');
   const { rows } = await db.query<{ id: string }>(
     `insert into disclosure_template_versions (organization_id, body) values ($1, $2) returning id`,
     [input.tenantId, body],
@@ -57,7 +57,7 @@ export async function setDisclosureTemplatePointer(
     [input.versionId, input.tenantId],
   );
   if (rowCount === 0) {
-    throw new Error('versão de template de disclosure não encontrada para a org — ponteiro não movido');
+    throw new Error('disclosure template version not found for the org — pointer not moved');
   }
 }
 

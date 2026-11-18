@@ -144,16 +144,16 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
   };
-  await passo("abrir recuperações das quedas", async () => {
+  await passo("open recoveries from the drops", async () => {
     recuperacoes.criadas = (await abrirRecuperacoesDasQuedas(admin, agora)).criadas;
   });
-  await passo("preparar recuperações aguardando", async () => {
+  await passo("prepare pending recoveries", async () => {
     const r = await prepararRecuperacoesAguardando(admin, agora);
     recuperacoes.promovidas = r.promovidas;
     recuperacoes.canceladas = r.canceladas;
   });
   let operantes: string[] = [];
-  await passo("listar organizações operantes", async () => {
+  await passo("list operating organizations", async () => {
     operantes = await organizacoesOperantes(admin);
   });
   for (const organizationId of operantes) {

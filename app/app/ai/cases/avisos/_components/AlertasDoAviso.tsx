@@ -160,7 +160,7 @@ export function AlertasDoAviso({ avisos }: { avisos: AvisoDaTela[] }) {
                     <>
                       {" · "}
                       {t("the last one on")}{" "}
-                      {format(new Date(aviso.dados.ultimaEm), "dd/MM 'às' HH:mm", { locale })}
+                      {format(new Date(aviso.dados.ultimaEm), "MM/dd 'at' HH:mm", { locale })}
                     </>
                   ) : null}
                 </p>

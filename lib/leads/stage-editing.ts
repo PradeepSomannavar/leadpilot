@@ -137,7 +137,7 @@ export function validarJanelaDeEsfriamento(horas: number): Resultado {
   if (!Number.isInteger(horas) || horas < JANELA_MIN_H || horas > JANELA_MAX_H) {
     return {
       ok: false,
-      erro: `A janela de esfriamento vai de ${JANELA_MIN_H} a ${JANELA_MAX_H} horas (uma hora a um ano).`,
+      erro: `The cooling window goes from ${JANELA_MIN_H} to ${JANELA_MAX_H} hours (one hour to one year).`,
     };
   }
   return { ok: true };
@@ -232,7 +232,7 @@ export function validarMarcacao(
   if (desejado.won && desejado.lost) {
     return {
       ok: false,
-      erro: `A etapa «${etapa.name}» não pode ser de ganho e de perda ao mesmo tempo — escolha uma.`,
+      erro: `The stage «${etapa.name}» can't be both won and lost at the same time — choose one.`,
     };
   }
 
@@ -244,8 +244,7 @@ export function validarMarcacao(
       return {
         ok: false,
         erro:
-          `A etapa «${etapa.name}» é a etapa ${desfecho} deste funil e o funil precisa de uma. ` +
-          `Marque OUTRA etapa como ${desfecho} — a marcação se muda, não se apaga.`,
+          `The stage «${etapa.name}» is this pipeline's ${desfecho} stage and the pipeline needs one. Mark ANOTHER stage as ${desfecho} — the mark moves, it isn't deleted.`,
       };
     }
 
@@ -253,8 +252,7 @@ export function validarMarcacao(
       return {
         ok: false,
         erro:
-          `A etapa «${etapa.name}» representa «${rotuloDoPasso(etapa.agent_stage_hint)}» no atendimento ` +
-          `do assistente, então não pode ser a etapa ${desfecho}. Mude o mapeamento do assistente antes.`,
+          `The stage «${etapa.name}» represents «${rotuloDoPasso(etapa.agent_stage_hint)}» in the assistant's conversation, so it can't be the ${desfecho} stage. Change the assistant's mapping first.`,
       };
     }
   }
@@ -368,8 +366,7 @@ export function validarArquivamento(
     return {
       ok: false,
       erro:
-        `«${etapa.name}» é a única etapa deste funil. Um funil sem etapa nenhuma some do quadro e não ` +
-        `recebe negócio novo — crie outra etapa antes de arquivar esta.`,
+        `«${etapa.name}» is this pipeline's only stage. A pipeline with no stages disappears from the board and doesn't receive new deals — create another stage before archiving this one.`,
     };
   }
 
@@ -379,8 +376,7 @@ export function validarArquivamento(
       return {
         ok: false,
         erro:
-          `«${etapa.name}» é a etapa ${desfecho} deste funil. Marque OUTRA etapa como ${desfecho} antes ` +
-          `de arquivar esta — senão os negócios continuariam indo parar numa coluna fora do quadro.`,
+          `«${etapa.name}» is this pipeline's ${desfecho} stage. Mark ANOTHER stage as ${desfecho} before archiving this one — otherwise deals would keep ending up in a column off the board.`,
       };
     }
   }
@@ -388,7 +384,7 @@ export function validarArquivamento(
   if (destinoId === etapaId) {
     return {
       ok: false,
-      erro: `Os negócios de «${etapa.name}» precisam ir para outra etapa, não para ela mesma.`,
+      erro: `The deals in «${etapa.name}» need to go to another stage, not to itself.`,
     };
   }
 
@@ -397,8 +393,7 @@ export function validarArquivamento(
       return {
         ok: false,
         erro:
-          `A etapa «${etapa.name}» tem ${negocios} ${negocios === 1 ? "negócio" : "negócios"}. ` +
-          `Escolha para qual etapa eles vão antes de arquivá-la.`,
+          `The stage «${etapa.name}» has ${negocios} ${negocios === 1 ? "negócio" : "negócios"}. Choose which stage they go to before archiving it.`,
         // A ÚNICA recusa que a tela troca por uma pergunta em vez de mostrar.
         precisaDestino: true,
       };
@@ -407,7 +402,7 @@ export function validarArquivamento(
     if (!destino) {
       return {
         ok: false,
-        erro: `A etapa escolhida para receber os negócios de «${etapa.name}» não está mais no funil. Recarregue a página.`,
+        erro: `The stage chosen to receive the deals from «${etapa.name}» is no longer in the pipeline. Reload the page.`,
       };
     }
 
@@ -424,8 +419,7 @@ export function validarArquivamento(
         return {
           ok: false,
           erro:
-            `«${destino.name}» é a etapa ${desfecho} deste funil: mandar os negócios de «${etapa.name}» ` +
-            `para lá os daria por encerrados. Escolha uma etapa em aberto.`,
+            `«${destino.name}» is this pipeline's ${desfecho} stage: sending the deals from «${etapa.name}» there would close them. Choose an open stage.`,
         };
       }
     }

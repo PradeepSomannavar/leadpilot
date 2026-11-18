@@ -122,7 +122,7 @@ ${ultimoSalvo.from_domain ? `from_domain=${ultimoSalvo.from_domain}` : ""}
 type=auth
 auth_type=userpass
 username=${ultimoSalvo.username}
-password=${ultimoSalvo.password || "(senha não alterada nesta sessão — use a já configurada)"}
+password=${ultimoSalvo.password || "(password not changed in this session — use the one already set)"}
 
 [${trunk?.endpoint_name ?? ""}-aor]
 type=aor

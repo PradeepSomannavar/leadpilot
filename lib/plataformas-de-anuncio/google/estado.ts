@@ -42,7 +42,7 @@ function conferirSegredo(segredo: string): string {
   const s = segredo?.trim() ?? "";
   if (s.length < TAMANHO_MINIMO_DO_SEGREDO) {
     throw new Error(
-      "INTERNAL_SECRET ausente ou curto demais: sem ele o retorno do Google não tem como ser verificado",
+      "INTERNAL_SECRET missing or too short: without it the return from Google can't be verified",
     );
   }
   return s;
@@ -60,7 +60,7 @@ export function emitirEstado(
   }
   if (organizationId.includes(".") || userId.includes(".")) {
     throw new Error(
-      "organizationId/userId com ponto: o separador da carga do state não sobreviveria",
+      "organizationId/userId with a dot: the state payload separator wouldn't survive",
     );
   }
 

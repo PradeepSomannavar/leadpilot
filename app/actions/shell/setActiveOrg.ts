@@ -10,7 +10,7 @@ export async function setActiveOrg(orgId: string): Promise<{ ok: boolean; error?
   if (!z.string().uuid().safeParse(orgId).success) return { ok: false, error: "invalid_organization" };
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "auth_required" };
-  if (user.support) return { ok: false, error: "Encerre o acompanhamento antes de trocar de organização." };
+  if (user.support) return { ok: false, error: "End the support session before switching organizations." };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
   // Consulta fresca: não usa status de membership serializado no browser.
   const db = await createClient();

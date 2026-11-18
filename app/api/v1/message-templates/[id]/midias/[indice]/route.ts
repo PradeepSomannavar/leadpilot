@@ -56,7 +56,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     .eq("organization_id", org.orgId)
     .maybeSingle();
   if (erroLeitura) {
-    return fail("internal_error", "Erro ao ler a imagem.", 500, { requestId });
+    return fail("internal_error", "Error reading the image.", 500, { requestId });
   }
   if (!linha) return fail("not_found", t("Image not found."), 404, { requestId });
 

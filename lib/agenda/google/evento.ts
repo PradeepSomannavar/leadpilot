@@ -364,7 +364,7 @@ function localDoEvento(a: AgendamentoParaGoogle): string | undefined {
 function instanteValido(iso: string, campo: string): Date {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) {
-    throw new Error(`agendamento com ${campo} inválido: ${JSON.stringify(iso)}`);
+    throw new Error(`appointment with invalid ${campo}: ${JSON.stringify(iso)}`);
   }
   return d;
 }
@@ -408,20 +408,20 @@ export function propriedadesPrivadas(a: {
  */
 export function paraEventoDoGoogle(a: AgendamentoParaGoogle): CorpoDeEventoDoGoogle {
   const titulo = a.title?.trim();
-  if (!titulo) throw new Error("agendamento sem título: o Google grava evento sem nome e ninguém entende a agenda");
+  if (!titulo) throw new Error("appointment without a title: Google saves an unnamed event and nobody understands the calendar");
 
   const inicio = instanteValido(a.starts_at, "starts_at");
   const fim = instanteValido(a.ends_at, "ends_at");
   if (fim.getTime() < inicio.getTime()) {
-    throw new Error(`agendamento com fim antes do início: ${a.starts_at} → ${a.ends_at}`);
+    throw new Error(`appointment ending before it starts: ${a.starts_at} → ${a.ends_at}`);
   }
   const fuso = a.time_zone?.trim();
-  if (!fuso) throw new Error("agendamento sem time_zone: o evento ficaria com a hora certa e o fuso do servidor");
+  if (!fuso) throw new Error("appointment without time_zone: the event would get the right time and the server's time zone");
 
   const participantes = (a.participantes ?? []).map((p) => {
     const email = p.email?.trim();
     if (!email) {
-      throw new Error("participante sem e-mail: o Google recusa o evento inteiro, não só o convidado");
+      throw new Error("participant without email: Google refuses the whole event, not just the guest");
     }
     // `responseStatus: "accepted"` é o DEFAULT, e continua sendo de propósito:
     // sem isso o Google trata o convite como pendente e passa a cobrar RSVP de
@@ -577,7 +577,7 @@ export function doEventoDoGoogle(
   opcoes: { fusoDoCalendario: string },
 ): LeituraDeEvento {
   const id = evento.id?.trim();
-  if (!id) return recusa("sem_id", "evento sem `id`: não há como casar com a linha guardada");
+  if (!id) return recusa("sem_id", "event without `id`: there's no way to match it to the stored row");
 
   // Cancelado vem primeiro, e antes de qualquer exigência de horário: na
   // sincronização incremental o Google anuncia exclusão como uma lápide
@@ -596,13 +596,13 @@ export function doEventoDoGoogle(
   if (ehMestreDeSerie) {
     return recusa(
       "recorrencia_nao_expandida",
-      "evento-mestre de série: liste com `singleEvents: true` para receber as instâncias",
+      "series master event: list with `singleEvents: true` to receive the instances",
     );
   }
 
   const inicio = evento.start;
   const fim = evento.end;
-  if (!inicio || !fim) return recusa("sem_instante", "evento sem `start` ou sem `end`");
+  if (!inicio || !fim) return recusa("sem_instante", "event without `start` or without `end`");
 
   // A narrowing sai da própria leitura: guardar a data numa constante evita o
   // `as string` que um booleano solto obrigaria — e cast é onde erro de tipo se
@@ -614,7 +614,7 @@ export function doEventoDoGoogle(
 
   if (dataDeDiaInteiro !== null) {
     if (typeof fim.date !== "string") {
-      return recusa("instante_invalido", "evento de dia inteiro com `start.date` e sem `end.date`");
+      return recusa("instante_invalido", "all-day event with `start.date` and without `end.date`");
     }
     inicioEm = primeiroInstanteDoDia(dataDeDiaInteiro, opcoes.fusoDoCalendario);
     // `end.date` do Google é EXCLUSIVO: um evento no dia 2 vem com
@@ -626,25 +626,25 @@ export function doEventoDoGoogle(
       // de configuração da conexão; data malformada é problema do evento.
       const fusoRuim = primeiroInstanteDoDia("2000-01-01", opcoes.fusoDoCalendario) === null;
       return fusoRuim
-        ? recusa("fuso_invalido", `fuso do calendário desconhecido: ${JSON.stringify(opcoes.fusoDoCalendario)}`)
-        : recusa("instante_invalido", `data de dia inteiro ilegível: ${dataDeDiaInteiro} → ${fim.date}`);
+        ? recusa("fuso_invalido", `unknown calendar time zone: ${JSON.stringify(opcoes.fusoDoCalendario)}`)
+        : recusa("instante_invalido", `unreadable all-day date: ${dataDeDiaInteiro} → ${fim.date}`);
     }
   } else {
     if (!inicio.dateTime || !fim.dateTime) {
-      return recusa("sem_instante", "evento sem `dateTime` em `start` ou em `end`");
+      return recusa("sem_instante", "event without `dateTime` in `start` or `end`");
     }
     inicioEm = instanteDoCampo(inicio.dateTime, inicio.timeZone, opcoes.fusoDoCalendario);
     fimEm = instanteDoCampo(fim.dateTime, fim.timeZone, opcoes.fusoDoCalendario);
     if (!inicioEm || !fimEm) {
       const fusoRuim = primeiroInstanteDoDia("2000-01-01", opcoes.fusoDoCalendario) === null;
       return fusoRuim
-        ? recusa("fuso_invalido", `fuso do calendário desconhecido: ${JSON.stringify(opcoes.fusoDoCalendario)}`)
-        : recusa("instante_invalido", `dateTime ilegível: ${inicio.dateTime} → ${fim.dateTime}`);
+        ? recusa("fuso_invalido", `unknown calendar time zone: ${JSON.stringify(opcoes.fusoDoCalendario)}`)
+        : recusa("instante_invalido", `unreadable dateTime: ${inicio.dateTime} → ${fim.dateTime}`);
     }
   }
 
   if (fimEm.getTime() < inicioEm.getTime()) {
-    return recusa("instante_invalido", `fim antes do início: ${inicioEm.toISOString()} → ${fimEm.toISOString()}`);
+    return recusa("instante_invalido", `end before start: ${inicioEm.toISOString()} → ${fimEm.toISOString()}`);
   }
 
   // `transparent` é o "Disponível" da tela do Google: o evento existe na agenda

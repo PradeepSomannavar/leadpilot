@@ -72,7 +72,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // 23505 é a unicidade `(organization_id, name)`: dois templates com o mesmo
     // nome é a receita para usar o errado, porque quem escolhe escolhe pelo nome.
     if (error.code === "23505") {
-      return fail("campanha_conteudo_invalido", t("Já existe um texto salvo com esse nome."), 409, {
+      return fail("campanha_conteudo_invalido", t("There's already a saved text with that name."), 409, {
         requestId,
       });
     }

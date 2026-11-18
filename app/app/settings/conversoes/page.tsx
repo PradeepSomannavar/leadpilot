@@ -92,18 +92,18 @@ export const dynamic = "force-dynamic";
 
 /** O que a volta do OAuth do Google Ads diz, traduzido — ver o callback. */
 const ERRO_DO_GOOGLE_EM_PORTUGUES: Record<string, string> = {
-  cancelado: "Você cancelou a autorização no Google. Nada foi conectado.",
+  cancelado: "You canceled the authorization on Google. Nothing was connected.",
   estado_invalido:
-    'O link de conexão expirou ou é inválido. Clique em "Conectar com Google" de novo.',
-  sem_codigo: "O Google não devolveu o código esperado. Tente de novo.",
+    'The connection link expired or is invalid. Click "Connect with Google" again.',
+  sem_codigo: "Google didn't return the expected code. Try again.",
   google_ads_nao_configurado:
-    "Esta instalação ainda não tem as credenciais do Google Ads configuradas. Fale com quem administra o servidor.",
-  troca_falhou: "Não consegui trocar o código pelo token de acesso. Tente conectar de novo.",
+    "This installation doesn't have the Google Ads credentials set up yet. Talk to whoever administers the server.",
+  troca_falhou: "Couldn't exchange the code for the access token. Try connecting again.",
   sem_refresh_token:
-    "O Google não devolveu a autorização de longa duração esperada. Tente conectar de novo.",
+    "Google didn't return the expected long-lived authorization. Try connecting again.",
   cifra_indisponivel:
-    "Esta instalação está sem a chave mestra de criptografia, e o token não foi gravado. Quem instalou o sistema precisa configurá-la.",
-  erro_ao_gravar: "Não consegui gravar a conexão agora. Tente de novo em instantes.",
+    "This installation is missing the master encryption key, and the token wasn't saved. Whoever installed the system needs to set it up.",
+  erro_ao_gravar: "Couldn't save the connection right now. Try again in a moment.",
 };
 
 export default async function ConversoesPage({
@@ -351,7 +351,7 @@ export default async function ConversoesPage({
             <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm">
               {t(
                 ERRO_DO_GOOGLE_EM_PORTUGUES[erroDoGoogle] ??
-                  "Não consegui conectar com o Google Ads.",
+                  "Couldn't connect to Google Ads.",
               )}
             </div>
           )}

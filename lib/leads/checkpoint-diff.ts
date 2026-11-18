@@ -67,14 +67,14 @@ function motivo(
   proximaAcao: string | null,
 ): string {
   const partes: string[] = [];
-  if (objecoes.length === 1) partes.push(`Nova objeção: ${objecoes[0]}`);
-  else if (objecoes.length > 1) partes.push(`${objecoes.length} novas objeções: ${objecoes.join("; ")}`);
+  if (objecoes.length === 1) partes.push(`New objection: ${objecoes[0]}`);
+  else if (objecoes.length > 1) partes.push(`${objecoes.length} new objections: ${objecoes.join("; ")}`);
 
   if (compromissos.length === 1) partes.push(`Novo compromisso: ${compromissos[0]}`);
   else if (compromissos.length > 1)
     partes.push(`${compromissos.length} novos compromissos: ${compromissos.join("; ")}`);
 
-  if (mudouAcao && proximaAcao) partes.push(`Próxima ação: ${proximaAcao}`);
+  if (mudouAcao && proximaAcao) partes.push(`Next action: ${proximaAcao}`);
   return partes.join(" · ");
 }
 

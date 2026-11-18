@@ -130,9 +130,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     const limite = traduzirLimiteDoPlano(error, authz.user.idioma);
     if (limite) return fail(limite.code, limite.message, 409, { requestId, details: limite.details });
     if (error instanceof ChannelConnectionError) return fail(error.code,
-      error.code === "connection_in_progress" ? t("A conexão ainda está sendo preparada. Aguarde e tente novamente.")
-        : error.code === "connection_session_name_too_long" ? t("O identificador desta conexão passou do limite que o WhatsApp aceita. Nada foi criado no WhatsApp — atualize o sistema e tente novamente.")
-        : t("Não foi possível concluir a conexão. Abra Conexões para tentar novamente ou reparar o número."),
+      error.code === "connection_in_progress" ? t("The connection is still being prepared. Wait and try again.")
+        : error.code === "connection_session_name_too_long" ? t("This connection's identifier exceeds the limit WhatsApp accepts. Nothing was created on WhatsApp — update the system and try again.")
+        : t("Couldn't complete the connection. Open Connections to try again or repair the number."),
       error.status, { requestId, details: error.technical });
     return fail("internal_error", t("We couldn't complete the connection. Try again."), 500, { requestId });
   }

@@ -254,7 +254,7 @@ export async function tratarReenvioDesacelerado(
     .eq("organization_id", org)
     .eq("id", messageId)
     .maybeSingle();
-  if (error) return resultado("retry", `leitura da mensagem falhou: ${error.message}`, agora + ESPERA_PADRAO_MS);
+  if (error) return resultado("retry", `reading the message failed: ${error.message}`, agora + ESPERA_PADRAO_MS);
   const m = data as LinhaDaMensagem | null;
   if (!m) return resultado("skipped", "mensagem_inexistente");
   if (m.direction !== "outbound" || m.status !== "queued" || m.metadata?.queued_reason !== motivo) {
@@ -281,7 +281,7 @@ export async function tratarReenvioDesacelerado(
       m,
       {
         codigo: motivo,
-        mensagem: "O canal limitou o ritmo de envio e a mensagem não saiu nas novas tentativas automáticas.",
+        mensagem: "The channel limited the sending pace and the message didn't go out on the new automatic attempts.",
       },
       null,
     );

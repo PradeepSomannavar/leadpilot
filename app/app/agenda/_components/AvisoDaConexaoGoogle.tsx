@@ -71,14 +71,14 @@ const DESFECHOS: Record<string, Desfecho> = {
     formato: "aviso",
     titulo: "This installation doesn't have the Google connection set up yet",
     corpo:
-      "Não é nada que você tenha feito. Quem instalou o sistema precisa cadastrar as credenciais do Google — até lá, a agenda funciona normalmente, só não sincroniza.",
+      "It's nothing you did. Whoever installed the system needs to add the Google credentials — until then, the calendar works normally, it just doesn't sync.",
     acao: "falar_com_quem_instalou",
   },
   cifra_indisponivel: {
     formato: "aviso",
     titulo: "I couldn't securely save the connection",
     corpo:
-      "Falta uma chave de segurança nesta instalação, e sem ela eu prefiro não guardar seus dados de acesso. Quem instalou o sistema resolve isso.",
+      "This installation is missing a security key, and without it I'd rather not store your access details. Whoever installed the system can fix this.",
     acao: "falar_com_quem_instalou",
   },
 
@@ -99,7 +99,7 @@ const DESFECHOS: Record<string, Desfecho> = {
     formato: "aviso",
     titulo: "Google didn't confirm the connection",
     corpo:
-      "A autorização foi dada, mas o Google não devolveu o acesso. Tente de novo; se repetir, pode ser instabilidade do lado deles.",
+      "Authorization was given, but Google didn't return access. Try again; if it happens again, it may be instability on their side.",
     acao: "reconectar",
   },
   conta_indisponivel: {
@@ -123,16 +123,16 @@ const DESFECHOS: Record<string, Desfecho> = {
    */
   google_recusou_o_acesso: {
     formato: "aviso",
-    titulo: "O Google recusou o acesso à agenda",
+    titulo: "Google refused access to the calendar",
     corpo:
-      "A autorização funcionou, mas o Google negou a leitura do calendário. Quase sempre é a API do Google Agenda desligada no projeto do Google Cloud desta instalação — ligue em APIs e serviços › Biblioteca › Google Calendar API e conecte de novo. O motivo exato que o Google devolveu ficou registrado no Audit Log, na falha de conexão da agenda.",
+      "Authorization worked, but Google denied reading the calendar. It's almost always the Google Calendar API turned off in this installation's Google Cloud project — turn it on in APIs & Services › Library › Google Calendar API and connect again. The exact reason Google returned was recorded in the Audit Log, under the calendar connection failure.",
     acao: "reconectar",
   },
   nao_consegui_guardar: {
     formato: "aviso",
     titulo: "The connection worked, but I couldn't save it",
     corpo:
-      "O Google autorizou, e o problema foi ao gravar aqui. Tente de novo — se repetir, avise quem cuida do sistema.",
+      "Google authorized it, and the problem was saving it here. Try again — if it happens again, tell whoever looks after the system.",
     acao: "reconectar",
   },
 

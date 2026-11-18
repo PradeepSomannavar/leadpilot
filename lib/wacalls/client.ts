@@ -254,18 +254,18 @@ export function wacallsFriendlyError(err: unknown): string {
     return "The voice number is disconnected from WhatsApp right now. Wait a few seconds and try again; if it continues, disconnect the number and pair it again in Settings › Channels.";
   }
   if (msg.includes("wacalls_401") || msg.includes("wacalls_403")) {
-    return "O serviço de chamada de voz recusou a credencial deste servidor. Confira WACALLS_API_TOKEN.";
+    return "The voice calling service refused this server's credential. Check WACALLS_API_TOKEN.";
   }
   if (msg.includes("operator already on a call")) {
-    return "Você já está em outra chamada. Encerre-a antes de iniciar uma nova.";
+    return "You're already on another call. End it before starting a new one.";
   }
   if (msg.includes("not paired")) {
-    return "O número de chamada de voz ainda não foi pareado. Configure em Configurações › Canais.";
+    return "The voice calling number hasn't been paired yet. Set it up in Settings › Channels.";
   }
   // O upstream escreve `no session <id>` (`Manager.Get` falhando); a versão
   // anterior só procurava "no such session", que ele nunca emite.
   if (msg.includes("no such session") || /\bno session\b/.test(msg)) {
-    return "Sessão de chamada de voz não encontrada.";
+    return "Voice call session not found.";
   }
-  return "Não foi possível completar a chamada. Tente novamente em instantes.";
+  return "Couldn't complete the call. Try again in a moment.";
 }

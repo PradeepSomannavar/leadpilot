@@ -32,28 +32,7 @@
  * que nada saiu.
  */
 export const CORRECAO_DO_TURNO_MUDO =
-  'Este turno terminou SEM nenhuma mensagem ao cliente: texto escrito fora de send_message não chega a ele. ' +
-  'Se você tem algo a dizer ao cliente (resposta, pergunta, resumo do pedido), chame send_message agora, ' +
-  'no idioma da conversa, com o texto final. Se decidiu de propósito não responder, encerre sem chamar nada. ' +
-  // AGENDA — a receita do caso que a correção JÁ recebeu e errou (medido no
-  // teste 10 do aceite, 2026-10-26, job 5ca40cb3): o diálogo trazia o veto
-  // `agenda_stall` ("você afirmou confirmado sem a ferramenta") e a correção
-  // resolveu isso como NOVO agendamento — chamou crm_find_and_book_appointment,
-  // criou uma SEGUNDA consulta (30/10 09:00) e a original (29/10) ficou intacta.
-  // O ensino do veto só lista ferramentas sem dizer qual serve para REMARCAR;
-  // este bloco diz o caminho (localizar SEM `dia` — o dia chutado devolve lista
-  // vazia, medido nos turnos 1 e 2 — e MOVER com crm_reschedule_appointment) e
-  // a ordem (mudar a agenda ANTES de responder). Só vale quando o erro de ensino
-  // no diálogo é de agenda; noutras conversas a condição não casa e o modelo
-  // segue o parágrafo de cima.
-  'Se o erro de ensino neste diálogo é de AGENDA (você afirmou um horário confirmado sem ferramenta) ' +
-  'e o cliente está mudando um compromisso já marcado: localize-o com crm_list_appointments usando SÓ ' +
-  'o contact_id — sem `dia`, porque o dia que você chutar devolve lista vazia e você não acha o ' +
-  'compromisso — e MOVA o mesmo compromisso com crm_reschedule_appointment. Nunca use ' +
-  'crm_book_appointment nem crm_find_and_book_appointment para remarcar: eles criam um SEGUNDO ' +
-  'compromisso e deixam o antigo no lugar. Só depois de a agenda ter mudado de fato (a resposta ' +
-  'trouxe "remarcado: true"), mande a confirmação por send_message com o resultado real; se a ' +
-  'agenda não mudou, avise por send_message em vez de confirmar.';
+  "This turn ended WITHOUT any message to the customer: text written outside send_message doesn't reach them. If you have something to say to the customer (reply, question, summary of the request), call send_message now, in the conversation's language, with the final text. If you decided on purpose not to reply, finish without calling anything. If the teaching error in this dialogue is about the CALENDAR (you claimed a confirmed time without a tool) and the customer is changing an appointment already booked: find it with crm_list_appointments using ONLY the contact_id — without `dia`, because the day you guess returns an empty list and you won't find the appointment — and MOVE the same appointment with crm_reschedule_appointment. Never use crm_book_appointment or crm_find_and_book_appointment to reschedule: they create a SECOND appointment and leave the old one in place. Only after the calendar has actually changed (the response brought \"remarcado: true\"), send the confirmation via send_message with the real result; if the calendar didn't change, let them know via send_message instead of confirming.";
 
 /**
  * Teto de passos da correção. Folgado, não arbitrário: com 3 a correção do teste 10

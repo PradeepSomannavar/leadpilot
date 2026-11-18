@@ -22,7 +22,7 @@ export default async function NewTenantPage() {
       .select("id, nome, preco_cents, moeda, intervalo, trial_dias")
       .is("arquivado_em", null)
       .order("nome");
-    if (error) throw new Error(`planos de cobrança: leitura falhou (${error.code})`);
+    if (error) throw new Error(`billing plans: read failed (${error.code})`);
     planos = (data ?? []) as PlanoParaEscolher[];
   }
   return (

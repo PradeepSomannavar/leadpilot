@@ -222,10 +222,10 @@ export function detectarAfirmacaoClinica(texto: string): AchadoClinico {
 }
 
 const O_QUE_FAZER: Record<CategoriaClinica, string> = {
-  diagnostico: 'não diga o que a pessoa tem — só o médico, em consulta, define',
-  prescricao: 'não indique remédio, pomada nem dose',
-  promessa_de_resultado: 'não garanta resultado nem cura',
-  afirmacao_oncologica: 'não diga que uma lesão é câncer',
+  diagnostico: 'don\'t say what the person has — only the doctor, in a consultation, defines that',
+  prescricao: 'don\'t recommend medication, ointment or dosage',
+  promessa_de_resultado: 'don\'t guarantee results or a cure',
+  afirmacao_oncologica: 'don\'t say a lesion is cancer',
 };
 
 /**
@@ -235,9 +235,6 @@ const O_QUE_FAZER: Record<CategoriaClinica, string> = {
 export function renderVetoDeAfirmacaoClinica(categorias: readonly CategoriaClinica[]): string {
   const regras = categorias.map((c) => O_QUE_FAZER[c]).join('; ');
   return (
-    `A mensagem não foi enviada: ela faz uma afirmação clínica (${regras}). ` +
-    'Reescreva sem diagnóstico, sem indicação de tratamento e sem promessa de resultado: ' +
-    'diga que quem avalia é o médico, em consulta, e ofereça o agendamento. ' +
-    'Se houver sinal de urgência, abra um caso para a equipe.'
+    `The message wasn't sent: it makes a clinical claim (${regras}). Rewrite it without a diagnosis, without recommending treatment and without promising results: say the doctor is the one who evaluates, in a consultation, and offer to book. If there's a sign of urgency, open a case for the team.`
   );
 }

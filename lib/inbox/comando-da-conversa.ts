@@ -135,7 +135,7 @@ export type Comando =
   | { quem: "encerrada" };
 
 /** Motivo gravado por `pausarIaPorAtendimentoManual` (espelha `atendimento-manual.ts`). */
-const MOTIVO_ATENDIMENTO_MANUAL = "Atendimento manual pelo canal (resposta fora do CRM)";
+const MOTIVO_ATENDIMENTO_MANUAL = "Manual support through the channel (reply outside the CRM)";
 
 export type MotivoDoSilencio =
   /** Alguém assumiu. Ação: só devolver ao automático libera. */

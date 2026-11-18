@@ -145,13 +145,13 @@ export async function buscarCandidatos(
       let pagina = consultaDeNegocios().limit(PAGINA_DO_POSTGREST);
       if (cursor) pagina = pagina.or(filtroDepoisDoCursor(cursor, "asc"));
       const { data, error } = await pagina;
-      if (error) throw new Error(`audiência: negócios — ${error.message}`);
+      if (error) throw new Error(`audience: deals — ${error.message}`);
       const lidas = (data ?? []) as unknown as typeof linhasDeNegocio;
       if (lidas.length === 0) break;
       const ultima = lidas[lidas.length - 1]!;
       const novo = { created_at: ultima.created_at, id: ultima.id };
       if (cursor && !avancou(cursor, novo, "asc")) {
-        throw new Error("audiência: audiencia_page_did_not_advance");
+        throw new Error("audience: audiencia_page_did_not_advance");
       }
       cursor = novo;
       linhasDeNegocio.push(...lidas);
@@ -164,7 +164,7 @@ export async function buscarCandidatos(
         const { data: sobra, error: erroSobra } = await consultaDeNegocios()
           .or(filtroDepoisDoCursor({ created_at: ultimaDoTeto.created_at, id: ultimaDoTeto.id }, "asc"))
           .limit(1);
-        if (erroSobra) throw new Error(`audiência: negócios — ${erroSobra.message}`);
+        if (erroSobra) throw new Error(`audience: deals — ${erroSobra.message}`);
         truncado = (sobra ?? []).length > 0;
         break;
       }
@@ -235,7 +235,7 @@ export async function buscarCandidatos(
       const { data: pagina, error: erro } = await consultaDeContatos().in("id", lote);
       return { data: (pagina ?? null) as unknown as LinhaDeContato[] | null, error: erro };
     });
-    if (error) throw new Error(`audiência: contatos — ${error.message}`);
+    if (error) throw new Error(`audience: contacts — ${error.message}`);
     linhas = data.filter((l) => !excluidos.has(l.id));
     // Comparação ORDINAL, não `localeCompare`: a colação ICU põe `.` antes de
     // `+`, e um `…56+00:00` (segundo exato) cairia DEPOIS de um `…56.5+00:00`,
@@ -254,13 +254,13 @@ export async function buscarCandidatos(
       let consulta = consultaDeContatos().limit(PAGINA_DO_POSTGREST);
       if (cursorContatos) consulta = consulta.or(filtroDepoisDoCursor(cursorContatos, "asc"));
       const { data, error } = await consulta;
-      if (error) throw new Error(`audiência: contatos — ${error.message}`);
+      if (error) throw new Error(`audience: contacts — ${error.message}`);
       const pagina = (data ?? []) as unknown as LinhaDeContato[];
       if (pagina.length === 0) break;
       const ultima = pagina[pagina.length - 1]!;
       const novo = { created_at: ultima.created_at, id: ultima.id };
       if (cursorContatos && !avancou(cursorContatos, novo, "asc")) {
-        throw new Error("audiência: audiencia_page_did_not_advance");
+        throw new Error("audience: audiencia_page_did_not_advance");
       }
       cursorContatos = novo;
       for (const l of pagina) if (!excluidos.has(l.id)) linhas.push(l);
@@ -290,7 +290,7 @@ export async function buscarCandidatos(
         return { data: (pagina ?? null) as unknown as LinhaDeContato[] | null, error: erro };
       },
     );
-    if (erroExtras) throw new Error(`audiência: incluídos — ${erroExtras.message}`);
+    if (erroExtras) throw new Error(`audience: included — ${erroExtras.message}`);
     linhas.push(...(extras ?? []));
   }
 
@@ -343,7 +343,7 @@ export async function camposDoDestinatario(
       .eq("organization_id", entrada.organizationId)
       .eq("id", entrada.contactId)
       .maybeSingle();
-    if (error) throw new Error(`audiência: campos do contato — ${error.message}`);
+    if (error) throw new Error(`audience: contact fields — ${error.message}`);
     saida.contato = mapaDeJson((data as { custom_fields?: unknown } | null)?.custom_fields);
   }
   if (campos.lead) {
@@ -414,7 +414,7 @@ async function leadsMaisRecentes(
       linhas.push(...lidas);
     }
   });
-  if (error) throw new Error(`audiência: negócios dos contatos — ${error.message}`);
+  if (error) throw new Error(`audience: contacts' deals — ${error.message}`);
   for (const linha of data) {
     if (mapa.has(linha.contact_id)) continue; // ordem decrescente: o primeiro é o mais novo
     mapa.set(linha.contact_id, mapaDeJson(linha.custom_fields));
@@ -448,7 +448,7 @@ export async function contatosJaEmCampanha(
     .in("status", CAMPANHAS_VIVAS);
   if (exceto) vivas = vivas.neq("id", exceto);
   const { data: campanhas, error } = await vivas;
-  if (error) throw new Error(`audiência: campanhas vivas — ${error.message}`);
+  if (error) throw new Error(`audience: live campaigns — ${error.message}`);
   const ids = (campanhas ?? []).map((c) => (c as { id: string }).id);
   if (ids.length === 0) return new Set();
 
@@ -457,7 +457,7 @@ export async function contatosJaEmCampanha(
     .select("contact_id")
     .eq("organization_id", organizationId)
     .in("campaign_id", ids);
-  if (erroDest) throw new Error(`audiência: comprometidos — ${erroDest.message}`);
+  if (erroDest) throw new Error(`audience: committed — ${erroDest.message}`);
   return new Set((data ?? []).map((r) => (r as { contact_id: string }).contact_id));
 }
 
@@ -493,6 +493,6 @@ export async function contatosQueRecusaramMarketingNaPlataforma(
     .eq("status", "failed")
     .or("last_error_code.eq.131050,last_error_detail.like.131050*")
     .limit(10_000);
-  if (error) throw new Error(`audiência: recusas de marketing na plataforma — ${error.message}`);
+  if (error) throw new Error(`audience: marketing refusals on the platform — ${error.message}`);
   return new Set(((data ?? []) as Array<{ contact_id: string }>).map((l) => l.contact_id));
 }

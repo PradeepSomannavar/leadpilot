@@ -183,8 +183,7 @@ export async function resolverModeloDoPonto(
       : providerEfetivo;
     if (defaultNaoExecutaAqui && !bindingDescartado) {
       const motivo =
-        `o padrão deste ponto é o default da Anthropic ("${idPadrao}") e o provedor efetivo ` +
-        `é "${providerEfetivo}" — o default do produto não é executado sob outro provedor`;
+        `this point's default is Anthropic's default ("${idPadrao}") and the effective provider is "${providerEfetivo}" — the product's default isn't run under another provider`;
       // Quem NÃO pediu a queda continua recebendo `null` (a mesma regra da
       // opção `naFaltaUsarOPadraoDaOrganizacao`): o agente que responde o
       // cliente não passa a ter um modelo que ninguém escolheu para ele. O
@@ -197,7 +196,7 @@ export async function resolverModeloDoPonto(
           provider: providerEfetivo ?? "",
           model: idPadrao,
           origem: "padrao",
-          motivo: `${motivo} — e este ponto não pede queda para o par da organização`,
+          motivo: `${motivo} — and this point doesn't ask to fall back to the organization's pair`,
         });
         return null;
       }
@@ -213,7 +212,7 @@ export async function resolverModeloDoPonto(
         provedorNaturalDoModelo(idPadrao) ?? "",
         idPadrao,
         "padrao",
-        `${motivo} — e a organização não tem par próprio executável: o default do produto roda como piso`,
+        `${motivo} — and the organization has no runnable pair of its own: the product's default runs as the floor`,
       );
     }
     const model = await padraoDaInstalacao(providerDoPadrao, padrao, { purpose, organizationId });
@@ -235,7 +234,7 @@ export async function resolverModeloDoPonto(
         providerEfetivo ?? "",
         "",
         "padrao",
-        "o resolvedor não recebeu modelo algum para este ponto e a organização não tem par próprio",
+        "the resolver received no model at all for this point and the organization has no pair of its own",
       );
     }
 
@@ -274,7 +273,7 @@ export async function resolverModeloDoPonto(
     // leitura desse provedor é preguiçosa: id que já traz rota resolve sem ela,
     // e é esse o caminho de toda instalação padrão.
     const instalacao = await padraoExecutavel(
-      "nenhuma chave desta instalação atende o par provedor+modelo do ponto",
+      "no key on this installation serves the point's provider+model pair",
     );
     if (instalacao !== null) return instalacao;
     if (opcoes.naFaltaUsarOPadraoDaOrganizacao === true) {
@@ -284,10 +283,10 @@ export async function resolverModeloDoPonto(
         providerEfetivo ?? "",
         coerente?.modelId ?? "",
         coerente?.origem ?? "padrao_da_organizacao",
-        coerente === null ? "o provedor efetivo não executa o padrão do ponto e a organização não tem par próprio" : undefined,
+        coerente === null ? "the effective provider doesn't run the point's default and the organization has no pair of its own" : undefined,
       );
     }
-    return devolver(null, providerEfetivo ?? "", idPadrao, "padrao", "nenhuma chave desta instalação atende o par provedor+modelo do ponto");
+    return devolver(null, providerEfetivo ?? "", idPadrao, "padrao", "no key on this installation serves the point's provider+model pair");
   }
 
   const apiKey = await decifrarChave(binding.credential_id, organizationId);
@@ -299,7 +298,7 @@ export async function resolverModeloDoPonto(
       organization_id: organizationId,
       purpose,
     });
-    return padraoExecutavel("o provedor do binding não executa o padrão do ponto", true);
+    return padraoExecutavel("the binding's provider doesn't run the point's default", true);
   }
 
   // O PAR DO BINDING também é conferido antes de instanciar: a tela valida na
@@ -324,7 +323,7 @@ export async function resolverModeloDoPonto(
   });
   return padraoExecutavel(
     parDoBinding.valido
-      ? "o provedor do binding não executa o padrão do ponto"
+      ? "the binding's provider doesn't run the point's default"
       : parDoBinding.motivo,
     true,
   );
@@ -674,7 +673,7 @@ async function modeloDoProvedor(
     if (data !== null) return defaultModel;
 
     const escolha = await escolherModeloNoCatalogo(admin, provider);
-    if (escolha === null) return oGravado("catálogo ilegível");
+    if (escolha === null) return oGravado("unreadable catalog");
     if (!escolha.escolhido) return defaultModel;
     logger.warn("[gateway-binding] o modelo padrão da organização não é do provedor dela — usando o do catálogo", {
       organization_id: organizationId,

@@ -71,7 +71,7 @@ export async function createKnowledgeVersion(
       knowledge_source_id: params.knowledgeSourceId,
       agent_id: params.agentId,
       version_number: nextVersionNumber,
-      description: `Indexação de ${params.sourceType}`,
+      description: `Indexing of ${params.sourceType}`,
       status: "building",
       is_active: false,
       // Proveniência: sem ela, "indexado com um modelo e consultado com outro"
@@ -165,7 +165,7 @@ export async function activateVersion(params: {
   }
   if (!versionRow) {
     throw new Error(
-      `activateVersion: versão ${params.versionId} não pertence à fonte ${params.knowledgeSourceId}`,
+      `activateVersion: version ${params.versionId} doesn't belong to source ${params.knowledgeSourceId}`,
     );
   }
 
@@ -198,6 +198,6 @@ export async function activateVersion(params: {
     .eq("organization_id", params.organizationId);
 
   if (ptrErr) {
-    throw new Error(`activateVersion: ponteiro da fonte falhou — ${ptrErr.message}`);
+    throw new Error(`activateVersion: source pointer failed — ${ptrErr.message}`);
   }
 }

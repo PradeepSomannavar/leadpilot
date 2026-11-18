@@ -27,7 +27,7 @@ export async function GET(): Promise<Response> {
       .eq("organization_id", org.orgId).eq("id", channel.id).is("archived_at", null).select("id").maybeSingle();
     if (error || !data) throw new Error("connection_sync_failed");
     return ok({ status, session: channel.waha_session_name, channel_session_id: channel.id }, { requestId });
-  } catch { return fail("connection_status_failed", "Não foi possível conferir a conexão. Tente novamente.", 502, { requestId }); }
+  } catch { return fail("connection_status_failed", "Couldn't check the connection. Try again.", 502, { requestId }); }
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -36,7 +36,7 @@ export async function POST(req: Request): Promise<Response> {
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: true });
   if (!auth.ok) return auth.response;
   if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
-  const waha = getWahaClient(); if (!waha) return fail("waha_not_configured", "O serviço de conexão está indisponível. Tente novamente.", 503, { requestId });
+  const waha = getWahaClient(); if (!waha) return fail("waha_not_configured", "The connection service is unavailable. Try again.", 503, { requestId });
   try {
     const result = await connectWahaChannel(await createClient(), createAdminClient(), waha, {
       organizationId: auth.org.orgId, idempotencyKey: req.headers.get("Idempotency-Key") ?? "",
@@ -47,9 +47,9 @@ export async function POST(req: Request): Promise<Response> {
     const limite = traduzirLimiteDoPlano(error, auth.user.idioma);
     if (limite) return fail(limite.code, limite.message, 409, { requestId, details: limite.details });
     if (error instanceof ChannelConnectionError) return fail(error.code,
-      error.code === "connection_in_progress" ? "A conexão ainda está sendo preparada. Aguarde e tente novamente."
-        : error.code === "connection_session_name_too_long" ? "O identificador desta conexão passou do limite que o WhatsApp aceita. Nada foi criado no WhatsApp — atualize o sistema e tente novamente."
-        : "Não foi possível concluir a conexão. Tente novamente ou repare o número em Conexões.",
+      error.code === "connection_in_progress" ? "The connection is still being prepared. Wait and try again."
+        : error.code === "connection_session_name_too_long" ? "This connection's identifier exceeds the limit WhatsApp accepts. Nothing was created on WhatsApp — update the system and try again."
+        : "Couldn't complete the connection. Try again or repair the number in Connections.",
       error.status, { requestId, details: error.technical });
     return fail("internal_error", "We couldn't complete the connection. Try again.", 500, { requestId });
   }

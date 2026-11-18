@@ -27,7 +27,7 @@ export async function estadoDeEnvio(
       .eq("campaign_id", campanhaId)
       .gte("sent_at", corte);
     // Sem a conta, zero seria "nada saiu", e o teto deixaria passar: a rodada cai.
-    if (error) throw new Error(`envios da campanha: ${error.message}`);
+    if (error) throw new Error(`campaign sends: ${error.message}`);
     return count ?? 0;
   };
   const { data, error } = await admin
@@ -37,7 +37,7 @@ export async function estadoDeEnvio(
     .gte("sent_at", inicioDoDia)
     .order("sent_at", { ascending: false })
     .limit(1);
-  if (error) throw new Error(`último envio da campanha: ${error.message}`);
+  if (error) throw new Error(`campaign's last send: ${error.message}`);
   const ultimo = (data ?? [])[0] as { sent_at: string } | undefined;
   return {
     ultimoEnvio: ultimo ? new Date(ultimo.sent_at) : null,

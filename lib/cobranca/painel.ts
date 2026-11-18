@@ -86,7 +86,7 @@ export async function lerPainelDaAssinatura(db: SupabaseClient, orgId: string): 
     )
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) throw new Error(`painel da assinatura: leitura falhou (${error.code})`);
+  if (error) throw new Error(`subscription dashboard: read failed (${error.code})`);
 
   const [planos, uso, gasto, org, daInstalacao] = await Promise.all([
     db
@@ -97,7 +97,7 @@ export async function lerPainelDaAssinatura(db: SupabaseClient, orgId: string): 
     db.from("organizations").select("timezone, cnpj").eq("id", orgId).maybeSingle(),
     provedorDaInstalacao(),
   ]);
-  if (planos.error || !uso || gasto.error || org.error) throw new Error("painel da assinatura: leitura falhou");
+  if (planos.error || !uso || gasto.error || org.error) throw new Error("subscription dashboard: read failed");
 
   const todos = (planos.data ?? []) as PlanoLido[];
   const plano = a ? (todos.find((p) => p.id === a.plano_id) ?? null) : null;

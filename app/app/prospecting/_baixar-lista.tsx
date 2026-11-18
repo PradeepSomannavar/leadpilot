@@ -58,7 +58,7 @@ export function BaixarLista({ campaignId }: { campaignId: string }) {
       const resposta = await apiClient.get<{ data: unknown }>(
         `/api/v1/prospecting/${campaignId}/exportar?resumo=1`,
       );
-      if (!ehResumo(resposta.data)) throw new Error("resumo inválido");
+      if (!ehResumo(resposta.data)) throw new Error("invalid summary");
       return resposta.data;
     },
     enabled: aberto,

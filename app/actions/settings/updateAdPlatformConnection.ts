@@ -64,7 +64,7 @@ const entradaSchema = z.object({
    * `updateGoogleAdsConnection.ts`.
    */
   platform: z.literal("meta_ads"),
-  dataset_id: z.string().trim().min(5).max(64).regex(/^\d+$/, "só dígitos"),
+  dataset_id: z.string().trim().min(5).max(64).regex(/^\d+$/, "digits only"),
   /**
    * OPCIONAL: permite corrigir o dataset sem redigitar o token, que a tela nunca
    * mostra de volta. Vazio = "mantenha o que está gravado", NUNCA "apague" — um

@@ -21,5 +21,5 @@ function destino(params: URLSearchParams): string {
 export async function GET(request: Request) {
   const target = destino(new URL(request.url).searchParams);
   const marca = await marcaDaSaida(null);
-  return respostaDePonte(target, marca.nome, "Voltando para suas conexões…");
+  return respostaDePonte(target, marca.nome, "Going back to your connections…");
 }

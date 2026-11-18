@@ -371,8 +371,8 @@ export function descreverFiltrosDaInstancia(fixos: unknown): string {
     if (categoria.filtro === "nenhum") continue;
     partes.push(`${categoria.chave} (${categoria.rotulo}, ${ROTULO_DO_FILTRO[categoria.filtro]})`);
   }
-  if (partes.length === 0) return "filtros disponíveis: nenhum filtro configurado";
-  return `filtros disponíveis: ${partes.join("; ")}`;
+  if (partes.length === 0) return "available filters: no filter set up";
+  return `available filters: ${partes.join("; ")}`;
 }
 
 /**
@@ -402,25 +402,25 @@ export function validarFiltrosDaBusca(fixos: unknown, busca: unknown): void {
     if (!dado) {
       throw new ErroDeFiltroDesconhecido(
         chave,
-        `O filtro "${chave}" não existe nesta receita. ${descreverFiltrosDaInstancia(fixos)}`,
+        `The filter "${chave}" doesn't exist in this recipe. ${descreverFiltrosDaInstancia(fixos)}`,
       );
     }
     if (dado.filtro === "nenhum") {
       throw new ErroDeFiltroDesconhecido(
         chave,
-        `O dado "${chave}" (${dado.rotulo}) não pode ser filtrado nesta receita. ${descreverFiltrosDaInstancia(fixos)}`,
+        `The field "${chave}" (${dado.rotulo}) can't be filtered in this recipe. ${descreverFiltrosDaInstancia(fixos)}`,
       );
     }
     if ((dado.filtro === "minimo" || dado.filtro === "maximo") && typeof valor !== "number") {
       throw new ErroDeFiltroDesconhecido(
         chave,
-        `O filtro "${chave}" (${dado.rotulo}) espera um número, e recebeu um texto.`,
+        `The filter "${chave}" (${dado.rotulo}) expects a number, and received text.`,
       );
     }
     if ((dado.filtro === "contem" || dado.filtro === "igual") && typeof valor !== "string") {
       throw new ErroDeFiltroDesconhecido(
         chave,
-        `O filtro "${chave}" (${dado.rotulo}) espera um texto, e recebeu um número.`,
+        `The filter "${chave}" (${dado.rotulo}) expects text, and received a number.`,
       );
     }
   }
@@ -442,14 +442,9 @@ export const RECEITA_WORDPRESS_CONTEUDO: DefinicaoDeReceita = {
   motores: ["mysql"],
   rotulo: "WordPress content (any post type)",
   resumo:
-    "Qualquer conteúdo de um site WordPress: imóveis, veículos, cursos, eventos, cardápio. O administrador diz o tipo de post e de onde vem cada dado.",
+    "Any content from a WordPress site: properties, vehicles, courses, events, menu. The administrator states the post type and where each field comes from.",
   descricao:
-    "Lê o conteúdo publicado de um site WordPress (ACF, ou JetEngine no modo padrão de tipo de post): " +
-    "título, os campos que o administrador mapear e o link. " +
-    "O administrador diz o tipo de post e de onde vem cada dado: um campo do site (meta_key) ou uma categoria (taxonomia do WordPress). " +
-    "Cada dado mapeado pelo administrador pode virar um filtro (contém, mínimo, máximo ou igual). " +
-    "Um filtro só prende quando o dado correspondente está mapeado. " +
-    "Conteúdo com um valor escondido (por exemplo, vendido) não aparece. Sem foto nesta fatia.",
+    "Reads the published content of a WordPress site (ACF, or JetEngine in the standard post type mode): title, the fields the administrator maps and the link. The administrator states the post type and where each field comes from: a site field (meta_key) or a category (WordPress taxonomy). Each field mapped by the administrator can become a filter (contains, minimum, maximum or equal). A filter only applies when the corresponding field is mapped. Content with a hidden value (for example, sold) doesn't appear. No photo in this slice.",
   parametrosFixos: PARAMETROS_FIXOS_WORDPRESS_CONTEUDO,
   parametrosDaBusca: PARAMETROS_DA_BUSCA_WORDPRESS_CONTEUDO,
   descreverFiltros: descreverFiltrosDaInstancia,

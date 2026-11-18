@@ -24,7 +24,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: "leitura" });
   if (!auth.ok) return auth.response;
   const { id } = await params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Invalid channel.", 422, { requestId });
   const valor = await lerAcervoDoCanal(createAdminClient(), auth.org.orgId, id);
   if (valor === null) return fail("not_found", "Channel not found.", 404, { requestId });
   return ok({ guardar_historico: valor }, { requestId });
@@ -37,9 +37,9 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: true });
   if (!auth.ok) return auth.response;
   const { id } = await params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Invalid channel.", 422, { requestId });
   const parsed = z.object({ guardar_historico: z.boolean() }).safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", "Informe se o histórico deste número deve ser guardado.", 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", "Say whether this number's history should be kept.", 422, { requestId });
   // Grava e já tenta aplicar na sessão existente. Se o canal não responder, a
   // opção segue salva e vale na próxima subida da sessão: escolha do operador
   // não depende de o transporte estar de pé para ser lembrada.

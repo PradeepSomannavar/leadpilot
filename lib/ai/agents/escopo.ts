@@ -141,15 +141,15 @@ export async function validarEscopoDaVersao(
 export function mensagemDoEscopo(r: Extract<ResultadoDoEscopo, { ok: false }>): string {
   switch (r.campo) {
     case "pipeline_ids":
-      return `Um dos funis marcados não existe mais nesta organização (${r.ausentes.length}). Recarregue a página e marque de novo.`;
+      return `One of the checked pipelines no longer exists in this organization (${r.ausentes.length}). Reload the page and check again.`;
     case "knowledge_source_ids":
-      return `Um dos materiais marcados não existe mais, ou foi arquivado (${r.ausentes.length}). Recarregue a página e marque de novo.`;
+      return `One of the checked materials no longer exists, or was archived (${r.ausentes.length}). Reload the page and check again.`;
     case "skill_names":
-      return `Uma das skills marcadas não existe mais nesta organização (${r.ausentes.length}). Recarregue a página e marque de novo.`;
+      return `One of the checked skills no longer exists in this organization (${r.ausentes.length}). Reload the page and check again.`;
     case "credential_id":
-      return "A credencial escolhida não existe nesta organização. Recarregue a página e escolha de novo.";
+      return "The chosen credential doesn't exist in this organization. Reload the page and choose again.";
     case "channel_session_id":
-      return "A conexão escolhida não existe nesta organização. Recarregue a página e escolha de novo.";
+      return "The chosen connection doesn't exist in this organization. Reload the page and choose again.";
     case "provider":
       return MENSAGEM_PROVEDOR_DESLIGADO;
   }

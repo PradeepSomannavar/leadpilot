@@ -102,7 +102,7 @@ async function classificar(res: Response, id: string): Promise<ResultadoDoItem> 
   const requestId = res.headers.get("X-Request-Id") ?? undefined;
   if (res.ok) return { id, feito: true, request_id: requestId };
   let codigo = "internal_error";
-  let motivo = "Não foi possível concluir a ação nesta conversa.";
+  let motivo = "Couldn't complete the action on this conversation.";
   try {
     const corpo = (await res.json()) as { error?: { code?: string; message?: string } };
     if (corpo.error?.code) codigo = corpo.error.code;

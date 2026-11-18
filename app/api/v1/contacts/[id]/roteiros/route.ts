@@ -38,7 +38,7 @@ function um<T>(v: T | T[] | null): T | null {
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "invalid id.", 400, { requestId });
 
   const authz = await requireRole("viewer", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;

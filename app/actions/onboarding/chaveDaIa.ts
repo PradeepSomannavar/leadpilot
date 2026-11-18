@@ -103,7 +103,7 @@ export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaCh
     provider: provider as (typeof IDS_DE_PROVEDOR)[number],
     // O nome existe para a pessoa reconhecer a chave depois, na tela de
     // credenciais — não é identificador.
-    label: "Chave do onboarding",
+    label: "Onboarding key",
     apiKey,
   });
 

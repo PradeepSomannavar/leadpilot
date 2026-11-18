@@ -106,8 +106,8 @@ const LIMITE_DA_VARREDURA = 200;
 
 function comoFaz(horas: number): string {
   const dias = Math.floor(horas / 24);
-  if (dias >= 1) return dias === 1 ? "há um dia" : `há ${dias} dias`;
-  return `há ${Math.max(1, Math.round(horas))} horas`;
+  if (dias >= 1) return dias === 1 ? "a day ago" : `${dias} days ago`;
+  return `${Math.max(1, Math.round(horas))} hours ago`;
 }
 
 /**
@@ -152,7 +152,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   if (error) {
     logger.error("[case-stale-watcher] consulta falhou", { error: error.message, requestId });
-    return fail("internal_error", "Falha ao buscar casos parados.", 500, { requestId });
+    return fail("internal_error", "Failed to fetch stalled cases.", 500, { requestId });
   }
 
   const casos = (data ?? []) as CasoVencido[];
@@ -186,14 +186,11 @@ async function handle(req: NextRequest): Promise<Response> {
       // `warn` e não `critical`: há um cliente esperando, mas nada quebrou. O
       // vermelho é para o que está fora do ar — usá-lo aqui o desvaloriza.
       severity: "warn",
-      title: `Um atendimento espera decisão ${comoFaz(horas)}`,
+      title: `A conversation is waiting for a decision ${comoFaz(horas)}`,
       body:
-        `"${caso.title}" está aguardando alguém da equipe desde que foi aberto, ` +
-        `e o cliente continua do outro lado. Abra o caso e diga o que fazer — concluir, ` +
-        `pedir informação ao cliente ou passar para uma pessoa.` +
-        (tentativa >= caso.teto
+        `"${caso.title}" has been waiting for someone from the team since it was opened, and the customer is still on the other side. Open the case and say what to do — complete it, ask the customer for information or hand it to a person.${(tentativa >= caso.teto
           ? " Este é o último aviso automático sobre ele."
-          : ""),
+          : "")}`,
       ref_kind: "agent_case",
       ref_id: caso.id,
     });

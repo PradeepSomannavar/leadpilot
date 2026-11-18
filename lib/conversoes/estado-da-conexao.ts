@@ -159,14 +159,14 @@ export const MOTIVO_LEGIVEL: Record<string, string> = {
   sem_valor:
     "The sale closed with no value filled in. Meta requires a value and currency on a purchase — fill in the deal value and use the reprocess button. In Google, you can also choose to send the sale without a value in \"Deal value\".",
   sem_conexao:
-    "Nenhuma conta de anúncios conectada nesta organização. Preencha o formulário acima.",
-  evento_fora_do_canal: `Este evento de etapa não sai pelo canal da conversa. Para esta etapa, escolha ${EVENTOS_QUE_O_CANAL_REPASSA}, ou configure a conexão direta da Meta no formulário acima.`,
-  conexao_desabilitada: "A conexão existe mas está desligada. Ligue o envio no formulário acima.",
+    "No ad account connected in this organization. Fill in the form above.",
+  evento_fora_do_canal: `This stage event doesn't go out through the conversation's channel. For this stage, choose ${EVENTOS_QUE_O_CANAL_REPASSA}, or set up the direct Meta connection in the form above.`,
+  conexao_desabilitada: "The connection exists but is turned off. Turn on sending in the form above.",
   credencial_incompleta:
-    "Falta o identificador do destino ou o token. Complete o formulário acima.",
+    "The destination identifier or the token is missing. Complete the form above.",
   cifra_indisponivel:
-    "Esta instalação está sem a chave mestra de criptografia — quem instalou o sistema precisa configurá-la. Reconectar pela tela não resolve.",
+    "This installation is missing the master encryption key — whoever installed the system needs to set it up. Reconnecting through the screen won't fix it.",
   plataforma_sem_transporte:
-    "O lead veio de uma plataforma para a qual ainda não sabemos reportar conversão.",
-  recusado_pela_plataforma: "A plataforma recusou o envio. O detalhe ao lado é a resposta dela.",
+    "The lead came from a platform we don't know how to report conversions to yet.",
+  recusado_pela_plataforma: "The platform refused the sending. The detail next to it is its response.",
 };

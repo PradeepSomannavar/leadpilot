@@ -58,7 +58,7 @@ async function abrir(row: EventRow, caseId: string): Promise<HandlerResult> {
     .eq("organization_id", row.organization_id)
     .eq("id", caseId)
     .maybeSingle();
-  if (error) return tentarDeNovo(`leitura do caso falhou: ${error.message}`);
+  if (error) return tentarDeNovo(`reading the case failed: ${error.message}`);
   const status = (caso as { status?: string } | null)?.status;
   if (status !== "awaiting_human") return resultado("skipped", "caso_nao_espera_pessoa");
 
@@ -95,7 +95,7 @@ async function abrir(row: EventRow, caseId: string): Promise<HandlerResult> {
     ref_kind: "agent_case",
     ref_id: caseId,
   });
-  if (erroDoInsert) return tentarDeNovo(`aviso não entrou na Central: ${erroDoInsert.message}`);
+  if (erroDoInsert) return tentarDeNovo(`notification didn't reach the Hub: ${erroDoInsert.message}`);
   return resultado("ok", "aviso_aberto");
 }
 
@@ -109,7 +109,7 @@ async function fechar(row: EventRow, caseId: string): Promise<HandlerResult> {
     .eq("ref_id", caseId)
     .in("status", ["open", "ack"])
     .select("id");
-  if (error) return tentarDeNovo(`aviso não saiu da Central: ${error.message}`);
+  if (error) return tentarDeNovo(`notification didn't leave the Hub: ${error.message}`);
   const fechados = (data ?? []).length;
   return resultado(fechados > 0 ? "ok" : "skipped", fechados > 0 ? "aviso_resolvido" : "sem_aviso_aberto");
 }

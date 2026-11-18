@@ -43,7 +43,7 @@ const querySchema = z
     to: z.string().regex(DATA, "data no formato AAAA-MM-DD").optional(),
   })
   .refine((v) => !v.from || !v.to || v.from <= v.to, {
-    message: "o início do período não pode ser depois do fim",
+    message: "the start of the period can't be after the end",
     path: ["from"],
   });
 

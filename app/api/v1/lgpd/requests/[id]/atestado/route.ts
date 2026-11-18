@@ -82,8 +82,8 @@ export async function GET(
     return fail(
       "atestado_ausente",
       atestado && typeof atestado.erro === "string"
-        ? `O atestado não foi emitido: ${atestado.erro}`
-        : "Esta solicitação ainda não tem atestado emitido.",
+        ? `The certificate wasn't issued: ${atestado.erro}`
+        : "This request doesn't have an issued certificate yet.",
       404,
       { requestId, details: { status: pedido.status } },
     );
@@ -94,7 +94,7 @@ export async function GET(
     .createSignedUrl(atestado.path, EXPIRA_EM_SEGUNDOS);
 
   if (errAssinatura || !assinada?.signedUrl) {
-    return fail("internal_error", errAssinatura?.message ?? "não foi possível assinar a URL", 500, {
+    return fail("internal_error", errAssinatura?.message ?? "couldn't sign the URL", 500, {
       requestId,
     });
   }

@@ -58,26 +58,21 @@ export type LeituraDoValor =
 const respostaShape = z.object({
   houve_valor: z
     .boolean()
-    .describe("true só se a conversa diz EXPLICITAMENTE o valor final que o cliente comprou ou pagou."),
+    .describe("true only if the conversation EXPLICITLY states the final amount the customer bought or paid."),
   valor: z
     .number()
     .nullable()
-    .describe("O valor final na unidade da moeda (ex.: 497.9 para R$ 497,90). null se não houver."),
-  moeda: z.string().nullable().describe("Código ISO-4217 (BRL, USD, EUR). null se não der para saber."),
-  produto: z.string().nullable().describe("Nome curto do que foi comprado, como aparece na conversa."),
+    .describe("The final amount in the currency's unit (e.g.: 497.9 for $497.90). null if there isn't one."),
+  moeda: z.string().nullable().describe("ISO-4217 code (BRL, USD, EUR). null if it can't be known."),
+  produto: z.string().nullable().describe("Short name of what was bought, as it appears in the conversation."),
   trecho: z
     .string()
     .nullable()
-    .describe("A frase da conversa onde o valor final aparece, copiada EXATAMENTE como está."),
+    .describe("The sentence from the conversation where the final amount appears, copied EXACTLY as it is."),
 });
 
 const SISTEMA =
-  "Você lê uma conversa de vendas pelo WhatsApp e informa o valor da venda fechada, chamando a ferramenta " +
-  "informar_venda. Regras: (1) só informe valor que a conversa DIZ explicitamente — nunca some, multiplique, " +
-  "calcule parcelas ou deduza; (2) se houve desconto ou negociação, o valor é o ÚLTIMO combinado; (3) se " +
-  "foram oferecidas várias opções e não está claro qual o cliente comprou, houve_valor=false; (4) o trecho " +
-  "deve ser copiado literalmente da conversa e conter o número do valor; (5) na dúvida, houve_valor=false — " +
-  "um valor errado é pior que nenhum.";
+  "You read a WhatsApp sales conversation and report the closed sale's amount, calling the informar_venda tool. Rules: (1) only report an amount the conversation explicitly STATES — never add, multiply, calculate installments or infer; (2) if there was a discount or negotiation, the amount is the LAST one agreed; (3) if several options were offered and it's not clear which the customer bought, houve_valor=false; (4) the excerpt must be copied literally from the conversation and contain the amount's number; (5) when in doubt, houve_valor=false — a wrong amount is worse than none.";
 
 /** Compara textos ignorando caixa e espaços repetidos — o modelo às vezes normaliza espaço. */
 function normaliza(texto: string): string {
@@ -125,7 +120,8 @@ export interface DependenciasDaLeitura {
 }
 
 async function chamarModeloPadrao(transcricao: string, organizationId: string): Promise<unknown> {
-  const messages: ModelMessage[] = [{ role: "user", content: `Conversa com o cliente:\n${transcricao}` }];
+  const messages: ModelMessage[] = [{ role: "user", content: `Conversation with the customer:
+${transcricao}` }];
   const { result } = await runModelCall(getSkillsPool(), llmEdgeConfigFromEnv(env), {
     tenantId: organizationId,
     purpose: "conversion_value_from_conversation",
@@ -149,7 +145,7 @@ export async function lerValorDaConversa(
   moedaPadrao: string,
   deps: DependenciasDaLeitura = {},
 ): Promise<LeituraDoValor> {
-  if (!contactId) return { ok: false, motivo: "Lead sem contato: não há conversa para ler o valor." };
+  if (!contactId) return { ok: false, motivo: "Lead without a contact: there's no conversation to read the amount from." };
 
   try {
     const { data, error } = await admin
@@ -160,7 +156,7 @@ export async function lerValorDaConversa(
       .in("direction", ["inbound", "outbound"])
       .order("created_at", { ascending: false })
       .limit(LIMITE_DE_MENSAGENS);
-    if (error) return { ok: false, motivo: "Não foi possível ler a conversa para achar o valor." };
+    if (error) return { ok: false, motivo: "Couldn't read the conversation to find the amount." };
 
     const linhas = ((data ?? []) as Array<{
       direction: string;
@@ -172,22 +168,22 @@ export async function lerValorDaConversa(
       // Áudio transcrito conta: "fechado, 497 no pix" muitas vezes chega falado.
       .map((m) => ({ direction: m.direction, body: m.body ?? m.media_derived_text }));
     const transcricao = montarTranscricao(linhas);
-    if (!transcricao) return { ok: false, motivo: "A conversa não tem texto para ler o valor." };
+    if (!transcricao) return { ok: false, motivo: "The conversation has no text to read the amount from." };
 
     const bruto = await (deps.chamarModelo ?? chamarModeloPadrao)(transcricao, organizationId);
     const parsed = respostaShape.safeParse(bruto);
     if (!parsed.success || !parsed.data.houve_valor) {
-      return { ok: false, motivo: "A IA não encontrou o valor da venda dito na conversa." };
+      return { ok: false, motivo: "The AI didn't find the sale amount stated in the conversation." };
     }
 
     const { valor, trecho } = parsed.data;
     if (valor === null || !Number.isFinite(valor) || valor <= 0 || valor > VALOR_MAXIMO) {
-      return { ok: false, motivo: "A IA não encontrou um valor de venda válido na conversa." };
+      return { ok: false, motivo: "The AI didn't find a valid sale amount in the conversation." };
     }
     if (!trecho || !trechoSustentaOValor(trecho, transcricao, valor)) {
       return {
         ok: false,
-        motivo: "O valor que a IA leu não aparece escrito na conversa; nada foi enviado para não arriscar um valor errado.",
+        motivo: "The amount the AI read doesn't appear written in the conversation; nothing was sent so as not to risk a wrong amount.",
       };
     }
 
@@ -204,6 +200,6 @@ export async function lerValorDaConversa(
     // Orçamento esgotado, provedor fora, IA não configurada: tudo vira o motivo
     // da pendência. Só a mensagem do erro — nunca a conversa.
     const detalhe = err instanceof Error ? err.message : String(err);
-    return { ok: false, motivo: `A IA não conseguiu ler o valor: ${detalhe.slice(0, 160)}` };
+    return { ok: false, motivo: `The AI couldn't read the amount: ${detalhe.slice(0, 160)}` };
   }
 }

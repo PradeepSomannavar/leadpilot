@@ -126,7 +126,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // 23503 = a conta não existe nesta organização. Sem a tradução, chegaria
     // como 500 e a pessoa não saberia que basta escolher outra conta.
     if (error.code === "23503") {
-      return fail("validation_failed", "Conta ou plano de contas inválido.", 422, { requestId });
+      return fail("validation_failed", "Invalid account or chart of accounts.", 422, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }

@@ -131,18 +131,13 @@ export function blocoDoCasoAguardandoCliente(caso: CaseAwaitingLead | null): str
   if (caso === null) return '';
   if (caso.ask === null) {
     return (
-      `## Caso aberto de um atendimento anterior deste cliente\n` +
-      `Há um caso aberto (case_id: ${caso.id}), sobre "${caso.title}", que esperava uma informação dele em um atendimento anterior. ` +
-      `Aquele pedido não vale para a conversa de agora: não retome nem cobre nada desse caso. ` +
-      `Só se a mensagem dele trouxer por conta própria informação sobre esse assunto, chame provide_case_update com este case_id e a informação recebida — ` +
-      `NÃO diga que já repassou/avisou o responsável sem chamar a tool.`
+      `## Open case from a previous conversation with this customer
+There's an open case (case_id: ${caso.id}), about "${caso.title}", that was waiting for information from them in a previous conversation. That request doesn't apply to the current conversation: don't resume or chase anything about that case. Only if their message brings information about that subject on its own, call provide_case_update with this case_id and the information received — DON'T say you already passed it on/told the person responsible without calling the tool.`
     );
   }
   return (
-    `## Caso aguardando resposta deste cliente\n` +
-    `Há um caso aberto (case_id: ${caso.id}) esperando uma informação dele: "${caso.ask}". ` +
-    `Se a mensagem dele responde a isso, chame provide_case_update com este case_id e a informação recebida — ` +
-    `NÃO diga que já repassou/avisou o responsável sem chamar a tool.`
+    `## Case waiting for a reply from this customer
+There's an open case (case_id: ${caso.id}) waiting for information from them: "${caso.ask}". If their message answers it, call provide_case_update with this case_id and the information received — DON'T say you already passed it on/told the person responsible without calling the tool.`
   );
 }
 
@@ -196,7 +191,7 @@ export type OpenCaseResult =
  * responder por causa dele.
  */
 export const FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO =
-  'anotei seu pedido aqui na nossa conversa; por enquanto não consigo te dar um prazo.';
+  'I noted your request here in our conversation; for now I can\'t give you a time frame.';
 
 /**
  * A RECUSA da guarda de caso aberto — com a instrução que impede a promessa.
@@ -238,14 +233,7 @@ export function recusaDeCasoAberto(): OpenCaseResult {
     error: {
       code: 'case_already_open',
       message:
-        'já existe um caso humano aberto para esta conversa: a equipe NÃO foi avisada deste pedido novo, e ' +
-        'nada novo saiu para ninguém agora. NÃO diga ao cliente que a equipe foi acionada, avisada ou que o ' +
-        'pedido foi encaminhado, e não prometa prazo nem que alguém vai responder por causa dele. Se você ' +
-        'tiver a ferramenta crm_add_case_note, registre o pedido novo no caso aberto (a nota entra na linha do ' +
-        'tempo que quem continuar o caso vai ler). NÃO use provide_case_update para isso: ela é só para a ' +
-        'informação que o caso pediu ao cliente. Só diga ao cliente que o pedido ficou registrado no caso se ' +
-        'você registrou de fato. Responda ao cliente apenas neste espírito: ' +
-        `"${FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO}" Aguarde a resposta do atendente antes de abrir outro caso.`,
+        `there's already an open human case for this conversation: the team was NOT notified of this new request, and nothing new went out to anyone now. DON'T tell the customer the team was called, notified or that the request was forwarded, and don't promise a time frame or that someone will reply because of it. If you have the crm_add_case_note tool, record the new request in the open case (the note goes into the timeline that whoever continues the case will read). DON'T use provide_case_update for this: it's only for the information the case asked the customer for. Only tell the customer the request was recorded in the case if you actually recorded it. Reply to the customer only in this spirit: "${FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO}" Wait for the agent's reply before opening another case.`,
     },
   };
 }
@@ -393,7 +381,7 @@ export async function provideCaseUpdate(
       ok: false,
       error: {
         code: 'invalid_case_state',
-        message: 'o caso não está aguardando informação do lead (awaiting_lead); nada foi alterado.',
+        message: 'the case isn\'t waiting for information from the lead (awaiting_lead); nothing was changed.',
       },
     };
   }

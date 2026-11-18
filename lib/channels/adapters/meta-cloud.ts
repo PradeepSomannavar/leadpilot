@@ -196,16 +196,16 @@ export const metaCloudAdapter: ChannelAdapter = {
       phoneNumberId: input.sessionRef,
     });
     if (!creds) {
-      throw new Error("meta_not_configured: sem credencial para baixar a mídia.");
+      throw new Error("meta_not_configured: no credential to download the media.");
     }
 
     const prefix = "meta-media:";
     if (!input.url.startsWith(prefix)) {
-      throw new Error("meta_media_invalid_ref: ponte não reconhecido.");
+      throw new Error("meta_media_invalid_ref: bridge not recognized.");
     }
     const mediaId = input.url.slice(prefix.length);
     if (!/^[A-Za-z0-9._~-]+$/.test(mediaId)) {
-      throw new Error("meta_media_invalid_ref: media_id inválido.");
+      throw new Error("meta_media_invalid_ref: invalid media_id.");
     }
 
     const headers = { Authorization: `Bearer ${creds.token}` };
@@ -219,7 +219,7 @@ export const metaCloudAdapter: ChannelAdapter = {
       error?: { code?: number; message?: string };
     };
     if (!lookup.ok || metadata.error || !metadata.url) {
-      const detalhe = metadata.error?.message ?? lookup.statusText ?? "sem URL";
+      const detalhe = metadata.error?.message ?? lookup.statusText ?? "no URL";
       throw new Error(
         `meta_media_lookup_failed: ${metadata.error?.code ?? lookup.status} ${detalhe}`.trim(),
       );
@@ -247,7 +247,7 @@ export const metaCloudAdapter: ChannelAdapter = {
     );
     if (mediaUrl.protocol !== "https:" || !hostPermitido) {
       throw new Error(
-        `meta_media_lookup_failed: host de mídia inesperado (${mediaUrl.protocol}//${mediaUrl.hostname}).`,
+        `meta_media_lookup_failed: unexpected media host (${mediaUrl.protocol}//${mediaUrl.hostname}).`,
       );
     }
 
@@ -346,7 +346,7 @@ export const metaCloudAdapter: ChannelAdapter = {
     // canal ainda não conectado, não falha desta mensagem.
     if (!creds) {
       throw new Error(
-        "meta_not_configured: nenhuma credencial para esta sessão (nem na sessão, nem no ambiente).",
+        "meta_not_configured: no credential for this session (neither in the session nor in the environment).",
       );
     }
 

@@ -122,7 +122,7 @@ export async function GET(
       .eq("id", id)
       .maybeSingle();
     if (scopeError)
-      return fail("internal_error", "Não foi possível conferir o contato.", 500, { requestId });
+      return fail("internal_error", "Couldn't check the contact.", 500, { requestId });
     if (!visible) return comIdDaRequisicao(new Response(null, { status: 404 }), requestId);
   }
   const admin = createAdminClient();

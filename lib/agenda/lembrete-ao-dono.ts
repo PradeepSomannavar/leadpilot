@@ -229,7 +229,7 @@ async function lembraUmDestino(
     if (entrega.status !== "pendente") return skipped(`ja_resolvido:${entrega.status}`);
     if (entrega.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) return await condena(deps, orgId, entrega, "indeterminado", agora);
     const desdeOToque = agora.getTime() - Date.parse(entrega.updated_at);
-    if (desdeOToque >= 0 && desdeOToque < JANELA_DE_REIVINDICACAO_MS) return skipped("outra rodada está enviando este lembrete");
+    if (desdeOToque >= 0 && desdeOToque < JANELA_DE_REIVINDICACAO_MS) return skipped("another round is sending this reminder");
   }
 
   // O titular pediu para ser esquecido: nem o primeiro nome sai.

@@ -28,7 +28,7 @@ async function emailsDe(admin: SupabaseClient, ids: readonly string[], estrito =
   const lidos = await Promise.all(
     ids.map(async (id) => {
       const { data, error } = await admin.auth.admin.getUserById(id);
-      if (error && estrito) throw new Error(`e-mail de admin ilegível (${error.code ?? error.status ?? "sem_codigo"})`);
+      if (error && estrito) throw new Error(`unreadable admin email (${error.code ?? error.status ?? "sem_codigo"})`);
       return data.user?.email ?? null;
     }),
   );
@@ -60,7 +60,7 @@ export async function emailsDosAdmins(
     .is("revoked_at", null);
   if (semProvisorio) consulta = consulta.eq("provisional_until_handover", false);
   const { data, error } = await consulta.order("created_at");
-  if (error) throw new Error(`admins ilegíveis (${error.code ?? "sem_codigo"})`);
+  if (error) throw new Error(`unreadable admins (${error.code ?? "sem_codigo"})`);
   const ids = ((data ?? []) as Array<{ user_id: string }>).map((l) => l.user_id);
   return emailsDe(admin, ids.filter((id) => !exceto.includes(id)), estrito);
 }
@@ -75,7 +75,7 @@ export async function emailsDosAdmins(
  */
 export async function emailDoAdminDaEmpresa(admin: SupabaseClient, orgId: string): Promise<string | null> {
   const { data, error } = await admin.from("platform_admins").select("user_id").is("revoked_at", null);
-  if (error) throw new Error(`donos ilegíveis (${error.code ?? "sem_codigo"})`);
+  if (error) throw new Error(`unreadable owners (${error.code ?? "sem_codigo"})`);
   const donos = ((data ?? []) as Array<{ user_id: string }>).map((l) => l.user_id);
   return (await emailsDosAdmins(admin, orgId, { semProvisorio: true, exceto: donos, estrito: true }))[0] ?? null;
 }
@@ -123,20 +123,20 @@ export async function enviarAvisoAosAdmins(
 export async function avisarTrocaDeChave(admin: SupabaseClient, o: { antigo: string | null; novo: string }): Promise<void> {
   try {
     const { data, error } = await admin.from("platform_admins").select("user_id").eq("scope", "full").is("revoked_at", null);
-    if (error) throw new Error(`donos ilegíveis (${error.code ?? "sem_codigo"})`);
+    if (error) throw new Error(`unreadable owners (${error.code ?? "sem_codigo"})`);
     const para = await emailsDe(admin, ((data ?? []) as Array<{ user_id: string }>).map((l) => l.user_id));
     if (para.length === 0) return;
     const marca = await marcaDaSaida(null, { semMemo: true });
     const titulo = o.antigo
-      ? `A chave de cobrança da instalação foi trocada (…${o.antigo} → …${o.novo})`
-      : `A chave de cobrança da instalação foi conectada (…${o.novo})`;
+      ? `The installation's billing key was changed (…${o.antigo} → …${o.novo})`
+      : `The installation's billing key was connected (…${o.novo})`;
     const email = buildEmailDaCobranca({
       titulo,
-      corpo: "Se não foi você, entre em Admin › Cobrança › Conexão e conecte a chave certa agora.",
+      corpo: "If it wasn't you, go to Admin › Billing › Connection and connect the right key now.",
       marca,
       idioma: "en",
-      botao: { rotulo: "Abrir Cobrança", href: `${base()}/admin/cobranca` },
-      rodape: "Você recebe este aviso porque administra esta instalação.",
+      botao: { rotulo: "Open Billing", href: `${base()}/admin/cobranca` },
+      rodape: "You're receiving this notice because you administer this installation.",
     });
     await enviarParaCada(para, email, marca.nome, { destino: "donos_da_instalacao" });
   } catch (e) {

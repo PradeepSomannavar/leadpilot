@@ -101,7 +101,7 @@ export class LlmBudgetExceededError extends Error {
   readonly terminal = true;
   /** `motivo` só muda no teto do PLANO (`MOTIVO_TETO_DO_PLANO`); o padrão é o do orçamento da org. */
   constructor(
-    motivo = 'orçamento mensal de IA da organização atingido — chamada recusada antes de sair byte para o provedor; ajuste o teto em Uso de IA › Orçamento, desligue a proteção, ou aguarde a virada do mês (agent_inbox_items kind=budget_exceeded)',
+    motivo = 'the organization\'s monthly AI budget was reached — call refused before a single byte went to the provider; adjust the cap in AI Usage › Budget, turn off the protection, or wait for the month to turn (agent_inbox_items kind=budget_exceeded)',
   ) {
     super(motivo);
   }
@@ -111,7 +111,7 @@ export class LlmBudgetExceededError extends Error {
 export class LlmProviderUnknownError extends Error {
   override readonly name = 'llm_provider_unknown';
   constructor(provider: string) {
-    super(`provider LLM desconhecido na config da org: ${provider}`);
+    super(`unknown LLM provider in the org's config: ${provider}`);
   }
 }
 
@@ -119,7 +119,7 @@ export class LlmProviderUnknownError extends Error {
 export class LlmModelNotEnabledError extends Error {
   override readonly name = 'llm_model_not_enabled';
   constructor(model: string) {
-    super(`modelo não habilitado para a org (enabled_models): ${model}`);
+    super(`model not enabled for the org (enabled_models): ${model}`);
   }
 }
 
@@ -146,7 +146,7 @@ export class LlmEnderecoExigeChaveDaEmpresaError extends Error {
   override readonly name = 'llm_endereco_exige_chave_da_empresa';
   constructor() {
     super(
-      'o endereço de IA configurado para esta empresa só é usado com a chave dela, e ela não tem chave cadastrada para este provedor — a chave da instalação não é enviada a endereço escolhido pela empresa; cadastre a chave da empresa em Agente de IA › Provedores, ou tire o endereço próprio para voltar ao provedor padrão da instalação',
+      'the AI address set for this company is only used with its own key, and it has no key saved for this provider — the installation\'s key isn\'t sent to an address chosen by the company; add the company\'s key in AI Agent › Providers, or remove the custom address to go back to the installation\'s default provider',
     );
   }
 }
@@ -156,7 +156,7 @@ export class LlmEnderecoExigeChaveDaEmpresaError extends Error {
  * dedup: o aviso usa `kind='other'` sem referência (ver `recusarEndereco…`).
  */
 export const TITULO_ENDERECO_SEM_CHAVE_DA_EMPRESA =
-  'A IA recusou usar o endereço próprio desta empresa sem a chave dela';
+  'The AI refused to use this company\'s custom address without its key';
 
 /**
  * O título da fase de AVISO — antes do prazo, a chamada SEGUE, e dizer
@@ -165,7 +165,7 @@ export const TITULO_ENDERECO_SEM_CHAVE_DA_EMPRESA =
  * assim que a Central conta a história em vez de sobrescrevê-la.
  */
 export const TITULO_ENDERECO_SEM_CHAVE_PRAZO =
-  `A IA vai deixar de usar o endereço próprio desta empresa sem a chave dela em ${prazoLegivel()}`;
+  `The AI will stop using this company's custom address without its key on ${prazoLegivel()}`;
 
 /** O corpo do aviso — só o HOST do endereço, nunca a URL inteira. */
 export function corpoDoAvisoDeEnderecoSemChave(d: {
@@ -178,26 +178,20 @@ export function corpoDoAvisoDeEnderecoSemChave(d: {
   const ponto = PONTO_POR_ID.get(d.purpose)?.rotulo ?? d.purpose;
   // Só o host: uma URL pode carregar usuário e senha (`https://u:s@host`) ou um
   // token na query, e este corpo é lido por qualquer pessoa da equipe.
-  let destino = 'um endereço próprio';
+  let destino = 'a custom address';
   try {
-    destino = `um endereço próprio (${new URL(d.baseUrl).host})`;
+    destino = `a custom address (${new URL(d.baseUrl).host})`;
   } catch {
     // Endereço que nem é URL: o aviso segue sem o host, que é detalhe.
   }
   return (
-    `O ponto "${ponto}" está configurado em Agente de IA › Provedores para ${destino}, ` +
-    `mas esta empresa não tem chave de ${d.provider} cadastrada e validada. ` +
-    `A chave de IA da instalação — a que paga a conta de todas as empresas deste servidor — ` +
-    `não é enviada a um endereço escolhido por uma empresa. ` +
-    (d.degrau === 'recusa'
+    `The "${ponto}" point is set in AI Agent › Providers to ${destino}, but this company doesn't have a saved and validated ${d.provider} key. The installation's AI key — the one that pays the bill for all companies on this server — isn't sent to an address chosen by a company. ${(d.degrau === 'recusa'
       ? `A chamada foi recusada antes de sair. Enquanto isso não for corrigido, as chamadas desse ponto ` +
         `continuam recusadas; quando o ponto faz parte do atendimento, o agente deixa de responder aos ` +
         `clientes desta empresa. `
       : `A chamada SEGUIU desta vez, mas isso tem prazo: a partir de ${prazoLegivel()} ela passa a ser ` +
         `recusada, e quando o ponto faz parte do atendimento o agente deixa de responder aos clientes ` +
-        `desta empresa. Corrija antes dessa data. `) +
-    `Para resolver: cadastre a chave da empresa em Agente de IA › Provedores, ` +
-    `ou tire o endereço próprio para voltar ao provedor padrão da instalação.`
+        `desta empresa. Corrija antes dessa data. `)}To fix it: add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider.`
   );
 }
 
@@ -336,7 +330,7 @@ function decisaoDaReservaDeFormato(
   padrao: { provider: string },
 ): DecisaoDeBinding {
   if (purpose !== 'checkpoint' || input.llmOverride === undefined || input.model === undefined) {
-    throw new Error('reservaDeFormato só existe para o fechamento do turno, com o modelo e o override do agente');
+    throw new Error('reservaDeFormato only exists for the turn closing, with the model and the agent\'s override');
   }
   return {
     provider: input.llmOverride.provider ?? padrao.provider,
@@ -857,8 +851,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   const modeloDecidido = decisao.modelId;
   if (modeloDecidido === null || modeloDecidido === undefined) {
     throw new Error(
-      'modelo LLM não definido — configure o ponto no painel de provedores, ' +
-        'organizations.settings.llm.default_model, ou passe input.model',
+      "LLM model not set — set the point in the providers panel, organizations.settings.llm.default_model, or pass input.model",
     );
   }
   // `model`/`origem` podem mudar UMA vez: quando o modelo econômico do
@@ -895,7 +888,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   }
   const parsedParams = paramsSchema.safeParse(config.params);
   if (!parsedParams.success) {
-    throw new Error('params inválidos em organizations.settings.llm.params — corrija a config da org');
+    throw new Error('invalid params in organizations.settings.llm.params — fix the org\'s config');
   }
   const { temperature, topP, topK, maxOutputTokens } = parsedParams.data;
 
@@ -1244,7 +1237,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
         if (r.motivo === 'falha' || r.motivo === 'nao_encontrada') {
           renovacaoDoTurno.recusa = motivo;
         }
-        deps.log?.error('llm: a assinatura respondeu 401 e a renovação foi RECUSADA', {
+        deps.log?.error('llm: the subscription responded 401 and the renewal was REFUSED', {
           organization_id: input.tenantId,
           purpose,
           provider: cfgUsada.provider,
@@ -1892,7 +1885,7 @@ function rotuloDaFalha(
   lado: 'assinatura' | 'reserva',
   erro: { error_code: string; error_message: string; http_status: number | null },
 ): string {
-  return `${lado}: ${erro.error_code} (HTTP ${erro.http_status ?? 'sem status'}): ${erro.error_message}`;
+  return `${lado}: ${erro.error_code} (HTTP ${erro.http_status ?? 'no status'}): ${erro.error_message}`;
 }
 
 /**

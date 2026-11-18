@@ -24,18 +24,18 @@ function getKey(): Buffer {
   const raw = env.AI_CRED_AES_KEY;
   if (!raw) {
     throw new Error(
-      "AI_CRED_AES_KEY não configurada. Defina em .env.local (32 bytes base64).",
+      "AI_CRED_AES_KEY not set. Set it in .env.local (32 bytes base64).",
     );
   }
   let buf: Buffer;
   try {
     buf = Buffer.from(raw, "base64");
   } catch {
-    throw new Error("AI_CRED_AES_KEY inválida: base64 malformado.");
+    throw new Error("Invalid AI_CRED_AES_KEY: malformed base64.");
   }
   if (buf.length !== KEY_LENGTH_BYTES) {
     throw new Error(
-      `AI_CRED_AES_KEY deve ter exatamente 32 bytes (lido: ${buf.length}). Gere com: openssl rand -base64 32`,
+      `AI_CRED_AES_KEY must be exactly 32 bytes (read: ${buf.length}). Generate it with: openssl rand -base64 32`,
     );
   }
   cachedKey = buf;
@@ -52,7 +52,7 @@ export interface EncryptedSecret {
 
 export function encryptKey(plaintext: string): EncryptedSecret {
   if (!plaintext || typeof plaintext !== "string") {
-    throw new Error("plaintext inválido pra encryptKey()");
+    throw new Error("invalid plaintext for encryptKey()");
   }
   const key = getKey();
   const iv = randomBytes(IV_LENGTH_BYTES);

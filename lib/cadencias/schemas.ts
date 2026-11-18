@@ -97,7 +97,7 @@ function estruturaLimitada(valor: unknown): boolean {
   }
   return true;
 }
-const passosSchema = z.unknown().refine(estruturaLimitada, "Passos repetidos ou árvore acima do limite técnico.").pipe(z.array(passoSchema).max(500));
+const passosSchema = z.unknown().refine(estruturaLimitada, "Repeated steps or tree above the technical limit.").pipe(z.array(passoSchema).max(500));
 
 export const configuracaoDaCadenciaSchema = z.object({
   tagDoSegmento: z.string().trim().max(80),
@@ -110,7 +110,7 @@ export const configuracaoDaCadenciaSchema = z.object({
   }),
   fuso: z.string().trim().min(1).max(80).refine((v) => {
     try { new Intl.DateTimeFormat(undefined, { timeZone: v }); return true; } catch { return false; }
-  }, "Fuso inválido."),
+  }, "Invalid time zone."),
   limiteDiarioPorCaixa: z.number().int().min(1).max(10_000),
   paradas: z.object({
     respondeu: z.boolean(),
@@ -132,7 +132,7 @@ export const editarCadenciaSchema = z
     passos: passosSchema.optional(),
   })
   .refine((v) => v.name !== undefined || v.configuracao !== undefined || v.passos !== undefined, {
-    message: "Nada para atualizar.",
+    message: "Nothing to update.",
   });
 
 export const mudarStatusDaCadenciaSchema = z.object({

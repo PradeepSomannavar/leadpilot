@@ -219,12 +219,7 @@ function traduzirErro(err: unknown): PdfExtractError {
   const mensagem = err instanceof Error ? err.message : String(err);
   if (/DOMMatrix|@napi-rs\/canvas/.test(mensagem)) {
     return new PdfExtractError(
-      "Extração de PDF indisponível nesta instalação: falta o binário nativo " +
-        "@napi-rs/canvas, que o leitor de PDF usa. Não é o arquivo enviado — não há nada " +
-        "a corrigir nele. Atualize a instalação (`bash update.sh`); se o erro " +
-        "continuar, avise quem instalou o sistema, porque o binário ficou de fora da " +
-        "imagem. Enquanto isso, o mesmo conteúdo em texto (.txt), Markdown (.md) ou " +
-        "CSV (.csv) é lido normalmente.",
+      "PDF extraction unavailable on this installation: the native binary @napi-rs/canvas, which the PDF reader uses, is missing. It's not the uploaded file — there's nothing to fix in it. Update the installation (`bash update.sh`); if the error continues, tell whoever installed the system, because the binary was left out of the image. Meanwhile, the same content as text (.txt), Markdown (.md) or CSV (.csv) is read normally.",
       err,
     );
   }
@@ -322,12 +317,12 @@ async function extrairEmProcessoAParte(
     });
     filho.on("error", (err) => {
       clearTimeout(relogio);
-      reject(new PdfExtractError(`não consegui abrir o processo de extração: ${err.message}`, err));
+      reject(new PdfExtractError(`couldn't open the extraction process: ${err.message}`, err));
     });
     filho.on("close", (codigo, sinal) => {
       clearTimeout(relogio);
       if (expirou) {
-        reject(new PdfExtractError(`a extração do PDF excedeu ${timeoutMs} ms e foi interrompida`));
+        reject(new PdfExtractError(`PDF extraction exceeded ${timeoutMs} ms and was interrupted`));
         return;
       }
       resolve({ codigo, sinal, stdout, stderr });
@@ -351,8 +346,7 @@ async function extrairEmProcessoAParte(
     const causa = saida.stderr.trim().split("\n").filter(Boolean).slice(-3).join(" | ");
     const como = saida.sinal ? `sinal ${saida.sinal}` : `código ${saida.codigo}`;
     const erro = new Error(
-      `o processo de extração terminou sem responder (${como}, teto de heap ${heapMb} MB)` +
-        (causa ? `: ${causa}` : ""),
+      `the extraction process ended without responding (${como}, heap cap ${heapMb} MB)${(causa ? `: ${causa}` : "")}`,
     );
     // A frase vai INTEIRA para o `last_error` do evento: "sinal SIGSEGV, teto de
     // heap 160 MB" é o que distingue PDF grande demais de PDF corrompido.

@@ -318,7 +318,7 @@ export function CatalogProductAiPresentation({
                         disabled={saving}
                         onClick={() => fileRef.current?.click()}
                       >
-                        {t(draft.has_audio ? "Substituir áudio" : "Send audio")}
+                        {t(draft.has_audio ? "Replace audio" : "Send audio")}
                       </Button>
                       {draft.has_audio ? (
                         <Button
@@ -423,7 +423,7 @@ export function CatalogProductAiPresentation({
                 onClick={() => void save()}
                 data-testid="salvar-apresentacao-ia"
               >
-                {t(saving ? "Saving…" : "Salvar apresentação")}
+                {t(saving ? "Saving…" : "Save presentation")}
               </Button>
             </>
           )}

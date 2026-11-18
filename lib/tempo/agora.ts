@@ -55,7 +55,7 @@ import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
 const DIAS_DA_SEMANA = [
   "domingo",
   "segunda-feira",
-  "terça-feira",
+  "Tuesday",
   "quarta-feira",
   "quinta-feira",
   "sexta-feira",
@@ -84,10 +84,7 @@ export function renderAgora(agora: Date, fuso: string): string {
     `${diaDaSemana}, ${doisDigitos(p.dia)}/${doisDigitos(p.mes)}/${p.ano}, ` +
       `${doisDigitos(p.hora)}:${doisDigitos(p.minuto)} (${fusoEmVigor})`,
     `instante_absoluto: ${agora.toISOString()}`,
-    "É daqui que sai toda data: o que a pessoa disser em palavras (\"amanhã\", \"quinta\", " +
-      "\"semana que vem\") você resolve a partir desta data, nunca de memória. " +
-      "Ferramenta que pede um instante recebe o formato de `instante_absoluto`; " +
-      "com a pessoa você fala como gente (\"quinta às 14h\").",
+    "This is where every date comes from: whatever the person says in words (\"tomorrow\", \"Thursday\", \"next week\") you work out from this date, never from memory. A tool that asks for an instant receives the `instante_absoluto` format; with the person you speak naturally (\"Thursday at 2pm\").",
   ].join("\n");
 }
 

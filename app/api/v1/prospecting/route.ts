@@ -71,7 +71,7 @@ function failure(error: unknown, requestId: string) {
       : "prospecting_unavailable",
     error instanceof ProspectingError
       ? error.message
-      : "Não foi possível concluir a operação. Verifique a configuração e tente novamente.",
+      : "Couldn't complete the operation. Check the settings and try again.",
     error instanceof ProspectingError ? error.status : 500,
     {
       requestId,
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
   if (!auth.ok) return auth.response;
   const ordenar = req.nextUrl.searchParams.get("ordenar");
   if (ordenar !== null && ordenar !== "score")
-    return fail("validation_failed", "Ordenação inválida: use 'score' ou omita.", 422, {
+    return fail("validation_failed", "Invalid sort: use 'score' or leave it out.", 422, {
       requestId,
       headers,
     });
@@ -196,7 +196,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success)
     return fail(
       "validation_failed",
-      "Confira os campos: público, região, limites e configuração da campanha.",
+      "Check the fields: audience, region, limits and campaign settings.",
       422,
       { requestId, headers },
     );
@@ -208,7 +208,7 @@ export async function POST(req: NextRequest) {
   if (auth.via === "token" && !ACOES_ABERTAS_AO_TOKEN.has(body.action))
     return fail(
       "forbidden",
-      "Por token, a prospecção só configura, pesquisa e pausa. Iniciar ou retomar campanha exige a tela: o envio fica sob controle de uma pessoa.",
+      "With a token, prospecting can only configure, search and pause. Starting or resuming a campaign requires the screen: sending stays under a person's control.",
       403,
       { requestId, headers },
     );
@@ -232,7 +232,7 @@ export async function POST(req: NextRequest) {
         [org, body.id],
       );
       if (!changed.rows.length)
-        throw new ProspectingError("Campanha em execução não encontrada.", 404);
+        throw new ProspectingError("Running campaign not found.", 404);
       result = { paused: true };
     } else if (body.action === "adjust_pace") {
       const { previous, next } = await adjustPace(pool, org, body.id, {
@@ -268,7 +268,7 @@ export async function POST(req: NextRequest) {
           )
         ).rows[0];
         if (!campaign)
-          throw new ProspectingError("A campanha não está em preparação para selecionar empresas.", 409);
+          throw new ProspectingError("The campaign isn't in preparation for selecting companies.", 409);
         const { rows } = await db.query<{ id: string }>(
           "update prospecting_candidates set selected=$3,updated_at=now() where organization_id=$1 and campaign_id=$2 and status='new' and id=any($4::uuid[]) returning id",
           [org, body.id, body.selected, body.candidate_ids],
@@ -343,7 +343,7 @@ export async function POST(req: NextRequest) {
             search: { niche?: string };
           }
         | undefined;
-      if (!linha) throw new ProspectingError("Candidato não encontrado.", 404);
+      if (!linha) throw new ProspectingError("Candidate not found.", 404);
       // A geração mora em `gerarPreviaDoCandidato` (B2), a MESMA que o preparo
       // automático do tick chama: o que o operador revisa aqui e o que o sistema
       // guarda sozinho saem do mesmo código. Esta rota só traduz o motivo em HTTP.
@@ -364,14 +364,14 @@ export async function POST(req: NextRequest) {
           // Quem tem site na web e ainda espera a auditoria. Quem não tem site
           // próprio já tem `sem-site` derivado e nunca cai aqui.
           throw new ProspectingError(
-            "Auditoria pendente para este candidato. Aguarde o tick ou use Reanalisar site.",
+            "Audit pending for this candidate. Wait for the tick or use Reanalyze site.",
             409,
           );
         // Config parcial salva pelo meio (sem `agent_id`) não é campanha
         // configurada: 422 que a tela entende, não um ZodError (500).
         if (gerada.motivo === "sem_agente")
-          throw new ProspectingError("Escolha o agente da campanha para pré-visualizar.", 422);
-        throw new ProspectingError(`A IA não produziu uma abordagem: ${gerada.detalhe}.`, 422);
+          throw new ProspectingError("Choose the campaign's agent to preview.", 422);
+        throw new ProspectingError(`The AI didn't produce an approach: ${gerada.detalhe}.`, 422);
       }
       const { previa, estrategia, score } = gerada;
       // A prévia é ancorada na CHAVE da auditoria, nunca num instante solto.
@@ -490,7 +490,7 @@ export async function POST(req: NextRequest) {
             [org, body.id],
           )
         ).rows[0];
-        if (!c?.config) throw new ProspectingError("Campanha pausada não encontrada.", 404);
+        if (!c?.config) throw new ProspectingError("Paused campaign not found.", 404);
         // #4359: campanha ARQUIVADA não retoma pelo servidor. Ela saiu da lista para
         // não ser mais vista; voltar a enviar sem passar pelo "desarquivar" seria uma
         // campanha invisível disparando mensagem. Desarquivar primeiro devolve o

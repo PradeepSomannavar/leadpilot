@@ -22,7 +22,7 @@ export async function POST(
   const requestId = randomUUID();
   const { id } = await context.params;
   if (!z.string().uuid().safeParse(id).success)
-    return fail("validation_failed", "Negócio inválido.", 422, { requestId });
+    return fail("validation_failed", "Invalid deal.", 422, { requestId });
   const supabase = await createClient();
   // spec 13 §4: escrita é agent+ (viewer é read-only).
   const authz = await requireRole("agent", { requestId, resource: "contacts" });

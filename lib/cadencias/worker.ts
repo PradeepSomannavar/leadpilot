@@ -181,18 +181,18 @@ async function executarPassoEmail(
   const urlDescadastro = `${base}/api/v1/webhooks/cadencia-descadastro/${linkDescadastro}`;
 
   const html =
-    `${corpoEmHtml(corpoRenderizado)}` +
-    `<p style="margin-top:24px;font-size:11px;color:#888">` +
-    `Não quer mais receber estes e-mails? <a href="${urlDescadastro}">Descadastrar</a></p>` +
-    (inscricao.rastreio_consentido === true
+    `${corpoEmHtml(corpoRenderizado)}<p style="margin-top:24px;font-size:11px;color:#888">Don't want to receive these emails anymore? <a href="${urlDescadastro}">Unsubscribe</a></p>${(inscricao.rastreio_consentido === true
       ? `<p>Você autorizou a contagem de abertura deste e-mail. Ela pode ser revogada com o descadastro.</p><img src="${urlPixel}" width="1" height="1" alt="" style="display:none" />`
-      : "");
+      : "")}`;
 
   const resultado = await sendEmail({
     to: destinatario.data.email,
-    subject: assunto || "(sem assunto)",
+    subject: assunto || "(no subject)",
     html,
-    text: `${corpoRenderizado}\n\n---\nNão quer mais receber estes e-mails? ${urlDescadastro}`,
+    text: `${corpoRenderizado}
+
+---
+Don't want to receive these emails anymore? ${urlDescadastro}`,
     fromName: nomeDoVendedor ?? undefined,
     replyTo: emailDoVendedor ?? undefined,
     // RFC 8058: o provedor de e-mail faz POST nesta URL, sem cookie; o GET só mostra a confirmação.
@@ -449,7 +449,7 @@ async function processarInscricao(admin: Admin, inscricao: InscricaoRow, agora: 
   }
 
   // passo.tipo === "whatsapp": ver o cabeçalho do arquivo.
-  await pararInscricao(admin, inscricao, "falha", "Passo de WhatsApp ainda não é enviado pelo worker.");
+  await pararInscricao(admin, inscricao, "falha", "WhatsApp steps aren't sent by the worker yet.");
   return { desfecho: "falha" as const };
 }
 

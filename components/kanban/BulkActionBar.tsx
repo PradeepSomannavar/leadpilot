@@ -160,7 +160,7 @@ export function BulkActionBar({
           const n = res.data.updated_count;
           toast.success(
             ownerId === null
-              ? `${n} ${t(n > 1 ? "ficaram sem responsável." : "ficou sem responsável.")}`
+              ? `${n} ${t(n > 1 ? "were left without an owner." : "was left without an owner.")}`
               : `${n} ${t(n > 1 ? "assigned." : "assigned.")}`,
           );
           onClear();

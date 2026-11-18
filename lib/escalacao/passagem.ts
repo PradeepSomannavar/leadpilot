@@ -185,7 +185,7 @@ export const FRASE_DO_MOTIVO_DO_AVISO = {
  * que não há contexto, quando o que houve foi a montagem não ter recebido nada.
  */
 export const PISO_DO_BRIEFING =
-  "Sem resumo acumulado ainda (conversa recente) — abra a conversa no CRM para o contexto completo.";
+  "No running summary yet (recent conversation) — open the conversation in the CRM for the full context.";
 
 /**
  * Uma tentativa da IA, do jeito que o cartão a mostra: o que ela fez e no que

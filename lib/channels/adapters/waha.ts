@@ -359,11 +359,11 @@ export const wahaAdapter: ChannelAdapter = {
       if (http === null || http >= 500) return { externalId: null, incerto: true };
       if (input.publico.tipo === "todos" && (http === 400 || http === 422)) {
         throw new Error(
-          "publico_indisponivel: o WhatsApp não tem a lista de contatos deste número. Confira se \"Guardar histórico\" está ligado na Central de Conexões. Se o número foi pareado antes disso, a lista pode ainda não existir: informe os contatos um a um.",
+          "publico_indisponivel: WhatsApp doesn't have this number's contact list. Check that \"Keep history\" is on in the Connections Hub. If the number was paired before that, the list may not exist yet: enter the contacts one by one.",
         );
       }
       throw new Error(
-        `publicacao_recusada: o WhatsApp recusou esta publicação (HTTP ${http}). Confira a imagem e a conexão do número.`,
+        `publicacao_recusada: WhatsApp refused this post (HTTP ${http}). Check the image and the number's connection.`,
       );
     }
   },

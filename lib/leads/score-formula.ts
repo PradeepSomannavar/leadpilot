@@ -110,9 +110,9 @@ const PESO_RISCO: Record<RiskBucket, number> = {
 
 const FRASE_RISCO: Record<RiskBucket, string> = {
   em_dia: "conversa em dia",
-  em_voo: "resposta da IA a caminho",
-  em_risco: "sem resposta além do esperado",
-  critico: "sem resposta há muito tempo",
+  em_voo: "AI reply on the way",
+  em_risco: "no reply for longer than expected",
+  critico: "no reply for a long time",
 };
 
 function plural(n: number, singular: string, plural_: string): string {
@@ -164,7 +164,7 @@ export function calculaScore(sinais: SinaisDoLead): ScoreCalculado {
   if (nComp > 0) {
     fatores.push({
       pontos: nComp * POR_COMPROMISSO,
-      frase: plural(nComp, "compromisso do cliente", "compromissos do cliente"),
+      frase: plural(nComp, "customer commitment", "customer commitments"),
       ancora,
     });
   }
@@ -172,7 +172,7 @@ export function calculaScore(sinais: SinaisDoLead): ScoreCalculado {
   if (nObj > 0) {
     fatores.push({
       pontos: nObj * POR_OBJECAO,
-      frase: plural(nObj, "objeção em aberto", "objeções em aberto"),
+      frase: plural(nObj, "open objection", "open objections"),
       ancora,
     });
   }
@@ -198,7 +198,7 @@ export function calculaScore(sinais: SinaisDoLead): ScoreCalculado {
     // decisão de produto, registrada e não tomada aqui.
     fatores.push({
       pontos: nBant * POR_CAMPO_BANT,
-      frase: plural(nBant, "item de qualificação", "itens de qualificação"),
+      frase: plural(nBant, "qualification item", "qualification items"),
     });
   }
   // Recência não ganha âncora: ela não é um ponto no tempo da conversa, é a
@@ -269,7 +269,7 @@ export function calculaScore(sinais: SinaisDoLead): ScoreCalculado {
 
   return {
     score,
-    reason: partes.length > 0 ? partes.join(", ") : "sem parcelas relevantes além da base",
+    reason: partes.length > 0 ? partes.join(", ") : "no relevant parts beyond the base",
     evidence: { formula_v: FORMULA_V, factors: relevantes },
     band: resolveBand(score, sinais.bandAnterior),
   };

@@ -93,8 +93,8 @@ const APELIDOS: Record<CampoDoFeed, readonly string[]> = {
     "images",
     "photo",
     "photos",
-    "url da foto",
-    "urls das fotos",
+    "photo url",
+    "photo urls",
     "url_da_foto",
   ],
   quantidade: ["quantidade", "estoque", "stock", "qty", "quantity", "cantidad", "existencias"],
@@ -342,14 +342,14 @@ const ENVELOPES = ["itens", "items", "produtos", "products", "data"];
  */
 export function lerFeed(conteudo: string, formato: FormatoDoFeed): LeituraDoFeed {
   const texto = conteudo.replace(/^\uFEFF/, "").trim();
-  if (texto === "") return { ok: false, motivo: "O feed está vazio." };
+  if (texto === "") return { ok: false, motivo: "The feed is empty." };
 
   if (formato === "json") {
     let corpo: unknown;
     try {
       corpo = JSON.parse(texto);
     } catch {
-      return { ok: false, motivo: "O feed não é um JSON válido." };
+      return { ok: false, motivo: "The feed isn't valid JSON." };
     }
     if (Array.isArray(corpo)) return { ok: true, registros: corpo as Record<string, unknown>[], formato };
     if (corpo !== null && typeof corpo === "object") {
@@ -363,13 +363,13 @@ export function lerFeed(conteudo: string, formato: FormatoDoFeed): LeituraDoFeed
     }
     return {
       ok: false,
-      motivo: "O JSON do feed precisa ser uma lista de itens (ou trazer `itens`/`produtos` como lista).",
+      motivo: "The feed's JSON must be a list of items (or bring `itens`/`produtos` as a list).",
     };
   }
 
   const linhas = parseCsv(texto).filter((linha) => linha.some((celula) => celula.trim() !== ""));
-  if (linhas.length === 0) return { ok: false, motivo: "O feed está vazio." };
-  if (linhas.length === 1) return { ok: false, motivo: "O CSV do feed só tem o cabeçalho." };
+  if (linhas.length === 0) return { ok: false, motivo: "The feed is empty." };
+  if (linhas.length === 1) return { ok: false, motivo: "The feed's CSV only has the header." };
 
   const cabecalho = linhas[0]!;
   const registros: Record<string, unknown>[] = [];

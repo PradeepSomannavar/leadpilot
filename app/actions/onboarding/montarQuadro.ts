@@ -63,11 +63,11 @@ async function cerebroDoFuncionario(
     .eq("id", versionId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (!versao) return { erro: "não achei a configuração do seu funcionário" };
+  if (!versao) return { erro: "couldn't find your employee's settings" };
 
   const provider = String(versao.provider ?? "");
   const model = String(versao.model ?? "");
-  if (!provider || !model) return { erro: "seu funcionário está sem modelo definido" };
+  if (!provider || !model) return { erro: "your employee has no model set" };
 
   // Mesma ordem do turno de produção e do ensaio: a credencial cadastrada vence,
   // e na falta dela vale a chave que veio na instalação.
@@ -77,12 +77,12 @@ async function cerebroDoFuncionario(
       const cred = await loadCredential(credentialId, orgId);
       return { provider, model, apiKey: cred.apiKey };
     } catch {
-      return { erro: "não consegui usar a chave cadastrada" };
+      return { erro: "couldn't use the saved key" };
     }
   }
 
   const daInstalacao = chaveDePlataforma(provider);
-  if (!daInstalacao) return { erro: `esta instalação não tem chave de ${provider}` };
+  if (!daInstalacao) return { erro: `this installation has no ${provider} key` };
   return { provider, model, apiKey: daInstalacao };
 }
 
@@ -201,7 +201,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
   try {
     bruta = JSON.parse(String(formData.get("quadro") ?? "null"));
   } catch {
-    return { ok: false, erro: "Não consegui ler o quadro. Recarregue a página e tente de novo." };
+    return { ok: false, erro: "Couldn't read the board. Reload the page and try again." };
   }
 
   // Revalida do lado de cá: o que chega de um formulário é entrada externa,
@@ -214,7 +214,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
 
   const admin = createAdminClient();
   const atual = await carregarQuadroAtual(admin, ctx.orgId);
-  if (!atual) return { ok: false, erro: "Não encontrei o quadro desta empresa." };
+  if (!atual) return { ok: false, erro: "Couldn't find this company's board." };
 
   // O slug do funil não pode colidir com o de outro funil da organização
   // (`uniq_crm_pipelines_org_slug`). O do próprio funil sai da lista: renomear
@@ -245,7 +245,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
     })),
   });
 
-  if (error) return { ok: false, erro: `Não consegui salvar o quadro: ${error.message}` };
+  if (error) return { ok: false, erro: `Couldn't save the board: ${error.message}` };
 
   const r = (resposta ?? {}) as { ok?: boolean; motivo?: string; quantos?: number };
   if (!r.ok) {
@@ -258,7 +258,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
       funil: { pipeline_id: atual.pipelineId, origem, etapas: proposta.etapas.length },
     });
   } catch (err) {
-    if (err instanceof OnboardingError) return { ok: false, erro: "Salvei o quadro, mas não consegui registrar o passo. Tente continuar de novo." };
+    if (err instanceof OnboardingError) return { ok: false, erro: "I saved the board, but couldn't record the step. Try continuing again." };
     throw err;
   }
 
@@ -279,18 +279,16 @@ function explicarRecusa(motivo: string | undefined, quantos: number | undefined)
   switch (motivo) {
     case "funil_com_negocios":
       return (
-        `Este quadro já tem ${quantos ?? "alguns"} cliente(s) dentro, então trocar as colunas agora ` +
-        `deixaria eles sem lugar. Você pode ajustar as colunas depois, em CRM › Ver tudo em CRM › Etapas do funil.`
+        `This board already has ${quantos ?? "alguns"} customer(s) in it, so changing the columns now would leave them with nowhere to go. You can adjust the columns later, in CRM › See everything in CRM › Pipeline stages.`
       );
     case "etapa_em_uso_por_webhook":
       return (
-        "Uma das colunas atuais está sendo usada por uma integração que traz clientes de fora. " +
-        "Trocar o quadro desligaria essa integração, então preferi não mexer — ajuste em CRM › Ver tudo em CRM › Etapas do funil."
+        "One of the current columns is being used by an integration that brings in customers from outside. Changing the board would turn that integration off, so I chose not to touch it — adjust it in CRM › See everything in CRM › Pipeline stages."
       );
     case "funil_nao_encontrado":
-      return "Não encontrei o quadro desta empresa. Recarregue a página.";
+      return "Couldn't find this company's board. Reload the page.";
     default:
-      return "Não consegui montar o quadro agora. Você pode fazer isso depois em CRM › Ver tudo em CRM › Etapas do funil.";
+      return "Couldn't set up the board right now. You can do it later in CRM › See everything in CRM › Pipeline stages.";
   }
 }
 

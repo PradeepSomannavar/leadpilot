@@ -84,7 +84,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("pipeline_id", id)
     .eq("is_archived", false)
     .order("position", { ascending: true });
-  if (error) return fail("internal_error", t("Falha ao listar etapas."), 500, { requestId });
+  if (error) return fail("internal_error", t("Failed to list stages."), 500, { requestId });
 
   // #3603 — a lista read-only de «quais fluxos disparam ao entrar nesta etapa».
   // Nenhuma consulta por etapa, e as MESMAS portas do motor

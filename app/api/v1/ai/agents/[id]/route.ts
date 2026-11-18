@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { id } = await ctx.params;
 
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -86,7 +86,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { id } = await ctx.params;
 
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -178,9 +178,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (barrados.length > 0) {
       return fail(
         "state_conflict",
-        `Este agente tem uma versão publicada, e é ela que o atendimento executa. ` +
-          `Mudança de conteúdo (${barrados.join(", ")}) = versão draft nova; publica. ` +
-          `Edite pela aba Modelo do editor de versões.`,
+        `This agent has a published version, and that's the one support runs. A content change (${barrados.join(", ")}) = a new draft version; publish it. Edit it in the Model tab of the version editor.`,
         409,
         {
           requestId,
@@ -264,7 +262,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   const { id } = await ctx.params;
 
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {

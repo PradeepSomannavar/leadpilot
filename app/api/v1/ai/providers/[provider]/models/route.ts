@@ -66,7 +66,7 @@ export async function GET(
         erro instanceof FalhaAoListarModelosDaAssinatura ? erro.motivo : "erro_inesperado";
       return fail(
         "internal_error",
-        `Não consegui listar os modelos da assinatura do ChatGPT (${motivo}). A conta continua conectada; tente de novo ou reconecte-a em IA › Credenciais.`,
+        `Couldn't list the models of the ChatGPT subscription (${motivo}). The account is still connected; try again or reconnect it in AI › Credentials.`,
         502,
         // O motivo também viaja estruturado: o seletor de modelo do editor o
         // mostra ao lado do texto traduzido, sem recortar esta frase em pt-BR.
@@ -74,7 +74,7 @@ export async function GET(
       );
     }
     if (!models) {
-      return fail("credential_invalid", "Conecte a assinatura do ChatGPT para listar os modelos.", 409, { requestId });
+      return fail("credential_invalid", "Connect the ChatGPT subscription to list the models.", 409, { requestId });
     }
     return ok({ models }, { requestId });
   }

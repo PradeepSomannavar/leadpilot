@@ -236,7 +236,7 @@ export async function adicionarTelefone(
   } else if (canonicalPhoneBR(ficha.phone_number) === numero) {
     throw erroDeNumeroEmUso(
       ctx,
-      traduzir("Este número já é o principal desta ficha.", idioma(ctx)),
+      traduzir("This number is already this profile's main number.", idioma(ctx)),
     );
   }
 
@@ -353,6 +353,6 @@ function telefoneNaoEncontrado(ctx: TelefoneCtx): ApiError {
     "not_found",
     undefined,
     ctx.requestId,
-    traduzir("Telefone não encontrado nesta ficha.", idioma(ctx)),
+    traduzir("Phone number not found on this profile.", idioma(ctx)),
   );
 }

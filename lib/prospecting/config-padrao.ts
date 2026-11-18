@@ -37,8 +37,8 @@ export interface LeitorDeConsulta {
 }
 
 /** Neutras de propósito: nenhum segmento, nenhuma oferta — o agente conduz com o prompt dele. */
-export const INSTRUCAO_NEUTRA = "Apresente-se e converse sobre o que a empresa oferece, sem inventar nada.";
-export const QUALIFICACAO_NEUTRA = "Entender se a pessoa tem interesse em conversar sobre a oferta.";
+export const INSTRUCAO_NEUTRA = "Introduce yourself and talk about what the company offers, without making anything up.";
+export const QUALIFICACAO_NEUTRA = "Understand whether the person is interested in talking about the offer.";
 
 export interface ConfigPadrao {
   config: Omit<CampaignConfig, "ofertas">;

@@ -161,7 +161,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const trocouDeNumero =
     numeroAnterior !== undefined && numeroAnterior !== conv.channel_session_id;
   const continuacao = trocouDeNumero
-    ? `Continua pelo número de ${conv.assigned_to_user_name?.trim() || "another agent"}`
+    ? `Continues through ${conv.assigned_to_user_name?.trim() || "another agent"}'s number`
     : null;
   await registrarTrocaDeComando({
     supabase,

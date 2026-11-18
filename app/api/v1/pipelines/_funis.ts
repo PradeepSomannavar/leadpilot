@@ -163,8 +163,7 @@ export function conflitoDoBanco(
   if (erro?.code !== "23505") return null;
   return fail(
     "state_conflict",
-    `«${nomeDoFunil}» mudou enquanto você editava — outro funil já ocupa esse nome ou o lugar de padrão. ` +
-      `Recarregue a página e tente de novo.`,
+    `«${nomeDoFunil}» changed while you were editing — another pipeline already has that name or the default spot. Reload the page and try again.`,
     409,
     { requestId },
   );

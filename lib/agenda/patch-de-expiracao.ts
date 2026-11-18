@@ -10,6 +10,6 @@ export function patchDeExpiracao(agora: Date) {
   return {
     status: "cancelled" as const,
     cancelled_at: agora.toISOString(),
-    cancellation_reason: "Pedido expirado: ninguém confirmou dentro do prazo.",
+    cancellation_reason: "Request expired: nobody confirmed within the deadline.",
   };
 }

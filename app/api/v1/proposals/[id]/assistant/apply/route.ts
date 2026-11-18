@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
   if (parsed.data.mudancas.length === 0) {
-    return fail("validation_failed", t("Nenhuma mudança para aplicar."), 422, { requestId });
+    return fail("validation_failed", t("No changes to apply."), 422, { requestId });
   }
 
   const supabase = await createClient();
@@ -47,9 +47,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
   if (proposta.status !== "rascunho" || proposta.revision !== parsed.data.revision) {
-    return fail("proposal_context_stale", t("A proposta mudou. Gere as sugestões de novo."), 409, { requestId });
+    return fail("proposal_context_stale", t("The proposal changed. Generate the suggestions again."), 409, { requestId });
   }
 
   const { data: itens } = await supabase
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("id, revision")
     .maybeSingle();
   if (error || !atualizada) {
-    return fail("proposal_context_stale", t("A proposta mudou. Gere as sugestões de novo."), 409, { requestId });
+    return fail("proposal_context_stale", t("The proposal changed. Generate the suggestions again."), 409, { requestId });
   }
 
   await supabase.from("crm_proposal_items").delete().eq("organization_id", authz.org.orgId).eq("proposal_id", id);
@@ -135,7 +135,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       sourceModule: "proposals",
       sourceId: id,
       actor: { type: "user", id: authz.user.id },
-      reason: `Proposta ajustada pelo assistente (${parsed.data.mudancas.length} mudança(s))`,
+      reason: `Proposal adjusted by the assistant (${parsed.data.mudancas.length} change(s))`,
     });
   }
 

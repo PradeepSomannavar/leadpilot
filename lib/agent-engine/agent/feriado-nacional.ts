@@ -194,37 +194,31 @@ export function blocoDoFeriado(f: FeriadoNoTurno | null): string {
   if (f === null) return "";
 
   const hoje = `Hoje (${diaMesAno(f.hojeEm)})`;
-  const amanha = `Amanhã (${diaMesAno(f.amanhaEm)})`;
+  const amanha = `Tomorrow (${diaMesAno(f.amanhaEm)})`;
 
   if (f.hoje && f.amanha) {
     return [
       "## Feriado nacional",
-      `${hoje} e ${amanha.charAt(0).toLowerCase()}${amanha.slice(1)} são feriados nacionais no Brasil. ` +
-        "Feriado nacional não é dia útil: o expediente normal do horário de funcionamento NÃO vale para nenhum dos dois dias. " +
-        "Não prometa atendimento nesses dias e não convide a pessoa a ir até a loja sem antes confirmar com a equipe.",
+      `${hoje} and ${amanha.charAt(0).toLowerCase()}${amanha.slice(1)} are national holidays in Brazil. A national holiday isn't a business day: the normal business hours DON'T apply to either day. Don't promise service on those days and don't invite the person to come to the store without first confirming with the team.`,
     ].join("\n");
   }
 
   if (f.hoje) {
     return [
       "## Feriado nacional",
-      `${hoje} é feriado nacional no Brasil. ` +
-        "Feriado nacional não é dia útil: o expediente normal do horário de funcionamento NÃO vale para hoje. " +
-        "Não diga que a empresa atende hoje nem convide a pessoa a ir até a loja sem antes confirmar com a equipe.",
+      `${hoje} is a national holiday in Brazil. A national holiday isn't a business day: the normal business hours DON'T apply today. Don't say the company is open today or invite the person to come to the store without first confirming with the team.`,
     ].join("\n");
   }
 
   if (f.amanha) {
     return [
       "## Feriado nacional",
-      `${amanha} é feriado nacional no Brasil. ` +
-        "Feriado nacional não é dia útil: o expediente normal do horário de funcionamento NÃO vale para amanhã. " +
-        "Não prometa atendimento para amanhã assumindo dia útil nem marque compromisso lá; se a pessoa pedir, confirme com a equipe.",
+      `${amanha} is a national holiday in Brazil. A national holiday isn't a business day: the normal business hours DON'T apply tomorrow. Don't promise service for tomorrow assuming a business day or book an appointment then; if the person asks, confirm with the team.`,
     ].join("\n");
   }
 
   return [
     "## Feriado nacional",
-    `${hoje} e ${amanha.charAt(0).toLowerCase()}${amanha.slice(1)} NÃO são feriados nacionais no Brasil.`,
+    `${hoje} and ${amanha.charAt(0).toLowerCase()}${amanha.slice(1)} are NOT national holidays in Brazil.`,
   ].join("\n");
 }

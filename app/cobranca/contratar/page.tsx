@@ -24,7 +24,7 @@ import type { ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
 import { ContinuarPagamento } from "@/components/cobranca/ContinuarPagamento";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Continuar contratação" };
+export const metadata = { title: "Continue subscribing" };
 
 /** GET só lê. O POST nativo conserva os guards e a reserva de checkout. */
 export default async function ContratarPage({ searchParams }: {

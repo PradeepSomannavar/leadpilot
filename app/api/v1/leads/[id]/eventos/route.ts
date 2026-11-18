@@ -131,6 +131,6 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
       error: err instanceof Error ? err.message : String(err),
       requestId,
     });
-    return fail("internal_error", t("Não foi possível ler os eventos do negócio."), 500, { requestId });
+    return fail("internal_error", t("Couldn't read the deal's events."), 500, { requestId });
   }
 }

@@ -130,38 +130,38 @@ function mensagemDoBrasil(args: SendArgs, shortId: string): Mensagem {
     timeZone: "America/Sao_Paulo",
   });
 
-  const subject = `Sua solicitação LGPD #${shortId}`;
+  const subject = `Your LGPD request #${shortId}`;
 
   const html = `<!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
-  <h2 style="margin:0 0 12px;font-size:18px;">Solicitação LGPD #${shortId} processada</h2>
-  <p>Olá,</p>
-  <p>Sua solicitação de acesso aos dados pessoais (LGPD Art. 18, II) foi processada por <strong>${orgName}</strong>.</p>
-  <p>O relatório completo está disponível para download no link abaixo. Por motivos de segurança, o link expira em <strong>${expiresFmt}</strong>.</p>
+  <h2 style="margin:0 0 12px;font-size:18px;">LGPD request #${shortId} processed</h2>
+  <p>Hello,</p>
+  <p>Your request for access to personal data (LGPD Art. 18, II) was processed by <strong>${orgName}</strong>.</p>
+  <p>The full report is available for download at the link below. For security reasons, the link expires in <strong>${expiresFmt}</strong>.</p>
   <p style="margin:24px 0;">
-    <a href="${escapeHtml(args.signedUrl)}" style="background:${args.marca.accent};color:${args.marca.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">Baixar relatório LGPD</a>
+    <a href="${escapeHtml(args.signedUrl)}" style="background:${args.marca.accent};color:${args.marca.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">Download LGPD report</a>
   </p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">A cópia dos seus dados pessoais em arquivo (data.json), com o mesmo prazo, está em <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">Se você não solicitou este relatório, ignore este email — nenhum dado adicional é compartilhado.</p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${rotulo}: LGPD Lei nº 13.709/2018, Art. 18, II.</p>
+  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">The copy of your personal data as a file (data.json), with the same deadline, is at <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>
+  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't request this report, ignore this email — no additional data is shared.</p>
+  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${rotulo}: LGPD Law No. 13,709/2018, Art. 18, II.</p>
 </body>
 </html>`;
 
   // O corpo em texto puro NÃO passa por `escapeHtml` — escapar aqui mostraria
   // `&amp;` ao titular numa marca como "Silva &amp; Filhos".
-  const text = `Solicitação LGPD #${shortId} processada por ${args.marca.nome}.
+  const text = `LGPD request #${shortId} processed by ${args.marca.nome}.
 
-O relatório completo está disponível em:
+The full report is available at:
 ${args.signedUrl}
 
-A cópia dos seus dados pessoais em arquivo (data.json) está em:
+The copy of your personal data as a file (data.json) is at:
 ${args.signedUrlDados}
 
-Os dois links expiram em ${expiresFmt}.
+Both links expire in ${expiresFmt}.
 
-Se você não solicitou este relatório, ignore este email.
-${rotulo}: LGPD Lei nº 13.709/2018, Art. 18, II.`;
+If you didn't request this report, ignore this email.
+${rotulo}: LGPD Law No. 13,709/2018, Art. 18, II.`;
 
   return { subject, html, text };
 }
@@ -174,45 +174,39 @@ function mensagemForaDoBrasil(args: SendArgs, shortId: string): Mensagem {
   const orgName = escapeHtml(args.marca.nome);
   const citacao = citacaoDaLei(args.perfil);
   const expiresFmt = expiraEm(args.expiresAt, args.fuso);
-  const direito = citacao ? `Direito exercido: acesso aos dados pessoais, ${citacao}.` : null;
+  const direito = citacao ? `Right exercised: access to personal data, ${citacao}.` : null;
 
-  const subject = `Pedido de acesso aos seus dados pessoais #${shortId}`;
+  const subject = `Request for access to your personal data #${shortId}`;
 
   const html = `<!doctype html>
-<html lang="pt-PT">
+<html lang="en">
 <body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
-  <h2 style="margin:0 0 12px;font-size:18px;">Pedido de acesso aos seus dados pessoais #${shortId}</h2>
-  <p>Olá,</p>
-  <p>O seu pedido de acesso aos dados pessoais foi tratado por <strong>${orgName}</strong>.</p>
-  <p>O relatório está disponível na ligação abaixo. Por razões de segurança, a ligação expira em <strong>${expiresFmt}</strong>.</p>
+  <h2 style="margin:0 0 12px;font-size:18px;">Request for access to your personal data #${shortId}</h2>
+  <p>Hello,</p>
+  <p>Your request for access to personal data was handled by <strong>${orgName}</strong>.</p>
+  <p>The report is available at the link below. For security reasons, the link expires in <strong>${expiresFmt}</strong>.</p>
   <p style="margin:24px 0;">
-    <a href="${escapeHtml(args.signedUrl)}" style="background:${args.marca.accent};color:${args.marca.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">Descarregar relatório</a>
-  </p>${
-    args.signedUrlDados
+    <a href="${escapeHtml(args.signedUrl)}" style="background:${args.marca.accent};color:${args.marca.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">Download report</a>
+  </p>${args.signedUrlDados
       ? `\n  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">A cópia dos seus dados pessoais (data.json) está em <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>`
-      : ""
-  }
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">Se não fez este pedido, ignore este e-mail.</p>${
-    direito ? `\n  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${escapeHtml(direito)}</p>` : ""
-  }
+      : ""}
+  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't make this request, ignore this email.</p>${direito ? `\n  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${escapeHtml(direito)}</p>` : ""}
 </body>
 </html>`;
 
-  const text = `Pedido de acesso aos seus dados pessoais #${shortId}, tratado por ${args.marca.nome}.
+  const text = `Request for access to your personal data #${shortId}, handled by ${args.marca.nome}.
 
-O relatório está disponível em:
-${args.signedUrl}${
-    args.signedUrlDados
+The report is available at:
+${args.signedUrl}${args.signedUrlDados
       ? `
 
 A cópia dos seus dados pessoais (data.json) está em:
 ${args.signedUrlDados}`
-      : ""
-  }
+      : ""}
 
-A ligação expira em ${expiresFmt}.
+The link expires in ${expiresFmt}.
 
-Se não fez este pedido, ignore este e-mail.${direito ? `\n${direito}` : ""}`;
+If you didn't make this request, ignore this email.${direito ? `\n${direito}` : ""}`;
 
   return { subject, html, text };
 }

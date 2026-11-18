@@ -195,7 +195,7 @@ const DIA = 86_400_000;
 const MINUTO = 60_000;
 
 const NAO_OFERECA =
-  "Não ofereça horários e não diga que está sem vaga — avise que alguém da equipe confirma o horário.";
+  "Don't offer times and don't say there are no openings — let them know someone from the team will confirm the time.";
 
 export async function horariosLivresDaOrg(
   supabase: SupabaseClient,
@@ -216,7 +216,7 @@ export async function horariosLivresDaOrg(
       ok: false,
       codigo: "erro_interno",
       motivoParaOperador: erroTipo.message,
-      motivoParaCliente: `Não consegui consultar a agenda agora. ${NAO_OFERECA}`,
+      motivoParaCliente: `Couldn't check the calendar right now. ${NAO_OFERECA}`,
     };
   }
   if (!tipo) {
@@ -227,16 +227,15 @@ export async function horariosLivresDaOrg(
       // Devolve o que foi pedido: sem isso o modelo não sabe QUAL nome errou, e
       // a recusa que não ensina faz ele tentar de novo igual.
       motivoParaCliente:
-        `Não existe atendimento chamado "${params.eventTypeSlug ?? params.eventTypeId ?? ""}". ` +
-        "Pergunte à pessoa que tipo de atendimento ela quer e use um dos tipos que a organização oferece.",
+        `There's no service called "${params.eventTypeSlug ?? params.eventTypeId ?? ""}". Ask the person what type of service they want and use one of the types the organization offers.`,
     };
   }
   if (!tipo.is_active) {
     return {
       ok: false,
       codigo: "tipo_desativado",
-      motivoParaOperador: `"${tipo.name}" está desativado.`,
-      motivoParaCliente: `"${tipo.name}" não está sendo agendado no momento. ${NAO_OFERECA}`,
+      motivoParaOperador: `"${tipo.name}" is turned off.`,
+      motivoParaCliente: `"${tipo.name}" isn't being booked at the moment. ${NAO_OFERECA}`,
     };
   }
 
@@ -258,8 +257,8 @@ export async function horariosLivresDaOrg(
         fontesDefasadas: [], agendaExternaNuncaLida: unverified, googleCoberturaParcial: unverified,
         servico: { event_type_id: tipo.id, booking_mode: service.booking_mode, revision: service.service_revision, availability: result.availability } };
     } catch (error) {
-      return { ok: false, codigo: "erro_interno", motivoParaOperador: error instanceof Error ? error.message : "Não foi possível consultar o serviço.",
-        motivoParaCliente: `Não consegui verificar os horários deste serviço agora. ${NAO_OFERECA}` };
+      return { ok: false, codigo: "erro_interno", motivoParaOperador: error instanceof Error ? error.message : "Couldn't look up the service.",
+        motivoParaCliente: `Couldn't check this service's times right now. ${NAO_OFERECA}` };
     }
   }
 
@@ -271,8 +270,8 @@ export async function horariosLivresDaOrg(
     return {
       ok: false,
       codigo: "sem_responsavel",
-      motivoParaOperador: `"${tipo.name}" não tem responsável definido, e sem responsável não há agenda para consultar.`,
-      motivoParaCliente: `Ainda não há um responsável definido para "${tipo.name}". ${NAO_OFERECA}`,
+      motivoParaOperador: `"${tipo.name}" has no one responsible set, and without someone responsible there's no calendar to check.`,
+      motivoParaCliente: `There's no one responsible set for "${tipo.name}" yet. ${NAO_OFERECA}`,
     };
   }
 
@@ -287,7 +286,7 @@ export async function horariosLivresDaOrg(
       ok: false,
       codigo: "erro_interno",
       motivoParaOperador: erroDisp.message,
-      motivoParaCliente: `Não consegui consultar a agenda agora. ${NAO_OFERECA}`,
+      motivoParaCliente: `Couldn't check the calendar right now. ${NAO_OFERECA}`,
     };
   }
 
@@ -305,7 +304,7 @@ export async function horariosLivresDaOrg(
       // diferentes ("nunca configurou" vs. "configurou errado") não podem virar
       // a mesma frase, senão o operador lê "mal configurada" para um caso que é
       // só "ainda não configurada".
-      motivoParaOperador: `A disponibilidade deste responsável ${leitura.motivoParaOperador}`,
+      motivoParaOperador: `This person's availability ${leitura.motivoParaOperador}`,
       motivoParaCliente: `${leitura.motivoParaCliente} ${NAO_OFERECA}`,
     };
   }
@@ -352,7 +351,7 @@ export async function horariosLivresDaOrg(
       ok: false,
       codigo: "erro_interno",
       motivoParaOperador: erroExc.message,
-      motivoParaCliente: `Não consegui consultar a agenda agora. ${NAO_OFERECA}`,
+      motivoParaCliente: `Couldn't check the calendar right now. ${NAO_OFERECA}`,
     };
   }
   if (!oQueOcupa.ok) {
@@ -360,7 +359,7 @@ export async function horariosLivresDaOrg(
       ok: false,
       codigo: "erro_interno",
       motivoParaOperador: oQueOcupa.erro,
-      motivoParaCliente: `Não consegui consultar a agenda agora. ${NAO_OFERECA}`,
+      motivoParaCliente: `Couldn't check the calendar right now. ${NAO_OFERECA}`,
     };
   }
   const { ocupados, fontesDefasadas } = oQueOcupa;
@@ -793,20 +792,18 @@ export async function listaAgendamentos(
         ok: false,
         codigo: "janela_invalida",
         motivoParaOperador:
-          "período incompleto ou inválido: `de` e `ate` vêm JUNTOS, como instantes ISO " +
-          "(ex.: 2026-09-01T00:00:00Z).",
+          "incomplete or invalid period: `de` and `ate` come TOGETHER, as ISO instants (e.g.: 2026-09-01T00:00:00Z).",
         motivoParaCliente:
-          "Preciso do início e do fim do período. Pergunte qual intervalo a pessoa quer ver e " +
-          "mande os dois, com data e hora.",
+          "I need the start and end of the period. Ask which range the person wants to see and send both, with date and time.",
       };
     }
     if (ate.getTime() <= de.getTime()) {
       return {
         ok: false,
         codigo: "janela_invalida",
-        motivoParaOperador: "`ate` é anterior (ou igual) a `de`: o período tem de ir do início para o fim.",
+        motivoParaOperador: "`ate` is before (or equal to) `de`: the period has to go from start to end.",
         motivoParaCliente:
-          "O fim do período ficou antes do começo. Pergunte de novo qual intervalo a pessoa quer ver.",
+          "The end of the period ended up before the start. Ask again which range the person wants to see.",
       };
     }
     if (ate.getTime() - de.getTime() > MAXIMO_DE_DIAS * 86_400_000) {
@@ -814,11 +811,9 @@ export async function listaAgendamentos(
         ok: false,
         codigo: "janela_invalida",
         motivoParaOperador:
-          `o período pedido passa de ${MAXIMO_DE_DIAS} dias. Pergunte um intervalo menor — ` +
-          "uma semana por chamada é o que um calendário desenha.",
+          `the requested period is longer than ${MAXIMO_DE_DIAS} days. Ask for a shorter range — one week per call is what a calendar draws.`,
         motivoParaCliente:
-          `Esse intervalo é grande demais para uma consulta só. Divida em partes de até ` +
-          `${MAXIMO_DE_DIAS} dias e leia uma por vez.`,
+          `That range is too big for a single lookup. Split it into parts of up to ${MAXIMO_DE_DIAS} days and read one at a time.`,
       };
     }
   }
@@ -835,7 +830,7 @@ export async function listaAgendamentos(
       motivoParaOperador:
         "listing without a filter: provide contact, lead, day, period (de+ate), or assignee.",
       motivoParaCliente:
-        "Preciso saber de quem ou de que dia. Pergunte de qual cliente ou de qual data você quer ver os compromissos.",
+        "I need to know whose or which day. Ask which customer or which date you want to see the appointments for.",
     };
   }
 
@@ -854,7 +849,7 @@ export async function listaAgendamentos(
         ok: false,
         codigo: "erro_interno",
         motivoParaOperador: error.message,
-        motivoParaCliente: "Não consegui consultar os compromissos agora. Avise que alguém da equipe confirma.",
+        motivoParaCliente: "Couldn't look up the appointments right now. Let them know someone from the team will confirm.",
       };
     }
     idsPorLead = (data ?? []).map((l) => String(l.target_id));
@@ -885,12 +880,9 @@ export async function listaAgendamentos(
           ok: false,
           codigo: "alvo_nao_e_lead",
           motivoParaOperador:
-            `o id ${params.leadId} não é um negócio do funil. No contexto do turno, o campo ` +
-            "`lead_id` carrega o id do CONTATO — para consultar os compromissos de uma pessoa, " +
-            "use `contact_id`.",
+            `id ${params.leadId} isn't a pipeline deal. In the turn's context, the \`lead_id\` field carries the CONTACT's id — to look up a person's appointments, use \`contact_id\`.`,
           motivoParaCliente:
-            "Não consegui confirmar a agenda dessa pessoa agora. NÃO diga que ela não tem nada " +
-            "marcado — diga que vai confirmar com a equipe.",
+            "Couldn't confirm this person's calendar right now. DON'T say they have nothing booked — say you'll confirm with the team.",
         };
       }
       // Lead de verdade, sem nenhum vínculo: "nada marcado" é a resposta certa.
@@ -944,10 +936,9 @@ export async function listaAgendamentos(
         ok: false,
         codigo: "cursor_invalido",
         motivoParaOperador:
-          "`depois_de` não é um cursor que esta listagem emitiu. Passe `proximo` exatamente como veio, " +
-          "ou comece a leitura sem cursor.",
+          "`depois_de` isn't a cursor this listing issued. Pass `proximo` exactly as it came, or start reading without a cursor.",
         motivoParaCliente:
-          "A leitura parou no meio e eu não consegui continuar de onde parei. Comece de novo do início.",
+          "The reading stopped halfway and I couldn't continue from where it stopped. Start again from the beginning.",
       };
     }
     q = q.or(
@@ -1005,7 +996,7 @@ export async function listaAgendamentos(
       ok: false,
       codigo: "erro_interno",
       motivoParaOperador: error.message,
-      motivoParaCliente: "Não consegui consultar os compromissos agora. Avise que alguém da equipe confirma.",
+      motivoParaCliente: "Couldn't look up the appointments right now. Let them know someone from the team will confirm.",
     };
   }
 
@@ -1232,7 +1223,7 @@ export async function listaTiposDeAtendimento(
       ok: false,
       codigo: "erro_interno",
       motivoParaOperador: error.message,
-      motivoParaCliente: `Não consegui ver o que a agenda oferece agora. ${NAO_OFERECA}`,
+      motivoParaCliente: `Couldn't see what the calendar offers right now. ${NAO_OFERECA}`,
     };
   }
 

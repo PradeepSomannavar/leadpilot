@@ -848,9 +848,9 @@ export async function aplicarOptOutPendente(admin: Admin, pedido: PedidoDeSaida)
     .eq("organization_id", pedido.organizationId)
     .eq("id", pedido.contactId)
     .maybeSingle();
-  if (error) throw new Error(`opt-out não conferido: ${error.message}`);
+  if (error) throw new Error(`opt-out not checked: ${error.message}`);
   if (!data || data.is_blocked) return;
-  if (!(await aplicarOptOut(admin, pedido))) throw new Error("opt-out não gravado");
+  if (!(await aplicarOptOut(admin, pedido))) throw new Error("opt-out not saved");
 }
 
 /**
@@ -990,7 +990,7 @@ async function fecharNegociosAbertosDeQuemPediuParar(
             leadId: lead.id,
             desfecho: "lost",
             motivo: MOTIVO_DA_PERDA_POR_OPT_OUT,
-            razaoNaTimeline: "O cliente pediu para não receber mais mensagens",
+            razaoNaTimeline: "The customer asked not to receive any more messages",
             payloadNaTimeline: { conversation_id: entrada.conversationId },
           },
         );

@@ -123,7 +123,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .single();
 
     if (batchErr || !batch) {
-      return fail("internal_error", batchErr?.message ?? "Falha ao criar lote.", 500, {
+      return fail("internal_error", batchErr?.message ?? "Failed to create the batch.", 500, {
         requestId,
       });
     }

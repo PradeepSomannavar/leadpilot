@@ -51,7 +51,7 @@ export type ResultadoIdentidadeDaConversao =
 const idMeta = z
   .string()
   .trim()
-  .refine((v) => v === "" || FORMA_DO_ID_META.test(v), "só dígitos, de 5 a 64");
+  .refine((v) => v === "" || FORMA_DO_ID_META.test(v), "digits only, 5 to 64");
 
 const entradaSchema = z.object({
   page_id: idMeta,

@@ -113,20 +113,16 @@ export async function quemPodeAssumirAgora(
 export function fraseDeExpectativa(q: QuemPodeAssumir): string {
   if (q.total === 0) {
     return (
-      "ATENÇÃO: esta conta ainda não tem ninguém configurado para receber atendimento. " +
-      "NÃO prometa que alguém entra em contato — diga que o pedido ficou registrado e que " +
-      "a equipe responde assim que possível."
+      "WARNING: this account doesn't have anyone set up to receive conversations yet. DON'T promise that someone will get in touch — say the request was recorded and the team will reply as soon as possible."
     );
   }
   if (q.disponiveis === 0) {
     return (
-      "ATENÇÃO: não há ninguém da equipe disponível neste momento. NÃO prometa contato " +
-      "imediato nem dê prazo curto — diga que o pedido ficou registrado e que a equipe " +
-      "retorna assim que possível."
+      "WARNING: there's nobody from the team available right now. DON'T promise immediate contact or give a short time frame — say the request was recorded and the team will get back as soon as possible."
     );
   }
   const pessoas = q.disponiveis === 1 ? "1 pessoa" : `${q.disponiveis} pessoas`;
-  return `Há ${pessoas} da equipe podendo assumir agora — pode dizer ao cliente que alguém continua o atendimento em seguida.`;
+  return `There are ${pessoas} from the team who can take over now — you can tell the customer someone will continue the conversation shortly.`;
 }
 
 /**
@@ -149,8 +145,7 @@ export async function expectativaDeAtendimento(
     return {
       quem: null,
       frase:
-        "Não foi possível confirmar quem está disponível agora. NÃO prometa contato imediato " +
-        "nem dê prazo — diga que o pedido ficou registrado.",
+        "Couldn't confirm who's available right now. DON'T promise immediate contact or give a time frame — say the request was recorded.",
     };
   }
 }

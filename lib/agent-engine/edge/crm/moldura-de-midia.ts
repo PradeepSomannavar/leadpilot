@@ -20,11 +20,11 @@
 
 /** Substantivo pt-br por tipo de mídia (p/ o enquadramento do derivado). */
 const MEDIA_NOUN: Record<string, string> = {
-  image: 'uma imagem',
-  video: 'um vídeo',
-  audio: 'um áudio',
+  image: 'an image',
+  video: 'a video',
+  audio: 'an audio',
   document: 'um documento (PDF)',
-  sticker: 'uma figurinha',
+  sticker: 'a sticker',
 };
 
 /** O rótulo curto que a PESSOA lê no lugar da moldura, por tipo de mídia. */
@@ -37,10 +37,10 @@ const ROTULO_PARA_QUEM_LE: Record<string, string> = {
 };
 
 /** Como toda mídia enquadrada começa — `textoDoClienteNaUltimaMensagem` a reconhece por ela. */
-export const INICIO_DA_MOLDURA_DE_MIDIA = '[Mídia do cliente:';
+export const INICIO_DA_MOLDURA_DE_MIDIA = '[Customer media:';
 
-const PREFIXO_DA_LEGENDA = 'Legenda do cliente: ';
-const PREFIXO_DO_CONTEUDO = 'Conteúdo: ';
+const PREFIXO_DA_LEGENDA = 'Customer\'s caption: ';
+const PREFIXO_DO_CONTEUDO = 'Content: ';
 
 /**
  * Enquadra o derivado de mídia como PERCEPÇÃO do agente (Onda 3, ajuste pós-prova).
@@ -50,11 +50,9 @@ const PREFIXO_DO_CONTEUDO = 'Conteúdo: ';
  * cliente (se houver) e conteúdo derivado coexistem. @internal exposto p/ teste.
  */
 export function frameMediaBody(type: string, caption: string | null, derived: string): string {
-  const noun = MEDIA_NOUN[type] ?? 'uma mídia';
+  const noun = MEDIA_NOUN[type] ?? 'a media file';
   const parts = [
-    `${INICIO_DA_MOLDURA_DE_MIDIA} ele enviou ${noun} e o sistema já processou o conteúdo pra você. ` +
-      `Trate o texto abaixo como se você mesma tivesse visto/ouvido — NUNCA responda que não ` +
-      `consegue ver/ouvir mídia. Comente ou use o conteúdo naturalmente.]`,
+    `${INICIO_DA_MOLDURA_DE_MIDIA} they sent ${noun} and the system has already processed the content for you. Treat the text below as if you had seen/heard it yourself — NEVER reply that you can't see/hear media. Comment on or use the content naturally.]`,
   ];
   if (caption && caption.trim() !== '') parts.push(`${PREFIXO_DA_LEGENDA}${caption.trim()}`);
   parts.push(`${PREFIXO_DO_CONTEUDO}${derived}`);
@@ -75,8 +73,7 @@ export function frameMediaBody(type: string, caption: string | null, derived: st
  * cadastrou. "atendimento" cadastrado mandava toda foto para a fila de pessoas.
  */
 export const MARCADOR_IMAGEM_NAO_VISTA =
-  `${INICIO_DA_MOLDURA_DE_MIDIA} ele enviou uma imagem e você não vê imagens, então não sabe o que ela mostra. ` +
-  `NUNCA descreva nem suponha o conteúdo dela; se precisar, peça que ele conte o que enviou.]`;
+  `${INICIO_DA_MOLDURA_DE_MIDIA} they sent an image and you don't see images, so you don't know what it shows. NEVER describe or guess its content; if needed, ask them to tell you what they sent.]`;
 
 /** O tipo de mídia que a primeira linha da moldura declara, ou `null`. */
 function tipoDaMoldura(primeiraLinha: string): string | null {

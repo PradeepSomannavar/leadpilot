@@ -1436,13 +1436,13 @@ function useLigacao(lead: Lead | null): Ligacao {
   const encerradaVoz = statusVoz === "ended";
 
   let fase: Fase = "pronta";
-  let rotulo = "Pronto para ligar";
+  let rotulo = "Ready to call";
   let inicioDoRelogio: number | null = null;
   let fimDoRelogio: number | null = null;
   if (daLigacao) {
     if (encerradaVoz) {
       fase = "encerrada";
-      rotulo = "Ligação encerrada";
+      rotulo = "Call ended";
     } else if (daLigacao.answered_at) {
       fase = "na-linha";
       rotulo = "On a call";
@@ -1455,7 +1455,7 @@ function useLigacao(lead: Lead | null): Ligacao {
     inicioDoRelogio = local.inicio;
     fimDoRelogio = local.fim;
     fase = local.fim ? "encerrada" : "na-linha";
-    rotulo = local.fim ? "Ligação encerrada" : "Discador aberto";
+    rotulo = local.fim ? "Call ended" : "Discador aberto";
   }
 
   useEffect(() => {

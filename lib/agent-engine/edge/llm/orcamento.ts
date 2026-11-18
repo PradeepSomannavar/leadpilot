@@ -74,9 +74,8 @@ export type ModoDeOrcamento = 'off' | 'avisar' | 'bloquear';
  */
 export const AVISO_TITULO = 'AI spending went over the alert threshold you set';
 export const AVISO_CORPO =
-  'A IA continua respondendo normalmente — isto é o aviso, não a parada. ' +
-  'Veja quanto já foi gasto e ajuste o limite em Uso de IA › Orçamento.';
-export const BLOQUEIO_TITULO = 'O limite de gasto com IA foi atingido';
+  "The AI keeps replying normally — this is the warning, not the stop. See how much has been spent and adjust the limit in AI Usage › Budget.";
+export const BLOQUEIO_TITULO = 'The AI spending limit was reached';
 
 /**
  * Razão gravada em `conversations.last_handoff_reason` quando o teto de gasto
@@ -111,13 +110,7 @@ function emDolares(cents: number): string {
 export function corpoDoBloqueio(gastoCents: number, tetoCents: number): string {
   const pct = tetoCents > 0 ? Math.round((gastoCents / tetoCents) * 100) : 0;
   return (
-    `O gasto de IA deste mês chegou a ${emDolares(gastoCents)} de um limite de ${emDolares(tetoCents)} (${pct}%), ` +
-    'e você escolheu que a IA parasse ao chegar nele. ' +
-    'As conversas que estavam sendo atendidas foram para a FILA DE ATENDIMENTO HUMANO — ' +
-    'ninguém ficou sem próximo passo, mas alguém precisa responder. ' +
-    'Aumentar o limite ou desligar a parada em Uso de IA › Orçamento evita paradas NOVAS; ' +
-    'cada conversa já parada volta ao automático pelo botão "Devolver ao automático" ' +
-    'no cabeçalho dela.'
+    `This month's AI spending reached ${emDolares(gastoCents)} out of a limit of ${emDolares(tetoCents)} (${pct}%), and you chose for the AI to stop when it got there. The conversations being handled went to the HUMAN SUPPORT QUEUE — nobody was left without a next step, but someone needs to reply. Raising the limit or turning off the stop in AI Usage › Budget prevents NEW stops; each conversation already stopped goes back to automation through the "Return to automation" button in its header.`
   );
 }
 
@@ -444,7 +437,7 @@ export const CORPO_TETO_DO_PLANO =
   'The AI usage included in the plan has run out this month. Conversations went to the team. Change plans in Settings › Plan and billing, add your own AI key or wait for next month.';
 /** Vai para `llm_calls.error_message` e para o `last_error` da fila — a instrução numa linha. */
 export const MOTIVO_TETO_DO_PLANO =
-  'uso de IA incluído no plano da empresa esgotado neste mês — chamada recusada antes de sair byte para o provedor; troque de plano em Configurações › Plano e cobrança, cadastre uma chave de IA própria ou aguarde a virada do mês (agent_inbox_items kind=budget_exceeded ref_kind=plano)';
+  'AI usage included in the company\'s plan used up this month — call refused before a single byte went to the provider; change plans in Settings › Plan and billing, add your own AI key or wait for the month to turn (agent_inbox_items kind=budget_exceeded ref_kind=plano)';
 
 export type VereditoDoPlano =
   | {

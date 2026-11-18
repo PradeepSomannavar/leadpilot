@@ -116,11 +116,11 @@ export async function POST(req: NextRequest) {
   const cobrancaLigada = await moduloLigado(admin, "cobranca");
   if (parsed.data.plano_id !== undefined) {
     const plano = cobrancaLigada ? await lerPlano(admin, parsed.data.plano_id) : null;
-    if (plano === "erro") return fail("internal_error", "Não foi possível ler o plano", 500, { requestId });
+    if (plano === "erro") return fail("internal_error", "Couldn't read the plan", 500, { requestId });
     if (!plano || plano.arquivado_em !== null) {
       return fail(
         "plano_invalido",
-        cobrancaLigada ? "Plano não encontrado ou arquivado." : "A cobrança está desligada nesta instalação.",
+        cobrancaLigada ? "Plan not found or archived." : "Billing is turned off on this installation.",
         422,
         { requestId },
       );
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
       const desligou = (error.message ?? "").includes("cobranca_desligada");
       return fail(
         "plano_invalido",
-        desligou ? "A cobrança está desligada nesta instalação." : "Plano não encontrado ou arquivado.",
+        desligou ? "Billing is turned off on this installation." : "Plan not found or archived.",
         422,
         { requestId },
       );
@@ -160,11 +160,11 @@ export async function POST(req: NextRequest) {
       });
     }
     if (error.code === "23505" || error.code === "22023") {
-      return fail("conflict", "Slug já existe ou a chave foi usada com outros dados", 409, {
+      return fail("conflict", "Slug already exists or the key was used with other data", 409, {
         requestId,
       });
     }
-    return fail("internal_error", "Não foi possível criar a organização", 500, { requestId });
+    return fail("internal_error", "Couldn't create the organization", 500, { requestId });
   }
   if (org.created) {
     await audit({

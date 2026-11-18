@@ -57,14 +57,14 @@ export async function GET(req: NextRequest): Promise<Response> {
       page: req.nextUrl.searchParams.get("page") ?? undefined,
       busca: req.nextUrl.searchParams.get("busca") ?? undefined,
     });
-    if (!parsed.success) return fail("validation_failed", "Confira a busca e a página.", 422, { requestId });
+    if (!parsed.success) return fail("validation_failed", "Check the search and the page.", 422, { requestId });
     const db = await createClient();
     const { data, error } = await db.rpc("fn_vocabulario_de_tags_pagina", {
       p_org: auth.org.orgId, p_busca: parsed.data.busca,
       p_offset: (parsed.data.page - 1) * 100, p_limit: 100,
     });
     const page = tagsPageResultSchema.safeParse(data);
-    if (error || !page.success) return fail("internal_error", "Não foi possível carregar as etiquetas.", 500, { requestId });
+    if (error || !page.success) return fail("internal_error", "Couldn't load the tags.", 500, { requestId });
     return ok(page.data.items, { requestId, meta: { total: page.data.total, page: parsed.data.page, per_page: 100 } });
   }
 
@@ -75,7 +75,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { data, error } = await db.rpc("fn_vocabulario_de_tags", {
     p_org: auth.org.orgId,
   });
-  if (error) return fail("internal_error", "Não foi possível carregar as etiquetas.", 500, { requestId });
+  if (error) return fail("internal_error", "Couldn't load the tags.", 500, { requestId });
 
   const tags = (data ?? []) as LinhaDeVocabulario[];
   return ok(tags, {
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("internal_error", "The operation couldn't be completed.", 500, { requestId });
     const chave = destino.trim().toLowerCase();
     if (!pagina.data.items.some((linha) => linha.tag.trim().toLowerCase() === chave))
-      return fail("destino_inexistente", "A etiqueta de destino não existe nesta organização.", 422, { requestId });
+      return fail("destino_inexistente", "The destination tag doesn't exist in this organization.", 422, { requestId });
   }
 
   // Uma chamada só. Renomear a etiqueta e trocar o nome nas regras `add_tag` e
@@ -148,7 +148,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
   if (error) {
     if (error.code === "42501")
-      return fail("forbidden", "Esta sessão não pode mudar as etiquetas da organização.", 403, { requestId });
+      return fail("forbidden", "This session can't change the organization's tags.", 403, { requestId });
     if (error.code === "22023")
       return fail("validation_failed", "Check the tag, the new name, and the color.", 422, { requestId });
     return fail("internal_error", "The operation couldn't be completed.", 500, { requestId });

@@ -47,11 +47,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const auth = await requireRole("agent", { requestId, resource: "mensagens_agendadas" });
   if (!auth.ok) return auth.response;
   const { id } = await ctx.params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "id inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "invalid id.", 422, { requestId });
 
   const parsed = editarAgendamentoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", "Confira os campos do agendamento.", 422, {
+    return fail("validation_failed", "Check the scheduling fields.", 422, {
       requestId,
       details: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
     });
@@ -63,8 +63,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 
   const orgId = auth.org.orgId;
   const visivel = await visivelPelaSessao(id, orgId);
-  if (visivel === "erro") return fail("internal_error", "Erro ao ler o agendamento.", 500, { requestId });
-  if (!visivel) return fail("not_found", "Agendamento não encontrado, já terminado ou saindo agora.", 404, { requestId });
+  if (visivel === "erro") return fail("internal_error", "Error reading the scheduled message.", 500, { requestId });
+  if (!visivel) return fail("not_found", "Scheduled message not found, already finished or going out now.", 404, { requestId });
 
   const { data, error } = await createAdminClient()
     .from("mensagens_agendadas")
@@ -81,8 +81,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     .or(semEnvioEmCurso())
     .select("id, scheduled_at, status")
     .maybeSingle();
-  if (error) return fail("internal_error", "Não consegui salvar a edição.", 500, { requestId });
-  if (!data) return fail("not_found", "Agendamento não encontrado, já terminado ou saindo agora.", 404, { requestId });
+  if (error) return fail("internal_error", "Couldn't save the edit.", 500, { requestId });
+  if (!data) return fail("not_found", "Scheduled message not found, already finished or going out now.", 404, { requestId });
 
   void audit({
     action: "scheduled_message.updated",
@@ -103,12 +103,12 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
   const auth = await requireRole("agent", { requestId, resource: "mensagens_agendadas" });
   if (!auth.ok) return auth.response;
   const { id } = await ctx.params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "id inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "invalid id.", 422, { requestId });
 
   const orgId = auth.org.orgId;
   const visivel = await visivelPelaSessao(id, orgId);
-  if (visivel === "erro") return fail("internal_error", "Erro ao ler o agendamento.", 500, { requestId });
-  if (!visivel) return fail("not_found", "Agendamento não encontrado, já terminado ou saindo agora.", 404, { requestId });
+  if (visivel === "erro") return fail("internal_error", "Error reading the scheduled message.", 500, { requestId });
+  if (!visivel) return fail("not_found", "Scheduled message not found, already finished or going out now.", 404, { requestId });
 
   const { data, error } = await createAdminClient()
     .from("mensagens_agendadas")
@@ -119,7 +119,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
     .or(semEnvioEmCurso())
     .select("id");
   if (error) return fail("internal_error", "I couldn't cancel the schedule.", 500, { requestId });
-  if (!data?.length) return fail("not_found", "Agendamento não encontrado, já terminado ou saindo agora.", 404, { requestId });
+  if (!data?.length) return fail("not_found", "Scheduled message not found, already finished or going out now.", 404, { requestId });
 
   void audit({
     action: "scheduled_message.cancelled",

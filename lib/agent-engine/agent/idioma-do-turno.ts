@@ -61,10 +61,10 @@ export type { Idioma };
  */
 export const FRASES_PT_DO_ITEM_1: readonly string[] = [
   'You are the internal assistant of this support team.',
-  'Nunca invente: sem trecho que sustente, não declare.',
-  'Nunca invente avanço sem evidência na conversa.',
-  'Nunca invente um `slug`',
-  'Você é o operador do sistema.',
+  'Never make things up: without an excerpt that supports it, don\'t declare it.',
+  'Never make up progress without evidence in the conversation.',
+  'Never make up a `slug`',
+  'You are the system operator.',
 ];
 
 /** O idioma gravado na organização, degradando para o padrão do produto. */

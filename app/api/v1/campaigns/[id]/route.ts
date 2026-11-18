@@ -58,7 +58,7 @@ export async function GET(
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!data) return fail("campanha_nao_encontrada", t("Campanha não encontrada."), 404, { requestId });
+  if (!data) return fail("campanha_nao_encontrada", t("Campaign not found."), 404, { requestId });
 
   // O pool vem junto: a tela precisa dele para mostrar por quantos números a
   // campanha fala, e uma segunda chamada para isso seria round-trip à toa.
@@ -126,7 +126,7 @@ export async function PATCH(
   if (ehTerminal(campanha.status)) {
     return fail(
       "campanha_nao_editavel",
-      t("Campanha concluída ou cancelada não muda mais. Duplique para mandar de novo."),
+      t("A completed or canceled campaign can't change anymore. Duplicate it to send again."),
       409,
       { requestId },
     );
@@ -134,7 +134,7 @@ export async function PATCH(
   if (mexeEmConteudo && !ehEditavel(campanha.status)) {
     return fail(
       "campanha_nao_editavel",
-      t("Só um rascunho aceita mudar o texto e o público. O ritmo você pode ajustar a qualquer momento."),
+      t("Only a draft can have its text and audience changed. You can adjust the pace at any time."),
       409,
       { requestId },
     );
@@ -145,7 +145,7 @@ export async function PATCH(
   if (baseLegal === "legitimate_interest" && (liaRef ?? "").trim() === "") {
     return fail(
       "campanha_base_legal_invalida",
-      t("Interesse legítimo exige a referência da avaliação (LIA)."),
+      t("Legitimate interest requires the assessment reference (LIA)."),
       422,
       { requestId },
     );
@@ -201,7 +201,7 @@ export async function PATCH(
     if (!canal.existe) {
       return fail(
         "campanha_canal_indisponivel",
-        t("Escolha uma conexão de WhatsApp desta organização."),
+        t("Choose a WhatsApp connection from this organization."),
         409,
         { requestId },
       );
@@ -301,7 +301,7 @@ export async function PATCH(
   if (!data) {
     return fail(
       "campanha_nao_editavel",
-      t("O estado da campanha mudou enquanto esta edição era salva. Recarregue a tela."),
+      t("The campaign's status changed while this edit was being saved. Reload the screen."),
       409,
       { requestId },
     );
@@ -317,7 +317,7 @@ export async function PATCH(
     if (!r.ok) {
       return fail(
         "campanha_canal_indisponivel",
-        t("Um dos números escolhidos não é uma conexão desta organização."),
+        t("One of the chosen numbers isn't a connection of this organization."),
         409,
         { requestId },
       );

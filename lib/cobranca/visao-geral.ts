@@ -87,7 +87,7 @@ export async function lerVisaoGeral(admin: SupabaseClient): Promise<DadosDaVisao
     emailConfigurado(),
   ]);
   if (aviso.error || conjunto.error || linhas.error || avisosComErro.error || recusados.error || planoDoCadastro.error) {
-    throw new Error("cobrança: visão geral ilegível");
+    throw new Error("billing: unreadable overview");
   }
   const relidas = ((conjunto.data ?? []) as Array<{ relida_em: string | null }>)
     .map((l) => l.relida_em)

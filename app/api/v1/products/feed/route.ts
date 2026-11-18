@@ -101,7 +101,7 @@ const corpoSchema = z
   })
   .refine(
     (corpo) => [corpo.url, corpo.conteudo, corpo.itens].filter((v) => v !== undefined).length === 1,
-    { message: "Envie `url`, `conteudo` ou `itens` — e só um deles." },
+    { message: "Send `url`, `conteudo` or `itens` — and only one of them." },
   );
 
 /** Os produtos que já existem na organização, no formato que o plano compara. */
@@ -160,7 +160,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .select(COLUNAS_DA_COMPARACAO)
     .eq("organization_id", orgId);
   if (erroLeitura) {
-    return fail("internal_error", t("Erro ao ler o catálogo."), 500, { requestId });
+    return fail("internal_error", t("Error reading the catalog."), 500, { requestId });
   }
 
   // `id_externo` nulo é produto que não veio de feed (manual, planilha): fica

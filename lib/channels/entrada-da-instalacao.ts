@@ -75,7 +75,7 @@ export async function resolverEntradaDaInstalacao(
   const conta = contaDoEventoZernio(rawBody);
   if (conta) {
     const { data, error } = await daInstalacao().eq("zernio_account_id", conta).limit(2);
-    if (error) throw new Error(`sessão da conta não lida: ${error.message}`);
+    if (error) throw new Error(`account session not read: ${error.message}`);
     const sessoes = (data ?? []) as SessaoDaEntrada[];
     if (sessoes.length > 1) {
       // Uma conta em duas organizações ativas não deveria existir (um perfil por
@@ -95,7 +95,7 @@ export async function resolverEntradaDaInstalacao(
   const numero = numeroDoEvento(rawBody);
   if (numero) {
     const { data, error } = await daInstalacao();
-    if (error) throw new Error(`sessões da instalação não lidas: ${error.message}`);
+    if (error) throw new Error(`installation sessions not read: ${error.message}`);
     const doNumero = ((data ?? []) as SessaoDaEntrada[]).filter(
       (s) => !!s.phone_number && samePhone(s.phone_number, numero),
     );

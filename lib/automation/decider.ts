@@ -55,13 +55,10 @@ export interface EntradaDaDecisao {
 const TETO_DO_CONTEXTO = 6000;
 
 const INSTRUCAO_FIXA =
-  "Você é o decididor de uma automação de CRM (NÃO fala com o cliente e NÃO executa nada você mesmo). " +
-  "Leia a instrução de quem montou a regra, o contexto do evento e as opções disponíveis, e escolha UMA opção. " +
-  "Responda SOMENTE com JSON, sem explicação: {\"escolha\": \"<id de UMA opção, exatamente como está na lista>\"}. " +
-  "Escolha um id que exista na lista; fora da lista a automação não executa nada.";
+  "You're the decision-maker for a CRM automation (you DON'T talk to the customer and DON'T execute anything yourself). Read the instruction from whoever built the rule, the event's context and the available options, and choose ONE option. Reply ONLY with JSON, without explanation: {\"escolha\": \"<id of ONE option, exactly as it is in the list>\"}. Choose an id that exists in the list; outside the list the automation doesn't execute anything.";
 
 function formatarOpcoes(opcoes: readonly OpcaoDeDecisao[]): string {
-  return opcoes.map((o) => `- id: ${o.id} — ${o.rotulo} (ação: ${o.acao.type})`).join("\n");
+  return opcoes.map((o) => `- id: ${o.id} — ${o.rotulo} (action: ${o.acao.type})`).join("\n");
 }
 
 /**
@@ -131,13 +128,13 @@ export function montarMensagemDaDecisao(entrada: EntradaDaDecisao): string {
   return [
     INSTRUCAO_FIXA,
     "",
-    "## Instrução de quem montou a regra",
+    "## Instruction from whoever built the rule",
     entrada.instrucao.trim(),
     "",
-    "## Opções (conjunto fechado — só existe isto)",
+    "## Options (closed set — only these exist)",
     formatarOpcoes(entrada.opcoes),
     "",
-    "## Contexto do evento",
+    "## Event context",
     formatarContexto(fichaDaDecisao(entrada.contexto)),
   ].join("\n");
 }

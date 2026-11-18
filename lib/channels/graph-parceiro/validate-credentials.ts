@@ -34,7 +34,7 @@ export async function validateGraphPartnerCredentials(input: {
   rootUrl?: string;
 }): Promise<ValidacaoGraphPartner> {
   const token = input.token.trim();
-  if (!token) return { ok: false, motivo: "Informe o token do Datafy." };
+  if (!token) return { ok: false, motivo: "Enter the Datafy token." };
 
   const root = (input.rootUrl?.trim() || graphPartnerRootUrl()).replace(/\/+$/, "");
   const headers = { Authorization: `Bearer ${token}` };
@@ -45,11 +45,11 @@ export async function validateGraphPartnerCredentials(input: {
   } catch {
     // Rede caída não é token errado — dizer "token inválido" mandaria o
     // operador trocar um token que estava certo.
-    return { ok: false, motivo: "Não foi possível falar com o Datafy. Tente de novo." };
+    return { ok: false, motivo: "Couldn't reach Datafy. Try again." };
   }
 
   if (me.status === 401 || me.status === 403) {
-    return { ok: false, motivo: "Token recusado pelo Datafy." };
+    return { ok: false, motivo: "Token refused by Datafy." };
   }
   if (!me.ok) return { ok: false, motivo: `O Datafy respondeu ${me.status}.` };
 
@@ -57,7 +57,7 @@ export async function validateGraphPartnerCredentials(input: {
   const phoneNumberId = texto(corpo?.phone_number_id);
   const wabaId = texto(corpo?.waba_id);
   if (!phoneNumberId || !wabaId) {
-    return { ok: false, motivo: "O token não devolveu o número nem a conta (WABA)." };
+    return { ok: false, motivo: "The token didn't return the number or the account (WABA)." };
   }
 
   // O número responde? `error` no corpo com HTTP 200 é comportamento real da

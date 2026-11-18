@@ -358,17 +358,17 @@ function notaDoRelatorio(entrada: {
   const partes: string[] = [];
   if (entrada.truncado) {
     partes.push(
-      "Leitura interrompida no teto de páginas: os números são um piso, não o total do período.",
+      "Reading stopped at the page cap: the numbers are a floor, not the period's total.",
     );
   }
   if (entrada.negociosSemValor > 0) {
     partes.push(
-      `${entrada.negociosSemValor} negócio(s) ganho(s) no período sem valor preenchido somam 0,00 — não é venda de zero, é valor ausente.`,
+      `${entrada.negociosSemValor} deal(s) won in the period without an amount filled in add up to 0.00 — it isn't a zero sale, it's a missing amount.`,
     );
   }
   if (entrada.outraMoeda > 0) {
     partes.push(
-      `${entrada.outraMoeda} negócio(s) ganho(s) em outra moeda ficaram fora: os rankings somam na moeda da empresa e não convertem.`,
+      `${entrada.outraMoeda} deal(s) won in another currency were left out: the rankings add up in the company's currency and don't convert.`,
     );
   }
   return partes.length === 0 ? null : partes.join(" ");

@@ -27,10 +27,10 @@ export const dynamic = "force-dynamic";
 const corpoSchema = z.strictObject({ acao: z.enum(["aceitar", "recusar", "sair"]) });
 
 const FRASE_DA_RECUSA: Record<string, string> = {
-  sem_oferta: "Esta pessoa não tem oferta em aberto.",
-  oferta_vencida: "O prazo da oferta já venceu.",
-  contato_indisponivel: "Este contato pediu para sair ou foi anonimizado.",
-  vaga_perdida: "Esta vaga não está mais disponível.",
+  sem_oferta: "This person has no open offer.",
+  oferta_vencida: "The offer's deadline has already passed.",
+  contato_indisponivel: "This contact asked to opt out or was anonymized.",
+  vaga_perdida: "This slot is no longer available.",
 };
 
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
         }
       });
       if (!resultado.aceito) {
-        return fail("conflict", FRASE_DA_RECUSA[resultado.motivo] ?? "Oferta indisponível.", 409, { requestId });
+        return fail("conflict", FRASE_DA_RECUSA[resultado.motivo] ?? "Offer unavailable.", 409, { requestId });
       }
     } else if (acao === "recusar") {
       await recusarEncaixe(porta, { ...entrada, definitivo: false });

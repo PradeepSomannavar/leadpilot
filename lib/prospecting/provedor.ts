@@ -119,7 +119,7 @@ const REGISTRO: Record<string, RegistroDoProvedor> = {
     validarCredencial: async (chave) => {
       // Sem rede: o provedor de teste não tem o que confirmar além da chave existir.
       if (!chave.trim())
-        throw new ProspectingError("Informe a chave de busca do provedor de teste.");
+        throw new ProspectingError("Enter the test provider's search key.");
     },
     exigeCredencialDaOrganizacao: true,
   },
@@ -192,7 +192,7 @@ function registroDaEscolha(nome: string): RegistroDoProvedor {
   const registro = disponivelNesteAmbiente(nome) ? REGISTRO[nome] : undefined;
   if (!registro)
     throw new ProspectingError(
-      `Provedor de busca desconhecido nesta organização: ${nome}. Corrija a escolha em settings.prospecting.provider.`,
+      `Unknown search provider in this organization: ${nome}. Fix the choice in settings.prospecting.provider.`,
     );
   return registro;
 }

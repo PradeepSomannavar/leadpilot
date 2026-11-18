@@ -98,12 +98,12 @@ export function explainBindingState(
   const alvo = `${binding.name} (${binding.language})`;
   switch (state) {
     case "missing":
-      return `O template ${alvo} não existe mais na Meta. Escolha outro ou recrie-o antes do próximo disparo.`;
+      return `The template ${alvo} no longer exists at Meta. Choose another or recreate it before the next broadcast.`;
     case "not_approved":
-      return `O template ${alvo} não está aprovado na Meta. Enquanto isso, nada será enviado por ele.`;
+      return `The template ${alvo} isn't approved at Meta. Meanwhile, nothing will be sent with it.`;
     case "stale":
-      return `O template ${alvo} mudou na Meta desde que foi configurado — os parâmetros precisam ser revistos antes do próximo disparo.`;
+      return `The template ${alvo} changed at Meta since it was configured — the parameters need to be reviewed before the next broadcast.`;
     case "ok":
-      return `O template ${alvo} está aprovado e com os parâmetros em dia.`;
+      return `The template ${alvo} is approved and its parameters are up to date.`;
   }
 }

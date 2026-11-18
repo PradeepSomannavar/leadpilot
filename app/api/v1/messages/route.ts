@@ -126,7 +126,7 @@ async function conversaDoTelefone(p: {
       "internal_error",
       undefined,
       p.requestId,
-      p.t("Não foi possível abrir a conversa deste telefone."),
+      p.t("Couldn't open this phone number's conversation."),
     );
   }
 }
@@ -186,7 +186,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (entrada.conversation_id && entrada.phone_number?.trim()) {
     return fail(
       "ambiguous_target",
-      t("Informe conversation_id ou phone_number — os dois juntos não dizem para qual conversa enviar."),
+      t("Provide conversation_id or phone_number — both together don't say which conversation to send to."),
       422,
       { requestId, details: { campos: ["conversation_id", "phone_number"] } },
     );

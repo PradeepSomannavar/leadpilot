@@ -133,7 +133,7 @@ export async function criarContaDeConvite(params: {
   });
 
   if (error || !data?.user) {
-    const detalhe = error?.message ?? "sem usuário devolvido";
+    const detalhe = error?.message ?? "no user returned";
     if (error?.status === 429) return { ok: false, motivo: "rate_limited" };
     // `email_exists` é o código do GoTrue atual; versões anteriores só diziam
     // 422 com "already been registered" na mensagem (mesma régua de

@@ -110,14 +110,14 @@ export const datafyAdapter: ChannelAdapter = {
   async sendTemplate(input): Promise<{ externalId: string | null }> {
     // Mesma régua do `send`: canal desligado na instalação não envia nada.
     if (!canalGraphParceiroLigado()) {
-      throw new Error(`${NAO_CONFIGURADO}: o canal está desligado nesta instalação (DATAFY_ENABLED).`);
+      throw new Error(`${NAO_CONFIGURADO}: the channel is turned off on this installation (DATAFY_ENABLED).`);
     }
     const admin = createAdminClient();
     const creds = await resolveGraphPartnerCreds(admin, {
       organizationId: input.organizationId,
       phoneNumberId: input.sessionRef,
     });
-    if (!creds) throw new Error(`${NAO_CONFIGURADO}: nenhuma credencial gravada para esta sessão.`);
+    if (!creds) throw new Error(`${NAO_CONFIGURADO}: no credential saved for this session.`);
 
     const externalId = await sendTemplateForSession(admin, {
       ...(input.beforeSend ? { beforeSend: input.beforeSend } : {}),
@@ -143,14 +143,14 @@ export const datafyAdapter: ChannelAdapter = {
 
   async send(envelope: OutboundEnvelope): Promise<{ externalId: string | null }> {
     if (!canalGraphParceiroLigado()) {
-      throw new Error(`${NAO_CONFIGURADO}: o canal está desligado nesta instalação (DATAFY_ENABLED).`);
+      throw new Error(`${NAO_CONFIGURADO}: the channel is turned off on this installation (DATAFY_ENABLED).`);
     }
     const creds = await resolveGraphPartnerCreds(createAdminClient(), {
       organizationId: envelope.organizationId,
       phoneNumberId: envelope.sessionRef,
     });
     if (!creds) {
-      throw new Error(`${NAO_CONFIGURADO}: nenhuma credencial gravada para esta sessão.`);
+      throw new Error(`${NAO_CONFIGURADO}: no credential saved for this session.`);
     }
 
     const corpo =

@@ -79,7 +79,7 @@ export async function GET(
 
   if (error) {
     console.error("[ai-knowledge-sources] GET falhou:", error.message);
-    return fail("internal_error", "Erro ao ler o material.", 500, { requestId });
+    return fail("internal_error", "Error reading the material.", 500, { requestId });
   }
   if (!fonte) {
     return fail("not_found", "Material not found.", 404, { requestId });
@@ -162,7 +162,7 @@ export async function PATCH(
   if (input.items !== undefined && tipo !== "faq") {
     return fail(
       "unprocessable_entity",
-      "Este material não é preenchido por texto colado — envie o arquivo ou aguarde a rotina que o alimenta.",
+      "This material isn't filled from pasted text — upload the file or wait for the routine that feeds it.",
       422,
       { requestId },
     );
@@ -318,7 +318,7 @@ export async function DELETE(
 
   if (archiveErr) {
     console.error("[ai-knowledge-sources] arquivar falhou:", archiveErr.message);
-    return fail("internal_error", "Erro ao arquivar o material.", 500, { requestId });
+    return fail("internal_error", "Error archiving the material.", 500, { requestId });
   }
 
   // Arquivar tira o material do que o agente responde: "quem arquivou o FAQ de

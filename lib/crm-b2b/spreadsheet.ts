@@ -15,11 +15,11 @@ export type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
 
 /** Sugere mapeamento por apelidos comuns de coluna. */
 const ALIASES: Record<string, string[]> = {
-  company_name: ["empresa", "company", "company_name", "nome da empresa", "razao", "razão social"],
-  legal_name: ["razao social", "razão social", "legal_name", "razao_social"],
+  company_name: ["empresa", "company", "company_name", "company name", "razao", "legal name"],
+  legal_name: ["razao social", "legal name", "legal_name", "razao_social"],
   trade_name: ["nome fantasia", "fantasia", "trade_name", "nome_fantasia"],
   cnpj: ["cnpj"],
-  person_name: ["pessoa", "decisor", "contato", "nome", "person", "person_name", "nome do contato"],
+  person_name: ["pessoa", "decisor", "contato", "nome", "person", "person_name", "contact name"],
   job_title: ["cargo", "job_title", "função", "funcao", "titulo"],
   phone: ["telefone", "phone", "celular", "whatsapp", "fone"],
   email: ["email", "e-mail", "mail"],

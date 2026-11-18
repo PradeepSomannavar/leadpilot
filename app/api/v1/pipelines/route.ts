@@ -157,7 +157,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("organization_id", orgId);
     return fail(
       "internal_error",
-      `Não consegui criar as etapas de «${name}». Nada foi salvo — tente de novo.`,
+      `Couldn't create the stages of «${name}». Nothing was saved — try again.`,
       500,
       { requestId, details: { erro: etapasErr.message } },
     );

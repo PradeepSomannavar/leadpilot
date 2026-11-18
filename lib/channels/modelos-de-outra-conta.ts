@@ -34,28 +34,23 @@ import { logger } from "@/lib/logger";
 
 import { registrarAviso } from "./zernio/avisos";
 
-export const AVISO_MODELOS_SAIRAM = "Os modelos da conta anterior saíram desta conexão";
-export const AVISO_MODELOS_FICARAM = "Os modelos da conta anterior seguem nesta conexão";
+export const AVISO_MODELOS_SAIRAM = "The previous account's templates left this connection";
+export const AVISO_MODELOS_FICARAM = "The previous account's templates are still on this connection";
 
 const KIND = "channel_template_review" as const;
 
 function corpoDosQueSairam(quantos: number): string {
   const oQueSaiu =
     quantos === 1
-      ? "1 modelo da conta anterior saiu"
-      : `${quantos} modelos da conta anterior saíram`;
+      ? "1 template from the previous account left"
+      : `${quantos} templates from the previous account left`;
   return (
-    `Esta conexão passou para outra conta, e ${oQueSaiu}: a plataforma os recusaria no envio. ` +
-    "Quem usava um deles ficou sem modelo. Sincronize os modelos da conta atual e escolha de " +
-    "novo no aviso à equipe, no lembrete da Agenda e nos passos de follow-up."
+    `This connection moved to another account, and ${oQueSaiu}: the platform would refuse them when sending. Whoever used one of them was left without a template. Sync the current account's templates and choose again in the team notification, the Calendar reminder and the follow-up steps.`
   );
 }
 
 const CORPO_DOS_QUE_FICARAM =
-  "Esta conexão passou para outra conta, mas os modelos da anterior não puderam sair: eles " +
-  "seguem na lista e a plataforma os recusa no envio. Se houver serviço da Agenda ativo sem " +
-  "horários ou sem profissional válido, corrija-o primeiro: enquanto ele estiver assim, o banco " +
-  "recusa a limpeza. Depois clique em Sincronizar. O aviso se fecha quando a limpeza passar.";
+  "This connection moved to another account, but the previous one's templates couldn't leave: they stay in the list and the platform refuses them when sending. If there's an active Calendar service without hours or without a valid professional, fix it first: while it's like that, the database refuses the cleanup. Then click Sync. The warning closes when the cleanup goes through.";
 
 async function avisar(admin: SupabaseClient, organizationId: string, title: string, body: string) {
   try {

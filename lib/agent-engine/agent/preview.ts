@@ -155,7 +155,7 @@ export function lerNotaDaPrevia(
         ok: false,
         error: {
           code: 'note_not_found',
-          message: 'não há nota com esse id na memória deste lead — confira o id no índice de memória.',
+          message: 'there\'s no note with that id in this lead\'s memory — check the id in the memory index.',
         },
       };
 }
@@ -307,8 +307,7 @@ function gatesDoSandbox(avisos: Array<{ code: string; message: string }>): reado
             avisos.push({
               code: verdict.code,
               message:
-                `Em produção esta resposta não sairia agora (${verdict.reason}). ` +
-                'O teste mostra a resposta mesmo assim; nenhuma mensagem foi enviada.',
+                `In production this reply wouldn't go out now (${verdict.reason}). The test shows the reply anyway; no message was sent.`,
             });
             return { pass: true, skipped: 'sandbox_send_embargo' as const };
           },
@@ -344,8 +343,7 @@ async function prepararMidiaNoDryRun(
     return semProduto({
       code: 'midia_nao_preparada',
       message:
-        'A mídia desta resposta não foi preparada no teste — não há como afirmar que as fotos ' +
-        'saíriam no envio real. Corrija a preparação e execute o teste de novo.',
+        "This reply's media wasn't prepared in the test — there's no way to say the photos would go out in the real sending. Fix the preparation and run the test again.",
     });
   const preparadas = await preparar(codigo);
   if (!preparadas.ok) return semProduto({ code: preparadas.code, message: preparadas.message });
@@ -361,9 +359,7 @@ async function prepararMidiaNoDryRun(
     registro.falha = {
       code: 'midia_nao_preparada',
       message:
-        `${faltaram} foto(s) do produto ${JSON.stringify(codigo)} não puderam ser preparadas no ` +
-        'teste. Em produção o texto sairia sem elas; aqui o teste falha de propósito, para o ' +
-        'problema não chegar só no atendimento real.',
+        `${faltaram} photo(s) of product ${JSON.stringify(codigo)} couldn't be prepared in the test. In production the text would go out without them; here the test fails on purpose, so the problem doesn't only show up in real conversations.`,
     };
   return registro;
 }
@@ -467,7 +463,7 @@ export function applyPreviewPolicy(
                   : false;
               if (pediuFotoDoCatalogo && pediuImagemPorUrl) {
                 const message =
-                  'Use imagem_url OU produto_codigo, não os dois na mesma mensagem. Mande de novo só com um deles.';
+                  'Use imagem_url OR produto_codigo, not both in the same message. Send it again with only one of them.';
                 p.result.impediments.push({ code: 'imagem_e_produto_juntos', message });
                 return { ok: false, error: { code: 'imagem_e_produto_juntos', message } };
               }
@@ -502,8 +498,7 @@ export function applyPreviewPolicy(
                   p.result.warnings.push({
                     code: 'midia_sem_fotos',
                     message:
-                      `O produto ${JSON.stringify(midia.codigo)} não tem fotos cadastradas: ` +
-                      'nenhuma imagem seria enviada no envio real — só o texto.',
+                      `Product ${JSON.stringify(midia.codigo)} has no photos saved: no image would be sent in the real sending — only the text.`,
                   });
               }
               const materialId =
@@ -523,7 +518,7 @@ export function applyPreviewPolicy(
                 const falha = {
                   code: 'material_e_produto_juntos',
                   message:
-                    'Escolha UM anexo: `material_id` (documento da empresa) OU `produto_codigo` (fotos do catálogo).',
+                    'Choose ONE attachment: `material_id` (company document) OR `produto_codigo` (catalog photos).',
                 };
                 p.result.impediments.push(falha);
                 return { ok: false, error: falha };
@@ -539,8 +534,7 @@ export function applyPreviewPolicy(
                       ok: false as const,
                       code: 'material_nao_preparado',
                       message:
-                        'A mídia desta resposta não foi preparada no teste — não há como afirmar ' +
-                        'que o material sairia no envio real. Corrija a preparação e execute o teste de novo.',
+                        "This reply's media wasn't prepared in the test — there's no way to say the material would go out in the real sending. Fix the preparation and run the test again.",
                     } as const);
                 if (!preparado.ok) {
                   p.result.materiais.push({
@@ -569,11 +563,11 @@ export function applyPreviewPolicy(
               if (imagemUrl !== '') {
                 const formato = formatoDeImagemPorUrl(imagemUrl);
                 if (formato.ok && imagemVistaNoTurno && !imagemVistaNoTurno(imagemUrl)) {
-                  imagemPrevista = 'recusada: url_fora_dos_resultados';
+                  imagemPrevista = 'refused: url_fora_dos_resultados';
                   p.result.warnings.push({
                     code: 'imagem_recusada',
                     message:
-                      'A imagem desta resposta seria recusada (url_fora_dos_resultados): o texto sairia sem foto.',
+                      'This reply\'s image would be refused (url_fora_dos_resultados): the text would go out without a photo.',
                   });
                 } else if (formato.ok) {
                   imagemPrevista = 'formato_aceito';
@@ -582,7 +576,7 @@ export function applyPreviewPolicy(
                   p.result.warnings.push({
                     code: 'imagem_recusada',
                     message:
-                      `A imagem desta resposta seria recusada (${formato.motivo}): o texto sairia sem foto.`,
+                      `This reply's image would be refused (${formato.motivo}): the text would go out without a photo.`,
                   });
                 }
               }
@@ -622,7 +616,7 @@ export function applyPreviewPolicy(
                 if (result.veto.code === 'commercial_requires_human' &&
                     !p.result.proposals.some((x) => x.tool === 'crm_request_human_handoff')) {
                   p.result.proposals.push({ tool: 'crm_request_human_handoff', arguments: {
-                    reason: 'Valores e negociação: atendimento exclusivamente humano.',
+                    reason: 'Amounts and negotiation: human-only support.',
                   } });
                 }
                 return {
@@ -642,7 +636,7 @@ export function applyPreviewPolicy(
               return {
                 ok: true,
                 status: p.kind === 'sandbox' ? 'simulated' : 'awaiting_approval',
-                message: 'Resposta proposta. Nenhuma mensagem enviada. Encerre o turno.',
+                message: 'Reply proposed. No message sent. End the turn.',
                 // Foto por URL: nada foi buscado nem enviado; `foto_prevista` diz o que o envio real faria.
                 ...(imagemPrevista !== undefined ? { foto_enviada: false, foto_prevista: imagemPrevista } : {}),
               };
@@ -652,7 +646,7 @@ export function applyPreviewPolicy(
                 ok: false,
                 error: {
                   code: 'scenario_contact_unavailable',
-                  message: 'Esta consulta precisa de um contato real autorizado.',
+                  message: 'This lookup needs a real, authorized contact.',
                 },
               };
             if (
@@ -679,7 +673,7 @@ export function applyPreviewPolicy(
                 ok: true,
                 status: 'proposal_only',
                 message:
-                  'Proposta registrada. A operação não foi executada e exige autorização separada.',
+                  'Proposal recorded. The operation wasn\'t executed and requires separate authorization.',
               };
             }
             p.result.impediments.push({ code: 'unknown_preview_tool', message: name });
@@ -687,7 +681,7 @@ export function applyPreviewPolicy(
               ok: false,
               error: {
                 code: 'unknown_preview_tool',
-                message: 'Ferramenta não autorizada no teste.',
+                message: 'Tool not authorized in the test.',
               },
             };
           },

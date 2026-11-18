@@ -395,20 +395,10 @@ import {
  */
 export function descricaoDaFerramentaDePassagem(handoffLegalEnabled: boolean): string {
   return (
-    'Passa a conversa para um ATENDENTE HUMANO imediatamente. Use quando o lead pedir para falar com ' +
-    'uma pessoa, quando a situação exigir alguém humano ' +
-    (handoffLegalEnabled
+    `Hands the conversation to a HUMAN AGENT immediately. Use it when the lead asks to talk to a person, when the situation requires a human ${(handoffLegalEnabled
       ? '(reclamação séria, questão jurídica/financeira sensível) '
       : '(reclamação séria, questão financeira sensível; assunto jurídico é o trabalho normal ' +
-        'deste atendimento e não é, sozinho, motivo para passar a conversa) ') +
-    'ou quando você atingir o limite do que pode resolver. ' +
-    'AVISE O LEAD ANTES: mande uma mensagem dizendo que você vai chamar alguém da equipe e SÓ ENTÃO ' +
-    'chame esta ferramenta — depois dela você não consegue mais falar com ele. Se você não avisar, ' +
-    'o sistema manda um aviso padrão no seu lugar. Acionada a ferramenta, encerre o turno. ' +
-    'NUNCA diga ao lead que "já chamei alguém" ou "já passei para a equipe" sem ter chamado esta ' +
-    'ferramenta NO MESMO turno — a frase no passado não substitui a ação, e ninguém é avisado de ' +
-    'verdade. Preencha por_que, o_que_tentei e cliente_quer — quem assumir só vê o que você escrever ' +
-    'aqui.'
+        'deste atendimento e não é, sozinho, motivo para passar a conversa) ')}or when you reach the limit of what you can solve. TELL THE LEAD FIRST: send a message saying you'll call someone from the team and ONLY THEN call this tool — after it you can no longer talk to them. If you don't tell them, the system sends a default notice in your place. Once the tool is triggered, end the turn. NEVER tell the lead "I already called someone" or "I already passed it to the team" without having called this tool IN THE SAME turn — the sentence in the past tense doesn't replace the action, and nobody is really notified. Fill in por_que, o_que_tentei and cliente_quer — whoever takes over only sees what you write here.`
   );
 }
 
@@ -442,16 +432,16 @@ export function aplicaAChaveDeAssuntoJuridico(
  * variante com negócio (`SCHEDULE_FOLLOWUP_COM_NEGOCIO`) não podem divergir.
  */
 const camposDoRetornoNativo = {
-  reason: z.string().describe('por que agendar o retorno'),
+  reason: z.string().describe('why schedule the follow-up'),
   promised_at: z
     .string()
-    .describe('data/hora ISO 8601 do retorno (no futuro), ex.: "2026-07-15T14:00:00Z"'),
-  promise: z.string().describe('o que você prometeu ao lead'),
+    .describe('ISO 8601 date/time of the follow-up (in the future), e.g.: "2026-07-15T14:00:00Z"'),
+  promise: z.string().describe('what you promised the lead'),
   context_snapshot: z
     .string()
     .nullable()
     .optional()
-    .describe('contexto curto para o seu run futuro'),
+    .describe('short context for your future run'),
 };
 
 /**
@@ -468,45 +458,39 @@ const camposDoRetornoNativo = {
 export const AGENT_TOOL_DEFS = {
   get_lead_context: {
     description:
-      'Relê o contexto curado do lead nesta organização: dados do contato e as últimas mensagens da conversa.',
+      'Rereads the lead\'s curated context in this organization: contact details and the latest messages of the conversation.',
     inputSchema: z.object({}),
   },
   send_message: {
     description:
-      'Envia UMA mensagem de WhatsApp ao lead desta conversa. É o ÚNICO jeito de falar com o lead; texto fora desta tool nunca é enviado.',
+      'Sends ONE WhatsApp message to the lead of this conversation. It\'s the ONLY way to talk to the lead; text outside this tool is never sent.',
     inputSchema: z.object({
-      body: z.string().min(1).describe('corpo da mensagem, no idioma da conversa com o lead, pronto para envio'),
+      body: z.string().min(1).describe('message body, in the language of the conversation with the lead, ready to send'),
       produto_codigo: z
         .string()
         .optional()
         .describe(
-          'código de um produto do catálogo (o `codigo` de crm_search_products) que tem `fotos`: ' +
-            'as fotos dele vão junto, e o texto vira a legenda da primeira',
+          "code of a catalog product (the `codigo` from crm_search_products) that has `fotos`: its photos go along, and the text becomes the caption of the first one",
         ),
       material_id: z
         .string()
         .uuid()
         .optional()
         .describe(
-          'id de um material da empresa — catálogo em PDF, tabela de preços, ficha — copiado ' +
-            'do id listado no fim desta descrição. O material vai junto como DOCUMENTO e o texto ' +
-            'de `body` vira a legenda dele. Não invente id: material que não está na lista não é ' +
-            'enviado. Não use junto com `produto_codigo`.',
+          "id of a company material — PDF catalog, price list, spec sheet — copied from the id listed at the end of this description. The material goes along as a DOCUMENT and the `body` text becomes its caption. Don't make up an id: material that isn't in the list isn't sent. Don't use it together with `produto_codigo`.",
         ),
       cliente_pediu: z
         .boolean()
         .optional()
         .describe(
-          'true SOMENTE quando o cliente pediu este material nesta conversa. Sem ele, o material ' +
-            'que já saiu nos últimos 7 dias NÃO é reenviado (a ferramenta responde "já enviado").',
+          "true ONLY when the customer asked for this material in this conversation. Without it, material already sent in the last 7 days is NOT resent (the tool replies \"already sent\").",
         ),
       imagem_url: z
         .string()
         .url()
         .optional()
         .describe(
-          'URL de imagem (jpg, png, webp) copiada de um resultado de dados deste turno; outra URL não é ' +
-            'buscada. O texto vira a legenda. Não use com produto_codigo.',
+          "Image URL (jpg, png, webp) copied from a data result of this turn; any other URL isn't fetched. The text becomes the caption. Don't use it with produto_codigo.",
         ),
     }),
   },
@@ -518,31 +502,26 @@ export const AGENT_TOOL_DEFS = {
     // vira erro de ENSINO ao modelo, nunca exceção do SDK nem strip silencioso.
     inputSchema: z
       .object({
-        stage: z.string().optional().describe('novo estágio do funil (só o próximo válido)'),
+        stage: z.string().optional().describe('new pipeline stage (only the next valid one)'),
         qualification: z
           .object({})
           .passthrough()
           .optional()
-          .describe('qualificação: budget, authority, need, timeline'),
+          .describe('qualification: budget, authority, need, timeline'),
         next_action: z
           .string()
           .nullable()
           .optional()
           .describe(
-            'próxima ação concreta combinada com o lead (o que e até quando; ex.: "enviar o ' +
-              'orçamento até sexta"). "Responder o cliente" não é próxima ação: é o que você já ' +
-              'faz a cada mensagem. Sem ação concreta, não envie este campo.',
+            "concrete next action agreed with the lead (what and by when; e.g.: \"send the quote by Friday\"). \"Respond to the client\" isn't a next action: it's what you already do with every message. Without a concrete action, don't send this field.",
           ),
-        reason: z.string().optional().describe('evidência curta do avanço (vai ao audit do CRM)'),
+        reason: z.string().optional().describe('short evidence of the progress (goes to the CRM audit)'),
       })
       .passthrough(),
   },
   schedule_followup: {
     description:
-      'Agenda o SEU próprio retorno a este lead num momento futuro (follow-up). Use sempre que ' +
-      'prometer voltar a falar depois (ex.: "te retorno amanhã de manhã", "confirmo na segunda"). ' +
-      'Um agendamento por promessa; o sistema fará o follow-up sozinho no horário combinado — ' +
-      'depois de agendar, encerre o turno.',
+      "Schedules YOUR OWN follow-up with this lead at a future time. Use it whenever you promise to talk again later (e.g.: \"I'll get back to you tomorrow morning\", \"I'll confirm on Monday\"). One scheduling per promise; the system will do the follow-up on its own at the agreed time — after scheduling, end the turn.",
     // Schema LARGO para o SDK (o modelo vê os campos); a validação REAL é a whitelist
     // .strict() + guard de prototype pollution dentro de applyScheduleFollowup — campo
     // extra/forjado e data inválida viram erro de ENSINO ao modelo, nunca exceção do SDK.
@@ -550,58 +529,47 @@ export const AGENT_TOOL_DEFS = {
   },
   save_lead_note: {
     description:
-      'Salva uma nota DURÁVEL na memória deste lead (persiste entre conversas). Use para fatos que ' +
-      'você vai querer lembrar depois: preferências, contexto pessoal, restrições, o que já foi ' +
-      'oferecido. A headline (linha curta) entra sempre no índice de memória do lead; o corpo completo ' +
-      'fica guardado e você o relê sob demanda com get_lead_note. Para CONSOLIDAR notas antigas, ' +
-      'liste os ids delas em "supersedes" (você os vê no índice) — elas são removidas ao salvar a nova.',
+      "Saves a LASTING note in this lead's memory (it persists across conversations). Use it for facts you'll want to remember later: preferences, personal context, restrictions, what was already offered. The headline (short line) always goes into the lead's memory index; the full body is stored and you reread it on demand with get_lead_note. To CONSOLIDATE old notes, list their ids in \"supersedes\" (you see them in the index) — they're removed when the new one is saved.",
     // Schema LARGO para o SDK (o modelo vê os campos); a validação REAL é a whitelist
     // .strict() + guard de prototype pollution dentro de applySaveLeadNote — campo
     // extra/forjado vira erro de ENSINO ao modelo, nunca exceção do SDK nem strip silencioso.
     inputSchema: z
       .object({
-        headline: z.string().describe('linha curta do índice (sempre visível no prompt)'),
-        body: z.string().describe('corpo completo da nota (lido sob demanda por get_lead_note)'),
+        headline: z.string().describe('short index line (always visible in the prompt)'),
+        body: z.string().describe('full note body (read on demand by get_lead_note)'),
         supersedes: z
           .array(z.string())
           .optional()
-          .describe('ids de notas que esta substitui/consolida (vistos no índice de memória)'),
+          .describe('ids of notes this one replaces/consolidates (seen in the memory index)'),
       })
       .passthrough(),
   },
   get_lead_note: {
     description:
-      'Lê o CORPO completo de UMA nota da memória deste lead pelo id (o id aparece no índice de memória, ' +
-      'entre colchetes). Use quando a headline no índice não bastar e você precisar do detalhe.',
+      "Reads the full BODY of ONE note from this lead's memory by id (the id appears in the memory index, in brackets). Use it when the headline in the index isn't enough and you need the detail.",
     inputSchema: z
       .object({
-        note_id: z.string().describe('id da nota (como aparece no índice, entre colchetes)'),
+        note_id: z.string().describe('note id (as it appears in the index, in brackets)'),
       })
       .passthrough(),
   },
   search_knowledge: {
     description:
-      'Busca na BASE DE CONHECIMENTO da organização (FAQ, políticas, catálogo) os trechos mais ' +
-      'relevantes para uma pergunta. Use ANTES de responder qualquer dúvida factual sobre produto, ' +
-      'preço, prazo, política ou funcionamento — responda com base nos trechos retornados e não ' +
-      'invente o que não encontrar. Sem resultados = diga que vai confirmar, nunca chute.',
+      "Searches the organization's KNOWLEDGE BASE (FAQ, policies, catalog) for the excerpts most relevant to a question. Use it BEFORE answering any factual question about product, price, time frame, policy or how things work — answer based on the returned excerpts and don't make up what you don't find. No results = say you'll confirm, never guess.",
     inputSchema: z
       .object({
-        query: z.string().min(2).describe('a pergunta ou termos a buscar, no idioma da conversa com o lead'),
+        query: z.string().min(2).describe('the question or terms to search for, in the language of the conversation with the lead'),
       })
       .passthrough(),
   },
   ler_documento: {
     description:
-      'Lê o CONTEÚDO INTEIRO de UM material da base de conhecimento da empresa pelo id (o id ' +
-      'aparece no índice de documentos, entre colchetes, como [id]). Use quando a linha do índice ' +
-      'não bastar e você precisar do texto completo (política, horários, formas de pagamento, ' +
-      'especificação). Responda com base no texto lido e não invente o que não estiver nele.',
+      "Reads the WHOLE CONTENT of ONE material from the company's knowledge base by id (the id appears in the document index, in brackets, as [id]). Use it when the index line isn't enough and you need the full text (policy, hours, payment methods, specification). Answer based on the text you read and don't make up what isn't in it.",
     inputSchema: z
       .object({
         source_id: z
           .string()
-          .describe('id do material (como aparece no índice de documentos, entre colchetes)'),
+          .describe('material id (as it appears in the document index, in brackets)'),
       })
       .passthrough(),
   },
@@ -628,70 +596,57 @@ export const AGENT_TOOL_DEFS = {
           .string()
           .optional()
           .describe(
-            'código do motivo: requested_human quando o cliente pede uma pessoa; critical_stage ' +
-              'quando uma etapa exige finalização humana (ex.: concluir um agendamento já coletado). ' +
-              'Não use critical_stage só porque o cliente mencionou agendamento. ' +
-              'Sem este campo, a passagem fica registrada como low_confidence (você não resolveu sozinho); ' +
-              'quando o cliente pedir uma pessoa, informe requested_human. ' +
-              'Não altera as condições para encaminhar.',
+            "reason code: requested_human when the customer asks for a person; critical_stage when a step requires a human to finish (e.g.: completing a booking already collected). Don't use critical_stage just because the customer mentioned booking. Without this field, the handoff is recorded as low_confidence (you didn't solve it on your own); when the customer asks for a person, provide requested_human. It doesn't change the conditions for handing over.",
           ),
         por_que: z
           .string()
           .optional()
           .describe(
-            'em uma frase, por que você não consegue resolver e está passando para uma pessoa',
+            'in one sentence, why you can\'t solve it and are handing it to a person',
           ),
         o_que_tentei: z
           .array(
             z.object({
               o_que: z
                 .string()
-                .describe('o que você tentou (ex.: "busquei na base a política de desconto")'),
-              desfecho: z.string().optional().describe('no que deu (ex.: "a política só vai até 10%")'),
+                .describe('what you tried (e.g.: "I searched the base for the discount policy")'),
+              desfecho: z.string().optional().describe('how it turned out (e.g.: "the policy only goes up to 10%")'),
             }),
           )
           .optional()
-          .describe('o que você já tentou, na ordem — evita que a pessoa refaça o mesmo caminho'),
+          .describe('what you already tried, in order — keeps the person from redoing the same path'),
         cliente_quer: z
           .string()
           .optional()
-          .describe('o que a pessoa está pedindo, nas palavras dela'),
-        reason: z.string().optional().describe('sinônimo antigo de por_que (ainda aceito)'),
+          .describe('what the person is asking for, in their own words'),
+        reason: z.string().optional().describe('old synonym for por_que (still accepted)'),
       })
       .passthrough(),
   },
   read_skill_reference: {
     description:
-      'Lê o conteúdo de UMA reference (arquivo de apoio) do pacote de uma skill situacional que já ' +
-      'CASOU neste turno. Use quando o corpo da skill ativa mencionar uma reference e você precisar do ' +
-      'detalhe completo dela. Só funciona para skills ativas AGORA — pedir skill não ativa ou caminho ' +
-      'fora do manifesto dela volta erro.',
+      "Reads the content of ONE reference (support file) from the package of a situational skill that already MATCHED this turn. Use it when the active skill's body mentions a reference and you need its full detail. It only works for skills active NOW — asking for a skill that isn't active or a path outside its manifest returns an error.",
     inputSchema: z
       .object({
         skill_name: z
           .string()
           .min(1)
-          .describe('nome da skill ativa neste turno (como aparece no bloco de skills)'),
-        ref_path: z.string().min(1).describe('caminho da reference dentro do pacote da skill'),
+          .describe('name of the skill active in this turn (as it appears in the skills block)'),
+        ref_path: z.string().min(1).describe('path of the reference inside the skill\'s package'),
       })
       .passthrough(),
   },
   open_human_case: {
     description:
-      'Abra um caso para um humano de retaguarda quando você NÃO conseguir resolver o pedido do lead ' +
-      'sozinho (liberar acesso, corrigir algo num sistema, uma decisão que exige uma pessoa). Você CONTINUA ' +
-      'conversando com o lead normalmente — não silencia. Use SEMPRE que for prometer ao lead que alguém vai ' +
-      'verificar/resolver: prometer sem abrir o caso é proibido. Isso vale mesmo quando você nomeia a ' +
-      'pessoa ("vou confirmar com o Fulano", "já registrei com a equipe") — nomear alguém não abre o caso; ' +
-      'só esta ferramenta abre. Chame-a NO MESMO turno em que fizer a promessa, nunca depois.',
+      "Open a case for a back-office human when you CAN'T solve the lead's request on your own (granting access, fixing something in a system, a decision that requires a person). You KEEP talking to the lead normally — you don't go silent. Use it ALWAYS when you're about to promise the lead that someone will check/solve it: promising without opening the case is forbidden. This applies even when you name the person (\"I'll confirm with John\", \"I already logged it with the team\") — naming someone doesn't open the case; only this tool does. Call it IN THE SAME turn you make the promise, never later.",
     // Schema LARGO para o SDK (o modelo vê os campos); a validação REAL é a whitelist
     // .strict() openHumanCaseInputSchema (human-cases.ts) — campo extra/forjado vira
     // erro de ENSINO ao modelo, nunca exceção do SDK nem strip silencioso.
     inputSchema: z
       .object({
-        title: z.string().describe('título curto, no idioma da conversa com o lead (ex.: "Liberar acesso ao painel")'),
-        summary: z.string().describe('o que o lead precisa, no idioma da conversa com o lead'),
-        blocker: z.string().describe('por que você não consegue resolver sozinho, no mesmo idioma'),
+        title: z.string().describe('short title, in the language of the conversation with the lead (e.g.: "Grant access to the dashboard")'),
+        summary: z.string().describe('what the lead needs, in the language of the conversation with the lead'),
+        blocker: z.string().describe('why you can\'t solve it on your own, in the same language'),
         // O assunto serve para quem TRIA a fila separar antes de ler. O detalhe
         // continua no título e no resumo — este campo não os substitui, e por
         // isso a lista é curta: muitas opções produzem classificação
@@ -699,43 +654,36 @@ export const AGENT_TOOL_DEFS = {
         kind: z
           .enum(Object.keys(TIPOS_DE_CASO) as [string, ...string[]])
           .describe(
-            'do que o caso trata, para a equipe triar: ' +
-              Object.entries(TIPOS_DE_CASO_PARA_A_IA)
+            `what the case is about, for the team to triage: ${Object.entries(TIPOS_DE_CASO_PARA_A_IA)
                 .map(([k, o]) => `${k} (${o})`)
-                .join('; ') +
-              '. Na dúvida entre dois, escolha o que descreve o PEDIDO, não o obstáculo.',
+                .join('; ')}. If unsure between two, choose the one that describes the REQUEST, not the obstacle.`,
           ),
       })
       .passthrough(),
   },
   provide_case_update: {
     description:
-      'Quando um caso está esperando informação do cliente e você já colheu essa informação na conversa, ' +
-      'use esta tool para devolver a informação ao humano responsável. Não invente — só o que o lead disse.',
+      "When a case is waiting for information from the customer and you've already gathered that information in the conversation, use this tool to return the information to the human responsible. Don't make things up — only what the lead said.",
     // Schema LARGO para o SDK; a validação REAL é a whitelist .strict()
     // provideCaseUpdateInputSchema (human-cases.ts).
     inputSchema: z
       .object({
-        case_id: z.string().describe('id do caso aberto'),
-        info: z.string().describe('a informação colhida do lead'),
+        case_id: z.string().describe('id of the open case'),
+        info: z.string().describe('the information gathered from the lead'),
       })
       .passthrough(),
   },
   send_template: {
     description:
-      'Envia um TEMPLATE aprovado do WhatsApp. Use SOMENTE quando o send_message for recusado ' +
-      'porque a janela de 24 horas com o contato fechou — a mensagem de erro diz quando é o caso. ' +
-      'Você precisa do nome exato do template, do idioma e de um valor para CADA parâmetro. ' +
-      'Se faltar valor, a resposta diz quais e você pode chamar de novo; qualquer outro erro ' +
-      'significa que um humano precisa agir — encerre o turno sem insistir.',
+      "Sends an approved WhatsApp TEMPLATE. Use it ONLY when send_message was refused because the 24-hour window with the contact closed — the error message says when that's the case. You need the template's exact name, the language and a value for EACH parameter. If a value is missing, the response says which ones and you can call again; any other error means a human needs to act — end the turn without insisting.",
     inputSchema: z
       .object({
-        template_name: z.string().min(1).describe('nome exato do template, como aprovado na Meta'),
-        language: z.string().min(2).describe('código do idioma, ex.: pt_BR'),
+        template_name: z.string().min(1).describe('exact template name, as approved at Meta'),
+        language: z.string().min(2).describe('language code, e.g.: en_US'),
         values: z
           .record(z.string(), z.string())
           .describe(
-            'valor de cada parâmetro, na chave que a tela de templates mostra (ex.: "1", "2")',
+            'value of each parameter, under the key the templates screen shows (e.g.: "1", "2")',
           ),
       })
       .passthrough(),
@@ -756,11 +704,7 @@ export const AGENT_TOOL_DEFS = {
  */
 export const SCHEDULE_FOLLOWUP_COM_NEGOCIO = {
   description:
-    AGENT_TOOL_DEFS.schedule_followup.description +
-    ' Isto NÃO é compromisso com hora marcada: é decisão interna de voltar a falar, e nada é ' +
-    'reservado na agenda. Se a pessoa ESCOLHEU um horário para ser atendida, use a ferramenta ' +
-    'de marcar compromisso, se você tiver uma; se não tiver, diga que alguém da equipe confirma ' +
-    'o horário e NÃO registre isso como retorno.',
+    `${AGENT_TOOL_DEFS.schedule_followup.description} This is NOT an appointment at a set time: it's an internal decision to talk again, and nothing is reserved on the calendar. If the person CHOSE a time to be served, use the booking tool, if you have one; if you don't, say someone from the team will confirm the time and DON'T record it as a follow-up.`,
   inputSchema: z
     .object({
       ...camposDoRetornoNativo,
@@ -768,8 +712,7 @@ export const SCHEDULE_FOLLOWUP_COM_NEGOCIO = {
         .string()
         .optional()
         .describe(
-          'negócio deste cliente a que o retorno pertence, quando ele tem mais de um aberto ' +
-            '(o id que você vê no contexto); sem ele, vale o negócio ativo da conversa',
+          "this customer's deal the follow-up belongs to, when they have more than one open (the id you see in the context); without it, the conversation's active deal applies",
         ),
     })
     .passthrough(),
@@ -1008,13 +951,10 @@ export { HANDOFF_REASON_ORCAMENTO };
  * durável (`buildHandoffSummary`), que também não custa token nenhum.
  */
 export const RESUMO_DO_HANDOFF_POR_ORCAMENTO =
-  'A IA parou de responder porque o teto de gasto mensal com IA desta organização foi ' +
-  'atingido — o lead NÃO pediu atendimento humano. Assuma a conversa; para devolvê-la ao ' +
-  'atendimento automático, ajuste o teto em Uso de IA › Orçamento e use "Devolver ao ' +
-  'automático" no cabeçalho da conversa.';
+  "The AI stopped replying because this organization's monthly AI spending cap was reached — the lead did NOT ask for human support. Take over the conversation; to return it to automated support, adjust the cap in AI Usage › Budget and use \"Return to automation\" in the conversation header.";
 
 /** Título do item da Central que este handoff abre — rótulo visível, logo constante. */
-export const TITULO_DO_HANDOFF_POR_ORCAMENTO = 'Teto de gasto com IA atingido — assumir a conversa';
+export const TITULO_DO_HANDOFF_POR_ORCAMENTO = 'AI spending cap reached — take over the conversation';
 
 /**
  * Título do item da Central do handoff por SUSPEITA de opt-out (#1713).
@@ -1033,7 +973,7 @@ export const TITULO_DO_HANDOFF_POR_ORCAMENTO = 'Teto de gasto com IA atingido �
  * coisa, e a distância entre eles é de ~780 linhas.
  */
 export const TITULO_DO_HANDOFF_POR_SUSPEITA_DE_OPT_OUT =
-  'Suspeita de opt-out — assumir a conversa e pedir ao cliente a palavra que a regra reconhece';
+  'Suspected opt-out — take over the conversation and ask the customer for the word the rule recognizes';
 
 /**
  * ORÇAMENTO ESGOTADO NÃO PODE VIRAR SILÊNCIO PARA O LEAD.
@@ -1282,59 +1222,29 @@ function agendaSystemBlock(toolIds: readonly string[]): string {
     ['crm_book_appointment', 'crm_find_and_book_appointment'].filter(tem),
   );
   const remarcacao = tem('crm_reschedule_appointment')
-    ? ' (ou `crm_reschedule_appointment`, para remarcação)'
+    ? ' (or `crm_reschedule_appointment`, for rescheduling)'
     : '';
 
   return (
-    '## Agenda — nunca confirme sem checar\n' +
-    'Você só pode dizer a um lead que um horário/consulta/visita está confirmado DEPOIS de chamar ' +
-    `${marcar}${remarcacao} e ver o retorno confirmando o ` +
-    'sucesso. Isso vale mesmo quando o lead já aceitou um horário que você ofereceu — aceite verbal não é ' +
-    'reserva. NUNCA diga "confirmado", "está marcado" ou equivalente baseado só no histórico da conversa. ' +
-    // ⚠️ A ressalva é obrigatória: sem ela este parágrafo ENSINA o erro. Num tipo
-    // que exige aprovação, marcar devolve `aguarda_confirmacao: true` e o
-    // compromisso nasce `pending` — dizer "confirmado" ali é afirmar o que
-    // ninguém aprovou, e o cliente aparece num horário que pode ser recusado.
-    '⚠️ EXCEÇÃO: se o retorno trouxer `aguarda_confirmacao: true`, o horário foi apenas RESERVADO e ' +
-    'ainda depende de alguém da equipe aprovar. Nesse caso NÃO diga que está confirmado: diga que ' +
-    'separou o horário e que a equipe confirma. ' +
-    'Se ainda não chamou a ferramenta neste turno, chame antes de responder; se a chamada falhar ou você não ' +
-    'tiver certeza do resultado, diga que vai verificar e NÃO afirme que está confirmado.\n' +
-    // Sem a ferramenta que só CONSULTA, este parágrafo não tem o que mandar
-    // chamar: mandar chamar uma que MARCA seria mandar reservar um horário que o
-    // lead só mencionou. Quem tem a conjunta recebe o parágrafo dela, abaixo, e o
-    // gate de agenda continua armado para os dois.
-    (tem('crm_find_free_slots')
+    `## Calendar — never confirm without checking
+You can only tell a lead that a time/appointment/visit is confirmed AFTER calling ${marcar}${remarcacao} and seeing the result confirm success. This applies even when the lead already accepted a time you offered — verbal acceptance isn't a booking. NEVER say "confirmed", "it's booked" or the equivalent based only on the conversation history. ⚠️ EXCEPTION: if the result brings \`aguarda_confirmacao: true\`, the time was only RESERVED and still depends on someone from the team approving it. In that case DON'T say it's confirmed: say you set the time aside and the team will confirm. If you haven't called the tool this turn yet, call it before replying; if the call fails or you're not sure of the result, say you'll check and DON'T claim it's confirmed.
+${(tem('crm_find_free_slots')
       ? 'Isso NÃO é desculpa para procrastinar: se o lead mencionou (agora ou em qualquer mensagem anterior da ' +
         'conversa) um dia/horário específico que ainda não foi checado, chame `crm_find_free_slots` ' +
         'NESTE turno antes de responder — não repita "vou verificar/confirmar e te aviso" sem ter chamado a ' +
         'ferramenta. Um "vou verificar" só é aceitável na MESMA resposta em que você já chamou a ferramenta e ' +
         'ela falhou ou não trouxe resultado; nunca como substituto de chamar.\n'
-      : '') +
-    // Preservar o `inicio` é o contrato de `crm_book_appointment` (`starts_at`). A
-    // conjunta recebe dia e hora, não o instante — o parágrafo não se aplica a ela.
-    (tem('crm_find_free_slots') && tem('crm_book_appointment')
+      : '')}${(tem('crm_find_free_slots') && tem('crm_book_appointment')
       ? 'Se o lead escolheu um horário que VOCÊ já ofereceu nesta conversa com `crm_find_free_slots`, ele já ' +
         'foi checado: preserve o `inicio` que a ferramenta devolveu e chame `crm_book_appointment` ' +
         'diretamente. ' +
         'NÃO consulte de novo montando datas/horas em UTC; só consulte outra vez se a reserva recusar o horário.\n'
-      : '') +
-    // Issue #831: consultar e encerrar o turno é o meio-caminho que deixa o lead sem
-    // agendamento. Quando a ferramenta conjunta existe, ela é o caminho PREFERIDO —
-    // confirmar o horário e gravar deixa de ser decisão de duas etapas do modelo.
-    (tem('crm_find_and_book_appointment')
+      : '')}${(tem('crm_find_and_book_appointment')
       ? 'Se o lead já disse DIA e HORA, use `crm_find_and_book_appointment`: ela ' +
         'confere a disponibilidade e grava o compromisso na MESMA chamada. Ela é o caminho preferido nesse caso ' +
         '— não consulte e pare por aí, deixando o lead sem horário marcado. Se o horário ' +
         'pedido não estiver livre, ela devolve os horários do dia; ofereça um deles ao lead.\n'
-      : '') +
-    'Checar e marcar horário com as ferramentas de agenda está SEMPRE dentro da sua ' +
-    'autonomia quando essas ferramentas estão disponíveis para você — mesmo que as instruções da empresa ' +
-    'peçam para encaminhar decisões fora da sua autonomia a um gerente/responsável nomeado (ex.: "fale com o ' +
-    'Fulano"). Isso vale para OUTRAS decisões (desconto, exceção de política, algo que a ferramenta não ' +
-    'cobre) — nunca para simplesmente consultar ou marcar um horário que a ferramenta resolve sozinha. NÃO ' +
-    'diga "vou confirmar/verificar com [nome de pessoa/equipe]" para justificar não ter chamado a ferramenta: ' +
-    'chame primeiro, e só fale de encaminhar a alguém se a ferramenta genuinamente não resolver.'
+      : '')}Checking and booking times with the calendar tools is ALWAYS within your autonomy when those tools are available to you — even if the company's instructions ask you to forward decisions outside your autonomy to a named manager/person responsible (e.g.: "talk to John"). That applies to OTHER decisions (discount, policy exception, something the tool doesn't cover) — never to simply checking or booking a time the tool handles on its own. DON'T say "I'll confirm/check with [person/team name]" to justify not having called the tool: call it first, and only talk about forwarding to someone if the tool genuinely doesn't solve it.`
   );
 }
 
@@ -1924,14 +1834,11 @@ export function temMensagemDoClienteSemResposta(messages: readonly LeadContextMe
 
 /** O que o agente lê quando o texto dele foi barrado por valores/negociação e o cliente NÃO espera resposta. */
 const ERRO_COMERCIAL_SEM_PENDENCIA_1 =
-  'Este texto não foi enviado porque toca em valores ou negociação, que são só com a equipe. ' +
-  'Reescreva sem esse assunto, ou termine sem enviar. O cliente não está esperando resposta: ' +
-  'não passe a conversa para a equipe.';
+  "This text wasn't sent because it touches on amounts or negotiation, which are only handled by the team. Rewrite it without that subject, or finish without sending. The customer isn't waiting for a reply: don't hand the conversation to the team.";
 const ERRO_COMERCIAL_SEM_PENDENCIA_2 =
-  'O texto foi barrado de novo por tocar em valores ou negociação. Termine o turno sem enviar mensagem.';
+  'The text was blocked again for touching on amounts or negotiation. End the turn without sending a message.';
 const ERRO_HANDOFF_APOS_VETO_COMERCIAL =
-  'O cliente não está esperando resposta e o texto foi barrado por valores ou negociação: ' +
-  'não passe a conversa. Termine sem enviar.';
+  "The customer isn't waiting for a reply and the text was blocked for amounts or negotiation: don't hand over the conversation. Finish without sending.";
 
 /**
  * Parâmetros do run que DIFEREM entre inbound (F2-09) e follow-up (F3-03): os ids
@@ -2057,10 +1964,8 @@ export async function avisarCapacidadesAusentes(
         )`,
       [
         tenantId,
-        'O agente atendeu sem as capacidades que você ligou',
-        'As ferramentas configuradas na tela do agente não puderam ser carregadas neste ' +
-          'atendimento, e ele respondeu ao cliente sem elas. A conversa não foi interrompida. ' +
-          `Motivo técnico: ${detalhe}`,
+        'The agent served without the capabilities you turned on',
+        `The tools set up on the agent's screen couldn't be loaded in this conversation, and it replied to the customer without them. The conversation wasn't interrupted. Technical reason: ${detalhe}`,
         conversationId,
       ],
     );
@@ -2341,7 +2246,7 @@ export async function runAgentTurn(
 ): Promise<void> {
   const leadIdDoJob = job.contact_id;
   if (leadIdDoJob === null) {
-    throw new Error('job de turno sem contact_id — o CHECK da fila deveria impedir');
+    throw new Error('turn job without contact_id — the queue\'s CHECK should prevent it');
   }
   // Traço do turno (#2869): o coletor e o desfecho nascem aqui, o turno os
   // preenche, e o `finally` grava UMA linha em `agent_turn_traces` — inclusive
@@ -2575,10 +2480,10 @@ async function escalarComercialAntesDoModelo(
     },
   );
   const briefing = montarBriefingDaPassagem({ checkpoint: null, pendentesDoCliente: textos,
-    motivo: { codigo: 'restricao_comercial', texto: 'Valores e negociação: fora do escopo da IA.' } });
+    motivo: { codigo: 'restricao_comercial', texto: 'Amounts and negotiation: outside the AI\'s scope.' } });
   await performHumanHandoff(pool, { tenantId, leadId: turno.leadId, conversationId: turno.conversationId },
     { reason: 'restricao_comercial', conversationSummary: briefing.body,
-      inboxTitle: 'Valores e negociação — atendimento humano necessário',
+      inboxTitle: 'Amounts and negotiation — human support needed',
       passagem: { origem: 'runtime_nativo', motivoCodigo: 'restricao_comercial', briefing },
       avisoAoLead: aviso, log });
   log.info('assunto comercial restrito encaminhado sem chamada ao redator', { lead_avisado: aviso.avisado });
@@ -2767,7 +2672,7 @@ async function executarTurnoDoAgente(
       await rescheduleJob(pool, liveJob().id, ctx.workerId, {
         acquiredAt: claimOfJob(liveJob())?.acquired_at,
         delayMs: Math.max(abertura.getTime() - agora.getTime(), 1_000),
-        reason: 'fora da janela anti-ban de envio — turno adiado para a abertura',
+        reason: 'outside the anti-ban sending window — turn postponed to the opening',
         // O rastro que faz o adiamento ser ALCANÇÁVEL (#3383): sem a chave no
         // payload do MESMO job, quem vem depois não sabe que ele espera uma
         // ABERTURA (horas) e não um debounce de rajada (8 s) — o drain dava
@@ -2813,7 +2718,7 @@ async function executarTurnoDoAgente(
         });
       }
       throw new JobSettledError(
-        'fora da janela anti-ban — job reagendado para a abertura da janela',
+        'outside the anti-ban window — job rescheduled to the window\'s opening',
       );
     }
     // A janela está ABERTA: se havia aviso de silêncio pendurado, ele morre
@@ -2841,10 +2746,10 @@ async function executarTurnoDoAgente(
     inboundsNaoRespondidos(preview.context.context.messages).some(contemAssuntoComercialRestrito)
   ) {
     preview.result.proposals.push({ tool: 'crm_request_human_handoff', arguments: {
-      reason: 'Valores e negociação: atendimento exclusivamente humano.',
+      reason: 'Amounts and negotiation: human-only support.',
     } });
     preview.result.impediments.push({ code: 'commercial_requires_human',
-      message: 'Valores e negociação: a IA não pode responder. Atendimento humano necessário.' });
+      message: 'Amounts and negotiation: the AI can\'t reply. Human support needed.' });
     runLog.info('assunto comercial restrito: prévia propõe a passagem sem chamar o redator');
     return;
   }
@@ -3322,7 +3227,7 @@ async function executarTurnoDoAgente(
   if (!openingContext.ok) {
     // Sem contexto não há turno: transiente (CRM fora) OU permanente (lead
     // sumiu) — ambos re-tentam pela fila e morrem em 'dead' se persistirem.
-    throw new Error(`abertura do turno falhou em get_lead_context (${openingContext.error.code})`);
+    throw new Error(`turn opening failed in get_lead_context (${openingContext.error.code})`);
   }
 
   // Voz (Fase 6b do plano de voz): resolvida UMA vez por turno, antes de
@@ -3472,14 +3377,14 @@ async function executarTurnoDoAgente(
       motivo: 'outro',
     });
     const briefing = montarBriefingDaPassagem({ checkpoint: null, pendentesDoCliente: [],
-      motivo: { codigo: 'restricao_comercial', texto: 'Resposta comercial barrada; valores e negociação são exclusivos da equipe.' } });
+      motivo: { codigo: 'restricao_comercial', texto: 'Commercial reply blocked; amounts and negotiation are exclusive to the team.' } });
     await performHumanHandoff(pool, { tenantId, leadId, conversationId: input.conversationId },
       { reason: 'restricao_comercial', conversationSummary: briefing.body,
-        inboxTitle: 'Valores e negociação — atendimento humano necessário',
+        inboxTitle: 'Amounts and negotiation — human support needed',
         passagem: { origem: 'runtime_nativo', motivoCodigo: 'restricao_comercial', briefing },
         avisoAoLead: aviso, log: runLog });
     return { ok: false as const, error: { code,
-      message: 'Resposta barrada e necessidade de atendimento humano registrada. Não envie valores nem negocie.' } };
+      message: 'Reply blocked and need for human support recorded. Don\'t send amounts or negotiate.' } };
   };
 
   // F4-06 (acceptance 1): detecção DETERMINÍSTICA (regex PT-BR, sem LLM) de pedido explícito
@@ -3791,7 +3696,7 @@ async function executarTurnoDoAgente(
         acquiredAt: claimOfJob(liveJob())?.acquired_at,
         delayMs: esperaMs,
         reason:
-          'fora do horário de funcionamento do agente — turno adiado para a abertura da janela',
+          'outside the agent\'s business hours — turn postponed to the window\'s opening',
       });
       runLog.info(
         'turno adiado — fora do horário de funcionamento configurado na versão publicada',
@@ -3803,7 +3708,7 @@ async function executarTurnoDoAgente(
         },
       );
       throw new JobSettledError(
-        'fora do horário de funcionamento — job reagendado para a abertura da janela',
+        'outside business hours — job rescheduled to the window\'s opening',
       );
     }
   }
@@ -3836,13 +3741,13 @@ async function executarTurnoDoAgente(
       await rescheduleJob(pool, liveJob().id, ctx.workerId, {
         acquiredAt: claimOfJob(liveJob())?.acquired_at,
         delayMs: esperaMs,
-        reason: 'intervalo mínimo entre respostas do agente — turno adiado',
+        reason: 'minimum interval between the agent\'s replies — turn postponed',
       });
       runLog.info('turno adiado — intervalo mínimo entre respostas da versão publicada', {
         agent_id: agentConfig?.agentId,
         espera_ms: esperaMs,
       });
-      throw new JobSettledError('intervalo mínimo entre respostas — job reagendado');
+      throw new JobSettledError('minimum interval between replies — job rescheduled');
     }
   }
 
@@ -4549,7 +4454,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'internal_error',
-              message: 'erro interno ao ler o contexto — encerre o turno agora.',
+              message: 'internal error reading the context — end the turn now.',
             },
           };
         }
@@ -4565,8 +4470,7 @@ async function executarTurnoDoAgente(
             error: {
               code: 'max_sends_per_turn',
               message:
-                `você já enviou ${seq} mensagens neste turno (teto: ${maxSendsPerTurn}). ` +
-                'NÃO envie mais nada agora — encerre o turno e espere a resposta do lead.',
+                `you've already sent ${seq} messages this turn (cap: ${maxSendsPerTurn}). DON'T send anything else now — end the turn and wait for the lead's reply.`,
             },
           };
         }
@@ -4593,8 +4497,7 @@ async function executarTurnoDoAgente(
             error: {
               code: 'template_desconhecido',
               message:
-                `não existe template "${template_name}" em ${language} nesta conta. ` +
-                'Encerre o turno; um humano precisa configurá-lo.',
+                `there's no template "${template_name}" in ${language} on this account. End the turn; a human needs to set it up.`,
             },
           };
         }
@@ -4613,9 +4516,7 @@ async function executarTurnoDoAgente(
             error: {
               code: 'template_nao_aprovado',
               message:
-                `o template "${template_name}" existe mas está ${linha.status} na Meta — ` +
-                'só um template APPROVED pode ser disparado. Encerre o turno; ' +
-                'um humano precisa resolver a aprovação.',
+                `the template "${template_name}" exists but is ${linha.status} at Meta — only an APPROVED template can be sent. End the turn; a human needs to resolve the approval.`,
             },
           };
         }
@@ -4677,7 +4578,7 @@ async function executarTurnoDoAgente(
             message_id: outcome.messageId,
             // Explícito: sem isso o modelo tende a emendar texto livre depois do
             // template — que a janela fechada recusaria.
-            message: 'template enviado. Não escreva mais nada neste turno.',
+            message: 'template sent. Don\'t write anything else this turn.',
           };
         }
         return { ok: true, status: 'aceita_aguardando_canal' };
@@ -4692,7 +4593,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'no_knowledge_base',
-              message: 'este agente não tem material de consulta habilitado — siga sem ele.',
+              message: 'this agent has no reference material enabled — carry on without it.',
             },
           };
         }
@@ -4781,7 +4682,7 @@ async function executarTurnoDoAgente(
             error: {
               code: 'corpo_vazio',
               message:
-                'O texto da mensagem ficou vazio. Escreva a resposta de verdade e chame send_message de novo.',
+                'The message text came out empty. Write the actual reply and call send_message again.',
             },
           };
         }
@@ -4847,9 +4748,7 @@ async function executarTurnoDoAgente(
             error: {
               code: 'duplicate_suppressed',
               message:
-                'Você já enviou uma mensagem muito parecida a esta nesta conversa, depois da última fala do cliente — ela NÃO foi reenviada. ' +
-                'Não repita a mesma informação. Se há algo genuinamente novo a acrescentar, envie SÓ a parte nova; ' +
-                'senão encerre o turno agora.',
+                "You already sent a very similar message in this conversation, after the customer's last message — it was NOT resent. Don't repeat the same information. If there's something genuinely new to add, send ONLY the new part; otherwise end the turn now.",
             },
           };
         }
@@ -4861,9 +4760,7 @@ async function executarTurnoDoAgente(
               error: {
                 code: 'false_empty_inbound',
                 message:
-                  'O cliente enviou texto nesta mensagem. Não diga que ela veio vazia, em branco ou sem texto. ' +
-                  `Responda ao pedido real agora: ${JSON.stringify(mensagemDoJob)}. ` +
-                  `Esta é a tentativa de correção ${falseEmptyInboundVetoCount}.`,
+                  `The customer sent text in this message. Don't say it came empty, blank or without text. Reply to the real request now: ${JSON.stringify(mensagemDoJob)}. This is correction attempt ${falseEmptyInboundVetoCount}.`,
               },
             };
           }
@@ -4881,8 +4778,7 @@ async function executarTurnoDoAgente(
             error: {
               code: 'max_sends_per_turn',
               message:
-                `você já enviou ${seq} mensagens neste turno (teto: ${maxSendsPerTurn}). ` +
-                'NÃO envie mais nada agora — encerre o turno e espere a resposta do lead.',
+                `you've already sent ${seq} messages this turn (cap: ${maxSendsPerTurn}). DON'T send anything else now — end the turn and wait for the lead's reply.`,
             },
           };
         }
@@ -4900,8 +4796,7 @@ async function executarTurnoDoAgente(
             error: {
               code: 'material_e_produto_juntos',
               message:
-                'Escolha UM anexo: `material_id` (documento da empresa) OU `produto_codigo` (fotos do catálogo). ' +
-                'Nada foi enviado — chame de novo com apenas um dos dois.',
+                "Choose ONE attachment: `material_id` (company document) OR `produto_codigo` (catalog photos). Nothing was sent — call again with only one of the two.",
             },
           };
         }
@@ -4984,8 +4879,7 @@ async function executarTurnoDoAgente(
               error: {
                 code: 'resposta_obsoleta',
                 message:
-                  'O cliente mandou mensagem nova enquanto você escrevia; esta resposta ficou desatualizada e NÃO foi enviada. ' +
-                  'NÃO chame send_message de novo neste turno — encerre agora. O próximo turno lê a conversa inteira e responde a tudo de uma vez.',
+                  "The customer sent a new message while you were writing; this reply became outdated and was NOT sent. DON'T call send_message again this turn — end it now. The next turn reads the whole conversation and replies to everything at once.",
               },
             };
           }
@@ -5000,7 +4894,7 @@ async function executarTurnoDoAgente(
               error: {
                 code: 'imagem_e_produto_juntos',
                 message:
-                  'Use imagem_url OU produto_codigo, não os dois na mesma mensagem. Mande de novo só com um deles.',
+                  'Use imagem_url OR produto_codigo, not both in the same message. Send it again with only one of them.',
               },
             };
           }
@@ -5070,8 +4964,7 @@ async function executarTurnoDoAgente(
                 error: {
                   code: 'material_sem_agente',
                   message:
-                    'não há agente resolvido nesta conversa, então não há material permitido. ' +
-                    'Nada foi enviado — responda em texto, sem prometer arquivo.',
+                    "there's no resolved agent in this conversation, so there's no allowed material. Nothing was sent — reply in text, without promising a file.",
                 },
               };
             }
@@ -5390,7 +5283,7 @@ async function executarTurnoDoAgente(
           });
           const resumoDoFailsafe = montarResumoDoCaso(
             [...effectiveContext.messages, { direction: 'outbound', body }],
-            'a IA prometeu humano sem caso aberto (fail-safe do guardrail)',
+            'the AI promised a human without an open case (guardrail fail-safe)',
           );
           let chain = await runBeforeSend(beforeSendArgs);
           if (
@@ -5428,10 +5321,10 @@ async function executarTurnoDoAgente(
                 agentId: agentConfig?.agentId ?? null,
               },
               {
-                title: 'Atendimento que precisa de um humano',
+                title: 'Conversation that needs a human',
                 summary: resumoDoFailsafe,
                 blocker:
-                  'Aberto automaticamente: a IA prometeu envolver um humano e não abriu o caso (fail-safe do guardrail).',
+                  'Opened automatically: the AI promised to involve a human and didn\'t open the case (guardrail fail-safe).',
                 source: 'guardrail_autofallback',
                 contextSnapshot: buildCaseContextSnapshot(),
               },
@@ -5479,11 +5372,10 @@ async function executarTurnoDoAgente(
                   agentId: agentConfig?.agentId ?? null,
                 },
                 {
-                  title: 'Pergunta clínica que precisa de um profissional',
+                  title: 'Clinical question that needs a professional',
                   summary: body, // a mensagem que o assistente tentou enviar e foi barrada
                   blocker:
-                    'Aberto automaticamente: o assistente insistiu numa afirmação clínica ' +
-                    '(diagnóstico, remédio, promessa de resultado ou câncer) e o envio foi barrado.',
+                    "Opened automatically: the assistant insisted on a clinical claim (diagnosis, medication, promise of results or cancer) and the sending was blocked.",
                   source: 'guardrail_autofallback',
                   contextSnapshot: buildCaseContextSnapshot(),
                 },
@@ -5496,9 +5388,7 @@ async function executarTurnoDoAgente(
                   error: {
                     code: chain.code,
                     message:
-                      'A mensagem continua barrada. A equipe já foi acionada: diga à pessoa, ' +
-                      'em uma frase, que um profissional da equipe vai falar com ela, sem ' +
-                      'repetir nada sobre diagnóstico, remédio ou resultado.',
+                      "The message is still blocked. The team has already been called: tell the person, in one sentence, that a professional from the team will talk to them, without repeating anything about diagnosis, medication or results.",
                   },
                 };
               }
@@ -5619,8 +5509,7 @@ async function executarTurnoDoAgente(
                   ? {
                       material_enviado: materialApresentado,
                       aviso:
-                        'o material foi enviado como documento. Não o reenvie nesta conversa; ' +
-                        'não escreva outro texto sobre ele neste turno.',
+                        "the material was sent as a document. Don't resend it in this conversation; don't write another text about it this turn.",
                     }
                   : {}),
                 // Rastro da foto por URL (Spec 25 R4): `foto_enviada` diz se a foto saiu;
@@ -5629,7 +5518,7 @@ async function executarTurnoDoAgente(
                 ...(motivoFotoRecusada !== null ? { foto_recusada: motivoFotoRecusada } : {}),
                 ...(fotosQueFaltaram > 0
                   ? {
-                      aviso: `${fotosQueFaltaram} foto(s) do produto não puderam ser enviadas; o texto foi. Não diga ao cliente que mandou essas fotos.`,
+                      aviso: `${fotosQueFaltaram} product photo(s) couldn't be sent; the text was. Don't tell the customer you sent those photos.`,
                     }
                   : {}),
               };
@@ -5638,7 +5527,7 @@ async function executarTurnoDoAgente(
                 ok: true,
                 status: 'aceita_aguardando_canal',
                 message:
-                  'o canal aceitou a mensagem e vai enviá-la quando a sessão voltar — não reenvie.',
+                  'the channel accepted the message and will send it when the session comes back — don\'t resend.',
               };
             case 'blocked':
               return {
@@ -5646,7 +5535,7 @@ async function executarTurnoDoAgente(
                 error: {
                   code: 'contato_bloqueado',
                   message:
-                    'o contato optou por não receber mensagens (bloqueio irrevogável) — não envie mais nada e encerre o turno.',
+                    'the contact chose not to receive messages (irrevocable block) — don\'t send anything else and end the turn.',
                 },
               };
             case 'failed':
@@ -5655,7 +5544,7 @@ async function executarTurnoDoAgente(
                 error: {
                   code: 'envio_falhou',
                   message:
-                    'o canal falhou ao enviar — não tente de novo neste turno; o sistema fará retry.',
+                    'the channel failed to send — don\'t try again this turn; the system will retry.',
                 },
               };
             case 'unavailable':
@@ -5663,7 +5552,7 @@ async function executarTurnoDoAgente(
               // job re-tenta com a MESMA idempotency_key (ledger ficou 'requested').
               noteRunError(
                 new Error(
-                  `canal indisponível no envio (${outcome.reason}) — job re-tentado pela fila`,
+                  `channel unavailable while sending (${outcome.reason}) — job retried by the queue`,
                 ),
               );
               return {
@@ -5671,7 +5560,7 @@ async function executarTurnoDoAgente(
                 error: {
                   code: 'envio_indisponivel',
                   message:
-                    'não consegui enviar agora (canal indisponível) — encerre o turno; o sistema re-tentará.',
+                    'couldn\'t send right now (channel unavailable) — end the turn; the system will retry.',
                 },
               };
           }
@@ -5770,7 +5659,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'internal_error',
-              message: 'erro interno ao atualizar o estado do lead — encerre o turno agora.',
+              message: 'internal error updating the lead\'s state — end the turn now.',
             },
           };
         }
@@ -5805,7 +5694,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'internal_error',
-              message: 'erro interno ao salvar a nota — encerre o turno agora.',
+              message: 'internal error saving the note — end the turn now.',
             },
           };
         }
@@ -5825,7 +5714,7 @@ async function executarTurnoDoAgente(
               error: {
                 code: 'note_not_found',
                 message:
-                  'não há nota com esse id na memória deste lead — confira o id no índice de memória.',
+                  'there\'s no note with that id in this lead\'s memory — check the id in the memory index.',
               },
             };
           }
@@ -5836,7 +5725,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'internal_error',
-              message: 'erro interno ao ler a nota — encerre o turno agora.',
+              message: 'internal error reading the note — end the turn now.',
             },
           };
         }
@@ -5910,7 +5799,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'internal_error',
-              message: 'erro interno ao acionar o handoff humano — encerre o turno agora.',
+              message: 'internal error triggering the human handoff — end the turn now.',
             },
           };
         }
@@ -5962,7 +5851,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'internal_error',
-              message: 'erro interno ao agendar o retorno — encerre o turno agora.',
+              message: 'internal error scheduling the follow-up — end the turn now.',
             },
           };
         }
@@ -5994,7 +5883,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'internal_error',
-              message: 'erro interno ao ler a reference da skill — encerre o turno agora.',
+              message: 'internal error reading the skill\'s reference — end the turn now.',
             },
           };
         }
@@ -6071,7 +5960,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'invalid_payload',
-              message: 'campos do caso inválidos — informe title, summary e blocker (texto).',
+              message: 'invalid case fields — provide title, summary and blocker (text).',
             },
           };
         }
@@ -6094,7 +5983,7 @@ async function executarTurnoDoAgente(
           return {
             ok: true,
             case_id: res.caseId,
-            message: `caso aberto; continue a conversa com o lead normalmente. ${frase}`,
+            message: `case opened; keep the conversation with the lead going normally. ${frase}`,
           };
         } catch (err) {
           noteRunError(err instanceof Error ? err : new Error(String(err)));
@@ -6102,7 +5991,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'internal_error',
-              message: 'erro interno ao abrir o caso — encerre o turno.',
+              message: 'internal error opening the case — end the turn.',
             },
           };
         }
@@ -6120,7 +6009,7 @@ async function executarTurnoDoAgente(
         }
         try {
           if (liveJob().kind !== "inbound_turn" || !input.inboundMessageId || !caseAwaitingLead || caseAwaitingLead.id !== parsed.data.case_id) {
-            return { ok: false, error: { code: 'invalid_case_state', message: 'este turno não recebeu uma pergunta pendente deste caso.' } };
+            return { ok: false, error: { code: 'invalid_case_state', message: 'this turn didn\'t receive a pending question from this case.' } };
           }
           const res = await provideCaseUpdate(
             pool,
@@ -6131,8 +6020,8 @@ async function executarTurnoDoAgente(
           return {
             ok: true,
             message: res.foraDaFronteira
-              ? 'informação registrada no caso para a equipe; nenhum aviso sai agora e a equipe vê pela tela do caso. NÃO diga ao cliente que alguém foi acionado.'
-              : 'informação registrada no caso para a equipe; o aviso segue pela fila de entrega.',
+              ? 'information recorded in the case for the team; no notification goes out now and the team sees it on the case screen. DON\'T tell the customer someone was called.'
+              : 'information recorded in the case for the team; the notification goes through the delivery queue.',
           };
         } catch (err) {
           noteRunError(err instanceof Error ? err : new Error(String(err)));
@@ -6140,7 +6029,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'internal_error',
-              message: 'erro interno ao atualizar o caso — encerre o turno.',
+              message: 'internal error updating the case — end the turn.',
             },
           };
         }
@@ -6347,11 +6236,11 @@ async function executarTurnoDoAgente(
         // ligado na tela, e a única pista existia num log que ninguém lê. É
         // falha-em-verde: anunciada na tela, ausente na execução, nada contando.
         const detalhe = (err instanceof Error ? err.message : String(err)).slice(0, 200);
-        runLog.error('tools MCP da tela não montadas — turno segue sem elas', { error: detalhe });
+        runLog.error('MCP tools from the screen not mounted — turn continues without them', { error: detalhe });
         if (preview)
           preview.result.impediments.push({
             code: 'capabilities_unavailable',
-            message: 'Não foi possível carregar as capacidades configuradas.',
+            message: 'Couldn\'t load the configured capabilities.',
           });
         else await avisarCapacidadesAusentes(pool, tenantId, input.conversationId, detalhe, runLog);
       }
@@ -6379,14 +6268,14 @@ async function executarTurnoDoAgente(
     let apresentacaoAcionada = false;
     // Vetada uma vez, a sequência fixa não volta neste turno: a resposta é do modelo.
     let apresentacaoVetada = input.apresentacaoVetada !== undefined;
-    let vetoDaApresentacao = { code: 'catalog_presentation_vetoed', message: 'a apresentação já foi barrada neste turno.' };
+    let vetoDaApresentacao = { code: 'catalog_presentation_vetoed', message: 'the presentation was already blocked this turn.' };
     let disposicaoDaApresentacao: 'completed' | 'interrupted' | 'settled' | null = null;
     // A apresentação já dispôs da mensagem ou do próprio job. Nenhuma correção
     // de turno mudo, pergunta de roteiro ou nova chamada de modelo pode enviar.
     const apresentacaoEncerrouOTurno = (): boolean => {
       if (!apresentacaoAcionada) return false;
       if (disposicaoDaApresentacao === 'settled') {
-        throw new JobSettledError('apresentacao do catalogo reagendada ou cancelada');
+        throw new JobSettledError('catalog presentation rescheduled or canceled');
       }
       if (disposicaoDaApresentacao === null) {
         throw new Error('catalog_presentation_without_disposition');
@@ -6401,7 +6290,7 @@ async function executarTurnoDoAgente(
     ) {
       rawTools.present_catalog_items = tool({
         description:
-          'Apresenta os produtos do catálogo pelos códigos na ordem escolhida. Se retornar ok: true, esta é a última ação do turno; não chame outra ferramenta nem escreva resposta depois. Se retornar ok: false, responda normalmente ao cliente usando send_message.',
+          'Presents the catalog products by their codes in the chosen order. If it returns ok: true, this is the last action of the turn; don\'t call another tool or write a reply afterwards. If it returns ok: false, reply to the customer normally using send_message.',
         inputSchema: catalogPresentationSelectionSchema,
         execute: async ({ product_codes }) => {
           if (apresentacaoVetada) return respostaAoVetoDaApresentacao(0, vetoDaApresentacao);
@@ -6430,7 +6319,7 @@ async function executarTurnoDoAgente(
             return {
               ok: false,
               code: `catalog_presentation_${snapshot.error.code}`,
-              message: 'A apresentação não pôde ser iniciada. Responda normalmente ao cliente.',
+              message: 'The presentation couldn\'t be started. Reply to the customer normally.',
             };
           }
           const resumed = await resumePersistedCatalogPresentation(
@@ -6894,7 +6783,8 @@ async function executarTurnoDoAgente(
       // prefixo estável derrubaria o cache de prompt de todo mundo.
       indiceDeConhecimentoBlock,
       roteiro?.bloco ?? '',
-      preview?.feedback ? '## Revisão humana deste atendimento\n' + preview.feedback : '',
+      preview?.feedback ? `## Human review of this conversation
+${preview.feedback}` : '',
     ].filter((b) => b !== '');
     const openingText =
       openingSuffixes.length === 0
@@ -7102,7 +6992,7 @@ async function executarTurnoDoAgente(
     if (outcomes.some((o) => o.kind === 'failed')) {
       // ponytail: retry re-roda o run inteiro (LLM incluso); seq N re-encontra a
       // linha do ledger — 'accepted' pula, 'failed' rotaciona a key (F2-06).
-      throw new Error('envio marcado como failed pelo CRM — run re-tentado pela fila');
+      throw new Error('sending marked as failed by the CRM — run retried by the queue');
     }
 
     // TURNO MUDO: o turno de resposta terminou sem mensagem ao cliente e sem
@@ -7229,7 +7119,7 @@ async function executarTurnoDoAgente(
       mensagensDoTurno = [...mensagensDoTurno, pedidoDeCorrecao, ...correcao.result.responseMessages];
       if (runError !== null) throw runError;
       if (outcomes.some((o) => o.kind === 'failed')) {
-        throw new Error('envio marcado como failed pelo CRM — run re-tentado pela fila');
+        throw new Error('sending marked as failed by the CRM — run retried by the queue');
       }
       runLog.info('correção do turno mudo concluída', { messages_sent: outcomes.length });
     }
@@ -7276,7 +7166,7 @@ async function executarTurnoDoAgente(
           : correcaoTentouEnviar
             ? 'correction_send_blocked_failed'
             : 'correction_step_cap_failed';
-      runLog.error(`${desfechoTerminal} — sem nenhuma mensagem entregue`, {
+      runLog.error(`${desfechoTerminal} — with no message delivered`, {
         job_id: job?.id ?? null,
         kind: liveJob().kind,
         finish_reason: turn.result.finishReason,
@@ -7300,23 +7190,19 @@ async function executarTurnoDoAgente(
             { tenantId, conversationId: input.conversationId, agentId: agentConfig?.agentId ?? null },
             {
               title: saidaTruncada
-                ? 'Resposta do agente truncada — nenhuma mensagem saiu'
-                : 'A correção automática da IA também falhou — nenhuma mensagem saiu',
+                ? 'Agent reply truncated — no message went out'
+                : 'The AI\'s automatic correction also failed — no message went out',
               summary:
-                'O cliente ficou sem resposta neste turno: a IA não entregou mensagem nenhuma e a ' +
-                'correção automática não recuperou. Atendente precisa retomar a conversa e responder o cliente.',
+                "The customer got no reply this turn: the AI didn't deliver any message and the automatic correction didn't recover. An agent needs to pick up the conversation and reply to the customer.",
               blocker: {
                 output_truncated_recovered_failed:
-                  'A resposta da IA veio cortada no limite de tamanho, e mensagem cortada não é enviada ao cliente.',
+                  'The AI\'s reply was cut off at the length limit, and a cut-off message isn\'t sent to the customer.',
                 correction_truncated_failed:
-                  'O turno terminou sem mensagem para o cliente e a correção automática da IA também veio ' +
-                  'cortada no limite de tamanho.',
+                  "The turn ended without a message for the customer and the AI's automatic correction was also cut off at the length limit.",
                 correction_send_blocked_failed:
-                  'A IA tentou responder, as regras de segurança barraram a mensagem, e a resposta da ' +
-                  'correção automática também foi barrada.',
+                  "The AI tried to reply, the safety rules blocked the message, and the automatic correction's reply was also blocked.",
                 correction_step_cap_failed:
-                  'O turno terminou sem mensagem para o cliente e a correção automática da IA gastou todas ' +
-                  'as etapas em consultas, sem chegar a responder.',
+                  "The turn ended without a message for the customer and the AI's automatic correction used up all its steps on lookups, without getting to reply.",
               }[desfechoTerminal],
               kind: 'problema',
               source: 'guardrail_autofallback',
@@ -7329,14 +7215,14 @@ async function executarTurnoDoAgente(
           } else {
             // Caso não abriu (já existe um aberto) — a falha fica visível pelo log
             // de erro acima; nada de retry extra aqui.
-            runLog.error(`${desfechoTerminal} — caso humano não abriu (já existe)`, {
+            runLog.error(`${desfechoTerminal} — human case didn't open (one already exists)`, {
               job_id: job?.id ?? null,
               code: caso.error.code,
             });
           }
         } catch (err) {
           // Best-effort: erro do banco não pode mascarar a causa original.
-          runLog.error(`${desfechoTerminal} — openCase lançou`, {
+          runLog.error(`${desfechoTerminal} — openCase threw`, {
             job_id: job?.id ?? null,
             error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
           });
@@ -7482,7 +7368,7 @@ async function executarTurnoDoAgente(
         runLog.warn('agenda não pôde ser relida no fechamento', {
           error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
         });
-        agendaAtual = 'A agenda não pôde ser relida depois das ações deste turno. Isso não prova ausência de reserva nem desfaz uma ação concluída. Registre somente o que os resultados das ferramentas comprovaram.';
+        agendaAtual = 'The calendar couldn\'t be reread after this turn\'s actions. This doesn\'t prove there\'s no booking or undo a completed action. Record only what the tool results proved.';
       }
     }
     // Uma correção antes de re-tentar o turno inteiro (`fecharOTurno`): o JSON
@@ -7584,7 +7470,7 @@ async function executarTurnoDoAgente(
         });
         runLog.info('turno do operador enfileirado', { deduped });
       } catch (err) {
-        runLog.error('turno do operador NÃO foi enfileirado (o turno segue)', {
+        runLog.error('operator turn was NOT enqueued (the turn continues)', {
           error: (err instanceof Error ? err.message : String(err)).slice(0, 120),
         });
         // O CATCH TINHA A DOUTRINA CERTA E A CONCLUSÃO ERRADA.
@@ -7609,18 +7495,16 @@ async function executarTurnoDoAgente(
               {
                 kind: 'promise_unfulfilled',
                 severity: 'warn',
-                title: 'Um retorno prometido a um cliente ficou sem dono',
+                title: 'A follow-up promised to a customer was left without an owner',
                 body:
-                  'O assistente prometeu algo a esta pessoa nesta conversa e o passo que registra ' +
-                  'o cumprimento não chegou a ser agendado. Abra a conversa, veja o que foi ' +
-                  'combinado e cumpra você mesmo.',
+                  "The assistant promised something to this person in this conversation and the step that records keeping it never got scheduled. Open the conversation, see what was agreed and do it yourself.",
                 refKind: 'conversation',
                 refId: input.conversationId,
               },
               'kind_e_ref',
             );
           } catch (erroDoAviso) {
-            runLog.error('aviso de promessa sem dono não foi gravado', {
+            runLog.error('notification of an ownerless promise wasn\'t saved', {
               error: (erroDoAviso instanceof Error
                 ? erroDoAviso.message
                 : String(erroDoAviso)
@@ -7671,7 +7555,7 @@ async function executarTurnoDoAgente(
         }
       } catch (err) {
         // A timeline do turno não pode derrubar o turno.
-        runLog.error('falha ao registrar atividade de checkpoint (segue)', {
+        runLog.error('failed to record checkpoint activity (continuing)', {
           error: err instanceof Error ? err.name : 'unknown',
         });
       }
@@ -7718,7 +7602,7 @@ async function executarTurnoDoAgente(
         });
       }
     } catch (err) {
-      runLog.error('falha ao recalcular score (segue)', {
+      runLog.error('failed to recalculate score (continuing)', {
         error: err instanceof Error ? err.name : 'unknown',
       });
     }
@@ -7763,7 +7647,7 @@ async function executarTurnoDoAgente(
         { queuedRetryDelayMs: deps.knobs.queuedRetryDelayMs },
       );
       throw new JobSettledError(
-        'turno encerrado com veto do sink (is_blocked) — job cancelado em definitivo, checkpoint gravado',
+        'turn ended with a sink veto (is_blocked) — job canceled for good, checkpoint saved',
       );
     }
 
@@ -7781,7 +7665,7 @@ async function executarTurnoDoAgente(
       await rescheduleJob(pool, liveJob().id, ctx.workerId, {
         acquiredAt: claimOfJob(liveJob())?.acquired_at,
         delayMs: Math.max(veto.nextAllowedAt.getTime() - clock().getTime(), 1_000),
-        reason: `cap de envio (${veto.code}) atingido — turno adiado para a próxima abertura`,
+        reason: `sending cap (${veto.code}) reached — turn postponed to the next opening`,
       });
       runLog.info('turno adiado — cap de envio atingido antes de qualquer mensagem sair', {
         code: veto.code,
@@ -7806,12 +7690,9 @@ async function executarTurnoDoAgente(
           {
             kind: 'handoff',
             severity: 'critical',
-            title: 'Lead com sinal de urgência represado pelo cap de envio do número',
+            title: 'Lead with an urgency signal held back by the number\'s sending cap',
             body:
-              `Mensagem do lead parece relatar risco/urgência, mas o número está em ` +
-              `warm-up/bateu o cap diário (${veto.code}) — a resposta automática só sai em ` +
-              `${veto.nextAllowedAt.toISOString()}. Considere responder manualmente pelo ` +
-              `WhatsApp enquanto o número aquece.`,
+              `The lead's message seems to report risk/urgency, but the number is warming up/hit the daily cap (${veto.code}) — the automatic reply only goes out at ${veto.nextAllowedAt.toISOString()}. Consider replying manually on WhatsApp while the number warms up.`,
             refKind: 'conversation',
             refId: input.conversationId,
           },
@@ -7851,14 +7732,9 @@ async function executarTurnoDoAgente(
               {
                 kind: 'handoff',
                 severity: 'critical',
-                title: 'Lead com risco percebido pelo modelo de decisão represado pelo cap de envio',
+                title: 'Lead with risk perceived by the decision model held back by the sending cap',
                 body:
-                  `A regra de urgência de hoje não reconheceu o risco, mas o modelo de decisão ` +
-                  `percebeu, numa mensagem represada, risco à segurança ou à saúde ` +
-                  `(origem: percebido pelo modelo de decisão, visível só para a equipe). O ` +
-                  `número está em warm-up/bateu o cap diário (${veto.code}) — a resposta ` +
-                  `automática só sai em ${veto.nextAllowedAt.toISOString()}. Considere ` +
-                  `responder manualmente pelo WhatsApp enquanto o número aquece.`,
+                  `Today's urgency rule didn't recognize the risk, but the decision model perceived, in a held-back message, a risk to safety or health (source: perceived by the decision model, visible only to the team). The number is warming up/hit the daily cap (${veto.code}) — the automatic reply only goes out at ${veto.nextAllowedAt.toISOString()}. Consider replying manually on WhatsApp while the number warms up.`,
                 refKind: 'conversation',
                 refId: input.conversationId,
               },
@@ -7872,7 +7748,7 @@ async function executarTurnoDoAgente(
         }
       }
       throw new JobSettledError(
-        'cap de envio atingido — job reagendado para a próxima abertura, sem mensagem enviada',
+        'sending cap reached — job rescheduled to the next opening, no message sent',
       );
     }
 
@@ -8071,7 +7947,7 @@ export function createInboundTurnHandler(deps: InboundTurnDeps) {
       );
       if (resumedPresentation.handled) {
         if (resumedPresentation.disposition === 'settled') {
-          throw new JobSettledError('apresentacao do catalogo retomada e job reagendado/cancelado');
+          throw new JobSettledError('catalog presentation resumed and job rescheduled/canceled');
         }
         if (resumedPresentation.disposition !== 'vetoed') return;
         // Vetada na retomada: o cliente recebe a resposta do modelo neste job.

@@ -269,7 +269,7 @@ export const availabilityScheduleSchema = z.object({
     .string()
     .min(1)
     .max(64)
-    .refine(fusoValido, "fuso horário inválido (ex.: America/Asuncion)")
+    .refine(fusoValido, "invalid time zone (e.g.: America/New_York)")
     .default("America/Sao_Paulo"),
   windows: z.array(scheduleWindowSchema).max(50).default([]),
 });
@@ -284,7 +284,7 @@ export const availabilityPatchSchema = z
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, {
-    message: "Informe ao menos um campo (is_available, capacity ou schedule).",
+    message: "Provide at least one field (is_available, capacity or schedule).",
   });
 export type AvailabilityPatch = z.infer<typeof availabilityPatchSchema>;
 
@@ -316,12 +316,12 @@ export const COR_DA_FILA = /^#[0-9a-fA-F]{6}$/;
 
 export const corDaFilaSchema = z
   .string()
-  .regex(COR_DA_FILA, "A cor da fila precisa ser um hexadecimal de seis dígitos, como #1a2b3c.")
+  .regex(COR_DA_FILA, "The queue's color must be a six-digit hexadecimal, like #1a2b3c.")
   .nullable();
 
 export const sectorCreateSchema = z
   .object({
-    name: z.string().trim().min(1, "Dê um nome ao setor.").max(SETOR_NOME_MAX),
+    name: z.string().trim().min(1, "Give the department a name.").max(SETOR_NOME_MAX),
     description: z
       .string()
       .trim()
@@ -340,7 +340,7 @@ export type SectorCreate = z.infer<typeof sectorCreateSchema>;
 
 export const sectorPatchSchema = z
   .object({
-    name: z.string().trim().min(1, "Dê um nome ao setor.").max(SETOR_NOME_MAX),
+    name: z.string().trim().min(1, "Give the department a name.").max(SETOR_NOME_MAX),
     description: z
       .string()
       .trim()
@@ -358,7 +358,7 @@ export const sectorPatchSchema = z
   .partial()
   .strict()
   .refine((v) => Object.keys(v).length > 0, {
-    message: "Informe ao menos um campo (name, description, schedule ou color).",
+    message: "Provide at least one field (name, description, schedule or color).",
   });
 export type SectorPatch = z.infer<typeof sectorPatchSchema>;
 

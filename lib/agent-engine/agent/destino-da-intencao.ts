@@ -191,7 +191,7 @@ export async function aplicaDestinoDaIntencao(
     origem,
     deps.destinoPipelineId,
     deps.destinoStageId,
-    "Levado para outro funil pelo roteador de intenção",
+    "Moved to another pipeline by the intent router",
   ).catch(
     // A régua LANÇA (#2297, caminho 1): `createLeadHandler` joga o 422
     // `required_fields_missing` para cima, `transfereParaOFunil` não o captura e

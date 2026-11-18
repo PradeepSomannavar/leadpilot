@@ -87,7 +87,7 @@ export const updateTemplateSchema = z
   })
   .partial()
   .refine((d) => Object.keys(d).some((campo) => campo !== "midias_esperadas"), {
-    message: "Informe ao menos um campo.",
+    message: "Provide at least one field.",
   });
 export type UpdateTemplateInput = z.infer<typeof updateTemplateSchema>;
 

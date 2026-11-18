@@ -31,9 +31,9 @@ export function cadenciaDeExemplo(): Cadencia {
       {
         id: "ex-1",
         tipo: "email",
-        assunto: "{{primeiro_nome}}, uma ideia para a {{segmento}}",
+        assunto: "{{primeiro_nome}}, an idea for {{segmento}}",
         corpo:
-          "Oi {{primeiro_nome}},\n\nVi que a {{segmento}} atua em papel e celulose e queria entender como vocês organizam hoje o atendimento aos distribuidores.\n\nFaz sentido conversarmos 15 minutos nesta semana?\n\n{{vendedor}}",
+          "Hi {{primeiro_nome}},\n\nI saw that {{segmento}} works in pulp and paper and wanted to understand how you currently organize support for distributors.\n\nDoes it make sense to talk for 15 minutes this week?\n\n{{vendedor}}",
         mesmaConversa: false,
       },
       { id: "ex-2", tipo: "espera", diasUteis: 3 },
@@ -46,9 +46,9 @@ export function cadenciaDeExemplo(): Cadencia {
             id: "ex-4",
             tipo: "whatsapp",
             mensagem:
-              "Oi {{primeiro_nome}}, aqui é {{vendedor}}. Te mandei um e-mail sobre a {{segmento}} — posso te explicar por aqui em 2 minutos?",
+              "Hi {{primeiro_nome}}, this is {{vendedor}}. I sent you an email about {{segmento}} — can I explain it here in 2 minutes?",
           },
-          { id: "ex-5", tipo: "tarefa", titulo: "Ligar para {{primeiro_nome}} ({{segmento}})", prazoDias: 1 },
+          { id: "ex-5", tipo: "tarefa", titulo: "Call {{primeiro_nome}} ({{segmento}})", prazoDias: 1 },
         ],
         nao: [
           {
@@ -65,7 +65,7 @@ export function cadenciaDeExemplo(): Cadencia {
             tipo: "email",
             assunto: "Encerrando por aqui",
             corpo:
-              "{{primeiro_nome}}, não quero lotar sua caixa. Se fizer sentido no futuro, é só responder este e-mail.\n\n{{vendedor}}",
+              "{{primeiro_nome}}, I don't want to flood your inbox. If it makes sense in the future, just reply to this email.\n\n{{vendedor}}",
             mesmaConversa: false,
           },
         ],

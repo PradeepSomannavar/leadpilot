@@ -16,7 +16,7 @@ export async function GET(): Promise<Response> {
   if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   try {
     return ok(await loadChannelRoutingSettings(await createClient(), auth.org.orgId), { requestId });
-  } catch { return fail("internal_error", "Não foi possível carregar os responsáveis. Tente novamente.", 500, { requestId }); }
+  } catch { return fail("internal_error", "Couldn't load the owners. Try again.", 500, { requestId }); }
 }
 
 export async function PATCH(req: Request): Promise<Response> {
@@ -26,7 +26,7 @@ export async function PATCH(req: Request): Promise<Response> {
   if (!auth.ok) return auth.response;
   if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   const parsed = channelRoutingPatchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", "Confira o canal e os responsáveis selecionados.", 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", "Check the channel and the selected owners.", 422, { requestId });
   const db = await createClient();
   // Regra POR NÚMERO (#2331): o modo e o destino padrão viajam na MESMA gravação
   // dos responsáveis — é uma tela, um botão. Omitir = gravar sem regra própria
@@ -40,8 +40,8 @@ export async function PATCH(req: Request): Promise<Response> {
   });
   if (error) {
     if (error.code === "P0002") return fail("not_found", "Channel not found.", 404, { requestId });
-    if (error.code === "22023") return fail("validation_failed", "A equipe mudou. Atualize a página e selecione novamente.", 422, { requestId });
-    if (error.code === "42501") return fail("forbidden", "Esta sessão não pode alterar os responsáveis.", 403, { requestId });
+    if (error.code === "22023") return fail("validation_failed", "The team changed. Refresh the page and select again.", 422, { requestId });
+    if (error.code === "42501") return fail("forbidden", "This session can't change the owners.", 403, { requestId });
     return fail("internal_error", "Couldn't save. Try again.", 500, { requestId });
   }
   // "Esperar a IA qualificar antes de distribuir" (#3966, doc 311): opção do
@@ -55,7 +55,7 @@ export async function PATCH(req: Request): Promise<Response> {
       p_org: auth.org.orgId, p_channel: parsed.data.channel_session_id, p_minutes: ai_wait_minutes,
     });
     if (esperaErr) {
-      if (esperaErr.code === "42501") return fail("forbidden", "Esta sessão não pode alterar os responsáveis.", 403, { requestId });
+      if (esperaErr.code === "42501") return fail("forbidden", "This session can't change the owners.", 403, { requestId });
       if (esperaErr.code === "22023") return fail("validation_failed", "Check this number's AI wait time.", 422, { requestId });
       return fail("internal_error", "The owners were saved, but the AI wait time wasn't. Try again.", 500, { requestId });
     }

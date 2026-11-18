@@ -26,7 +26,7 @@ export function previewFixtureRegistry() {
           type: 'tool-call',
           toolCallId: randomUUID(),
           toolName: 'send_message',
-          input: JSON.stringify({ body: 'Bom dia! Posso ajudar com o seu pedido?' }),
+          input: JSON.stringify({ body: 'Good morning! Can I help with your order?' }),
         });
       } else {
         content.push({ type: 'text', text: '' });
@@ -43,12 +43,11 @@ export function previewFixtureRegistry() {
       // literal duplicado é a divergência que este repositório já pagou várias
       // vezes — o prompt muda de um lado e o dublê segue casando o texto velho.
       const value = text.includes(MARCA_DA_CONSULTA_INTERNA)
-        ? 'Pelo que está registrado, o cliente pediu um desconto acima da política. ' +
-          'A IA travou porque a política permite até 10%.'
+        ? "From what's recorded, the customer asked for a discount above the policy. The AI got stuck because the policy allows up to 10%."
         : text.includes('Turno interno de memória')
         ? {
             notes: [
-              { headline: 'Preferência do cenário', body: 'Atendimento com confirmação humana.' },
+              { headline: 'Scenario preference', body: 'Service with human confirmation.' },
             ],
           }
         : text.includes('Compacte a conversa')
@@ -57,13 +56,13 @@ export function previewFixtureRegistry() {
               objections: [],
               personal_data: [],
               stage: null,
-              rolling_summary: 'Cenário resumido para revisão.',
+              rolling_summary: 'Summarized scenario for review.',
             }
           : {
               commitments: [],
               objections: [],
               next_action: null,
-              rolling_summary: 'Resposta proposta para revisão humana.',
+              rolling_summary: 'Proposed reply for human review.',
               declaracao: { promessas: [] },
             };
       // Prosa sai como prosa; os ramos de JSON continuam serializados. Um
@@ -85,13 +84,13 @@ export function previewFixtureRegistry() {
           toolName: name,
           input: JSON.stringify(
             name === 'search_knowledge'
-              ? { query: 'informações de atendimento' }
+              ? { query: 'service information' }
               : {
-                  body: 'Olá! Posso ajudar com as informações do atendimento. O que você gostaria de saber?',
+                  body: 'Hi! I can help with the service information. What would you like to know?',
                 },
           ),
         });
-      else content.push({ type: 'text', text: 'Sugestão registrada.' });
+      else content.push({ type: 'text', text: 'Suggestion recorded.' });
     }
     return {
       content,

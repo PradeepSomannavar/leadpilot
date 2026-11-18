@@ -45,7 +45,7 @@ export async function trocarIdioma(
   if (error) {
     // #3747: o toast leva a frase do operador; o texto do GoTrue fica no log.
     return respostaParaOperador(error, {
-      contexto: "[idioma] falha ao gravar a preferência de idioma",
+      contexto: "[idioma] failed to save the language preference",
       idioma: authUser.idioma,
     });
   }

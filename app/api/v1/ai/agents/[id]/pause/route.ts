@@ -28,7 +28,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "invalid id.", 400, { requestId });
 
   const authz = await requireRole("admin", { requestId, resource: "ai_agents" });
   if (!authz.ok) return authz.response;

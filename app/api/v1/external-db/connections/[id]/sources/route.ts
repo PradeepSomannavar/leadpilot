@@ -50,7 +50,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id)
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao ler as fontes.", 500, { requestId });
+  if (error) return fail("internal_error", "Error reading the sources.", 500, { requestId });
   if (!data) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // Lista corrompida volta VAZIA: o que o assistente enxerga nesse caso é nada,
@@ -107,7 +107,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("source_mode, sources")
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao salvar as fontes.", 500, { requestId });
+  if (error) return fail("internal_error", "Error saving the sources.", 500, { requestId });
   if (!atualizado) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   await audit({

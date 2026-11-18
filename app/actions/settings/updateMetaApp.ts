@@ -116,7 +116,7 @@ async function gravar(
   // operador e o cru fica no log.
   if (error) {
     return respostaParaOperador(error, {
-      contexto: "[meta.app] falha ao gravar o app da instalação",
+      contexto: "[meta.app] failed to save the installation app",
     });
   }
 

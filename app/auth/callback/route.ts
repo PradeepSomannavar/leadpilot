@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
   // só olhasse o destino final, porque o destino não muda: muda quem o inicia.
   const paraTelaAutenticada = async (path: string) => {
     const marca = await marcaDaSaida(null);
-    return respostaDePonte(path, marca.nome, "Voltando para o sistema…");
+    return respostaDePonte(path, marca.nome, "Going back to the system…");
   };
 
   // O Google devolve `error=access_denied` quando a pessoa fecha a tela de

@@ -21,7 +21,7 @@ export const inviteMemberSchema = z.object({
           interface_settings: interfaceSettingsSchema.optional(),
         })
         .refine((v) => !v.interface_settings || interfaceTemDestino(v.interface_settings, v.role), {
-          message: "Selecione ao menos uma área permitida ao papel.",
+          message: "Select at least one area allowed for the role.",
           path: ["interface_settings"],
         }),
     )
@@ -44,7 +44,7 @@ export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
  */
 export const createTeamUserSchema = z
   .object({
-    full_name: z.string().trim().min(2, "Informe o nome da pessoa").max(120),
+    full_name: z.string().trim().min(2, "Enter the person's name").max(120),
     email: z.string().email("Invalid email"),
     role: z.enum(ROLES),
     interface_settings: interfaceSettingsSchema.optional(),
@@ -52,7 +52,7 @@ export const createTeamUserSchema = z
   .strict()
   .refine((v) => !v.interface_settings || interfaceTemDestino(v.interface_settings, v.role), {
     path: ["interface_settings"],
-    message: "Selecione ao menos uma área permitida ao papel.",
+    message: "Select at least one area allowed for the role.",
   });
 export type CreateTeamUserInput = z.infer<typeof createTeamUserSchema>;
 

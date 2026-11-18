@@ -178,7 +178,7 @@ const COLUNAS_DA_FONTE =
 function fonteDaPorta(linha: Record<string, unknown>): FonteDaPorta {
   return {
     id: linha.id as string,
-    nome: (linha.name as string | null) ?? "Formulário da Meta",
+    nome: (linha.name as string | null) ?? "Meta form",
     organizationId: linha.organization_id as string,
     funilId: linha.default_pipeline_id as string,
     etapaId: linha.default_stage_id as string,
@@ -243,7 +243,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse
   const challenge = verificationChallenge(req.nextUrl.searchParams, verifyToken ?? "");
   // A recusa sai pelo `fail()` (X-Request-Id no log, #3971): a plataforma só
   // confere o corpo da resposta 200, então o envelope JSON não muda nada para ela.
-  if (challenge === null) return fail("forbidden", "verify_token não confere.", 403);
+  if (challenge === null) return fail("forbidden", "verify_token doesn't match.", 403);
 
   // Texto puro, sem o wrapper `{data:…}` da nossa API: a plataforma compara o
   // corpo com o desafio que enviou, e um envelope JSON reprova a URL.
@@ -281,7 +281,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
       request_id: requestId,
       error_code: erroDaFonte.code,
     });
-    return fail("internal_error", "Não foi possível ler a fonte.", 500, { requestId });
+    return fail("internal_error", "Couldn't read the source.", 500, { requestId });
   }
   if (!fonteDoToken || (fonteDoToken as unknown as Record<string, unknown>).is_active !== true) {
     // 404 para token desconhecido E para fonte desligada, com a mesma frase: a
@@ -347,7 +347,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
     requestId,
   );
   if (donasPorPagina === null) {
-    return fail("internal_error", "Não foi possível ler a fonte da página.", 500, { requestId });
+    return fail("internal_error", "Couldn't read the page's source.", 500, { requestId });
   }
 
   const agora = new Date();

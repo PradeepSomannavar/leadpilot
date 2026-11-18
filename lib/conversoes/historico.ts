@@ -149,7 +149,7 @@ export async function lerHistorico(
   const { data, count, error } = await q
     .order("attempted_at", { ascending: false })
     .range(de, de + TAMANHO_DA_PAGINA - 1);
-  if (error) throw new Error("Não foi possível ler o histórico de envios.");
+  if (error) throw new Error("Couldn't read the sending history.");
 
   const linhas = ((data ?? []) as unknown[]).map((bruto) => {
     const l = bruto as {
@@ -219,8 +219,8 @@ const DIA = 24 * 60 * 60 * 1000;
 function haQuanto(iso: string, agora: Date): string {
   const dias = Math.floor((agora.getTime() - new Date(iso).getTime()) / DIA);
   if (dias <= 0) return "hoje";
-  if (dias === 1) return "há 1 dia";
-  return `há ${dias} dias`;
+  if (dias === 1) return "1 day ago";
+  return `${dias} days ago`;
 }
 
 /**
@@ -269,7 +269,7 @@ export async function lerDiagnosticoGoogle(
 
   // Banco indisponível não equivale a zero falhas ou integração saudável.
   if (ultimo.error || falhas.error || aguardando.error || regras === null) {
-    throw new Error("Não foi possível ler o diagnóstico de conversões.");
+    throw new Error("Couldn't read the conversions diagnosis.");
   }
 
   if (!entrada.instalacaoConfigurada) {
@@ -310,7 +310,7 @@ export async function lerDiagnosticoGoogle(
           chave: "chegando",
           saude: agora.getTime() - new Date(ultimoEnvio).getTime() > 14 * DIA ? "atencao" : "ok",
           titulo: "Conversions reaching Google",
-          detalhe: `Última conversão aceita ${haQuanto(ultimoEnvio, agora)}.`,
+          detalhe: `Last conversion accepted ${haQuanto(ultimoEnvio, agora)}.`,
         }
       : {
           chave: "chegando",
@@ -350,7 +350,7 @@ export async function lerDiagnosticoGoogle(
   itens.push({
     chave: "cobertura",
     saude: cobertas === 0 ? "problema" : entrada.temAcaoDeVenda ? "ok" : "atencao",
-    titulo: `${cobertas} de ${totalDeMomentos} momentos do funil com conversão configurada`,
+    titulo: `${cobertas} of ${totalDeMomentos} pipeline moments with a conversion set up`,
     detalhe: entrada.temAcaoDeVenda
       ? "The sale is set up. Stages turned on give Google more signal before the sale."
       : "The sale (won deal) doesn't have a conversion action: it's the one that teaches Google to find who buys.",

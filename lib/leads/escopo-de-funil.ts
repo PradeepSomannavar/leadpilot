@@ -218,7 +218,7 @@ export function podeOperarNoFunil(
   if (!pipelineId) {
     // Sem saber o funil não há como autorizar — mas isto é falta de INFORMAÇÃO,
     // não veredito sobre o card. Ver `indisponivel` abaixo.
-    return { permitido: false, motivo: "indisponivel", detalhe: "funil do alvo não resolvido" };
+    return { permitido: false, motivo: "indisponivel", detalhe: "target pipeline not resolved" };
   }
   return marcados.includes(pipelineId)
     ? { permitido: true }
@@ -332,7 +332,7 @@ export async function podeChamarFerramenta(entrada: {
         return {
           permitido: false,
           motivo: "indisponivel",
-          detalhe: e instanceof Error ? e.message.slice(0, 120) : "falha ao resolver o contato",
+          detalhe: e instanceof Error ? e.message.slice(0, 120) : "failed to resolve the contact",
         };
       }
 
@@ -357,7 +357,7 @@ export async function podeChamarFerramenta(entrada: {
         return {
           permitido: false,
           motivo: "indisponivel",
-          detalhe: `contato com ${r.quantos} negócios abertos: confirme qual antes de marcar`,
+          detalhe: `contact with ${r.quantos} open deals: confirm which before marking`,
         };
       }
 
@@ -374,7 +374,7 @@ export async function podeChamarFerramenta(entrada: {
       return {
         permitido: false,
         motivo: "ferramenta_nao_classificada",
-        ferramenta: `${entrada.ferramenta} (alvo não tratado: ${String(naoTratado)})`,
+        ferramenta: `${entrada.ferramenta} (target not handled: ${String(naoTratado)})`,
       };
     }
   }
@@ -394,13 +394,13 @@ async function resolverPeloLead(
     return {
       permitido: false,
       motivo: "indisponivel",
-      detalhe: e instanceof Error ? e.message.slice(0, 120) : "falha ao resolver o funil",
+      detalhe: e instanceof Error ? e.message.slice(0, 120) : "failed to resolve the pipeline",
     };
   }
   // `null` aqui é "o lead não existe (ou não é desta organização)". Não é
   // veredito de escopo: quem responde isso é o handler, com 404.
   if (pipelineId === null) {
-    return { permitido: false, motivo: "indisponivel", detalhe: "lead não encontrado" };
+    return { permitido: false, motivo: "indisponivel", detalhe: "lead not found" };
   }
   return podeOperarNoFunil(entrada.escopo, pipelineId);
 }
@@ -418,17 +418,15 @@ export function recusaParaOModelo(v: VereditoDoEscopo): string | null {
   switch (v.motivo) {
     case "escopo_vazio":
       return (
-        "este assistente ainda não tem nenhum funil liberado para mexer em negócios. " +
-        "Não tente por outro caminho — quem cuida do sistema precisa liberar isso na configuração."
+        "this assistant doesn't have any pipeline enabled to work on deals yet. Don't try another way — whoever looks after the system needs to enable it in the settings."
       );
     case "funil_fora_do_escopo":
       return (
-        "este negócio está num funil que não é da sua alçada. Você pode conversar sobre ele, " +
-        "mas não alterar o cartão. Não tente por outra ferramenta."
+        "this deal is in a pipeline outside your remit. You can talk about it, but not change the card. Don't try with another tool."
       );
     case "ferramenta_nao_classificada":
-      return "esta capacidade ainda não foi liberada para uso com negócios.";
+      return "this capability hasn't been enabled for use with deals yet.";
     case "indisponivel":
-      return "não consegui confirmar a qual funil este negócio pertence agora. Tente de novo em instantes.";
+      return "I couldn't confirm which pipeline this deal belongs to right now. Try again in a moment.";
   }
 }

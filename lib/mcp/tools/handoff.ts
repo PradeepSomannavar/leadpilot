@@ -48,8 +48,7 @@ const inputShape = {
    * frase do pedido.
    */
   reason: z.string().min(1).max(500).optional().describe(
-    'código do motivo ou texto livre. Envie exatamente "requested_human" quando o cliente pedir uma pessoa; ' +
-      "sem isso a passagem fica registrada como low_confidence (o assistente não resolveu sozinho).",
+    "reason code or free text. Send exactly \"requested_human\" when the customer asks for a person; without it the handoff is recorded as low_confidence (the assistant didn't solve it on its own).",
   ),
   urgency: z.enum(["low", "normal", "high"]).default("normal"),
   /**
@@ -60,19 +59,19 @@ const inputShape = {
   o_que_tentei: z
     .array(
       z.object({
-        o_que: z.string().min(1).max(200).describe("o que você tentou"),
-        desfecho: z.string().min(1).max(200).optional().describe("no que deu"),
+        o_que: z.string().min(1).max(200).describe("what you tried"),
+        desfecho: z.string().min(1).max(200).optional().describe("how it turned out"),
       }),
     )
     .max(6)
     .optional()
-    .describe("o que você já tentou, na ordem — evita que a pessoa refaça o mesmo caminho"),
+    .describe("what you already tried, in order — keeps the person from redoing the same path"),
   cliente_quer: z
     .string()
     .min(1)
     .max(300)
     .optional()
-    .describe("o que a pessoa está pedindo, nas palavras dela"),
+    .describe("what the person is asking for, in their own words"),
   /** Atendente alvo opcional: só atribui se elegível agora; senão cai no rodízio G5. */
   target_user_id: z.string().uuid().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
@@ -81,11 +80,7 @@ const inputShape = {
 export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
   name: "crm_request_human_handoff",
   description:
-    "Aciona handoff bot→humano. Marca a conversa como pending, silencia o bot e escolhe o " +
-    "destino pelo roteamento G5: atende o target_user_id se elegível agora, senão rodízio " +
-    "entre os disponíveis; sem ninguém elegível vai para a fila. Registra activity + " +
-    "event_log + audit. Retorna assigned_to OU queued+position. Use quando o cliente pedir " +
-    "atendente humano ou o agente identificar limite da automação.",
+    "Triggers a bot→human handoff. Marks the conversation as pending, silences the bot and chooses the destination by G5 routing: serves the target_user_id if eligible now, otherwise round-robin among those available; with nobody eligible it goes to the queue. Records activity + event_log + audit. Returns assigned_to OR queued+position. Use it when the customer asks for a human agent or the agent identifies the limit of automation.",
   inputSchema: inputShape,
   category: "handoff",
   requiresRole: "agent",
@@ -259,14 +254,13 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
  */
 function proximoPasso(result: TriggerHandoffResult): string {
   if (!result.triggered) {
-    return "A conversa não saiu do atendimento automático — encerre o turno e não prometa nada ao cliente.";
+    return "The conversation didn't leave automated support — end the turn and don't promise the customer anything.";
   }
   if (result.aviso?.avisado === true) {
-    return "O cliente já foi avisado de que uma pessoa vai assumir — encerre o turno.";
+    return "The customer was already told that a person will take over — end the turn.";
   }
   return (
-    "Não foi possível avisar o cliente (o canal não entregou a mensagem); a equipe foi alertada disso. " +
-    "Encerre o turno."
+    "Couldn't notify the customer (the channel didn't deliver the message); the team was alerted to this. End the turn."
   );
 }
 

@@ -416,8 +416,7 @@ export function interpretarRetencao(
     return {
       dias: opcoes.padrao,
       aviso:
-        `${opcoes.chave}="${texto}" não é um número inteiro de dias — ` +
-        `usando o padrão de ${opcoes.padrao} dias.`,
+        `${opcoes.chave}="${texto}" isn't a whole number of days — using the default of ${opcoes.padrao} days.`,
     };
   }
 
@@ -425,8 +424,7 @@ export function interpretarRetencao(
     return {
       dias: opcoes.piso,
       aviso:
-        `${opcoes.chave}=${numero} está abaixo do piso de ${opcoes.piso} dias — ` +
-        `usando ${opcoes.piso}.`,
+        `${opcoes.chave}=${numero} is below the floor of ${opcoes.piso} days — using ${opcoes.piso}.`,
     };
   }
 
@@ -434,8 +432,7 @@ export function interpretarRetencao(
     return {
       dias: RETENCAO_TETO_DIAS,
       aviso:
-        `${opcoes.chave}=${numero} está acima do teto de ${RETENCAO_TETO_DIAS} dias — ` +
-        `usando ${RETENCAO_TETO_DIAS}.`,
+        `${opcoes.chave}=${numero} is above the cap of ${RETENCAO_TETO_DIAS} days — using ${RETENCAO_TETO_DIAS}.`,
     };
   }
 

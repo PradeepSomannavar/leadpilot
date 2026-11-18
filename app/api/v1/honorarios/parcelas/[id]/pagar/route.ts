@@ -31,8 +31,7 @@ export const dynamic = "force-dynamic";
 const ENDPOINT = "/api/v1/honorarios/parcelas/[id]/pagar";
 
 const MODULO_NAO_INSTALADO =
-  "O módulo de honorários não está instalado nesta instalação. Peça ao administrador para " +
-  "instalar em Configurações da instalação › Módulos.";
+  "The fees module isn't installed on this installation. Ask the administrator to install it in Installation settings › Modules.";
 
 function moduloNaoInstalado(error: { code?: string } | null): boolean {
   return error?.code === "42P01";
@@ -125,7 +124,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (desfecho.tipo === "em_curso") {
       return fail(
         "idempotency_in_progress",
-        "O mesmo pagamento ainda está em curso. Tente de novo em instantes.",
+        "The same payment is still in progress. Try again in a moment.",
         409,
         { requestId },
       );
@@ -133,7 +132,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     return ok(desfecho.resposta, { requestId });
   } catch (erro) {
     if (erro instanceof Recusa) return erro.resposta;
-    return fail("internal_error", "Erro ao registrar o pagamento.", 500, { requestId });
+    return fail("internal_error", "Error recording the payment.", 500, { requestId });
   }
 }
 
@@ -161,13 +160,13 @@ function respostaDaRecusa(error: { message?: string; code?: string }, requestId:
     return fail("forbidden_role", "Papel insuficiente.", 403, { requestId });
   }
   if (error.message === "parcela_nao_encontrada") {
-    return fail("not_found", "Parcela não encontrada.", 404, { requestId });
+    return fail("not_found", "Installment not found.", 404, { requestId });
   }
   if (error.message === "parcela_ja_paga") {
-    return fail("validation_failed", "Esta parcela já está paga.", 422, { requestId });
+    return fail("validation_failed", "This installment is already paid.", 422, { requestId });
   }
   if (error.message === "conta_invalida" || error.code === "23503") {
-    return fail("validation_failed", "Conta ou plano de contas inválido.", 422, { requestId });
+    return fail("validation_failed", "Invalid account or chart of accounts.", 422, { requestId });
   }
-  return fail("internal_error", "Erro ao registrar o pagamento.", 500, { requestId });
+  return fail("internal_error", "Error recording the payment.", 500, { requestId });
 }

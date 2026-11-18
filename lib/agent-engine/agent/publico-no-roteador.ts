@@ -53,7 +53,7 @@ import type { LoadedRouter } from './router-config';
  */
 export class ErroDeLeituraDoPublico extends Error {
   constructor(causa: unknown) {
-    super('não foi possível ler os fatos do contato para o público do agente (#3722)');
+    super('couldn\'t read the contact\'s facts for the agent\'s audience (#3722)');
     this.name = 'ErroDeLeituraDoPublico';
     this.cause = causa;
   }

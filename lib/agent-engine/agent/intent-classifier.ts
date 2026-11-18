@@ -39,7 +39,7 @@ export type { ClassifierContextMessage } from '@/lib/ai/classifier-context';
 
 /** Instrução final fixa — pede JSON estrito, marcador estável pros testes/prompt. */
 const JSON_INSTRUCTION =
-  'Responda SOMENTE JSON: {"intent": "<nome exato de uma intenção da lista ou none>", "confidence": <0 a 1>}';
+  'Reply ONLY JSON: {"intent": "<exact name of an intent from the list or none>", "confidence": <0 to 1>}';
 
 /**
  * `recentMessages` é histórico curto (poucas mensagens, mais antiga → mais
@@ -74,7 +74,7 @@ export function buildClassifierPrompt(
     recentMessages.length > 0
       ? [
           '',
-          'Contexto recente da conversa (mais antiga primeiro — só pra desambiguar, NÃO é o que classificar):',
+          'Recent conversation context (oldest first — only to disambiguate, it\'s NOT what to classify):',
           ...contextoDoClassificador(recentMessages, 16).map((m) => `${m.direction === 'inbound' ? 'Lead' : 'Agent'}: ${m.body}`),
         ]
       : [];
@@ -91,14 +91,14 @@ export function buildClassifierPrompt(
           textoDosFatos,
         ];
   return [
-    'Você é um classificador auxiliar de intenção (NÃO responde ao lead).',
-    'Intenções possíveis:',
+    'You\'re an auxiliary intent classifier (you DON\'T reply to the lead).',
+    'Possible intents:',
     list,
-    '- none: nenhuma das intenções acima se aplica.',
+    '- none: none of the intents above applies.',
     ...contexto,
     ...fatos,
     '',
-    'Mensagem do lead a classificar:',
+    'Lead message to classify:',
     signal,
     '',
     JSON_INSTRUCTION,

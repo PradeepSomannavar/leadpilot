@@ -48,7 +48,7 @@ export interface WacallsSessionMap {
  * `contacts.force_human`: aquilo tranca o contato inteiro, e uma ligação não é
  * um bloqueio.
  */
-const MOTIVO_DO_SILENCIO = 'Ligação de voz em andamento';
+const MOTIVO_DO_SILENCIO = 'Voice call in progress';
 
 /**
  * Teto do silêncio — anti-morte, não estimativa de duração.
@@ -500,7 +500,7 @@ async function handleCallEnded(
         ? 'Chamada de voz atendida'
         : recebida
           ? `Chamada de voz perdida — ${motivoDaChamadaEmPortugues(ev.reason)}`
-          : `Chamada de voz sem resposta — ${motivoDaChamadaEmPortugues(ev.reason)}`,
+          : `Voice call unanswered — ${motivoDaChamadaEmPortugues(ev.reason)}`,
       sourceModule: 'voice_calls',
       sourceId: row.id,
       // Quem atendeu assina. Sem isto a linha caía em `webhook_source` →

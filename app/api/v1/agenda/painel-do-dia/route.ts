@@ -49,7 +49,7 @@ export const dynamic = "force-dynamic";
 const consultaSchema = z.object({
   dia: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "O dia é uma data no formato AAAA-MM-DD." })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "The day is a date in the YYYY-MM-DD format." })
     .optional(),
 });
 
@@ -80,7 +80,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const painel = await lerPainelDoDia(supabase, authz.org.orgId, dia, fuso);
     return ok(painel, { requestId });
   } catch (erro) {
-    return fail("internal_error", t("Não foi possível ler o painel do dia agora."), 500, {
+    return fail("internal_error", t("Couldn't read the day's dashboard right now."), 500, {
       details: { motivo: erro instanceof Error ? erro.message : String(erro) },
       requestId,
     });

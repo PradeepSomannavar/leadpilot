@@ -93,7 +93,7 @@ export async function PATCH(
     // PT409: revisão obsoleta (migration 0654). 40001: banco anterior à 0654.
     const conflito = error?.code === "PT409" || error?.code === "40001";
     if (error) return fail(conflito ? "conflict" : error.code === "P0002" ? "not_found" : "internal_error",
-      conflito ? "Esta demanda mudou. Atualize antes de encerrar." : error.message,
+      conflito ? "This request changed. Refresh before closing it." : error.message,
       conflito ? 409 : error.code === "P0002" ? 404 : 500, { requestId });
     void audit({ action: "demanda.encerrada", actorUserId: user.id, organizationId: activeOrg.orgId,
       resourceType: "demanda", resourceId: id, requestId, metadata: { desfecho: parsed.data.desfecho } });

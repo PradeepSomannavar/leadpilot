@@ -32,19 +32,19 @@ export interface ChaveDeCanal {
 export const CHAVES_DE_CANAL_DA_INSTALACAO: readonly ChaveDeCanal[] = [
   {
     chave: "WAHA_API_KEY",
-    rotulo: "Senha de acesso ao WhatsApp",
+    rotulo: "WhatsApp access password",
     explicacao:
-      "A senha que o sistema usa para falar com o programa que conecta o WhatsApp.",
+      "The password the system uses to talk to the program that connects WhatsApp.",
     comoTrocar:
-      "Esta senha tem um par do outro lado: o programa do WhatsApp guarda a versão embaralhada dela. Trocar só aqui deixaria os dois falando senhas diferentes e o WhatsApp cairia. A troca é no arquivo de instalação, seguida de reinício dos dois programas.",
+      "This password has a pair on the other side: the WhatsApp program stores its scrambled version. Changing it only here would leave the two using different passwords and WhatsApp would go down. The change is made in the installation file, followed by restarting both programs.",
   },
   {
     chave: "WAHA_HMAC_SECRET",
-    rotulo: "Senha de conferência das mensagens recebidas",
+    rotulo: "Incoming message verification password",
     explicacao:
-      "Garante que as mensagens que chegam vieram mesmo do WhatsApp, e não de um impostor.",
+      "Ensures that incoming messages really came from WhatsApp, and not from an impostor.",
     comoTrocar:
-      "Mesma situação da senha de acesso: o programa do WhatsApp guarda a outra metade. Os dois trocam juntos, no arquivo de instalação.",
+      "Same situation as the access password: the WhatsApp program stores the other half. Both change together, in the installation file.",
   },
   {
     // Editável pela tela: quem lê é `chaveDaInstalacao()` (lib/channels/zernio/

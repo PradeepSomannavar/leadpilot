@@ -139,7 +139,7 @@ const DEDUPE_DO_ESPELHO: InboxDedupe = 'kind_ref_e_titulo';
  */
 function etapaComoOChamadorLe(etapaDoFunil: string | undefined): string {
   const nome = etapaDoFunil?.trim();
-  return nome !== undefined && nome.length > 0 ? `"${nome}"` : 'a etapa de destino do funil';
+  return nome !== undefined && nome.length > 0 ? `"${nome}"` : 'the pipeline\'s destination stage';
 }
 
 /**
@@ -186,12 +186,9 @@ export function avisoDoEspelhoRecusado(input: {
     // "reconcilie manualmente" seria instrução errada: ele não deve mover o
     // card, deve decidir se libera o funil para este assistente.
     return {
-      title: 'O assistente quis organizar um negócio de um funil que não é dele',
+      title: 'The assistant tried to organize a deal from a pipeline that isn\'t its own',
       body:
-        `O assistente concluiu que este negócio deveria ir para ${etapaComoOChamadorLe(etapaDoFunil)}, ` +
-        `mas ele não cuida do funil onde o negócio está (${detalhe}). ` +
-        `Ninguém mexeu no card. Se ele deveria cuidar desse funil, marque isso na ` +
-        `configuração do assistente; se não, não há nada a fazer.`,
+        `The assistant concluded this deal should go to ${etapaComoOChamadorLe(etapaDoFunil)}, but it doesn't look after the pipeline where the deal is (${detalhe}). Nobody touched the card. If it should look after that pipeline, mark that in the assistant's settings; if not, there's nothing to do.`,
       dedupe: DEDUPE_DO_ESPELHO,
     };
   }
@@ -210,19 +207,9 @@ export function avisoDoEspelhoRecusado(input: {
     // warn silencioso (o card ficaria parado sem ninguém saber por quê) nem o
     // aviso de falha (mandaria o dono procurar um defeito que não existe).
     return {
-      title: 'O assistente quis marcar um negócio como perdido — e isso exige um motivo',
+      title: 'The assistant tried to mark a deal as lost — and that requires a reason',
       body:
-        `O assistente concluiu que este negócio deveria ir para ${etapaComoOChamadorLe(etapaDoFunil)}, ` +
-        `que no seu funil é uma etapa de perda. Perder um negócio exige um motivo, e o ` +
-        `motivo é a razão que quem está no negócio reconhece — o assistente não inventa ` +
-        `uma. Ninguém mexeu no card: ele continua onde estava. Se o negócio realmente se ` +
-        // ⚠️ "Marcar como perdido", e não "mova o card": ARRASTAR para a etapa de
-        // perda não pede o motivo — o quadro devolve o card e avisa "Informe o
-        // motivo da perda.". Quem seguisse a instrução antiga batia nessa recusa. A
-        // ação do menu do card é a que pergunta o motivo, e leva à mesma etapa
-        // (só há uma etapa de perda por funil).
-        `perdeu, abra o card no funil, use "Marcar como perdido" e informe o motivo; ` +
-        `se não, não há nada a fazer.`,
+        `The assistant concluded this deal should go to ${etapaComoOChamadorLe(etapaDoFunil)}, which in your pipeline is a loss stage. Losing a deal requires a reason, and the reason is the one the person working the deal recognizes — the assistant doesn't make one up. Nobody touched the card: it stays where it was. If the deal really was lost, open the card in the pipeline, use "Mark as lost" and enter the reason; if not, there's nothing to do.`,
       dedupe: DEDUPE_DO_ESPELHO,
     };
   }
@@ -237,12 +224,9 @@ export function avisoDoEspelhoRecusado(input: {
     // incidente mandaria o dono procurar um defeito que não existe. O `detalhe`
     // é a frase da própria régua, com os rótulos do que falta.
     return {
-      title: 'O assistente quis mover um negócio — o funil exige campos antes',
+      title: 'The assistant tried to move a deal — the pipeline requires fields first',
       body:
-        `O assistente concluiu que este negócio deveria ir para ${etapaComoOChamadorLe(etapaDoFunil)}, ` +
-        `mas o seu funil exige o preenchimento de alguns campos antes de entrar nela. ` +
-        `${detalhe} Ninguém mexeu no card: ele continua onde estava. Abra o negócio, ` +
-        `preencha o que falta no dossiê e mova o card normalmente.`,
+        `The assistant concluded this deal should go to ${etapaComoOChamadorLe(etapaDoFunil)}, but your pipeline requires some fields to be filled in before entering it. ${detalhe} Nobody touched the card: it stays where it was. Open the deal, fill in what's missing in the profile and move the card normally.`,
       dedupe: DEDUPE_DO_ESPELHO,
     };
   }
@@ -255,7 +239,7 @@ export function avisoDoEspelhoRecusado(input: {
     // INCIDENTE, e `lead_state avançou para "lost"` é diagnóstico de quem depura
     // — qual passo do agente pediu o movimento e não foi atendido. O texto de
     // humano dos três avisos de estado legítimo é que nunca mostra o rótulo interno.
-    body: `lead_state avançou para "${etapaDeDestino}" no harness, mas crm_move_lead_stage falhou (${motivo}: ${detalhe}). Reconcilie o stage no CRM manualmente.`,
+    body: `lead_state moved to "${etapaDeDestino}" in the harness, but crm_move_lead_stage failed (${motivo}: ${detalhe}). Reconcile the stage in the CRM manually.`,
     // Incidente TAMBÉM deduplica: o funil quebrado se repete a cada turno, e mil
     // cópias do mesmo incidente escondem o resto da Central tão bem quanto mil
     // cópias de um aviso rotineiro.
@@ -348,40 +332,40 @@ export async function mirrorLeadStageToCrm(
     const traduz: Record<string, { reason: MirrorReason; detail: string }> = {
       sem_mapeamento: {
         reason: 'not_configured',
-        detail: `nenhum estágio do pipeline declara agent_stage_hint = "${input.toStage}"`,
+        detail: `no pipeline stage declares agent_stage_hint = "${input.toStage}"`,
       },
-      sem_negocio: { reason: 'not_configured', detail: 'o contato não tem negócio aberto para mover' },
+      sem_negocio: { reason: 'not_configured', detail: 'the contact has no open deal to move' },
       // O detalhe vem do sync (distingue "nenhum funil liberado" de "funil de
       // outro time") e é o que o aviso na Central mostra ao dono.
       fora_do_escopo: {
         reason: 'fora_do_escopo',
-        detail: 'este assistente não cuida do funil onde o negócio está',
+        detail: 'this assistant doesn\'t look after the pipeline where the deal is',
       },
       perda_sem_motivo: {
         reason: 'perda_sem_motivo',
-        detail: 'a etapa de destino fecha o negócio como perdido, e perder exige um motivo que o assistente não pode escolher',
+        detail: 'the destination stage closes the deal as lost, and losing requires a reason the assistant can\'t choose',
       },
       // O `detalhe` do sync VENCE (linha abaixo) — ele já vem com os rótulos do
       // que falta, tirados da mesma função que monta os 422 das rotas.
       campos_obrigatorios: {
         reason: 'campos_obrigatorios',
-        detail: 'a etapa de destino exige campos que o negócio não tem preenchidos',
+        detail: 'the destination stage requires fields the deal doesn\'t have filled in',
       },
       ambiguo: {
         reason: 'not_configured',
-        detail: 'o contato tem mais de um negócio aberto — nenhum foi movido',
+        detail: 'the contact has more than one open deal — none was moved',
       },
       conflito_humano: {
         reason: 'human_conflict',
-        detail: 'um humano moveu o card durante a operação — a decisão dele prevalece',
+        detail: 'a human moved the card during the operation — their decision wins',
       },
       falha_de_escrita: {
         reason: 'crm_error',
-        detail: `o UPDATE do card falhou: ${r.detalhe ?? 'sem detalhe'}`,
+        detail: `the card UPDATE failed: ${r.detalhe ?? 'sem detalhe'}`,
       },
       indisponivel: {
         reason: 'crm_unavailable',
-        detail: `o banco do CRM não respondeu: ${r.detalhe ?? 'sem detalhe'}`,
+        detail: `the CRM database didn't respond: ${r.detalhe ?? 'sem detalhe'}`,
       },
     };
     const t = traduz[r.motivo];
@@ -396,7 +380,7 @@ export async function mirrorLeadStageToCrm(
     if (t && r.detalhe) return { ok: false, reason: t.reason, detail: r.detalhe, ...negocio, ...comNome };
     // Motivo desconhecido NÃO pode virar warn-only silencioso: rótulo novo sem
     // tradução aqui é bug de programação, e o inbox é onde ele aparece.
-    if (!t) return { ok: false, reason: 'crm_error', detail: `motivo não traduzido: ${r.motivo}`, ...negocio };
+    if (!t) return { ok: false, reason: 'crm_error', detail: `untranslated reason: ${r.motivo}`, ...negocio };
     return { ok: false, ...t, ...negocio, ...comNome };
   } catch (err) {
     return {

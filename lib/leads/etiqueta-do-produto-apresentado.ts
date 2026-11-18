@@ -160,7 +160,7 @@ export async function etiquetarNegocioComProdutoApresentado(
       sourceModule: "agent",
       sourceId: input.messageId ?? null,
       ...(input.agentId ? { agentId: input.agentId } : {}),
-      reason: `Adicionou a etiqueta «${etiqueta}»: o assistente apresentou este produto com as fotos do catálogo`,
+      reason: `Added the tag «${etiqueta}»: the assistant presented this product with the catalog photos`,
       payload: { fields: ["tags"], added_tags: [etiqueta] },
     });
   } catch (err) {

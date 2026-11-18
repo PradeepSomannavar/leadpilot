@@ -731,7 +731,7 @@ export async function createContactHandler(
         "conflict",
         undefined,
         ctx.requestId,
-        traduzir("Este negócio já tem contato vinculado. Atualize a ficha.", ctx.idioma ?? "en"),
+        traduzir("This deal already has a linked contact. Refresh the profile.", ctx.idioma ?? "en"),
       );
     if (insErr.code === "42501") throw new ApiError(403, "forbidden", undefined, ctx.requestId);
     // 409 quando o dado já pertence a um contato vivo desta organização (#3084).

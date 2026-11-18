@@ -77,7 +77,7 @@ export function blocoDoNegocio(negocio: NegocioDoFollowup | null): string {
   const linhas: string[] = [];
   const titulo = textoLimpo(negocio.title);
   const etapa = textoLimpo(negocio.stage_name);
-  if (titulo) linhas.push(`Título: ${titulo}`);
+  if (titulo) linhas.push(`Title: ${titulo}`);
   if (etapa) linhas.push(`Etapa atual: ${etapa}`);
 
   const custom = negocio.custom_fields ?? {};
@@ -91,9 +91,9 @@ export function blocoDoNegocio(negocio: NegocioDoFollowup | null): string {
   if (descricaoInteira) {
     const descricao =
       descricaoInteira.length > TETO_DA_DESCRICAO
-        ? `${descricaoInteira.slice(0, TETO_DA_DESCRICAO)}… (descrição cortada)`
+        ? `${descricaoInteira.slice(0, TETO_DA_DESCRICAO)}… (description cut off)`
         : descricaoInteira;
-    linhas.push('Descrição (anotações da equipe):', descricao);
+    linhas.push('Description (team notes):', descricao);
   }
 
   // Só título não é contexto — todo card tem um. Sem etapa, campo ou
@@ -101,9 +101,9 @@ export function blocoDoNegocio(negocio: NegocioDoFollowup | null): string {
   if (linhas.length === 0 || (linhas.length === 1 && titulo)) return '';
 
   return [
-    '## Negócio deste contato (card do CRM)',
-    'O que a equipe registrou no card. É contexto INTERNO: use-o para personalizar a mensagem,',
-    'sem copiar as anotações nem expor detalhe que o cliente não deveria ler. Não invente o que não está aqui.',
+    '## This contact\'s deal (CRM card)',
+    'What the team recorded on the card. It\'s INTERNAL context: use it to personalize the message,',
+    'without copying the notes or exposing details the customer shouldn\'t read. Don\'t make up what isn\'t here.',
     ...linhas,
   ].join('\n');
 }

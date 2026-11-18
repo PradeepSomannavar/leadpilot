@@ -71,7 +71,7 @@ export interface RecuoDoPolling {
 export function proximoIntervaloOcioso(recuo: RecuoDoPolling): number {
   const base = recuo.baseMs;
   if (!Number.isFinite(base) || base <= 0) {
-    throw new RangeError(`piso do polling inválido: ${String(base)}`);
+    throw new RangeError(`invalid polling floor: ${String(base)}`);
   }
 
   // Passada contada errada (NaN) é tratada como a primeira, não como "ocioso
@@ -150,8 +150,7 @@ export function tetoDoRecuoDoEnv(
   if (valor === undefined) return undefined;
   if (valor === null) {
     opcoes.avisar(
-      `[env] ${opcoes.nome} inválida (${citar(bruto)}) — o recuo do polling da fila vazia fica ` +
-        `DESLIGADO e o ritmo segue QUEUE_POLL_INTERVAL_MS. Corrija no .env se queria espaçar as consultas.`,
+      `[env] invalid ${opcoes.nome} (${citar(bruto)}) — the empty-queue polling backoff stays OFF and the pace follows QUEUE_POLL_INTERVAL_MS. Fix it in .env if you wanted to space out the queries.`,
     );
     return undefined;
   }
@@ -173,7 +172,7 @@ export function intervaloDoPollingDoEnv(
   if (valor === undefined) return opcoes.padraoMs;
   if (valor === null) {
     opcoes.avisar(
-      `[env] ${opcoes.nome} inválida (${citar(bruto)}) — usando o padrão ${opcoes.padraoMs} ms.`,
+      `[env] invalid ${opcoes.nome} (${citar(bruto)}) — using the default ${opcoes.padraoMs} ms.`,
     );
     return opcoes.padraoMs;
   }

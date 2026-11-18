@@ -102,7 +102,7 @@ export async function PATCH(req: Request) {
       stale ? "conflict" : "forbidden",
       stale
         ? "Suas agendas mudaram. Atualize a lista antes de salvar."
-        : "Escolha agendas disponíveis da sua própria conexão.",
+        : "Choose available calendars from your own connection.",
       stale ? 409 : 403,
       { requestId },
     );

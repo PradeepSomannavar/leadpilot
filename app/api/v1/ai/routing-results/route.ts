@@ -59,7 +59,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     routers.length ? db.from('ai_routers').select('id,name')
       .eq('organization_id', authz.org.orgId).in('id', routers) : Promise.resolve({ data: [], error: null }),
   ]);
-  if (obs.error || chamadas.error || membros.error || roteadores.error) return fail('query_failed', 'Não foi possível carregar as medições.', 500);
+  if (obs.error || chamadas.error || membros.error || roteadores.error) return fail('query_failed', 'Couldn\'t load the measurements.', 500);
   const porMensagem = new Map((obs.data ?? []).map((o) => [o.message_id, o]));
   const porJob = new Map<string, Array<{ provider: string; cost_cents: number | null; model: string }>>();
   for (const c of chamadas.data ?? []) {

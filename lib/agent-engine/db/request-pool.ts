@@ -13,7 +13,7 @@ let _pool: pg.Pool | null = null;
 
 export function getRequestPool(): pg.Pool {
   const url = process.env.SUPABASE_DB_URL;
-  if (!url) throw new Error('SUPABASE_DB_URL ausente — rascunho da IA indisponível');
+  if (!url) throw new Error('SUPABASE_DB_URL missing — AI draft unavailable');
   if (!_pool) _pool = createPool(url);
   return _pool;
 }

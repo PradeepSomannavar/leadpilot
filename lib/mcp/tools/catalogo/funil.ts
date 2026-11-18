@@ -47,9 +47,9 @@ export const TOOLS_FUNIL = declararTools([
   {
     name: "crm_get_pipeline_forecast",
     category: "read",
-    rotulo: "Ver a previsão do funil",
+    rotulo: "See the pipeline forecast",
     explicacao:
-      "Mostra quanto deve entrar e quando: os negócios abertos por moeda e por mês, com a chance de fechamento que cada etapa tem — e com o valor único (setup) e a recorrência nova (mensalidade) em parcelas SEPARADAS, nunca somadas. À parte, o que ainda não tem data nem chance definida.",
+      "Shows how much should come in and when: open deals by currency and by month, with the win probability each stage has — and with the one-time value (setup) and the new recurrence (monthly fee) in SEPARATE parts, never added together. Separately, what doesn't have a date or a probability set yet.",
     oQueToca: "Sales pipeline",
     risco: "seguro",
     // Leitura GERENCIAL (quanto entra e quando), não passo de venda: o agente
@@ -91,9 +91,9 @@ export const TOOLS_FUNIL = declararTools([
   {
     name: "crm_retomar_lead",
     category: "write",
-    rotulo: "Retomar negócio encerrado como novo",
+    rotulo: "Reopen a closed deal as new",
     explicacao:
-      "Abre uma nova tentativa para um negócio perdido ou ganho, no mesmo funil e com o mesmo contato, sem alterar o negócio original.",
+      "Opens a new attempt for a lost or won deal, in the same pipeline and with the same contact, without changing the original deal.",
     oQueToca: "Sales pipeline",
     risco: "atencao",
     // "reter", como `crm_propose_reactivation`: é o cliente que voltou depois
@@ -104,9 +104,9 @@ export const TOOLS_FUNIL = declararTools([
   {
     name: "crm_propose_lead_fields_from_document",
     category: "write",
-    rotulo: "Propor dados de um documento para o card",
+    rotulo: "Propose data from a document for the card",
     explicacao:
-      "Separa, de um documento que o agente leu (voucher, bilhete, apólice), os valores dos campos do card do negócio como PROPOSTAS — nada é gravado sem que uma pessoa confirme campo a campo, com o trecho do documento à vista.",
+      "Pulls out, from a document the agent read (voucher, ticket, policy), the values for the deal card's fields as PROPOSALS — nothing is saved without a person confirming field by field, with the document excerpt in view.",
     oQueToca: "Sales pipeline",
     risco: "atencao",
     // Pós-venda (o funil "Experiência do Cliente" da issue): quem atende depois

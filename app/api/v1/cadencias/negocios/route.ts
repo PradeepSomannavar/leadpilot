@@ -11,7 +11,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Módulo indisponível.", 404, { requestId });
+  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const termo = new URL(req.url).searchParams.get("q")?.trim().slice(0, 160) ?? "";
   const db = await createClient();
   let query = db.from("crm_leads").select("id, title, status").eq("organization_id", authz.org.orgId).order("updated_at", { ascending: false }).limit(20);

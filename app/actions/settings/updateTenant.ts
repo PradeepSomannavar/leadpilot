@@ -69,7 +69,7 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
   const gravado = await gravarDadosCadastrais(supabase, activeOrg.orgId, parsed.data);
   if (!gravado.ok) {
     if (gravado.erro === "cnpj_em_uso") {
-      return { ok: false, error: "Este CNPJ já pertence a outra organização." };
+      return { ok: false, error: "This company registration number already belongs to another organization." };
     }
     return { ok: false, error: gravado.erro };
   }

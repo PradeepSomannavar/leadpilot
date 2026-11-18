@@ -49,7 +49,7 @@ export async function GET(req: Request) {
       .limit(50),
   ]);
   if (salvos.error || tipos.error || usados.error) {
-    return fail("internal_error", "Não foi possível carregar os endereços.", 500, { requestId });
+    return fail("internal_error", "Couldn't load the addresses.", 500, { requestId });
   }
 
   return ok(
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
   const auth = await requireRole("agent", { requestId, resource: "agenda" });
   if (!auth.ok) return auth.response;
   const parsed = corpo.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", "Confira o endereço.", 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", "Check the address.", 422, { requestId });
 
   const address = normalizarEndereco(parsed.data.address);
   const db = await createClient();
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
     return ok({ address, already_saved: true }, { requestId });
   }
   if (error) {
-    return fail("internal_error", "Não foi possível salvar o endereço.", 500, { requestId });
+    return fail("internal_error", "Couldn't save the address.", 500, { requestId });
   }
 
   void audit({

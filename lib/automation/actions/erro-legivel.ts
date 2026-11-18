@@ -56,7 +56,7 @@ function deObjeto(erro: object): string | null {
   // Nomes dos campos, nunca os valores: um objeto qualquer pode carregar
   // cabeçalho, token ou corpo.
   const campos = Object.keys(erro);
-  return campos.length > 0 ? `erro sem mensagem (campos: ${campos.join(", ")})` : "erro sem mensagem";
+  return campos.length > 0 ? `error with no message (fields: ${campos.join(", ")})` : "error with no message";
 }
 
 /** Texto legível de `erro`, com teto opcional (para caber no run). */
@@ -66,7 +66,7 @@ export function mensagemDeErro(erro: unknown, limite?: number): string {
     const codigo = comoCodigo((erro as { code?: unknown }).code);
     texto = codigo ? `${erro.message} — código ${codigo}` : erro.message;
   } else if (erro !== null && typeof erro === "object") {
-    texto = deObjeto(erro) ?? "erro sem mensagem";
+    texto = deObjeto(erro) ?? "error with no message";
   } else {
     texto = String(erro);
   }

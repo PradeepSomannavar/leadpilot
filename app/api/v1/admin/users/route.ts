@@ -228,7 +228,7 @@ export async function GET(req: NextRequest) {
       const pendentes = needed.size - authMap.size;
       return fail(
         "upstream_unavailable",
-        "Varredura do diretório de usuários atingiu o teto de páginas sem resolver todos os vínculos",
+        "The user directory scan hit the page limit without resolving all memberships",
         503,
         {
           requestId,

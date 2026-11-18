@@ -122,7 +122,7 @@ export const configDoJevSchema = z
     alterado_por: z.string().uuid().optional(),
   })
   .refine((c) => !c.ligado || c.aceite !== null, {
-    message: "ligar o Jev exige o aceite do administrador",
+    message: "turning Jev on requires the administrator's acceptance",
   });
 
 export type ConfigDoJev = z.infer<typeof configDoJevSchema>;

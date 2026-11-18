@@ -130,20 +130,19 @@ export const criarCampanhaSchema = z
     path: ["channel_session_ids"],
   })
   .refine(corpoDoWhatsappCabe, {
-    message: `O texto do WhatsApp passa de ${LIMITE_DO_TEXTO_DO_WHATSAPP} caracteres.`,
+    message: `The WhatsApp text is over ${LIMITE_DO_TEXTO_DO_WHATSAPP} characters.`,
     path: ["message_body"],
   })
   .refine(
     (c) => c.base_legal !== "legitimate_interest" || (c.lia_ref ?? "").trim() !== "",
     {
       message:
-        "Interesse legítimo exige a referência da avaliação (LIA) — é ela que responde a quem " +
-        "perguntar com base em quê recebeu a mensagem.",
+        "Legitimate interest requires the assessment reference (LIA) — it's what answers anyone who asks on what basis they received the message.",
       path: ["lia_ref"],
     },
   )
   .refine((c) => c.stage_id == null || c.pipeline_id != null, {
-    message: "Escolha o funil antes da etapa — etapa sem funil seria um card sem coluna.",
+    message: "Choose the pipeline before the stage — a stage without a pipeline would be a card without a column.",
     path: ["stage_id"],
   })
   .refine(
@@ -151,7 +150,7 @@ export const criarCampanhaSchema = z
       c.janela_inicio_hora == null ||
       c.janela_fim_hora == null ||
       c.janela_fim_hora > c.janela_inicio_hora,
-    { message: "A janela precisa terminar depois de começar.", path: ["janela_fim_hora"] },
+    { message: "The window must end after it starts.", path: ["janela_fim_hora"] },
   );
 
 /** Edição de rascunho: tudo opcional, e a mesma checagem de base legal na rota. */

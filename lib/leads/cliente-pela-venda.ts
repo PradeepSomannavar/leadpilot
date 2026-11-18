@@ -116,7 +116,7 @@ export function motivoDaVolta(venda: VendaAnterior, dias: number | null): string
   if (valor) partes.push(valor);
 
   const tempo = textoDoTempo(dias);
-  const quando = tempo ? `última venda ${tempo}` : "última venda registrada";
+  const quando = tempo ? `last sale ${tempo}` : "last sale recorded";
   return `Cliente voltou a escrever · ${quando}${partes.length > 0 ? ` (${partes.join(", ")})` : ""}`;
 }
 

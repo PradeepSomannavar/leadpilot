@@ -48,11 +48,11 @@ export function validatePlaybookLayerContent(content: string): void {
   const lines = countLines(content);
   if (lines > MAX_PLAYBOOK_LAYER_LINES) {
     throw new Error(
-      `camada de playbook com ${lines} linhas excede o teto de ${MAX_PLAYBOOK_LAYER_LINES} (blueprint linha 176) — quebre em skill situacional`,
+      `playbook layer with ${lines} lines exceeds the cap of ${MAX_PLAYBOOK_LAYER_LINES} (blueprint line 176) — split it into a situational skill`,
     );
   }
   if (!/^## /m.test(content)) {
-    throw new Error('camada de playbook sem seção nomeada (## ...) — cada camada é diffável por seção');
+    throw new Error('playbook layer without a named section (## ...) — each layer is diffable by section');
   }
 }
 
@@ -103,7 +103,7 @@ export async function setPlaybookPointer(
     [input.versionId, input.layer, input.tenantId],
   );
   if (rowCount === 0) {
-    throw new Error('versão de playbook não encontrada para o escopo (tenant/camada) — ponteiro não movido');
+    throw new Error('playbook version not found for the scope (tenant/layer) — pointer not moved');
   }
 }
 
@@ -136,7 +136,7 @@ export async function loadPlaybook(
   );
   const byLayer = new Map(rows.map((r) => [r.layer, r]));
   if (!byLayer.has('platform')) {
-    throw new Error('ponteiro da camada plataforma ausente — publique uma versão platform e aponte antes do primeiro run');
+    throw new Error('platform layer pointer missing — publish a platform version and point to it before the first run');
   }
   const versionIds: LoadedPlaybook['versionIds'] = {};
   for (const layer of LAYER_ORDER) {

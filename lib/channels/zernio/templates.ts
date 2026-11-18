@@ -113,7 +113,7 @@ async function creds(escopo: EscopoDaConta) {
     organizationId: escopo.organizationId,
     accountId: escopo.sessionRef,
   });
-  if (!c) throw new Error("zernio_not_configured: sem credencial para esta conta.");
+  if (!c) throw new Error("zernio_not_configured: no credential for this account.");
   return c;
 }
 

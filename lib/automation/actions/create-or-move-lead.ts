@@ -31,7 +31,7 @@ import { COLUNAS_DA_ORIGEM, transfereParaOFunil } from "@/lib/leads/transfere-pa
 import { negocioAbertoDoContato } from "@/lib/leads/negocio-aberto-do-contato";
 
 /** O que a linha do tempo diz de quem levou o card — o roteador de intenção diz outra coisa. */
-const RAZAO_DA_AUTOMACAO = "Levado para outro funil pela automação";
+const RAZAO_DA_AUTOMACAO = "Moved to another pipeline by the automation";
 
 async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
   const pipelineId = typeof config.pipeline_id === "string" ? config.pipeline_id : null;
@@ -335,7 +335,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
         // O título nasce do MESMO resolvedor das telas. Remontado à mão, ele
         // gravava `Contato 543134@lid` no card do funil — e título de lead
         // não se reescreve sozinho depois.
-        title: nomeDoContato(contact) ?? contact.phone_number ?? "Lead da automação",
+        title: nomeDoContato(contact) ?? contact.phone_number ?? "Lead from the automation",
         contact_id: contact.id,
         source: "automation",
       } as Parameters<typeof createLeadHandler>[2]);

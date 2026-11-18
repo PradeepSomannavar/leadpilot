@@ -108,7 +108,7 @@ export async function unpauseAgentAction(id: string): Promise<ActionResult> {
     return {
       ok: false,
       error: "publish_required",
-      message: "Conclua a configuração e publique uma versão.",
+      message: "Finish the setup and publish a version.",
     };
   const { error } = await admin
     .from("ai_agents")

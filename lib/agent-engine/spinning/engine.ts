@@ -99,10 +99,7 @@ export function decideSpinning(input: SpinningInput): SpinningDecision {
       code: 'mass_identical',
       matchCount,
       reason:
-        `copy repetida em massa: ${matchCount} envio(s) idêntico(s) ou quase-idêntico(s) ` +
-        `nas últimas ${window.length} mensagens deste número. Template idêntico em massa é ` +
-        `gatilho de ban — varie o texto (personalize com o contexto do lead, reordene, troque ` +
-        `a abertura) antes de reenviar.`,
+        `copy repeated in bulk: ${matchCount} identical or near-identical send(s) in this number's last ${window.length} messages. An identical template in bulk is a ban trigger — vary the text (personalize with the lead's context, reorder, change the opening) before resending.`,
     };
   }
   return { allow: true };

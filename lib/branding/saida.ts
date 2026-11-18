@@ -152,7 +152,7 @@ async function settingsDaOrganizacao(organizationId: string): Promise<unknown> {
   if (error) {
     avisarUmaVez(
       `organizacao|${error.code ?? "?"}`,
-      "marca de saída: não deu para ler a marca da organização; vale a da instalação",
+      "output branding: couldn't read the organization's branding; the installation's applies",
       { codigo: error.code, detalhe: error.message },
     );
     return null;
@@ -221,7 +221,7 @@ export async function marcaDaSaida(
       },
     };
   } catch (erro) {
-    avisarUmaVez("resolucao|excecao", "marca de saída: resolução falhou; vale o padrão do produto", {
+    avisarUmaVez("resolucao|excecao", "output branding: resolution failed; the product default applies", {
       detalhe: erro instanceof Error ? erro.message : String(erro),
     });
     return padraoDoProduto();

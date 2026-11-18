@@ -137,7 +137,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
     : ({ ok: true, recebimento: null } as const);
   if (!lido.ok) {
     // 500 e o provedor reentrega: o banco não respondeu, nada foi decidido.
-    return fail("internal_error", "Não foi possível ler o recebimento.", 500, { requestId });
+    return fail("internal_error", "Couldn't read the payment.", 500, { requestId });
   }
   const veredito = lido.recebimento
     ? verificarOrigem(req.headers, req.nextUrl.searchParams.get(PARAMETRO_DO_TOKEN_NA_URL), lido.recebimento.aviso_token_hash)
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
       provedor,
       motivo: veredito.ok ? "token_invalido" : veredito.motivo,
     });
-    return fail("unauthorized", "Aviso não reconhecido.", 401, { requestId });
+    return fail("unauthorized", "Notification not recognized.", 401, { requestId });
   }
   const recebimento = lido.recebimento;
 
@@ -168,11 +168,11 @@ export async function POST(req: NextRequest, ctx: Contexto) {
     json = JSON.parse(corpo);
   } catch {
     // Origem conferida e não é JSON: recusar é a leitura segura.
-    return fail("validation_failed", "Aviso inválido.", 400, { requestId });
+    return fail("validation_failed", "Invalid announcement.", 400, { requestId });
   }
   const aviso = avisoSchema.safeParse(json);
   if (!aviso.success) {
-    return fail("validation_failed", "Aviso inválido.", 400, { requestId });
+    return fail("validation_failed", "Invalid announcement.", 400, { requestId });
   }
 
   const evento = eventoDoAviso(aviso.data);
@@ -213,7 +213,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
     return ok({ ignorado: true, evento: evento === "" ? null : evento }, { requestId });
   }
   if (idNoProvedor === "" || idNoProvedor.length > TAMANHO_MAXIMO_DO_ID_EXTERNO) {
-    return fail("validation_failed", "Aviso sem o identificador do pagamento.", 400, { requestId });
+    return fail("validation_failed", "Notification without the payment identifier.", 400, { requestId });
   }
 
   const valorAvisado = aviso.data.amount ?? aviso.data.paid_amount;

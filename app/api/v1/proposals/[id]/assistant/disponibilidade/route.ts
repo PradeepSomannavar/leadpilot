@@ -42,7 +42,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
   const resultado = await orcamentoDeIaDisponivel(
     admin,

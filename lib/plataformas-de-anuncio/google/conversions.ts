@@ -100,9 +100,9 @@ function lerCorpoDeErro(status: number, texto: string): ErroDoGoogle {
   } catch {
     const pista =
       status === 404
-        ? ` — endereço não encontrado; a versão ${VERSAO_DA_API_DO_GOOGLE_ADS} da API pode ter sido desativada pelo Google`
+        ? ` — address not found; API version ${VERSAO_DA_API_DO_GOOGLE_ADS} may have been deactivated by Google`
         : "";
-    return { message: `o Google respondeu HTTP ${status} sem o formato de erro esperado${pista}` };
+    return { message: `Google responded HTTP ${status} without the expected error format${pista}` };
   }
 }
 
@@ -114,12 +114,12 @@ function lerCorpoDeErro(status: number, texto: string): ErroDoGoogle {
  */
 function classificaErro(status: number, corpo: ErroDoGoogle): ResultadoDeEnvio {
   if (status >= 500) {
-    return { tipo: "transitorio", detalhe: `${status}: ${corpo.message ?? "erro do servidor"}` };
+    return { tipo: "transitorio", detalhe: `${status}: ${corpo.message ?? "server error"}` };
   }
   if (corpo.status === "RESOURCE_EXHAUSTED" || corpo.status === "UNAVAILABLE" || status === 429) {
     return { tipo: "transitorio", detalhe: `${corpo.status ?? status}: ${corpo.message ?? ""}` };
   }
-  return { tipo: "permanente", detalhe: corpo.message ?? `HTTP ${status} sem corpo legível` };
+  return { tipo: "permanente", detalhe: corpo.message ?? `HTTP ${status} without a readable body` };
 }
 
 const respostaUpload = z.object({
@@ -145,7 +145,7 @@ export function lerResultadoDoUpload(bruto: unknown): ResultadoDeEnvio {
   if (!lida.success)
     return {
       tipo: "transitorio",
-      detalhe: "Google devolveu uma resposta inválida; envio não confirmado.",
+      detalhe: "Google returned an invalid response; sending not confirmed.",
     };
   const erro = lida.data.partialFailureError;
   if (erro && (erro.code || erro.details?.length)) {
@@ -165,11 +165,11 @@ export function lerResultadoDoUpload(bruto: unknown): ResultadoDeEnvio {
       .slice(0, 300);
     return {
       tipo: transitorio ? "transitorio" : "permanente",
-      detalhe: `Google rejeitou a conversão: ${motivo || "consulte os diagnósticos da conta"}.`,
+      detalhe: `Google rejected the conversion: ${motivo || "consulte os diagnósticos da conta"}.`,
     };
   }
   if (lida.data.results?.length !== 1 || !lida.data.results[0]?.conversionAction)
-    return { tipo: "transitorio", detalhe: "Google não confirmou o resultado da conversão." };
+    return { tipo: "transitorio", detalhe: "Google didn't confirm the conversion's result." };
   return { tipo: "ok" };
 }
 
@@ -183,14 +183,14 @@ async function enviar(
     // Inalcançável em uso normal: `credenciais.ts` só monta este campo para
     // `google_ads`, e o registry só chama este transporte para essa
     // plataforma. Fica como defeito de programação, não como caso de negócio.
-    return { tipo: "permanente", detalhe: "credencial sem dados do Google Ads" };
+    return { tipo: "permanente", detalhe: "credential without Google Ads data" };
   }
 
   const app = configuracaoDoGoogleAds();
   if (!app) {
     return {
       tipo: "permanente",
-      detalhe: "instalação sem GOOGLE_ADS_OAUTH_CLIENT_ID/SECRET ou GOOGLE_ADS_DEVELOPER_TOKEN",
+      detalhe: "installation without GOOGLE_ADS_OAUTH_CLIENT_ID/SECRET or GOOGLE_ADS_DEVELOPER_TOKEN",
     };
   }
 
@@ -199,7 +199,7 @@ async function enviar(
     // `invalid_grant` é o refresh token revogado — a organização precisa
     // reconectar pela tela. Qualquer outro motivo de troca de token também
     // não se resolve tentando de novo sem intervenção.
-    return { tipo: "permanente", detalhe: `renovação de token falhou: ${renovacao.detalhe}` };
+    return { tipo: "permanente", detalhe: `token renewal failed: ${renovacao.detalhe}` };
   }
 
   const customerId = soDigitos(google.customerId);

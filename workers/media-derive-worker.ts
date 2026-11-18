@@ -425,7 +425,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
         msg.organization_id,
         rotuloDoTipo,
         decisao.motivo,
-        "Cadastre a chave do provedor de conversa da organização (Provedores de IA) ou a chave OpenAI que transcreve — depois disso a próxima nota de voz volta a virar texto.",
+        "Add the organization's conversation provider key (AI Providers) or the OpenAI key that transcribes — after that the next voice note turns into text again.",
       );
       return { consumer_key, status: "ok", detail: `transcricao_indisponivel: ${decisao.origem}` };
     }
@@ -468,13 +468,13 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     // status de sucesso é pior que o nulo — era o mesmo defeito de olhar.
     if (msg.type === "audio" && !text.trim()) {
       const motivo =
-        `o modelo devolveu a transcrição do áudio vazia (${decisao.origem}: ${decisao.motivo})`;
+        `the model returned an empty audio transcription (${decisao.origem}: ${decisao.motivo})`;
       await markFailed(motivo);
       await avisarMidiaNaoLida(
         msg.organization_id,
         rotuloDoTipo,
         motivo,
-        "O provedor respondeu sem texto. Confira o modelo em Provedores de IA: se ele aceita áudio mas devolve vazio, troque por outro modelo com capacidade audio.",
+        "The provider responded without text. Check the model in AI Providers: if it accepts audio but returns empty, switch to another model with audio capability.",
       );
       return { consumer_key, status: "ok", detail: "transcricao_vazia" };
     }
@@ -547,7 +547,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     return { consumer_key, status: "ok" };
   } catch (err) {
     if (err instanceof TranscriptionTooLargeError) {
-      const motivo = "o áudio excede o limite de 25 MB da transcrição pela OpenRouter e não foi enviado ao serviço";
+      const motivo = "the audio exceeds OpenRouter's 25 MB transcription limit and wasn't sent to the service";
       try {
         const { error } = await markFailed(motivo);
         if (error) return { consumer_key, status: "error", detail: "failed_status_update_failed" };
@@ -556,7 +556,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
       }
       await avisarMidiaNaoLida(
         msg.organization_id, rotuloDoTipo, motivo,
-        "Envie um áudio menor, de até 25 MB, para que o conteúdo possa ser transcrito.",
+        "Send a smaller audio, up to 25 MB, so the content can be transcribed.",
       );
       return { consumer_key, status: "skipped", detail: "transcription_audio_too_large" };
     }
@@ -564,7 +564,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     if (row.attempts >= DRAIN_MAX_ATTEMPTS - 1) {
       logger.error("[media-derive] failed permanently", { message_id: msg.id, detail });
       await markFailed(
-        `a derivação da ${rotuloDoTipo} falhou em todas as tentativas: ${detail.slice(0, 200)}`,
+        `the derivation of ${rotuloDoTipo} failed on every attempt: ${detail.slice(0, 200)}`,
       );
       // ─── E AVISA. Desistir calado era o desfecho mais comum ────────────────
       //
@@ -602,8 +602,8 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
       await avisarMidiaNaoLida(
         msg.organization_id,
         rotuloDoTipo,
-        "a leitura deu erro em todas as tentativas, ao abrir o arquivo ou ao chamar o provedor de IA",
-        "O conteúdo do arquivo não chegou ao agente. Da próxima mensagem em diante ele sabe que houve um arquivo que não deu para ler, e responde avisando em vez de supor o que estava nele.",
+        "reading failed on every attempt, when opening the file or calling the AI provider",
+        "The file's content didn't reach the agent. From the next message on it knows there was a file it couldn't read, and replies saying so instead of guessing what was in it.",
         detail.slice(0, 200),
       );
     }
@@ -725,10 +725,10 @@ function buildDeriveDeps(
       await avisarMidiaNaoLida(
         orgId,
         d.tipo,
-        `o limite de gasto com IA deste mês foi atingido e a IA está configurada para parar nele, então ${d.oQueNaoSaiu} ao provedor`,
-        "Enquanto o limite valer, a IA também não responde: as conversas vão para a fila de atendimento humano.",
+        `this month's AI spending limit was reached and the AI is set to stop at it, so ${d.oQueNaoSaiu} to the provider`,
+        "While the limit applies, the AI doesn't reply either: conversations go to the human support queue.",
         undefined,
-        "Para resolver, suba o limite ou desligue a parada em Uso de IA › Orçamento.",
+        "To fix it, raise the limit or turn off the stop in AI Usage › Budget.",
       );
       return true;
     }
@@ -763,9 +763,8 @@ function buildDeriveDeps(
       // enxerga imagens" seria gravar uma alegação que ninguém verificou (e
       // era o que acontecia com todo modelo da OpenRouter).
       const motivo = visao.sabemos
-        ? `o modelo ${llm.defaultModel ?? "configurado"} não enxerga imagens`
-        : `não sei se o modelo ${llm.defaultModel ?? "configurado"} enxerga imagens, ` +
-          `então não arrisquei enviar a foto — escolha um modelo do catálogo em Agente de IA → Provedores`;
+        ? `the model ${llm.defaultModel ?? "configurado"} doesn't see images`
+        : `I don't know whether the model ${llm.defaultModel ?? "configurado"} sees images, so I didn't risk sending the photo — choose a model from the catalog in AI Agent → Providers`;
       await avisarMidiaNaoLida(orgId, "imagem", motivo);
       return MARCADOR_NAO_LIDA;
     }
@@ -782,7 +781,7 @@ function buildDeriveDeps(
       await avisarMidiaNaoLida(
         orgId,
         "imagem",
-        "o endereço de IA configurado para esta empresa só é usado com a credencial dela: cadastre a chave da empresa em Agente de IA e Provedores, ou tire o endereço próprio para voltar ao provedor padrão da instalação",
+        "the AI address set for this company is only used with its own credential: add the company's key in AI Agent and Providers, or remove the custom address to go back to the installation's default provider",
       );
       return MARCADOR_NAO_LIDA;
     }
@@ -792,7 +791,7 @@ function buildDeriveDeps(
         await avisarMidiaNaoLida(
           orgId,
           "imagem",
-          "o endereço configurado para a visão não foi aceito como destino, então não enviei a imagem nem a chave para lá — confira o endereço do provedor em Agente de IA e Provedores; endereço escolhido pela empresa não pode apontar para a rede interna do servidor",
+          "the address set for vision wasn't accepted as a destination, so I didn't send the image or the key there — check the provider's address in AI Agent and Providers; an address chosen by the company can't point to the server's internal network",
           undefined,
           recusa,
         );
@@ -801,7 +800,7 @@ function buildDeriveDeps(
     }
     const factory = registry[llm.provider];
     if (!factory) {
-      await avisarMidiaNaoLida(orgId, "imagem", `o provedor ${llm.provider} não está disponível nesta instalação`);
+      await avisarMidiaNaoLida(orgId, "imagem", `the provider ${llm.provider} isn't available on this installation`);
       return MARCADOR_NAO_LIDA;
     }
     // ─── O PAR ANTES DE ENVIAR A FOTO ──────────────────────────────────────
@@ -839,7 +838,7 @@ function buildDeriveDeps(
     if (
       await barradoPeloTeto({
         tipo: "imagem",
-        oQueNaoSaiu: "a foto não foi enviada",
+        oQueNaoSaiu: "the photo wasn't sent",
         purpose: PONTO_VISAO_DE_IMAGEM,
         provider: llm.provider,
         model: modelo,
@@ -857,7 +856,7 @@ function buildDeriveDeps(
           {
             role: "user",
             content: [
-              { type: "text", text: "Descreva objetivamente esta imagem em 1-2 frases, em português, para um atendente de vendas entender o que o cliente enviou." },
+              { type: "text", text: "Objectively describe this image in 1-2 sentences, in English, so a sales agent understands what the customer sent." },
               // AI SDK v7: file part com mediaType (o antigo image part é deprecated).
               { type: "file", data: buffer, mediaType: mime.split(";")[0]! },
             ],
@@ -909,7 +908,7 @@ function buildDeriveDeps(
       // como se ele não existisse. O aviso é o que dá ao operador a chance
       // de cadastrar a chave — sem ele, o sintoma é indistinguível de "o
       // agente é ruim".
-      await avisarMidiaNaoLida(orgId, "áudio", "falta uma chave da OpenAI para transcrever");
+      await avisarMidiaNaoLida(orgId, "áudio", "an OpenAI key is missing to transcribe");
       return MARCADOR_NAO_LIDA;
     },
   };
@@ -928,7 +927,7 @@ function buildDeriveDeps(
         await avisarMidiaNaoLida(
           orgId,
           "áudio",
-          "o endereço configurado para a transcrição não foi aceito como destino, então não enviei o áudio nem a chave para lá — confira TRANSCRIPTION_BASE_URL; se o serviço roda na rede interna, quem administra a instalação libera o endereço em Administração › Destinos internos",
+          "the address set for transcription wasn't accepted as a destination, so I didn't send the audio or the key there — check TRANSCRIPTION_BASE_URL; if the service runs on the internal network, whoever administers the installation allows the address in Administration › Internal destinations",
           undefined,
           recusa,
         );
@@ -974,7 +973,7 @@ function buildDeriveDeps(
       if (
         await barradoPeloTeto({
           tipo: "áudio",
-          oQueNaoSaiu: "o áudio não foi enviado",
+          oQueNaoSaiu: "the audio wasn't sent",
           purpose: PONTO_TRANSCRICAO_DE_AUDIO,
           provider: decisao.anuncio.provider,
           model: decisao.anuncio.modelId ?? "",
@@ -1253,11 +1252,11 @@ export function textoDoAvisoDeMidiaNaoLida(aviso: {
   paraResolver?: string;
 }): { title: string; body: string } {
   return {
-    title: `O agente não conseguiu ler ${aviso.tipo} que o cliente enviou`,
+    title: `The agent couldn't read ${aviso.tipo} that the customer sent`,
     body:
       `Motivo: ${aviso.motivo}. ${aviso.consequencia} ` +
       (aviso.paraResolver ??
-        `Para resolver, ajuste o modelo desse ponto em Agente de IA → Provedores, ou cadastre a chave necessária em Credenciais.`) +
+        `To fix it, adjust that point's model in AI Agent → Providers, or add the needed key in Credentials.`) +
       (aviso.detalheTecnico ? ` ${DETALHE_TECNICO} ${aviso.detalheTecnico}` : ""),
   };
 }
@@ -1270,7 +1269,7 @@ async function avisarMidiaNaoLida(
    * O que aconteceu com o atendimento. O padrão vale para as recusas, que
    * entregam o marcador ao agente; a falha permanente não entrega nada.
    */
-  consequencia = "Enquanto isso, o agente responde avisando que não conseguiu abrir o arquivo.",
+  consequencia = "Meanwhile, the agent replies saying it couldn't open the file.",
   /** A frase crua do provedor ou do armazenamento, quando houver — vai no fim, rotulada. */
   detalheTecnico?: string,
   paraResolver?: string,

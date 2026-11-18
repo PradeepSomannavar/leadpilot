@@ -185,9 +185,9 @@ export interface DecisaoDeTranscricao {
 function promptDeTranscricao(languages: readonly string[]): string {
   const idioma =
     languages.length > 0
-      ? ` O áudio está em ${languages.join(" ou ")} — transcreva nesse idioma.`
+      ? ` The audio is in ${languages.join(" ou ")} — transcribe it in that language.`
       : "";
-  return `Transcreva o áudio anexado. Devolva somente o que foi falado, sem comentários, sem rótulos e sem aspas.${idioma}`;
+  return `Transcribe the attached audio. Return only what was said, without comments, labels or quotes.${idioma}`;
 }
 
 /**

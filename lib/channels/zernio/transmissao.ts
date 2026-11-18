@@ -47,7 +47,7 @@ function texto(v: unknown): string | null {
 function estadoDe(v: unknown): EstadoDaTransmissao {
   const s = texto(v);
   if (s && ESTADOS.has(s)) return s as EstadoDaTransmissao;
-  throw new ErroDaTransmissao(502, "estado_desconhecido", `estado de transmissão desconhecido: ${s ?? "vazio"}`);
+  throw new ErroDaTransmissao(502, "estado_desconhecido", `unknown broadcast state: ${s ?? "vazio"}`);
 }
 
 export function destinatarioDoParceiro(r: Bruto): DestinatarioDaTransmissao | null {
@@ -84,7 +84,7 @@ export async function transmissaoDoParceiro(
   let perfilDaConta: string | null = null;
   async function creds(): Promise<ZernioCredentials> {
     credenciais ??= await resolveZernioCreds(admin, { organizationId: escopo.organizationId, accountId: accountId! });
-    if (!credenciais) throw new ErroDaTransmissao(401, "sem_credencial", "a conexão não tem credencial do provedor");
+    if (!credenciais) throw new ErroDaTransmissao(401, "sem_credencial", "the connection has no provider credential");
     return credenciais;
   }
 
@@ -120,7 +120,7 @@ export async function transmissaoDoParceiro(
     const conta = (j.accounts ?? []).find((a) => a._id === accountId || a.id === accountId);
     const p = conta?.profileId;
     const id = typeof p === "string" ? p : texto((p as Bruto | null | undefined)?._id) ?? texto((p as Bruto | null | undefined)?.id);
-    if (!id) throw new ErroDaTransmissao(404, "sem_perfil", "a conta do provedor não tem perfil para a transmissão");
+    if (!id) throw new ErroDaTransmissao(404, "sem_perfil", "the provider account has no profile for the broadcast");
     perfilDaConta = id;
     return id;
   }
@@ -142,7 +142,7 @@ export async function transmissaoDoParceiro(
         template,
       });
       const id = texto(j.broadcast?.id);
-      if (!id) throw new ErroDaTransmissao(502, "sem_id", "o provedor não devolveu o id da transmissão");
+      if (!id) throw new ErroDaTransmissao(502, "sem_id", "the provider didn't return the broadcast id");
       return { id };
     },
 
@@ -183,7 +183,7 @@ export async function transmissaoDoParceiro(
       // por limpo um rascunho desconhecido e por falha quem o provedor entregou.
       const brutos = j.recipients;
       if (!Array.isArray(brutos) || typeof j.pagination?.hasMore !== "boolean") {
-        throw new ErroDaTransmissao(502, "relatorio_inesperado", "o relatório de destinatários veio em formato inesperado");
+        throw new ErroDaTransmissao(502, "relatorio_inesperado", "the recipients report came in an unexpected format");
       }
       return {
         itens: brutos.map(destinatarioDoParceiro).filter((d): d is DestinatarioDaTransmissao => d !== null),

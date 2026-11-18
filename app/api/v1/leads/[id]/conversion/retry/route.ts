@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const requestId = randomUUID();
   const parsed = z.object({ id: z.uuid() }).safeParse(await ctx.params);
-  if (!parsed.success) return fail("validation_failed", "Negócio inválido.", 400, { requestId });
+  if (!parsed.success) return fail("validation_failed", "Invalid deal.", 400, { requestId });
   // Compra, a qualificação legada (0402) e as etapas configuradas do Google
   // (0436) e da Meta (0524).
   const evento = z
@@ -18,7 +18,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       z.string().regex(/^(Meta)?Etapa:[0-9a-f-]{36}$/),
     ])
     .safeParse(new URL(req.url).searchParams.get("event_name") ?? "Purchase");
-  if (!evento.success) return fail("validation_failed", "Evento inválido.", 400, { requestId });
+  if (!evento.success) return fail("validation_failed", "Invalid event.", 400, { requestId });
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("admin", { requestId, resource: "ad_conversion_dispatches" });
@@ -30,7 +30,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     ...(evento.data !== "Purchase" ? { p_event: evento.data } : {}),
   });
   if (error)
-    return fail("internal_error", "Não foi possível agendar o reprocessamento.", 500, {
+    return fail("internal_error", "Couldn't schedule the reprocessing.", 500, {
       requestId,
     });
   if (data)

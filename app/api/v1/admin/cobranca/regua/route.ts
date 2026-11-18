@@ -41,12 +41,12 @@ export async function PATCH(req: NextRequest) {
   if (!(await moduloLigado(createAdminClient(), "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) {
-    return fail("validation_failed", "A tolerância vai de 5 a 30 dias.", 422, { requestId, details: corpo.error.flatten() });
+    return fail("validation_failed", "The grace period goes from 5 to 30 days.", 422, { requestId, details: corpo.error.flatten() });
   }
   const para = corpo.data.tolerancia_dias;
   const de = await toleranciaDias();
   const gravado = await gravarPelaTela("COBRANCA_TOLERANCIA_DIAS", String(para), { ehSegredo: false, ator: ctx.user.id });
-  if (!gravado.ok) return fail("internal_error", "Não foi possível salvar a régua.", 500, { requestId });
+  if (!gravado.ok) return fail("internal_error", "Couldn't save the dunning schedule.", 500, { requestId });
   void audit({
     action: "cobranca.regua_salva",
     actorUserId: ctx.user.id,

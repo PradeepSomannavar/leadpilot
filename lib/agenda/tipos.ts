@@ -151,11 +151,11 @@ export const AUTORES_DO_AGENDAMENTO = ["user", "ai", "system", "contact", "sync"
 export type AutorDoAgendamento = (typeof AUTORES_DO_AGENDAMENTO)[number];
 
 export const ROTULO_DO_AUTOR: Record<AutorDoAgendamento, string> = {
-  user: "Marcado pela equipe",
-  ai: "Marcado pelo atendente de IA",
-  system: "Marcado pelo sistema",
-  contact: "Marcado pelo próprio cliente",
-  sync: "Veio da agenda conectada",
+  user: "Booked by the team",
+  ai: "Booked by the AI agent",
+  system: "Booked by the system",
+  contact: "Booked by the customer",
+  sync: "Came from the connected calendar",
 };
 
 /** Por qual porta o agendamento entrou. */
@@ -184,10 +184,10 @@ export type SituacaoDaConexao = (typeof SITUACOES_DA_CONEXAO)[number];
 export const ROTULO_DA_SITUACAO_DA_CONEXAO: Record<SituacaoDaConexao, string> = {
   connecting: "Connecting",
   healthy: "Connected",
-  token_expired: "Reconecte sua agenda",
-  scope_missing: "Falta permissão de calendário",
+  token_expired: "Reconnect your calendar",
+  scope_missing: "Calendar permission missing",
   disconnected: "Desconectada",
-  rate_limited: "O Google pediu para esperar",
+  rate_limited: "Google asked to wait",
   error: "With error",
 };
 

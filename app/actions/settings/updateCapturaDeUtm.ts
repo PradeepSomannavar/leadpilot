@@ -59,7 +59,7 @@ const entradaSchema = z.object({
     .trim()
     .transform((v) => v.replace(/[^\d+]/g, ""))
     .transform((v) => (v.startsWith("+") || v.length < 12 ? v : `+${v}`))
-    .pipe(z.string().regex(/^\+[1-9]\d{9,14}$/, "precisa ser um número com código do país")),
+    .pipe(z.string().regex(/^\+[1-9]\d{9,14}$/, "must be a number with the country code")),
   // O `{token}` é o que o `check` da migration 0381 também cobra: sem ele o
   // ref não tem onde entrar, e a captura viraria um redirecionador mudo.
   message_template: z

@@ -89,7 +89,7 @@ export function montarBlocoDoNegocio(contexto: ContextoDoNegocio | null | undefi
   if (!negocio || !negocio.titulo.trim()) return "";
 
   const linhas: string[] = [
-    `<b>Negócio:</b> ${escaparHtml(negocio.titulo.trim())}<br>`,
+    `<b>Deal:</b> ${escaparHtml(negocio.titulo.trim())}<br>`,
   ];
 
   const etapa = contexto?.etapa?.trim();
@@ -97,7 +97,7 @@ export function montarBlocoDoNegocio(contexto: ContextoDoNegocio | null | undefi
 
   const produtos = (contexto?.produtos ?? []).filter((p) => p.descricao.trim());
   if (produtos.length) {
-    linhas.push("<b>Produtos / serviços:</b>");
+    linhas.push("<b>Products / services:</b>");
     linhas.push("<ul>");
     for (const produto of produtos) linhas.push(`  <li>${linhaDoProduto(produto)}</li>`);
     linhas.push("</ul>");

@@ -697,7 +697,7 @@ export async function performHumanHandoff(
       type: 'handoff_triggered',
       sourceModule: 'human-handoff',
       sourceId: ids.conversationId,
-      reason: 'Atendimento passado para uma pessoa',
+      reason: 'Conversation handed to a person',
       payload: { conversation_id: ids.conversationId },
     });
     if (!roteou.routed) {
@@ -832,11 +832,7 @@ export const requestHumanHandoffInputSchema = z.strictObject({
 });
 
 const PAYLOAD_TEACHING =
-  'Campos aceitos: motivo_codigo (requested_human para pedido de uma pessoa; critical_stage para ' +
-  'uma etapa do atendimento que exige finalização humana), por_que (por que você está passando, em uma frase), o_que_tentei (lista curta ' +
-  'do que você já tentou, com o desfecho de cada um), cliente_quer (o que a pessoa está pedindo, ' +
-  'nas palavras dela). `reason` ainda é aceito como sinônimo de por_que. Nada além disso. Lead, ' +
-  'organização e conversa vêm do runtime, nunca do payload da tool.';
+  "Accepted fields: motivo_codigo (requested_human for a request for a person; critical_stage for a step of the conversation that requires a human to finish), por_que (why you're handing it over, in one sentence), o_que_tentei (short list of what you already tried, with the outcome of each), cliente_quer (what the person is asking for, in their own words). `reason` is still accepted as a synonym for por_que. Nothing else. Lead, organization and conversation come from the runtime, never from the tool payload.";
 
 export type RequestHumanHandoffResult =
   | { ok: true; status: 'handoff_solicitado'; message: string }
@@ -879,11 +875,11 @@ export async function applyRequestHumanHandoff(
 ): Promise<RequestHumanHandoffResult> {
   const forbidden = findForbiddenKey(rawInput);
   if (forbidden !== null) {
-    return { ok: false, error: { code: 'invalid_payload', message: `campos não reconhecidos: ${forbidden}. ${PAYLOAD_TEACHING}` } };
+    return { ok: false, error: { code: 'invalid_payload', message: `unrecognized fields: ${forbidden}. ${PAYLOAD_TEACHING}` } };
   }
   const parsed = requestHumanHandoffInputSchema.safeParse(rawInput);
   if (!parsed.success) {
-    return { ok: false, error: { code: 'invalid_payload', message: `payload inválido em request_human_handoff (${zodIssuesSummary(parsed.error)}). ${PAYLOAD_TEACHING}` } };
+    return { ok: false, error: { code: 'invalid_payload', message: `invalid payload in request_human_handoff (${zodIssuesSummary(parsed.error)}). ${PAYLOAD_TEACHING}` } };
   }
 
   // O que o MODELO declarou é dado NÃO CONFIÁVEL, e a montagem sabe disso: ela
@@ -961,15 +957,14 @@ export async function applyRequestHumanHandoff(
   // chamada, ou foi do sistema — em nenhum dos casos há uma fala a mais.
   const jaAvisado =
     opts.avisoAoLead === undefined || opts.avisoAoLead.avisado
-      ? 'O lead JÁ foi avisado de que uma pessoa vai assumir.'
-      : 'ATENÇÃO: não foi possível avisar o lead (o canal recusou a mensagem); a equipe foi alertada disso.';
+      ? 'The lead was ALREADY told that a person will take over.'
+      : 'WARNING: couldn\'t notify the lead (the channel refused the message); the team was alerted to this.';
 
   return {
     ok: true,
     status: 'handoff_solicitado',
     message:
-      `Handoff humano acionado; a conversa saiu do atendimento automático. ${jaAvisado} ${frase} ` +
-      'Encerre o turno AGORA — você não consegue mais enviar mensagens a este lead.',
+      `Human handoff triggered; the conversation left automated support. ${jaAvisado} ${frase} End the turn NOW — you can no longer send messages to this lead.`,
   };
 }
 

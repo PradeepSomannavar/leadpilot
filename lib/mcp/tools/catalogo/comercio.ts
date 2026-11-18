@@ -32,7 +32,7 @@ export const TOOLS_COMERCIO = declararTools([
     category: "write",
     rotulo: "Rascunhar proposta comercial",
     explicacao:
-      "Cria um rascunho de proposta a partir do que foi combinado na conversa — uma pessoa sempre revisa e envia depois, e pode editar antes de despachar.",
+      "Creates a proposal draft from what was agreed in the conversation — a person always reviews and sends it afterwards, and can edit it before sending.",
     oQueToca: "Commercial proposals",
     risco: "atencao",
     pacotes: ["vender"],
@@ -41,9 +41,9 @@ export const TOOLS_COMERCIO = declararTools([
   {
     name: "crm_preparar_proposta",
     category: "read",
-    rotulo: "Preparar a proposta com o cliente",
+    rotulo: "Prepare the proposal with the customer",
     explicacao:
-      "Mostra os modelos de proposta da empresa, diz o que perguntar ao cliente antes de rascunhar e lista os campos que o modelo escolhido pede, para a proposta nascer completa.",
+      "Shows the company's proposal templates, says what to ask the customer before drafting and lists the fields the chosen template requires, so the proposal comes out complete.",
     oQueToca: "Commercial proposals",
     risco: "seguro",
     pacotes: ["vender"],

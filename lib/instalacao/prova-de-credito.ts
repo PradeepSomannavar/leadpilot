@@ -178,7 +178,7 @@ export async function provarSaldo(
     return {
       ok: false,
       codigo: "provedor_desconhecido",
-      mensagem: `Não sei como testar o provedor "${provider}".`,
+      mensagem: `I don't know how to test the provider "${provider}".`,
       httpStatus: null,
     };
   }

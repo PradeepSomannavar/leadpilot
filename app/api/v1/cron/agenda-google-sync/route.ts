@@ -46,7 +46,7 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function executar(req: NextRequest) {
   if (!autorizaCron(req))
     return comIdDaRequisicao(NextResponse.json(
-      { error: { code: "unauthenticated", message: "cron secret inválido" } },
+      { error: { code: "unauthenticated", message: "invalid cron secret" } },
       { status: 401 },
     ), req);
   // O PISO OCIOSO (#3731): instalação sem conexão Google saudável não tem
@@ -91,7 +91,7 @@ async function executar(req: NextRequest) {
     : await conexoesElegiveis().limit(LOTE_DE_CONEXOES);
   if (error)
     return comIdDaRequisicao(NextResponse.json(
-      { error: { code: "internal_error", message: "Não foi possível ler as conexões Google." } },
+      { error: { code: "internal_error", message: "Couldn't read the Google connections." } },
       { status: 500 },
     ), req);
   const connections = await apenasDeMembrosAtivos(db, raw ?? []);
@@ -217,7 +217,7 @@ async function executar(req: NextRequest) {
         .from("calendar_connections")
         .update({
           last_sync_error:
-            "Não foi possível atualizar as agendas. Confira a conexão nas configurações.",
+            "Couldn't update the calendars. Check the connection in the settings.",
         })
         .eq("organization_id", org)
         .eq("id", connection.id);

@@ -182,7 +182,7 @@ export function readTelegramUpdate(payload: unknown, botId: string): TelegramRea
   // tratar `[]` como envelope faria o caminho seguir com campos undefined em vez
   // de recusar o corpo na porta.
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return { ok: false, motivo: "json_invalido", detalhe: "corpo não é objeto" };
+    return { ok: false, motivo: "json_invalido", detalhe: "body isn't an object" };
   }
   const update = payload as Record<string, unknown>;
   const msg = update.message;

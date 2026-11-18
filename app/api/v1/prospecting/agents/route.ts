@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   if (!input.success)
     return fail(
       "validation_failed",
-      "Confira o nome, a oferta, os critérios de qualificação, a conexão e o funil.",
+      "Check the name, the offer, the qualification criteria, the connection and the pipeline.",
       422,
       { requestId },
     );
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       "prospecting_agent_setup_failed",
       error instanceof AgentSetupError
         ? error.message
-        : "Não foi possível preparar o agente. Tente novamente.",
+        : "Couldn't prepare the agent. Try again.",
       error instanceof AgentSetupError ? error.status : 500,
       {
         requestId,

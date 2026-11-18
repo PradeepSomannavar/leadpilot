@@ -39,12 +39,12 @@ export const PACOTES: readonly PacoteDeFunil[] = [
       nome: "Appointments",
       etapas: [
         { nome: "New contact", passo: "new" },
-        { nome: "Já respondi", passo: "contacted" },
+        { nome: "Already replied", passo: "contacted" },
         { nome: "Entendendo o caso", passo: "qualifying" },
         { nome: "Quer agendar", passo: "qualified" },
-        { nome: "Escolhendo horário", passo: "negotiating" },
+        { nome: "Choosing a time", passo: "negotiating" },
         { nome: "Consulta marcada", passo: "won" },
-        { nome: "Não vai marcar", passo: "lost" },
+        { nome: "Won't book", passo: "lost" },
       ],
     },
   },
@@ -55,11 +55,11 @@ export const PACOTES: readonly PacoteDeFunil[] = [
       nome: "Interessados",
       etapas: [
         { nome: "Novo interessado", passo: "new" },
-        { nome: "Já respondi", passo: "contacted" },
-        { nome: "Entendendo o que procura", passo: "qualifying" },
-        { nome: "Sei o que oferecer", passo: "qualified" },
-        { nome: "Visitando imóveis", passo: "negotiating" },
-        { nome: "Fechou negócio", passo: "won" },
+        { nome: "Already replied", passo: "contacted" },
+        { nome: "Understanding what they're looking for", passo: "qualifying" },
+        { nome: "Know what to offer", passo: "qualified" },
+        { nome: "Visiting properties", passo: "negotiating" },
+        { nome: "Closed the deal", passo: "won" },
         { nome: "Desistiu", passo: "lost" },
       ],
     },
@@ -68,15 +68,15 @@ export const PACOTES: readonly PacoteDeFunil[] = [
     id: "servicos",
     comoSeApresenta: "Services, agency, or construction",
     proposta: {
-      nome: "Orçamentos",
+      nome: "Quotes",
       etapas: [
         { nome: "Pedido novo", passo: "new" },
-        { nome: "Já respondi", passo: "contacted" },
+        { nome: "Already replied", passo: "contacted" },
         { nome: "Entendendo o projeto", passo: "qualifying" },
-        { nome: "Orçamento enviado", passo: "qualified" },
+        { nome: "Quote sent", passo: "qualified" },
         { nome: "Negociando", passo: "negotiating" },
         { nome: "Fechou", passo: "won" },
-        { nome: "Não fechou", passo: "lost" },
+        { nome: "Didn't close", passo: "lost" },
       ],
     },
   },
@@ -84,13 +84,13 @@ export const PACOTES: readonly PacoteDeFunil[] = [
     id: "curso",
     comoSeApresenta: "Course, mentorship, or info product",
     proposta: {
-      nome: "Matrículas",
+      nome: "Enrollments",
       etapas: [
         { nome: "Novo interessado", passo: "new" },
-        { nome: "Já respondi", passo: "contacted" },
-        { nome: "Tirando dúvidas", passo: "qualifying" },
+        { nome: "Already replied", passo: "contacted" },
+        { nome: "Answering questions", passo: "qualifying" },
         { nome: "Quer entrar", passo: "qualified" },
-        { nome: "Fechando condições", passo: "negotiating" },
+        { nome: "Settling the terms", passo: "negotiating" },
         { nome: "Matriculado", passo: "won" },
         { nome: "Desistiu", passo: "lost" },
       ],
@@ -103,12 +103,12 @@ export const PACOTES: readonly PacoteDeFunil[] = [
       nome: "Sales",
       etapas: [
         { nome: "New contact", passo: "new" },
-        { nome: "Já respondi", passo: "contacted" },
+        { nome: "Already replied", passo: "contacted" },
         { nome: "Escolhendo o produto", passo: "qualifying" },
         { nome: "Vai levar", passo: "qualified" },
         { nome: "Aguardando pagamento", passo: "negotiating" },
         { nome: "Pedido pago", passo: "won" },
-        { nome: "Não comprou", passo: "lost" },
+        { nome: "Didn't buy", passo: "lost" },
       ],
     },
   },
@@ -121,12 +121,12 @@ export const PACOTES: readonly PacoteDeFunil[] = [
       nome: "Clients",
       etapas: [
         { nome: "New contact", passo: "new" },
-        { nome: "Já respondi", passo: "contacted" },
+        { nome: "Already replied", passo: "contacted" },
         { nome: "Entendendo a necessidade", passo: "qualifying" },
         { nome: "Sent proposal", passo: "qualified" },
         { nome: "Negociando", passo: "negotiating" },
         { nome: "Fechou", passo: "won" },
-        { nome: "Não fechou", passo: "lost" },
+        { nome: "Didn't close", passo: "lost" },
       ],
     },
   },
@@ -143,5 +143,5 @@ export const PACOTES: readonly PacoteDeFunil[] = [
 export const PACOTE_PADRAO: PacoteDeFunil =
   PACOTES.find((p) => p.id === "generico") ??
   (() => {
-    throw new Error("PACOTES sem o pacote genérico — ele é o último recurso do passo do funil");
+    throw new Error("PACKAGES without the generic package — it's the last resort for the pipeline step");
   })();

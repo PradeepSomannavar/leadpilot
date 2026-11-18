@@ -221,7 +221,7 @@ export function respostaDaPosse(
   decisao: DecisaoDePosse,
   p: { traduzir: (texto: string) => string; requestId: string },
 ): NextResponse<ApiError> {
-  if (decisao.pode) throw new Error("respostaDaPosse chamada com posse reconhecida");
+  if (decisao.pode) throw new Error("respostaDaPosse called with recognized ownership");
 
   switch (decisao.motivo) {
     case "contato_inexistente":

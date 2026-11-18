@@ -106,7 +106,7 @@ async function handle(req: NextRequest): Promise<Response> {
       error: erroRegras.message,
       requestId,
     });
-    return fail("internal_error", "Falha ao buscar regras.", 500, { requestId });
+    return fail("internal_error", "Failed to fetch rules.", 500, { requestId });
   }
 
   const todasAsRegras = regras ?? [];

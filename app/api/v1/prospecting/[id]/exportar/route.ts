@@ -80,9 +80,9 @@ type RouteCtx = { params: Promise<{ id: string }> };
 /** Recusa por lista: cada uma diz o que a pessoa vê no arquivo que pediu. */
 const SEM_EMPRESA: Record<QualLista, string> = {
   nao_abordadas:
-    "Nenhuma empresa desta campanha ainda pode ser abordada — não há lista para baixar. Quem já recebeu mensagem fica de fora do arquivo.",
+    "No company in this campaign can be approached yet — there's no list to download. Those who already received a message are left out of the file.",
   todas:
-    "Nenhuma empresa desta campanha pode sair no arquivo: quem pediu para parar, contato pessoal e quem teve os dados apagados ficam de fora.",
+    "No company in this campaign can go in the file: those who asked to stop, personal contacts and those whose data was deleted are left out.",
 };
 
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
@@ -108,11 +108,11 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (teto) return teto;
 
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "Campanha inválida.", 400, { requestId, headers });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "Invalid campaign.", 400, { requestId, headers });
 
   const pedida = req.nextUrl.searchParams.get("quem") ?? "nao_abordadas";
   if (!(LISTAS as readonly string[]).includes(pedida))
-    return fail("validation_failed", "Lista inválida: use 'nao_abordadas' ou 'todas'.", 422, {
+    return fail("validation_failed", "Invalid list: use 'nao_abordadas' or 'todas'.", 422, {
       requestId,
       headers,
     });
@@ -131,7 +131,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     )
   ).rows[0];
   if (!campanha)
-    return fail("not_found", "Campanha não encontrada.", 404, { requestId, headers });
+    return fail("not_found", "Campaign not found.", 404, { requestId, headers });
 
   // As linhas e os contatos do CRM delas (pelo vínculo e pelo telefone), com a
   // organização filtrada em cada ponta: este pool passa por cima da RLS. A

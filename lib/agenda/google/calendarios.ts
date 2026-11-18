@@ -55,7 +55,7 @@ export async function contaDaAgendaPrimaria(accessToken: string): Promise<Leitur
     return {
       ok: false,
       erro: { status: resposta.status },
-      detalhe: `HTTP ${resposta.status} com corpo ilegível`,
+      detalhe: `HTTP ${resposta.status} with unreadable body`,
     };
   }
 
@@ -71,7 +71,7 @@ export async function contaDaAgendaPrimaria(accessToken: string): Promise<Leitur
   if (!email) {
     // Sem o e-mail não dá para gravar a conexão: ele é parte da chave única, e
     // gravar com string vazia faria duas contas diferentes colidirem numa só.
-    return { ok: false, erro: bruto, detalhe: "calendário primário sem `id`" };
+    return { ok: false, erro: bruto, detalhe: "primary calendar without `id`" };
   }
 
   const fuso = typeof corpo.timeZone === "string" && corpo.timeZone.trim() ? corpo.timeZone.trim() : null;

@@ -181,7 +181,7 @@ function encarregado(data: ExportPayload): string {
 const deliveryStatus: Record<string, string> = {
   pending: "Pending",
   running: "Processing",
-  done: "Processamento concluído",
+  done: "Processing completed",
   failed: "Falha no processamento",
   dead: "Tentativas encerradas",
 };
@@ -222,7 +222,7 @@ function cpfMascarado(contact: ExportPayload["contact"]): string {
       .map((valor) => valor.replace(/\D/g, "")),
   );
   const [unico] = candidatos;
-  return (candidatos.size === 1 ? mascaraCpf(unico) : null) ?? "valor não disponível neste relatório";
+  return (candidatos.size === 1 ? mascaraCpf(unico) : null) ?? "value not available in this report";
 }
 
 export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElement {
@@ -235,19 +235,19 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
       <Page size="A4" style={styles.page}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Relatório de Acesso aos Dados</Text>
+          <Text style={styles.title}>Data Access Report</Text>
           <Text style={styles.subtitle}>
             {/* A lei vem do PERFIL do país da organização (issue #1033): país
                 sem citação revisada não cita lei nenhuma — citar a errada é
                 pior do que não citar artigo nenhum. */}
-            {`${data.lei_rotulo ?? PADRAO.lei?.rotuloNoDocumento ?? "Legal basis"}: `}{data.lei_citada ?? "não declarada (país sem citação revisada)"} ·
+            {`${data.lei_rotulo ?? PADRAO.lei?.rotuloNoDocumento ?? "Legal basis"}: `}{data.lei_citada ?? "not declared (country without a reviewed citation)"} ·
             Solicitação #{shortId}
           </Text>
         </View>
 
         {/* Metadata */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Metadados da Solicitação</Text>
+          <Text style={styles.sectionTitle}>Request Metadata</Text>
           <View style={styles.row}>
             <Text style={styles.label}>ID:</Text>
             <Text style={styles.value}>{data.request_id}</Text>
@@ -257,7 +257,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               não responde isso a ninguém. O id continua no documento porque é
               o que o suporte pede quando alguém liga citando o relatório. */}
           <View style={styles.row}>
-            <Text style={styles.label}>Organização:</Text>
+            <Text style={styles.label}>Organization:</Text>
             <Text style={styles.value}>{data.organization_legal_name || "—"}</Text>
           </View>
           <View style={styles.row}>
@@ -272,7 +272,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             <View style={styles.row}>
               <Text style={styles.label}>Status:</Text>
               <Text style={styles.value}>
-                Nenhum dado pessoal localizado nos sistemas internos.
+                No personal data found in the internal systems.
               </Text>
             </View>
           ) : null}
@@ -286,7 +286,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
         {data.art15 ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
-              Informações exigidas pelo art. 15.º, n.º 1
+              Information required by Art. 15(1)
             </Text>
             <View style={styles.row}>
               <Text style={styles.label}>a) Finalidades:</Text>
@@ -295,13 +295,13 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               </Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>c) Destinatários:</Text>
+              <Text style={styles.label}>c) Recipients:</Text>
               <Text style={styles.value}>
                 {data.art15.destinatarios ?? naoInformado(data)}
               </Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>d) Conservação:</Text>
+              <Text style={styles.label}>d) Retention:</Text>
               <Text style={styles.value}>
                 {data.art15.prazo_conservacao ?? naoInformado(data)}
               </Text>
@@ -311,13 +311,13 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               <Text>{DIREITOS_DA_ALINEA_E}</Text>
             </View>
             <View style={styles.itemBlock}>
-              <Text style={styles.small}>f) Reclamação a uma autoridade de controlo</Text>
+              <Text style={styles.small}>f) Complaint to a supervisory authority</Text>
               <Text>
                 {data.art15.autoridade.nome} · {data.art15.autoridade.site}
               </Text>
             </View>
             <View style={styles.itemBlock}>
-              <Text style={styles.small}>h) Decisões automatizadas</Text>
+              <Text style={styles.small}>h) Automated decisions</Text>
               <Text>{data.art15.decisoes_automatizadas}</Text>
             </View>
             <Text style={styles.small}>{COPIA_DO_NUMERO_3}</Text>
@@ -343,7 +343,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             {/* Endereço da pessoa física (issue #3494): só aparece quando há, como na ficha. */}
             {enderecoDoContato(data.contact) ? (
               <View style={styles.row}>
-                <Text style={styles.label}>Endereço:</Text>
+                <Text style={styles.label}>Address:</Text>
                 <Text style={styles.value}>{enderecoDoContato(data.contact)}</Text>
               </View>
             ) : null}
@@ -398,7 +398,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Consentimentos</Text>
           {data.consents.length === 0 ? (
-            <Text style={styles.small}>Nenhum consentimento registrado.</Text>
+            <Text style={styles.small}>No consent recorded.</Text>
           ) : (
             data.consents.map((c, i) => (
               <View key={i} style={styles.row}>
@@ -414,10 +414,10 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
 
         {/* Conversations */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Histórico de Atendimento</Text>
+          <Text style={styles.sectionTitle}>Support History</Text>
           <Text style={styles.small}>
             Total de conversas: {data.conversations.length} · Total de mensagens:{" "}
-            {data.messages_count_total} · Amostra incluída neste relatório:{" "}
+            {data.messages_count_total} · Sample included in this report:{" "}
             {data.messages_recent.length}
           </Text>
           {data.conversations.slice(0, 10).map((c) => (
@@ -426,7 +426,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                 Conversa #{c.id.slice(0, 8)} · {c.channel} · {c.status}
               </Text>
               <Text style={styles.small}>
-                Última mensagem: {fmtDate(c.last_message_at)} · Criada em{" "}
+                Last message: {fmtDate(c.last_message_at)} · Criada em{" "}
                 {fmtDate(c.created_at)}
               </Text>
             </View>
@@ -445,7 +445,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                 <Text>{m.body ? m.body.slice(0, 280) : m.has_media ? "[mídia]" : "—"}</Text>
                 {m.media_derived_text ? (
                   <Text style={styles.small}>
-                    transcrição/texto extraído da mídia: {m.media_derived_text.slice(0, 280)}
+                    transcription/text extracted from the media: {m.media_derived_text.slice(0, 280)}
                   </Text>
                 ) : null}
               </View>
@@ -465,7 +465,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                 <Text>{m.body ? m.body.slice(0, 280) : m.has_media ? "[mídia]" : "—"}</Text>
                 {m.media_derived_text ? (
                   <Text style={styles.small}>
-                    transcrição/texto extraído da mídia: {m.media_derived_text.slice(0, 280)}
+                    transcription/text extracted from the media: {m.media_derived_text.slice(0, 280)}
                   </Text>
                 ) : null}
               </View>
@@ -543,8 +543,8 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                   {fmtDate(c.starts_at)} até {fmtDate(c.ends_at)} ({c.time_zone})
                 </Text>
                 {c.description ? <Text style={styles.small}>{c.description}</Text> : null}
-                {c.notes ? <Text style={styles.small}>Anotação: {c.notes}</Text> : null}
-                {c.meeting_url ? <Text style={styles.small}>Link da reunião: {c.meeting_url}</Text> : null}
+                {c.notes ? <Text style={styles.small}>Note: {c.notes}</Text> : null}
+                {c.meeting_url ? <Text style={styles.small}>Meeting link: {c.meeting_url}</Text> : null}
                 {c.cancellation_reason ? (
                   <Text style={styles.small}>Cancelado: {c.cancellation_reason}</Text>
                 ) : null}
@@ -557,13 +557,13 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             as disponibiliza ao titular. Consumir apenas a projeção do coletor. */}
         {data.reply_drafts?.length ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Sugestões e respostas revisadas</Text>
+            <Text style={styles.sectionTitle}>Suggestions and reviewed replies</Text>
             {data.reply_drafts.map(reply=><View key={reply.id} style={styles.itemBlock}>
               <Text>Estado: {reply.status}</Text>
-              {reply.original_body?<Text>Sugestão: {reply.original_body}</Text>:null}
-              {reply.edited_body&&reply.edited_body!==reply.original_body?<Text>Edição: {reply.edited_body}</Text>:null}
+              {reply.original_body?<Text>Suggestion: {reply.original_body}</Text>:null}
+              {reply.edited_body&&reply.edited_body!==reply.original_body?<Text>Edit: {reply.edited_body}</Text>:null}
               {reply.approved_body?<Text>Texto aprovado: {reply.approved_body}</Text>:null}
-              {reply.feedback?<Text>Revisão: {JSON.stringify(reply.feedback)}</Text>:null}
+              {reply.feedback?<Text>Review: {JSON.stringify(reply.feedback)}</Text>:null}
               {Array.isArray(reply.proposals)&&reply.proposals.length?<Text>Propostas: {JSON.stringify(reply.proposals)}</Text>:null}
               <Text style={styles.small}>Criado em {fmtDate(reply.created_at)}</Text>
             </View>)}
@@ -572,16 +572,16 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
 
         {data.meeting_deliveries?.length ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Entregas de links de reunião</Text>
+            <Text style={styles.sectionTitle}>Meeting link deliveries</Text>
             {data.meeting_deliveries.map((delivery) => (
               <View key={delivery.id} style={styles.itemBlock}>
                 <Text>{deliveryStatus[delivery.status] ?? delivery.status}</Text>
                 <Text style={styles.small}>Registro: {delivery.id}</Text>
                 <Text style={styles.small}>
-                  Compromisso: {delivery.appointment_id ?? "referência indisponível"}
+                  Compromisso: {delivery.appointment_id ?? "reference unavailable"}
                 </Text>
                 <Text style={styles.small}>
-                  Criado em {fmtDate(delivery.created_at)} · Programado para {fmtDate(delivery.run_after)}
+                  Criado em {fmtDate(delivery.created_at)} · Scheduled for {fmtDate(delivery.run_after)}
                 </Text>
               </View>
             ))}
@@ -597,7 +597,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                 {notice.body ? <Text>{notice.body}</Text> : null}
                 <Text style={styles.small}>Registro: {notice.id}</Text>
                 <Text style={styles.small}>
-                  Compromisso: {notice.ref_id ?? "referência indisponível"}
+                  Compromisso: {notice.ref_id ?? "reference unavailable"}
                 </Text>
                 <Text style={styles.small}>
                   Criado em {fmtDate(notice.created_at)}
@@ -613,11 +613,11 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             dela e que ela raramente imagina que existem. */}
         {data.webhook_captures.length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Como seus dados chegaram até nós</Text>
+            <Text style={styles.sectionTitle}>How your data reached us</Text>
             {data.webhook_captures.map((c) => (
               <View key={c.id} style={styles.itemBlock}>
                 <Text>
-                  {c.source_name ?? "(origem não identificada)"} · {c.outcome}
+                  {c.source_name ?? "(origin not identified)"} · {c.outcome}
                 </Text>
                 <Text style={styles.small}>
                   Recebido em {fmtDate(c.received_at)}
@@ -653,15 +653,11 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             {/* Fora do Brasil o titular não lê o nome de uma variável que cita a LGPD. */}
             {data.fuso === undefined && data.lei_rotulo === undefined ? (
               <Text>
-                ASSINATURA DIGITAL PAdES PENDENTE — chave LGPD_SIGNING_KEY não
-                configurada. A integridade do documento é garantida por hash SHA-256
-                registrado em log auditável.
+                PAdES DIGITAL SIGNATURE PENDING — LGPD_SIGNING_KEY not set. The document's integrity is guaranteed by a SHA-256 hash recorded in an auditable log.
               </Text>
             ) : (
               <Text>
-                ASSINATURA DIGITAL PAdES PENDENTE — a chave de assinatura não está
-                configurada. A integridade do documento é garantida por hash SHA-256
-                registrado em log auditável.
+                PAdES DIGITAL SIGNATURE PENDING — the signing key isn't set up. The document's integrity is guaranteed by a SHA-256 hash recorded in an auditable log.
               </Text>
             )}
           </View>
@@ -674,9 +670,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             dados". Ver o cabeçalho deste arquivo sobre a marca. */}
         <View style={styles.footer} fixed>
           <Text>
-            {`${papelControlador(data)}: ${data.organization_legal_name || "—"} · Relatório de Acesso aos Dados${
-              data.lei_citada ? ` — ${data.lei_citada}` : ""
-            } · ${papelEncarregado(data)}: ${encarregado(data)} · Validade do link de download conforme e-mail recebido`}
+            {`${papelControlador(data)}: ${data.organization_legal_name || "—"} · Data Access Report${data.lei_citada ? ` — ${data.lei_citada}` : ""} · ${papelEncarregado(data)}: ${encarregado(data)} · Download link validity as per the email received`}
           </Text>
         </View>
       </Page>

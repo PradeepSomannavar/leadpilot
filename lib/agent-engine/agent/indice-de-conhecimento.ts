@@ -71,16 +71,15 @@ import { countPayloadTokens } from "../edge/crm/get-lead-context";
 import { canonizarTipoDeFonte, rotuloDoTipo } from "@/lib/ai/rag/tipos-de-fonte";
 
 /** Cabeçalho do bloco injetado no sufixo do prompt. */
-const CABECALHO = "## Base de conhecimento da empresa (índice de documentos)";
+const CABECALHO = "## Company knowledge base (document index)";
 
 /** Instrução que acompanha o índice — é ela que ensina o id do `ler_documento`. */
 const INSTRUCAO =
-  "Para ler UM documento inteiro, chame ler_documento com o id entre colchetes. " +
-  "O resumo não substitui o texto: se a resposta depende do conteúdo, leia o documento — não invente.";
+  "To read ONE whole document, call ler_documento with the id in brackets. The summary doesn't replace the text: if the answer depends on the content, read the document — don't make things up.";
 
 /** Aviso que acompanha as linhas que ficaram sem resumo (degrau 3 do corte). */
 const NOTA_SEM_RESUMO =
-  "(as últimas linhas vão só com id e nome — o resumo delas não coube no orçamento deste turno)";
+  "(the last lines go with only id and name — their summary didn't fit in this turn's budget)";
 
 /** Sem materiais ativos, o bloco é omitido (ausência não custa token). */
 export const SEM_MATERIAIS = "";
@@ -200,7 +199,7 @@ function tokensDoBloco(bloco: string): number {
 }
 
 function rodapeDeFora(n: number): string {
-  return `+${n} ${n === 1 ? "material" : "materiais"} fora do índice — peça pelo nome.`;
+  return `+${n} ${n === 1 ? "material" : "materiais"} outside the index — ask for it by name.`;
 }
 
 /**

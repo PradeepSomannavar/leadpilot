@@ -17,9 +17,9 @@ export async function POST() {
   if (!user) return fail("unauthenticated", "Entre novamente.", 401, { requestId });
   const { data: claims } = await db.auth.getClaims();
   const sessionId = claims?.claims.session_id;
-  if (!z.string().uuid().safeParse(sessionId).success) return fail("unauthenticated", "Sessão inválida.", 401, { requestId });
+  if (!z.string().uuid().safeParse(sessionId).success) return fail("unauthenticated", "Invalid session.", 401, { requestId });
   const { data: session, error } = await createAdminClient().rpc("fn_end_support", { p_actor: user.id, p_session: sessionId });
-  if (error) return fail("upstream_unavailable", "Não foi possível encerrar o acompanhamento. Tente novamente.", 503, { requestId });
+  if (error) return fail("upstream_unavailable", "Couldn't end the support session. Try again.", 503, { requestId });
   const store = await cookies();
   // #3696: sair do acompanhamento é uma REVOGAÇÃO — o contexto de suporte em
   // cache desta identidade/sessão cai na hora, e a próxima requisição volta a

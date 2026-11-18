@@ -109,17 +109,17 @@ export async function POST(request: Request): Promise<Response> {
     const texto = await request.text();
     const corpo = PareamentoSchema.safeParse(texto ? JSON.parse(texto) : {});
     if (!corpo.success) {
-      return fail("invalid_request", "Opções de pareamento inválidas.", 400, { requestId });
+      return fail("invalid_request", "Invalid pairing options.", 400, { requestId });
     }
   } catch {
-    return fail("invalid_request", "Corpo da solicitação inválido.", 400, { requestId });
+    return fail("invalid_request", "Invalid request body.", 400, { requestId });
   }
 
   const wacalls = getWacallsClient();
   if (!wacalls) {
     return fail(
       "wacalls_not_configured",
-      "Configure o endereço e a credencial do serviço de voz: WACALLS_API_BASE_URL e WACALLS_API_TOKEN.",
+      "Set the voice service's address and credential: WACALLS_API_BASE_URL and WACALLS_API_TOKEN.",
       503,
       { requestId },
     );
@@ -301,7 +301,7 @@ export async function POST(request: Request): Promise<Response> {
 function jaPareada(requestId: string): Response {
   return fail(
     "voice_already_paired",
-    "A chamada de voz já está pareada. Desconecte o número antes de parear outro.",
+    "Voice calling is already paired. Disconnect the number before pairing another.",
     409,
     { requestId },
   );

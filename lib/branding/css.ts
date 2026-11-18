@@ -271,8 +271,7 @@ export function cssDaMarca(
       codigo: "token_nao_serializado",
       alvo: m.alvo,
       detalhe:
-        `a derivação moveu esta semântica no tema ${m.tema ?? "?"}, mas o CSS desta ` +
-        `fase não a emite: os companheiros -bg/-fg não vêm da régua`,
+        `the derivation moved this semantic in the ${m.tema ?? "?"} theme, but this phase's CSS doesn't emit it: the -bg/-fg companions don't come from the scale`,
     });
   }
 
@@ -284,7 +283,7 @@ export function cssDaMarca(
         motivos.push({
           codigo: "nome_de_token_invalido",
           alvo: paraDiagnostico(nome),
-          detalhe: "nome de custom property fora da forma --nome-assim",
+          detalhe: "custom property name outside the --name-like-this form",
         });
         return { css: null, motivos };
       }
@@ -292,7 +291,7 @@ export function cssDaMarca(
         motivos.push({
           codigo: "valor_fora_da_allowlist",
           alvo: nome,
-          detalhe: `valor não é #rrggbb, rgb()/rgba() nem var(--…): ${paraDiagnostico(valor)}`,
+          detalhe: `value isn't #rrggbb, rgb()/rgba() or var(--…): ${paraDiagnostico(valor)}`,
         });
         return { css: null, motivos };
       }
@@ -308,7 +307,7 @@ export function cssDaMarca(
     motivos.push({
       codigo: "saida_suspeita",
       alvo: null,
-      detalhe: `a saída montada contém ${JSON.stringify(suspeita)}`,
+      detalhe: `the assembled output contains ${JSON.stringify(suspeita)}`,
     });
     return { css: null, motivos };
   }

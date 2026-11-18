@@ -226,7 +226,7 @@ export async function reabrirPerdidoRecente(
     sourceModule: "canal.ingest",
     sourceId: conversationId,
     actor: { type: "webhook_source", id: "canal-inbound" },
-    reason: `negócio perdido reaberto pela mensagem do contato (dentro da janela de ${dias} dias)`,
+    reason: `lost deal reopened by the contact's message (within the ${dias}-day window)`,
     payload: {
       conversation_id: conversationId,
       // De onde ele saiu, quando morreu e por quê: o gatilho zera

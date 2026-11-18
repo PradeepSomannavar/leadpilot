@@ -124,17 +124,17 @@ export function classificarFalhaDeAlcance(erro: unknown): FalhaDeAlcance {
 export function explicarFalhaDeAlcance(falha: FalhaDeAlcance, servico: string): string {
   switch (falha) {
     case "endereco_nao_resolve":
-      return `O endereço configurado para ${servico} não existe — nem chegamos a tentar conectar. Isso é configuração, não o serviço: reveja o endereço nas variáveis de ambiente.`;
+      return `The address set for ${servico} doesn't exist — we didn't even get to try connecting. This is configuration, not the service: review the address in the environment variables.`;
     case "conexao_recusada":
-      return `O servidor de ${servico} foi encontrado, mas recusou a conexão: nada está atendendo naquela porta. Confirme que o serviço está no ar e que a porta configurada é a dele.`;
+      return `The ${servico} server was found, but refused the connection: nothing is listening on that port. Confirm the service is up and the configured port is its own.`;
     case "host_inalcancavel":
-      return `Não há caminho de rede até o servidor de ${servico}. Ele pode estar desligado ou bloqueado por firewall.`;
+      return `There's no network path to the ${servico} server. It may be off or blocked by a firewall.`;
     case "tempo_esgotado":
-      return `O servidor de ${servico} não respondeu a tempo. Pode estar sobrecarregado, ou o tráfego está sendo bloqueado no meio do caminho.`;
+      return `The ${servico} server didn't respond in time. It may be overloaded, or the traffic is being blocked along the way.`;
     case "tls_recusado":
-      return `O certificado de segurança do endereço de ${servico} foi recusado. Confirme o certificado do domínio configurado.`;
+      return `The security certificate of the ${servico} address was refused. Check the configured domain's certificate.`;
     case "indeterminada":
-      return `Não foi possível falar com ${servico}, e a causa não foi identificada.`;
+      return `Couldn't reach ${servico}, and the cause wasn't identified.`;
   }
 }
 
@@ -151,6 +151,6 @@ export function alvoDe(url: string): string {
     const u = new URL(url);
     return u.port ? `${u.protocol}//${u.hostname}:${u.port}` : `${u.protocol}//${u.hostname}`;
   } catch {
-    return "(endereço inválido)";
+    return "(invalid address)";
   }
 }

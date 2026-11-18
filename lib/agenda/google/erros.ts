@@ -267,15 +267,15 @@ function extrairRetryAfter(erro: unknown): number | null {
 }
 
 const FRASE: Record<DesfechoDoGoogle, string> = {
-  reautenticar: "a agenda do Google perdeu a autorização — é preciso reconectar",
-  recuar: "o Google pediu para desacelerar (limite de uso)",
-  sem_permissao: "sem permissão de escrita neste calendário",
-  evento_sumiu: "o evento não existe mais no Google",
-  calendario_sumiu: "o calendário do Google não existe mais, ou a conta perdeu acesso a ele",
-  ressincronizar: "a sincronização incremental expirou — recomeçar do zero",
-  ja_esta_feito: "o Google já estava no estado desejado",
-  transitorio: "falha passageira do Google — tentar de novo",
-  permanente: "o Google recusou e repetir não muda o resultado",
+  reautenticar: "the Google calendar lost authorization — it needs reconnecting",
+  recuar: "Google asked to slow down (usage limit)",
+  sem_permissao: "no write permission on this calendar",
+  evento_sumiu: "the event no longer exists on Google",
+  calendario_sumiu: "the Google calendar no longer exists, or the account lost access to it",
+  ressincronizar: "incremental sync expired — start over from scratch",
+  ja_esta_feito: "Google was already in the desired state",
+  transitorio: "temporary Google failure — try again",
+  permanente: "Google refused and repeating won't change the result",
 };
 
 /**

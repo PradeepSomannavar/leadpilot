@@ -89,11 +89,11 @@ export const telegramAdapter: ChannelAdapter = {
       // A T2 da issue (#3440) cobre mídia. Recusar nomeando o motivo é melhor
       // que mandar o texto de uma legenda e perder o anexo em silêncio.
       throw new Error(
-        `telegram_media_not_supported: este canal ainda não envia ${envelope.kind} (fatia T2 da #3440).`,
+        `telegram_media_not_supported: this channel doesn't send ${envelope.kind} yet (slice T2 of #3440).`,
       );
     }
     if (!envelope.body || envelope.body.trim().length === 0) {
-      throw new Error("telegram_empty_body: mensagem de texto sem corpo.");
+      throw new Error("telegram_empty_body: text message without a body.");
     }
 
     const admin = createAdminClient();
@@ -103,7 +103,7 @@ export const telegramAdapter: ChannelAdapter = {
     });
     if (!creds) {
       throw new Error(
-        "telegram_not_configured: nenhum token de bot para esta conexão. Reconecte em Conexões › Telegram.",
+        "telegram_not_configured: no bot token for this connection. Reconnect in Connections › Telegram.",
       );
     }
 
@@ -112,7 +112,7 @@ export const telegramAdapter: ChannelAdapter = {
     const chatId = envelope.providerConversationId;
     if (!chatId) {
       throw new Error(
-        "telegram_no_conversation: a conversa não tem chat_id; espere a primeira mensagem do cliente neste robô.",
+        "telegram_no_conversation: the conversation has no chat_id; wait for the customer's first message on this bot.",
       );
     }
 
@@ -131,7 +131,7 @@ export const telegramAdapter: ChannelAdapter = {
     if (typeof enviada?.message_id !== "number") {
       // Envio aceito sem id: o chamador precisa saber que NÃO sabe o id, em vez
       // de gravar `null` como se fosse sucesso (`isConfigured` acima).
-      throw new Error("telegram_send_without_id: a plataforma aceitou o envio sem devolver message_id.");
+      throw new Error("telegram_send_without_id: the platform accepted the sending without returning message_id.");
     }
 
     return { externalId: telegramExternalId(creds.botId, chatId, enviada.message_id) };

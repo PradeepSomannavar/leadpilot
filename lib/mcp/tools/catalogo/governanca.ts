@@ -50,7 +50,7 @@ export const TOOLS_GOVERNANCA = declararTools([
     category: "write",
     rotulo: "Colocar a conversa no setor",
     explicacao:
-      "Classifica a conversa num setor de atendimento (financeiro, viagens internacionais, recepção), para ela ser distribuída a quem atende aquele setor. Não troca o responsável e não sobrescreve o setor que uma pessoa escolheu.",
+      "Classifies the conversation into a support department (finance, international travel, front desk), so it's distributed to whoever handles that department. It doesn't change the owner and doesn't overwrite the department a person chose.",
     oQueToca: "Service sectors",
     risco: "atencao",
     pacotes: ["atender", "escalar"],

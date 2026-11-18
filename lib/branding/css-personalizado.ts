@@ -170,7 +170,7 @@ export function validarCssPersonalizado(
     }
     for (const filho of no.nodes) {
       if (filho.type !== "decl") {
-        erro = "Regras aninhadas e comentários não são aceitos.";
+        erro = "Nested rules and comments aren't accepted.";
         return false;
       }
       declaracoes += 1;

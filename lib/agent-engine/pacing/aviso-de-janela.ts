@@ -91,13 +91,12 @@ export async function avisarJanelaFechada(
   }).format(input.abertura);
 
   const porque = input.domingoDesligado
-    ? `Este número está com **envio aos domingos desligado**, e a janela de horário é ${input.janela} ` +
-      `(fuso ${input.timezone}).`
-    : `A janela de envio deste número é ${input.janela} (fuso ${input.timezone}), e agora está fechada.`;
+    ? `This number has **sending on Sundays turned off**, and the time window is ${input.janela} (time zone ${input.timezone}).`
+    : `This number's sending window is ${input.janela} (time zone ${input.timezone}), and it's closed now.`;
 
   const oQueFazer = input.domingoDesligado
-    ? 'Se quiser que o agente responda aos domingos, ligue "Enviar aos domingos" em Conexões › Anti-ban.'
-    : 'Não é preciso fazer nada: as respostas saem sozinhas na abertura.';
+    ? 'If you want the agent to reply on Sundays, turn on "Send on Sundays" in Connections › Anti-ban.'
+    : 'There\'s nothing to do: the replies go out on their own when it opens.';
 
   const { rowCount } = await db.query(
     `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
@@ -112,9 +111,8 @@ export async function avisarJanelaFechada(
      )`,
     [
       input.tenantId,
-      'As respostas da IA estão esperando a janela de envio abrir',
-      `${porque} Quem escrever agora recebe resposta a partir de ${quando}. ` +
-        `Nenhuma mensagem se perde — os turnos ficam na fila e saem na abertura. ${oQueFazer}`,
+      'The AI\'s replies are waiting for the sending window to open',
+      `${porque} Whoever writes now gets a reply from ${quando}. No message is lost — the turns stay in the queue and go out when it opens. ${oQueFazer}`,
       REF_KIND_JANELA,
       input.channelSessionId,
     ],

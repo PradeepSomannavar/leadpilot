@@ -60,7 +60,7 @@ export async function assertCanalLivre(
   ).rows[0];
   if (!ocupada) return;
   throw new ProspectingError(
-    `A conexão escolhida já tem uma campanha em andamento ("${ocupada.name}"). Pause essa campanha para usar o mesmo número em outra.`,
+    `The chosen connection already has a campaign in progress ("${ocupada.name}"). Pause that campaign to use the same number in another.`,
     409,
     "campanha",
     "prospecting_channel_busy",

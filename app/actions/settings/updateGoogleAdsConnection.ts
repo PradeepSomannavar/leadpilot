@@ -41,7 +41,7 @@ const entradaSchema = z.object({
     .string()
     .trim()
     .transform((v) => v.replace(/\D/g, ""))
-    .pipe(z.string().length(10, "precisa ter 10 dígitos")),
+    .pipe(z.string().length(10, "must have 10 digits")),
   login_customer_id: z
     .string()
     .trim()
@@ -54,7 +54,7 @@ const entradaSchema = z.object({
     .string()
     .trim()
     .max(32)
-    .regex(/^\d*$/, "só dígitos")
+    .regex(/^\d*$/, "digits only")
     .transform((v) => v || null),
   enabled: z.boolean(),
   purchase_value_mode: z.enum(MODOS_DE_VALOR_DA_VENDA).optional(),
@@ -121,7 +121,7 @@ export async function updateGoogleAdsConnection(
   // casando ZERO linhas. Sem conexão OAuth ainda, `data` vem vazio — e é
   // exatamente o caso "autorize o Google primeiro" que a tela precisa dizer.
   if (!data || data.length === 0) {
-    return { ok: false, error: "erro_ao_gravar", details: "conecte com o Google primeiro" };
+    return { ok: false, error: "erro_ao_gravar", details: "connect with Google first" };
   }
 
   const hdrs = await headers();

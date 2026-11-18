@@ -70,7 +70,7 @@ export function podeMandarAgora(
     return {
       pode: false,
       motivo: "teto_diario",
-      detalhe: `A campanha já mandou ${estado.enviadasHoje} hoje, que é o teto dela.`,
+      detalhe: `The campaign has already sent ${estado.enviadasHoje} today, which is its cap.`,
     };
   }
 
@@ -78,7 +78,7 @@ export function podeMandarAgora(
     return {
       pode: false,
       motivo: "teto_horario",
-      detalhe: `A campanha já mandou ${estado.enviadasNaUltimaHora} na última hora, que é o teto dela.`,
+      detalhe: `The campaign has already sent ${estado.enviadasNaUltimaHora} in the last hour, which is its cap.`,
     };
   }
 
@@ -88,7 +88,7 @@ export function podeMandarAgora(
       return {
         pode: false,
         motivo: "fora_da_janela",
-        detalhe: `Fora do horário da campanha (${ritmo.janelaInicioHora}h-${ritmo.janelaFimHora}h).`,
+        detalhe: `Outside the campaign's hours (${ritmo.janelaInicioHora}h-${ritmo.janelaFimHora}h).`,
       };
     }
   }
@@ -97,7 +97,7 @@ export function podeMandarAgora(
     const decorrido = (agora.getTime() - estado.ultimoEnvio.getTime()) / 1000;
     if (decorrido < ritmo.intervaloSegundos) {
       const faltam = Math.ceil(ritmo.intervaloSegundos - decorrido);
-      return { pode: false, motivo: "intervalo", detalhe: `Faltam ${faltam}s para o próximo envio.` };
+      return { pode: false, motivo: "intervalo", detalhe: `${faltam}s until the next send.` };
     }
   }
 

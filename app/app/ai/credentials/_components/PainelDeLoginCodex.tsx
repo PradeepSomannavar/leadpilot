@@ -66,15 +66,15 @@ export function PainelDeLoginCodex({
     troca_recusada:
       "OpenAI rejected the code. It's single-use: generate the link again and paste the new code.",
     plano_nao_autorizado:
-      "Esta conta não concedeu os escopos necessários para usar modelos pela assinatura. Gere um link novo, autorize o acesso e conecte novamente.",
+      "This account didn't grant the scopes needed to use models through the subscription. Generate a new link, authorize access and connect again.",
     identidade_invalida:
-      "Não foi possível validar a identidade devolvida pela OpenAI. Gere um link novo e tente conectar outra vez.",
+      "Couldn't validate the identity returned by OpenAI. Generate a new link and try connecting again.",
     conta_diferente:
-      "Esta empresa já está vinculada a outra conta ChatGPT. Desconecte a conta atual antes de vincular uma conta diferente.",
+      "This company is already linked to another ChatGPT account. Disconnect the current account before linking a different one.",
     registro_incompleto:
-      "A OpenAI não concluiu o cadastro desta instalação. Recarregue a tela e tente de novo.",
+      "OpenAI didn't finish registering this installation. Reload the screen and try again.",
     host_siwc:
-      "Não foi possível registrar o identificador desta instalação. Tente de novo e, se persistir, peça ao administrador da instalação para verificar o banco.",
+      "Couldn't register this installation's identifier. Try again and, if it persists, ask the installation administrator to check the database.",
     cifragem:
       "This server doesn't have the encryption key (AI_CRED_AES_KEY) configured, so the login can't be stored.",
     banco: "The database rejected the save. Try again in a moment.",
@@ -85,7 +85,7 @@ export function PainelDeLoginCodex({
     unauthenticated: "Session expired. Sign in again.",
     somente_leitura: "Read-only or closed follow-up.",
     retorno_sem_estado:
-      "Cole o endereço inteiro da barra do navegador (começa com http://127.0.0.1:1455/auth/callback), não só o código.",
+      "Paste the whole address from the browser bar (it starts with http://127.0.0.1:1455/auth/callback), not just the code.",
     estado_invalido:
       "This address didn't come from this screen's link, opened by you in this company — or the link expired (it's valid for 10 minutes and only once). Reload the page, open the link again and paste the new address.",
   };

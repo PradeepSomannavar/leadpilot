@@ -14,7 +14,11 @@ import { publishAgentVersion } from "@/lib/ai/agents/publish";
 /** Bullet entra como seção datável no FIM do prompt — diff auditável, nunca rewrite. */
 export function composeAppliedPrompt(basePrompt: string, bulletContent: string): string {
   const bullet = bulletContent.trim();
-  return `${basePrompt.trimEnd()}\n\n## Aprendizado do flywheel\n- ${bullet}\n`;
+  return `${basePrompt.trimEnd()}
+
+## Flywheel learning
+- ${bullet}
+`;
 }
 
 export type ApplyProposalResult =
@@ -43,13 +47,13 @@ export async function applyProposal(
     .eq("organization_id", orgId)
     .maybeSingle();
   if (!proposal) {
-    return { ok: false, code: "proposal_not_found", message: "Proposta não encontrada." };
+    return { ok: false, code: "proposal_not_found", message: "Proposal not found." };
   }
   if (proposal.applied_at !== null) {
     return {
       ok: false,
       code: "proposal_already_applied",
-      message: "Proposta já foi aplicada.",
+      message: "Proposal already applied.",
     };
   }
   if (proposal.type === "org_memory_entry") {
@@ -69,7 +73,7 @@ export async function applyProposal(
       .select("id")
       .single();
     if (entryErr || !entry) {
-      return { ok: false, code: "internal_error", message: "Falha ao gravar a memória da org." };
+      return { ok: false, code: "internal_error", message: "Failed to save the org's memory." };
     }
     const { error: markErr } = await admin
       .from("flywheel_distiller_proposals")
@@ -80,7 +84,7 @@ export async function applyProposal(
       return {
         ok: false,
         code: "internal_error",
-        message: "Memória gravada, mas falhou ao marcar a proposta.",
+        message: "Memory saved, but failed to mark the proposal.",
       };
     }
     return { ok: true, entryId: entry.id };
@@ -90,7 +94,7 @@ export async function applyProposal(
     return {
       ok: false,
       code: "proposal_type_unsupported",
-      message: `Aplicação automática só existe para playbook_bullet (esta é ${proposal.type}).`,
+      message: `Automatic application only exists for playbook_bullet (this one is ${proposal.type}).`,
     };
   }
 
@@ -104,7 +108,7 @@ export async function applyProposal(
     return {
       ok: false,
       code: "agent_not_published",
-      message: "O agente precisa de uma versão publicada para receber a proposta.",
+      message: "The agent needs a published version to receive the proposal.",
     };
   }
 
@@ -119,7 +123,7 @@ export async function applyProposal(
     .eq("organization_id", orgId)
     .maybeSingle();
   if (!base) {
-    return { ok: false, code: "internal_error", message: "Versão publicada não encontrada." };
+    return { ok: false, code: "internal_error", message: "Published version not found." };
   }
 
   const { data: maxRow } = await admin
@@ -153,7 +157,7 @@ export async function applyProposal(
     .select("id, version_number")
     .single();
   if (insErr || !created) {
-    return { ok: false, code: "internal_error", message: "Falha ao criar a versão nova." };
+    return { ok: false, code: "internal_error", message: "Failed to create the new version." };
   }
 
   const published = await publishAgentVersion(admin, {
@@ -167,7 +171,7 @@ export async function applyProposal(
     return {
       ok: false,
       code: "publish_failed",
-      message: `Publicação vetada: ${published.code}. A proposta segue pendente.`,
+      message: `Publication vetoed: ${published.code}. The proposal stays pending.`,
     };
   }
 
@@ -182,7 +186,7 @@ export async function applyProposal(
     .eq("organization_id", orgId)
     .is("applied_at", null);
   if (markErr) {
-    return { ok: false, code: "internal_error", message: "Versão publicada, mas falhou ao marcar a proposta." };
+    return { ok: false, code: "internal_error", message: "Version published, but failed to mark the proposal." };
   }
 
   return { ok: true, versionId: created.id, versionNumber: created.version_number };

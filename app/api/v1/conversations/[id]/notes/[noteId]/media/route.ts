@@ -62,7 +62,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("id", conversationId)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", t("Erro ao buscar conversa."), 500, { requestId });
+  if (convErr) return fail("internal_error", t("Error fetching the conversation."), 500, { requestId });
   if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const { data: nota, error } = await supabase
@@ -72,10 +72,10 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("conversation_id", conversationId)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (error) return fail("internal_error", t("Erro ao buscar nota."), 500, { requestId });
+  if (error) return fail("internal_error", t("Error fetching the note."), 500, { requestId });
   if (!nota || !nota.media_storage_path) {
     // Nota sem anexo não é erro de servidor: não há o que servir.
-    return fail("not_found", t("Nota sem anexo."), 404, { requestId });
+    return fail("not_found", t("Note has no attachment."), 404, { requestId });
   }
 
   const admin = createAdminClient();
@@ -84,7 +84,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .createSignedUrl(nota.media_storage_path, SIGNED_URL_TTL_S);
   if (signErr || !signed?.signedUrl) {
     console.error("[conversations.notes.media] createSignedUrl failed", signErr?.message);
-    return fail("internal_error", t("Erro ao abrir o arquivo."), 500, { requestId });
+    return fail("internal_error", t("Error opening the file."), 500, { requestId });
   }
 
   const response = comIdDaRequisicao(NextResponse.redirect(signed.signedUrl, 302), requestId);

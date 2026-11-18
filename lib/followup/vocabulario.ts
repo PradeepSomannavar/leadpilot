@@ -140,7 +140,7 @@ export const VALOR_A_PREENCHER = "(a preencher)";
  * Etapa cujo id não tem nome: apagada, de outra organização, ou a leitura dos
  * nomes falhou. O uuid não é nome de nada para quem lê — e entre aspas pareceria.
  */
-export const ETAPA_NAO_ENCONTRADA = "(não encontrada)";
+export const ETAPA_NAO_ENCONTRADA = "(not found)";
 
 const semValor = (valor: string | number): boolean => String(valor).trim() === "";
 
@@ -166,7 +166,7 @@ function passos(valor: string | number): string {
  * primeiro), então mexer na ordem aqui mexe na tela.
  */
 const AVISO_DATA_PEDE_PRAZO =
-  "A regra de data compara um PRAZO EM DIAS, não um valor: use «já passou há» ou «falta».";
+  "The date rule compares a DEADLINE IN DAYS, not a value: use «passed at least» or «is due in».";
 
 /** "1 dia" / "3 dias" — a frase da regra de data é lida por quem monta o fluxo. */
 function diasEmPalavras(valor: string | number): string {
@@ -175,48 +175,48 @@ function diasEmPalavras(valor: string | number): string {
 }
 
 const AVISO_SO_DATA =
-  "«já passou há» e «falta» existem só para a regra de data de um campo do negócio.";
+  "«passed at least» and «is due in» only exist for the date rule on a deal field.";
 
 const COMPARADORES: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparador>> = {
   lead_stage: {
     eq: {
       rotulo: "is in the stage",
-      frase: (v) => `O lead está na etapa ${aspas(v)}`,
+      frase: (v) => `The lead is in stage ${aspas(v)}`,
       oferecido: true,
     },
     neq: {
       rotulo: "is not in the stage",
-      frase: (v) => `O lead não está na etapa ${aspas(v)}`,
+      frase: (v) => `The lead isn't in stage ${aspas(v)}`,
       oferecido: true,
     },
     contains: {
       rotulo: "contém",
-      frase: (v) => `O identificador da etapa do lead contém ${aspas(v)}`,
+      frase: (v) => `The lead's stage identifier contains ${aspas(v)}`,
       oferecido: false,
       aviso:
         "The stage is compared by its internal identifier, not by its name — choose the stage instead of typing part of it.",
     },
     gte: {
       rotulo: "is at least",
-      frase: (v) => `A etapa do lead é pelo menos ${aspas(v)}`,
+      frase: (v) => `The lead's stage is at least ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_SO_NUMERO,
     },
     lte: {
       rotulo: "is at most",
-      frase: (v) => `A etapa do lead é no máximo ${aspas(v)}`,
+      frase: (v) => `The lead's stage is at most ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_SO_NUMERO,
     },
     passou_ha: {
       rotulo: "passed",
-      frase: () => "A etapa do lead — regra de data aplicada a campo que não é data",
+      frase: () => "The lead's stage — date rule applied to a field that isn't a date",
       oferecido: false,
       aviso: AVISO_SO_DATA,
     },
     falta_para: {
       rotulo: "falta",
-      frase: () => "A etapa do lead — regra de data aplicada a campo que não é data",
+      frase: () => "The lead's stage — date rule applied to a field that isn't a date",
       oferecido: false,
       aviso: AVISO_SO_DATA,
     },
@@ -225,42 +225,42 @@ const COMPARADORES: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparado
     // O par que dá nome à regra deste módulo: no motor, `tag` é lista.
     eq: {
       rotulo: "has the tag",
-      frase: (v) => `O contato tem a etiqueta ${aspas(v)}`,
+      frase: (v) => `The contact has the tag ${aspas(v)}`,
       oferecido: true,
     },
     neq: {
       rotulo: "doesn't have the tag",
-      frase: (v) => `O contato não tem a etiqueta ${aspas(v)}`,
+      frase: (v) => `The contact doesn't have the tag ${aspas(v)}`,
       oferecido: true,
     },
     contains: {
       // Mesmo resultado que `eq` (o motor testa pertinência nos dois): descreve
       // o que está salvo, mas não repete a opção no seletor.
       rotulo: "has the tag",
-      frase: (v) => `O contato tem a etiqueta ${aspas(v)}`,
+      frase: (v) => `The contact has the tag ${aspas(v)}`,
       oferecido: false,
     },
     gte: {
       rotulo: "is at least",
-      frase: (v) => `A etiqueta do contato é pelo menos ${aspas(v)}`,
+      frase: (v) => `The contact's tag is at least ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_SO_NUMERO,
     },
     lte: {
       rotulo: "is at most",
-      frase: (v) => `A etiqueta do contato é no máximo ${aspas(v)}`,
+      frase: (v) => `The contact's tag is at most ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_SO_NUMERO,
     },
     passou_ha: {
       rotulo: "passed",
-      frase: () => "A etiqueta do contato — regra de data aplicada a campo que não é data",
+      frase: () => "The contact's tag — date rule applied to a field that isn't a date",
       oferecido: false,
       aviso: AVISO_SO_DATA,
     },
     falta_para: {
       rotulo: "falta",
-      frase: () => "A etiqueta do contato — regra de data aplicada a campo que não é data",
+      frase: () => "The contact's tag — date rule applied to a field that isn't a date",
       oferecido: false,
       aviso: AVISO_SO_DATA,
     },
@@ -268,39 +268,39 @@ const COMPARADORES: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparado
   steps_taken: {
     gte: {
       rotulo: "is at least",
-      frase: (v) => `O fluxo já deu pelo menos ${passos(v)}`,
+      frase: (v) => `The flow has taken at least ${passos(v)}`,
       oferecido: true,
     },
     lte: {
       rotulo: "is at most",
-      frase: (v) => `O fluxo já deu no máximo ${passos(v)}`,
+      frase: (v) => `The flow has taken at most ${passos(v)}`,
       oferecido: true,
     },
     eq: {
       rotulo: "is exactly",
-      frase: (v) => `O fluxo já deu exatamente ${passos(v)}`,
+      frase: (v) => `The flow has taken exactly ${passos(v)}`,
       oferecido: true,
     },
     neq: {
       rotulo: "is not",
-      frase: (v) => `O fluxo não deu exatamente ${passos(v)}`,
+      frase: (v) => `The flow hasn't taken exactly ${passos(v)}`,
       oferecido: true,
     },
     contains: {
       rotulo: "contém",
-      frase: (v) => `O número de passos contém ${aspas(v)}`,
+      frase: (v) => `The number of steps contains ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_SO_TEXTO,
     },
     passou_ha: {
       rotulo: "passed",
-      frase: () => "Os passos dados — regra de data aplicada a campo que não é data",
+      frase: () => "The steps taken — date rule applied to a field that isn't a date",
       oferecido: false,
       aviso: AVISO_SO_DATA,
     },
     falta_para: {
       rotulo: "falta",
-      frase: () => "Os passos dados — regra de data aplicada a campo que não é data",
+      frase: () => "The steps taken — date rule applied to a field that isn't a date",
       oferecido: false,
       aviso: AVISO_SO_DATA,
     },
@@ -308,40 +308,40 @@ const COMPARADORES: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparado
   last_outcome: {
     eq: {
       rotulo: "foi",
-      frase: (v) => `O desfecho do passo anterior foi ${aspas(v)}`,
+      frase: (v) => `The previous step's outcome was ${aspas(v)}`,
       oferecido: true,
     },
     neq: {
       rotulo: "was not",
-      frase: (v) => `O desfecho do passo anterior não foi ${aspas(v)}`,
+      frase: (v) => `The previous step's outcome wasn't ${aspas(v)}`,
       oferecido: true,
     },
     contains: {
       rotulo: "contém",
-      frase: (v) => `O desfecho do passo anterior contém ${aspas(v)}`,
+      frase: (v) => `The previous step's outcome contains ${aspas(v)}`,
       oferecido: true,
     },
     gte: {
       rotulo: "is at least",
-      frase: (v) => `O desfecho do passo anterior é pelo menos ${aspas(v)}`,
+      frase: (v) => `The previous step's outcome is at least ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_SO_NUMERO,
     },
     lte: {
       rotulo: "is at most",
-      frase: (v) => `O desfecho do passo anterior é no máximo ${aspas(v)}`,
+      frase: (v) => `The previous step's outcome is at most ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_SO_NUMERO,
     },
     passou_ha: {
       rotulo: "passed",
-      frase: () => "O desfecho do passo anterior — regra de data aplicada a campo que não é data",
+      frase: () => "The previous step's outcome — date rule applied to a field that isn't a date",
       oferecido: false,
       aviso: AVISO_SO_DATA,
     },
     falta_para: {
       rotulo: "falta",
-      frase: () => "O desfecho do passo anterior — regra de data aplicada a campo que não é data",
+      frase: () => "The previous step's outcome — date rule applied to a field that isn't a date",
       oferecido: false,
       aviso: AVISO_SO_DATA,
     },
@@ -351,45 +351,45 @@ const COMPARADORES: Record<CampoDaCondicao, Record<OperadorDaCondicao, Comparado
       rotulo: "passed",
       frase: (v) =>
         Number(v) === 0
-          ? "A data do campo é hoje ou já passou"
-          : `A data do campo já passou há ${diasEmPalavras(v)} ou mais`,
+          ? "The field's date is today or has already passed"
+          : `The field's date passed ${diasEmPalavras(v)} or more ago`,
       oferecido: true,
     },
     falta_para: {
       rotulo: "falta",
       frase: (v) =>
         Number(v) === 0
-          ? "A data do campo é hoje ou ainda está por vir"
-          : `Falta ${diasEmPalavras(v)} ou mais para a data do campo`,
+          ? "The field's date is today or still to come"
+          : `${diasEmPalavras(v)} or more until the field's date`,
       oferecido: true,
     },
     eq: {
       rotulo: "is equal to",
-      frase: (v) => `A data do campo é igual a ${aspas(v)}`,
+      frase: (v) => `The field's date equals ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_DATA_PEDE_PRAZO,
     },
     neq: {
-      rotulo: "é diferente de",
-      frase: (v) => `A data do campo é diferente de ${aspas(v)}`,
+      rotulo: "is different from",
+      frase: (v) => `The field's date is different from ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_DATA_PEDE_PRAZO,
     },
     contains: {
       rotulo: "contém",
-      frase: (v) => `A data do campo contém ${aspas(v)}`,
+      frase: (v) => `The field's date contains ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_DATA_PEDE_PRAZO,
     },
     gte: {
       rotulo: "is at least",
-      frase: (v) => `A data do campo é pelo menos ${aspas(v)}`,
+      frase: (v) => `The field's date is at least ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_DATA_PEDE_PRAZO,
     },
     lte: {
       rotulo: "is at most",
-      frase: (v) => `A data do campo é no máximo ${aspas(v)}`,
+      frase: (v) => `The field's date is at most ${aspas(v)}`,
       oferecido: false,
       aviso: AVISO_DATA_PEDE_PRAZO,
     },
@@ -466,8 +466,8 @@ export const COMBINADORES: Record<Combinador, string> = {
  * id estável do ramo.
  */
 export const MODOS_DE_RAMIFICACAO: Record<ModoDeRamificacao, string> = {
-  combined: "Uma saída para todas as regras juntas",
-  per_check: "Uma saída para cada regra",
+  combined: "One exit for all rules together",
+  per_check: "One exit for each rule",
 };
 
 /**
@@ -498,11 +498,11 @@ export const FRASE_DE_OUTROS_CASOS = "nos outros casos";
 
 export const RAMOS_RESERVADOS_EM_FRASE: Record<RamoReservado, string> = {
   [FALLBACK_BRANCH_ID]: "caminho normal",
-  [NO_REPLY_BRANCH_ID]: "quando ninguém responde",
-  [CONDITION_TRUE_BRANCH_ID]: "quando a condição é verdadeira",
-  [CONDITION_FALSE_BRANCH_ID]: "quando a condição é falsa",
-  [REPEAT_BODY_BRANCH_ID]: "quando ainda falta uma volta",
-  [REPEAT_DONE_BRANCH_ID]: "quando as voltas acabaram",
+  [NO_REPLY_BRANCH_ID]: "when nobody replies",
+  [CONDITION_TRUE_BRANCH_ID]: "when the condition is true",
+  [CONDITION_FALSE_BRANCH_ID]: "when the condition is false",
+  [REPEAT_BODY_BRANCH_ID]: "when there's still a round left",
+  [REPEAT_DONE_BRANCH_ID]: "when the rounds are over",
 };
 
 /**
@@ -533,12 +533,12 @@ function encaixa(frase: string): string {
  * o histórico precisa saber que um modelo decidiu, não uma regra fixa.
  */
 export function fraseDaClasse(nomeDaClasse: string): string {
-  return `quando a IA classifica a resposta como “${nomeDaClasse}”`;
+  return `when the AI classifies the reply as “${nomeDaClasse}”`;
 }
 
 /** Ramo de uma REGRA que o usuário batizou. Regra do negócio não é resposta de ninguém. */
 export function fraseDaRegraNomeada(rotulo: string): string {
-  return `quando vale a regra “${rotulo}”`;
+  return `when the rule “${rotulo}” holds`;
 }
 
 /**
@@ -605,9 +605,9 @@ export const SE_INFORMACAO_JA_EXISTIR = {
 export function fraseDeConfirmacao(valor: string, destino: "contact_name" | "lead_custom"): string {
   const v = valor.trim();
   if (destino === "contact_name") {
-    return `O nome que temos é ${v}. Responda SIM para confirmar ou envie o nome correto.`;
+    return `The name we have is ${v}. Reply YES to confirm or send the correct name.`;
   }
-  return `Temos "${v}" neste campo. Responda SIM para confirmar ou envie o valor correto.`;
+  return `We have "${v}" in this field. Reply YES to confirm or send the correct value.`;
 }
 
 export const ALVOS_DA_CLASSIFICACAO: Record<AlvoDaClassificacao, string> = {
@@ -676,7 +676,7 @@ export const SITUACOES_DO_ACOMPANHAMENTO: Record<EnrollmentStatus, string> = {
   waiting_reply: "Waiting for reply",
   // Não é "pausado": ninguém a parou e ela tem hora para voltar. Quem lê a fila
   // precisa saber que este acompanhamento está vivo e só não fala agora.
-  dormente: "Aguardando a data do retorno",
+  dormente: "Waiting for the follow-up date",
   paused_handoff: "Pausado — um humano assumiu",
   // O mesmo rótulo da linha do tempo (`eventos-legiveis.ts`): os dois pararam o
   // envio, mas por razões diferentes, e a diferença é o que quem lê precisa ver.
@@ -760,13 +760,13 @@ export const GATILHOS: Record<TipoDeGatilho, string> = {
   webhook: "Triggered by an automation in Webhooks",
   lead_created: "Lead created",
   silence: "Silence",
-  stage_change: "Mudança de etapa no funil",
+  stage_change: "Pipeline stage change",
   // "Caso" é a palavra que a tela de escalação já usa. O rótulo diz o FATO que
   // dispara ("o agente pediu ajuda"), não o nome da tabela — quem lê é dono de
   // clínica, não quem escreveu o schema.
-  case_opened: "Quando o agente pede ajuda de um humano",
+  case_opened: "When the agent asks a human for help",
   inbound_after_silence: "Client came back",
-  conversation_end: "Fim da conversa",
+  conversation_end: "End of the conversation",
 };
 
 /**
@@ -792,5 +792,5 @@ export const BASES_DA_PAUSA_DE_REENTRADA: Record<BaseDaPausa, string> = {
  */
 export const DESTINOS_DA_RESPOSTA: Record<DestinoDaResposta, string> = {
   contato: "Contact card",
-  negocio: "Card do negócio",
+  negocio: "Deal card",
 };

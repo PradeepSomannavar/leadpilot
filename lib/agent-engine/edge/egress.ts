@@ -23,7 +23,7 @@ export class EgressBlockedError extends Error {
   override readonly name = 'egress_blocked';
   readonly host: string;
   constructor(host: string) {
-    super(`egress bloqueado: destino '${host}' fora da allowlist — fail closed (F4-03)`);
+    super(`egress blocked: destination '${host}' outside the allowlist — fail closed (F4-03)`);
     this.host = host;
   }
 }

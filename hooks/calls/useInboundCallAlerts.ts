@@ -73,7 +73,7 @@ export function useInboundCallAlerts(): void {
     if (!deveAvisarChamadaEntrante(row)) return;
     if (!canalLigado("call_inbound", "in_app") && !canalLigado("call_inbound", "push")) return;
 
-    const fromNumber = typeof row.peer_phone === "string" ? row.peer_phone : "número desconhecido";
+    const fromNumber = typeof row.peer_phone === "string" ? row.peer_phone : "unknown number";
     const contactId = typeof row.contact_id === "string" ? row.contact_id : null;
     const callId = typeof row.id === "string" ? row.id : undefined;
 

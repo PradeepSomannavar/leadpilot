@@ -14,9 +14,9 @@ export const createPhoneNumberSchema = z
     number: z
       .string()
       .trim()
-      .min(8, "Número muito curto.")
-      .max(20, "Número muito longo.")
-      .regex(/^\+?[0-9]+$/, "Use só dígitos, com + opcional no início (E.164)."),
+      .min(8, "Number too short.")
+      .max(20, "Number too long.")
+      .regex(/^\+?[0-9]+$/, "Use only digits, with an optional + at the start (E.164)."),
     label: z.string().trim().max(120).nullable().optional(),
     routing_mode: routingModeEnum.default("ai"),
     default_ai_agent_id: z.string().uuid().nullable().optional(),

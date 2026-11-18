@@ -72,7 +72,7 @@ async function countTokens(
   }
   const parsed = (await res.json()) as { input_tokens?: number };
   if (typeof parsed.input_tokens !== 'number') {
-    throw new Error('count_tokens sem input_tokens na resposta — shape da API mudou, re-validar');
+    throw new Error('count_tokens without input_tokens in the response — the API shape changed, revalidate');
   }
   return parsed.input_tokens;
 }

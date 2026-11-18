@@ -65,17 +65,17 @@ const CREDENCIAIS: Record<ProvedorDeCobranca, { chave: string; segredo: string }
 type MotivoDaRecusa = "chave_invalida" | "sem_permissao" | "provedor_fora" | "modo_divergente";
 const MOTIVO_DA_RECUSA: Record<ProvedorDeCobranca, Record<MotivoDaRecusa, string>> = {
   stripe: {
-    chave_invalida: "O provedor não aceitou esta chave. Confira se copiou a chave secreta inteira.",
+    chave_invalida: "The provider didn't accept this key. Check that you copied the whole secret key.",
     sem_permissao:
-      "Esta chave não tem permissão para cobrar. Use a chave secreta, ou uma restrita com acesso a clientes, assinaturas, faturas, checkout, portal e avisos (webhooks).",
-    provedor_fora: "O provedor de pagamento não respondeu. Tente de novo em alguns minutos.",
-    modo_divergente: "Com o endereço de teste ligado, só vale a chave de teste (sk_test_ ou rk_test_).",
+      "This key isn't allowed to charge. Use the secret key, or a restricted one with access to customers, subscriptions, invoices, checkout, portal and notifications (webhooks).",
+    provedor_fora: "The payment provider didn't respond. Try again in a few minutes.",
+    modo_divergente: "With the test address on, only the test key works (sk_test_ or rk_test_).",
   },
   asaas: {
-    chave_invalida: "O Asaas não aceitou esta chave. Confira se copiou a chave de API inteira (começa com $aact_).",
-    sem_permissao: "Esta chave do Asaas não tem permissão para cobrar. Gere uma chave nova no Asaas, em Integrações › Chaves de API.",
-    provedor_fora: "O Asaas não respondeu. Tente de novo em alguns minutos.",
-    modo_divergente: "Com o endereço de teste ligado, só vale a chave do sandbox do Asaas ($aact_hmlg_).",
+    chave_invalida: "Asaas didn't accept this key. Check that you copied the whole API key (it starts with $aact_).",
+    sem_permissao: "This Asaas key isn't allowed to charge. Generate a new key in Asaas, under Integrations › API Keys.",
+    provedor_fora: "Asaas didn't respond. Try again in a few minutes.",
+    modo_divergente: "With the test address on, only the Asaas sandbox key works ($aact_hmlg_).",
   },
 };
 
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
   if (provedor === "asaas" && /^\$aact_(?!prod_|hmlg_)/.test(chave)) {
     return fail(
       "chave_recusada",
-      "Esta chave do Asaas é do formato antigo, sem a marca de teste ou produção. Gere uma chave nova no Asaas, em Integrações › Chaves de API, e cole aqui.",
+      "This Asaas key is in the old format, without the test or production marker. Generate a new key in Asaas, under Integrations › API Keys, and paste it here.",
       422,
       { requestId, details: { motivo: "chave_formato_antigo" } },
     );
@@ -114,28 +114,28 @@ export async function POST(req: NextRequest) {
 
   const url = urlDoWebhookDaCobranca(env.NEXT_PUBLIC_APP_URL ?? "", provedor, baseDeTesteDaCobranca() !== null);
   if (!url) {
-    return fail("url_publica_invalida", "Seu sistema precisa estar num endereço https público para receber avisos de pagamento.", 422, { requestId });
+    return fail("url_publica_invalida", "Your system must be at a public https address to receive payment notifications.", 422, { requestId });
   }
   try {
     encryptKey("sonda-da-cifra");
   } catch {
     return fail(
       "unavailable",
-      "Configure a chave de cifra do servidor (AI_CRED_AES_KEY) antes de conectar: sem ela a chave de cobrança não pode ser guardada.",
+      "Set the server encryption key (AI_CRED_AES_KEY) before connecting: without it the billing key can't be stored.",
       503,
       { requestId },
     );
   }
 
   const lidas = await contarAssinaturasComProvedor(admin);
-  if (lidas === "erro") return fail("internal_error", "Não foi possível conferir as assinaturas.", 500, { requestId });
+  if (lidas === "erro") return fail("internal_error", "Couldn't check the subscriptions.", 500, { requestId });
   const { contagem, umCliente } = lidas;
   const atual = await provedorDaInstalacao();
   const pagasNoAtual = atual === null ? 0 : (contagem.get(`${atual}:producao`) ?? 0);
   if (atual !== null && atual !== provedor && pagasNoAtual > 0) {
     return fail(
       "provedor_com_assinaturas",
-      "Há empresas pagando de verdade pelo provedor atual. Trocar de provedor deixaria essas assinaturas sem leitura.",
+      "There are companies really paying through the current provider. Switching providers would leave those subscriptions unreadable.",
       409,
       { requestId, details: { assinaturas_de_producao: pagasNoAtual } },
     );
@@ -153,7 +153,7 @@ export async function POST(req: NextRequest) {
   if (teste.modo === "teste" && pagas > 0) {
     return fail(
       "provedor_com_assinaturas",
-      "Há empresas pagando de verdade com a chave de produção. Uma chave de teste deixaria essas assinaturas sem leitura.",
+      "There are companies really paying with the production key. A test key would leave those subscriptions unreadable.",
       409,
       { requestId, details: { assinaturas_de_producao: pagas } },
     );
@@ -179,7 +179,7 @@ export async function POST(req: NextRequest) {
       });
       return fail(
         "chave_de_outra_conta",
-        `Esta chave é de outra conta. As ${mesmoModo} empresas que já assinaram estão na conta atual e ficariam sem leitura. Use a chave da mesma conta.`,
+        `This key belongs to another account. The ${mesmoModo} companies that already subscribed are on the current account and would become unreadable. Use the key from the same account.`,
         409,
         { requestId, details: { assinaturas: mesmoModo } },
       );
@@ -189,7 +189,7 @@ export async function POST(req: NextRequest) {
   if (teste.modo === "producao" && deTeste > 0 && confirmar_publicacao !== true) {
     return fail(
       "publicacao_requer_confirmacao",
-      "Empresas que assinaram em modo de teste voltam para o teste grátis quando você publicar.",
+      "Companies that subscribed in test mode go back to the free trial when you publish.",
       409,
       { requestId, details: { assinaturas_de_teste: deTeste } },
     );
@@ -249,8 +249,8 @@ export async function POST(req: NextRequest) {
       return fail(
         "internal_error",
         restaurada
-          ? "A chave foi aceita pelo provedor, mas não foi possível guardá-la. Nada mudou; conecte de novo."
-          : "A chave foi aceita pelo provedor, mas foi guardada só em parte e a anterior não pôde ser restaurada. Conecte de novo agora.",
+          ? "The provider accepted the key, but it couldn't be stored. Nothing changed; connect again."
+          : "The provider accepted the key, but it was only partly stored and the previous one couldn't be restored. Connect again now.",
         500,
         { requestId },
       );
@@ -298,7 +298,7 @@ export async function POST(req: NextRequest) {
       logger.error("cobranca.publicacao_incompleta", { erro: e instanceof Error ? e.message : "desconhecido" });
       // As já convertidas mudaram de verdade: o 500 também fica auditado, com quantas foram.
       void audit({ ...quem, action: "cobranca.modo_publicado", metadata: { provedor, convertidas: publicacao.convertidas, resultado: "publicacao_incompleta" } });
-      return fail("internal_error", "A chave foi conectada, mas nem todas as empresas de teste voltaram ao teste grátis. Conecte de novo para terminar.", 500, { requestId });
+      return fail("internal_error", "The key was connected, but not all test companies went back to the free trial. Connect again to finish.", 500, { requestId });
     }
   }
 
@@ -315,11 +315,11 @@ function falhaDoProvedor(e: unknown, requestId: string) {
     return fail("provedor_recusou", "O provedor de pagamento respondeu algo inesperado. Confira a chave e tente de novo.", 502, { requestId });
   }
   if (e.codigo === "resource_missing" || e.codigo === "idempotency_error") {
-    return fail("provedor_recusou", "O provedor não encontrou o recurso pedido ou recusou a repetição do pedido. Confira se a chave é da conta certa e tente de novo.", 502, { requestId });
+    return fail("provedor_recusou", "The provider didn't find the requested resource or refused the repeated request. Check that the key is from the right account and try again.", 502, { requestId });
   }
   return e.transitorio
-    ? fail("provedor_indisponivel", "O provedor de pagamento não respondeu. Nada foi gravado; tente de novo.", 503, { requestId })
-    : fail("provedor_recusou", "O provedor de pagamento recusou o pedido. Confira a conta e as permissões da chave.", 502, { requestId });
+    ? fail("provedor_indisponivel", "The payment provider didn't respond. Nothing was saved; try again.", 503, { requestId })
+    : fail("provedor_recusou", "The payment provider refused the request. Check the account and the key's permissions.", 502, { requestId });
 }
 
 /**
@@ -354,14 +354,14 @@ async function publicar(admin: SupabaseClient, provedor: ProvedorDeCobranca, fei
     .select("organization_id, plano_id")
     .eq("provedor", provedor)
     .eq("modo", "teste");
-  if (error) throw new Error(`assinaturas de teste ilegíveis (${error.code ?? "sem_codigo"})`);
+  if (error) throw new Error(`unreadable test subscriptions (${error.code ?? "sem_codigo"})`);
   const linhas = (data ?? []) as Array<{ organization_id: string; plano_id: string }>;
   if (linhas.length === 0) return;
   const { data: planos, error: erroDosPlanos } = await admin
     .from("cobranca_planos")
     .select("id, trial_dias")
     .in("id", [...new Set(linhas.map((l) => l.plano_id))]);
-  if (erroDosPlanos) throw new Error(`planos ilegíveis (${erroDosPlanos.code ?? "sem_codigo"})`);
+  if (erroDosPlanos) throw new Error(`unreadable plans (${erroDosPlanos.code ?? "sem_codigo"})`);
   const dias = new Map(((planos ?? []) as Array<{ id: string; trial_dias: number }>).map((p) => [p.id, p.trial_dias]));
   for (const l of linhas) {
     const agora = new Date();
@@ -380,7 +380,7 @@ async function publicar(admin: SupabaseClient, provedor: ProvedorDeCobranca, fei
       .eq("modo", "teste")
       .select("organization_id")
       .maybeSingle();
-    if (erroDaConversao) throw new Error(`conversão falhou (${erroDaConversao.code ?? "sem_codigo"})`);
+    if (erroDaConversao) throw new Error(`conversion failed (${erroDaConversao.code ?? "sem_codigo"})`);
     if (!feita) continue;
     feito.convertidas += 1;
     await aplicarRegua(admin, l.organization_id);

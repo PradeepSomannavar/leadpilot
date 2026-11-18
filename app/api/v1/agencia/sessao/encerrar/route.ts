@@ -18,7 +18,7 @@ export async function POST() {
   if (!user) return fail("unauthenticated", "Entre novamente.", 401, { requestId });
   const { data, error } = await db.rpc("fn_agencia_encerrar_sessao");
   if (error)
-    return fail("upstream_unavailable", "Não foi possível encerrar o acesso ao cliente.", 503, {
+    return fail("upstream_unavailable", "Couldn't end access to the client.", 503, {
       requestId,
     });
   const store = await cookies();

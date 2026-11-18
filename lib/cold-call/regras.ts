@@ -20,7 +20,7 @@ export const ETAPAS_DO_COLD_CALL = [
   { slug: "nao-atendeu", name: "No answer", is_won: false, is_lost: false },
   { slug: "caixa-postal", name: "Voicemail", is_won: false, is_lost: false },
   { slug: "follow-up", name: "Follow-up", is_won: false, is_lost: false },
-  { slug: "reuniao-pedida", name: "Reunião pedida", is_won: false, is_lost: false },
+  { slug: "reuniao-pedida", name: "Meeting requested", is_won: false, is_lost: false },
   { slug: "ganho", name: "Won", is_won: true, is_lost: false },
   { slug: "perdido", name: "Lost", is_won: false, is_lost: true },
 ] as const;
@@ -95,34 +95,34 @@ export function configDoFunil(settings: unknown): { roteiro: string } | null {
  * (`linhasDoRoteiro`); `[o que você oferece]` fica para quem edita o roteiro.
  */
 const ROTEIROS_PADRAO: Record<"pt" | "es" | "en", string> = {
-  pt: `# Abertura
-- Olá, falo com alguém da [nome do lead]?
-- Meu nome é [seu nome], da [sua empresa]. Sei que a ligação não estava marcada. Posso usar 30 segundos para contar o motivo, e aí você decide se seguimos?
+  pt: `# Opening
+- Hi, am I speaking with someone from [lead name]?
+- My name is [your name], from [your company]. I know this call wasn't scheduled. Can I take 30 seconds to tell you why I'm calling, and then you decide if we continue?
 
-# Se a pessoa deixar
-- [Resposta positiva] Eu ligo porque trabalhamos com [o que você oferece]. Hoje, como vocês resolvem isso aí?
-- [Interesse] Faz sentido marcarmos uma conversa rápida para eu explicar com calma? Qual dia fica bom?
-- [Agendou] Confirmar nome, e-mail e horário para mandar o convite.
+# If the person lets you
+- [Positive reply] I'm calling because we work with [what you offer]. How do you handle that today?
+- [Interest] Would it make sense to set up a quick conversation so I can explain it properly? What day works for you?
+- [Booked] Confirm name, email and time to send the invitation.
 
-# Se a pessoa travar
-- [Sem tempo] Sem problema. Qual o melhor horário para eu ligar de novo?
-- [Já tenho] Entendi. O que faria vocês olharem outra opção?
-- [Manda por mensagem] Mando, sim. Este número é o melhor para isso?
-- [Não é o responsável] Quem cuida disso aí? Pode me passar o nome e o melhor horário?`,
-  es: `# Apertura
-- Hola, ¿hablo con alguien de [nombre del lead]?
-- Mi nombre es [tu nombre], de [tu empresa]. Sé que la llamada no estaba agendada. ¿Me das 30 segundos para contarte el motivo y luego decides si seguimos?
+# If the person stalls
+- [No time] No problem. What's the best time for me to call again?
+- [Already have one] Got it. What would make you look at another option?
+- [Send it by message] Sure, I'll send it. Is this number the best one for that?
+- [Not the right person] Who handles that there? Can you give me their name and the best time?`,
+  es: `# Opening
+- Hi, am I speaking with someone from [lead name]?
+- My name is [your name], from [your company]. I know this call wasn't scheduled. Can you give me 30 seconds to tell you why, and then you decide if we continue?
 
-# Si la persona lo permite
-- [Respuesta positiva] Te llamo porque trabajamos con [lo que ofreces]. Hoy, ¿cómo lo resuelven ustedes?
-- [Interés] ¿Tiene sentido agendar una conversación corta para explicarlo con calma? ¿Qué día te queda bien?
-- [Agendó] Confirmar nombre, correo y horario para enviar la invitación.
+# If the person lets you
+- [Positive reply] I'm calling because we work with [what you offer]. How do you handle that today?
+- [Interest] Would it make sense to set up a short conversation so I can explain it properly? What day works for you?
+- [Booked] Confirm name, email and time to send the invitation.
 
-# Si la persona se traba
-- [Sin tiempo] No hay problema. ¿Cuál es el mejor horario para volver a llamarte?
-- [Ya tengo] Entiendo. ¿Qué haría que miren otra opción?
-- [Mándalo por mensaje] Sí, te lo mando. ¿Este número es el mejor para eso?
-- [No es el responsable] ¿Quién se encarga de eso? ¿Me pasas el nombre y el mejor horario?`,
+# If the person stalls
+- [No time] No problem. What's the best time to call you back?
+- [Already have one] I understand. What would make you look at another option?
+- [Send it by message] Sure, I'll send it. Is this number the best one for that?
+- [Not the right person] Who handles that? Can you give me their name and the best time?`,
   en: `# Opening
 - Hi, am I speaking with someone from [lead name]?
 - My name is [your name], from [your company]. I know this call wasn't scheduled. Can I take 30 seconds to tell you why I'm calling, and then you decide if we go on?

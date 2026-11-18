@@ -40,5 +40,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ esta
   const { estado } = await params;
   const alvo = destino(estado, new URL(request.url).searchParams);
   const marca = await marcaDaSaida(null);
-  return respostaDePonte(alvo, marca.nome, "Voltando para suas conexões…");
+  return respostaDePonte(alvo, marca.nome, "Going back to your connections…");
 }

@@ -54,7 +54,7 @@ export async function readSkillReference(
       ok: false,
       error: {
         code: 'skill_not_active',
-        message: `a skill '${input.skillName}' não está ativa neste turno — só é possível ler references de skills já casadas.`,
+        message: `the skill '${input.skillName}' isn't active this turn — you can only read references of skills that already matched.`,
       },
     };
   }
@@ -64,7 +64,7 @@ export async function readSkillReference(
       ok: false,
       error: {
         code: 'reference_not_found',
-        message: `'${input.refPath}' não é uma reference conhecida da skill '${input.skillName}' — confira o caminho exato do manifesto.`,
+        message: `'${input.refPath}' isn't a known reference of the skill '${input.skillName}' — check the exact path in the manifest.`,
       },
     };
   }
@@ -75,7 +75,7 @@ export async function readSkillReference(
       ok: false,
       error: {
         code: 'reference_download_failed',
-        message: 'a reference existe no manifesto mas não foi possível lê-la agora — siga sem ela ou tente de novo.',
+        message: 'the reference exists in the manifest but couldn\'t be read right now — carry on without it or try again.',
       },
     };
   }

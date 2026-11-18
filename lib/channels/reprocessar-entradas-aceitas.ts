@@ -189,7 +189,7 @@ async function sessaoDaLinha(admin: Admin, linha: LinhaAceita): Promise<InboundW
     () => base().is(ARCHIVED_AT, null).maybeSingle(),
     () => base().maybeSingle(),
   );
-  if (error) throw new Error(`sessão não lida: ${error.message}`);
+  if (error) throw new Error(`session not read: ${error.message}`);
   return (data as InboundWebhookInput["session"] | null) ?? null;
 }
 
@@ -218,7 +218,7 @@ async function mensagemGravada(
     .eq("external_id", msg.externalId)
     .limit(1)
     .maybeSingle();
-  if (error) throw new Error(`mensagem não lida: ${error.message}`);
+  if (error) throw new Error(`message not read: ${error.message}`);
   return data as MensagemGravada | null;
 }
 
@@ -261,7 +261,7 @@ async function rodarEfeitosSemIa(
     admin,
     linha,
     linha.attempts,
-    "passou da janela de reprocessamento com a mensagem gravada e sem o pedido de despacho",
+    "past the reprocessing window with the message saved and without the dispatch request",
     MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO,
   );
   return true;
@@ -310,7 +310,7 @@ async function encerrarVencidas(admin: Admin, desde: string, r: ResultadoDoRepla
       r.processadas += 1;
       continue;
     }
-    const motivo = "passou da janela de reprocessamento sem terminar";
+    const motivo = "past the reprocessing window without finishing";
     await desistir(admin, linha, r, {
       motivo: `replay: ${motivo}`,
       tentativas: linha.attempts,
@@ -382,9 +382,9 @@ export async function reprocessarEntradasAceitas(
       // aceita não entrou. (Dentro da janela a poda não alcança o corpo; isto é
       // o cinto para um arquivo que nasceu sem ele.)
       await desistir(admin, linha, r, {
-        motivo: "replay: arquivo sem corpo",
+        motivo: "replay: file without a body",
         tentativas,
-        aviso: "arquivo sem corpo",
+        aviso: "file without a body",
       });
       continue;
     }

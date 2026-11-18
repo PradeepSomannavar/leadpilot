@@ -149,13 +149,9 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     descricao: "Contact's name, as it appears on file",
     exemplo: "Ana Souza",
     origem: {
-      fonte: "contacts.name, com contacts.display_name como reserva",
+      fonte: "contacts.name, with contacts.display_name as fallback",
       regra:
-        "Vazio, só espaço ou identificador técnico (`Contato 5431@lid`) caem no `display_name`; " +
-        "sem nenhum dos dois, a variável fica sem valor. Inbox, automação e fluxo leem as duas " +
-        "colunas por `nomeDoContato`; a campanha recebe o nome já congelado no snapshot da " +
-        "audiência. O fluxo recusa nome que não tem letra (telefone no lugar do nome) em vez de " +
-        'saudar "Olá +5511…".',
+        "Empty, whitespace only or a technical identifier (`Contato 5431@lid`) fall back to `display_name`; with neither, the variable has no value. Inbox, automation and flow read both columns via `nomeDoContato`; the campaign receives the name already frozen in the audience snapshot. The flow refuses a name without letters (a phone in place of the name) instead of greeting \"Hi +5511…\".",
     },
     disponivelEm: ["inbox", "campanha", "automacao", "fluxo"],
   },
@@ -165,11 +161,9 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     descricao: "Only the first word of the name",
     exemplo: "Ana",
     origem: {
-      fonte: "o mesmo `nome`, cortado no primeiro espaço",
+      fonte: "the same `nome`, cut at the first space",
       regra:
-        "Primeira palavra de `nome`, nas quatro fontes. Sem nome não há primeira palavra: a " +
-        "variável fica sem valor — nunca cai para o telefone, que é rótulo de tela e não nome " +
-        "de gente.",
+        "First word of `nome`, in all four sources. Without a name there's no first word: the variable has no value — it never falls back to the phone, which is a screen label and not a person's name.",
     },
     disponivelEm: ["inbox", "campanha", "automacao", "fluxo"],
   },
@@ -179,14 +173,9 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     descricao: "Good morning / Good afternoon / Good evening, at the time of sending",
     exemplo: "Boa tarde",
     origem: {
-      fonte: "relógio do envio, no fuso do canal (nunca o do servidor)",
+      fonte: "sending clock, in the channel's time zone (never the server's)",
       regra:
-        "Antes das 12h, `Bom dia`; antes das 18h, `Boa tarde`; depois, `Boa noite`. Só resolve " +
-        "quando há instante do envio: na prévia da campanha, no editor de automação e no " +
-        "compositor do Inbox o token continua literal, porque cravar uma saudação ali ensinaria " +
-        "o operador a esperar aquela. Com o instante (o #3687 levou a conta para as quatro " +
-        "telas), sai igual em automação, follow-up, campanha e resposta rápida. No fluxo não há " +
-        "origem para escolher.",
+        "Before 12pm, `Bom dia`; before 6pm, `Boa tarde`; after that, `Boa noite`. It only resolves when there's a sending instant: in the campaign preview, the automation editor and the Inbox composer the token stays literal, because fixing a greeting there would teach the operator to expect that one. With the instant (#3687 took the calculation to all four screens), it comes out the same in automation, follow-up, campaign and quick reply. In the flow there's no source to choose.",
     },
     disponivelEm: ["inbox", "campanha", "automacao"],
   },
@@ -198,9 +187,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     origem: {
       fonte: "contacts.phone_number (alias `{{telefone}}`)",
       regra:
-        "Alias de `contact.phone_number` no `renderTemplate`; o mesmo valor que " +
-        "`{{contact.phone_number}}` dá. Só a automação (e o follow-up, que a reaproveita) tem " +
-        "esse atalho: no Inbox o token é literal e na campanha entra em `desconhecidas`.",
+        "Alias of `contact.phone_number` in `renderTemplate`; it gives the same value as `{{contact.phone_number}}`. Only automation (and follow-up, which reuses it) has this shortcut: in the Inbox the token is literal and in the campaign it goes into `desconhecidas`.",
     },
     disponivelEm: ["automacao"],
   },
@@ -212,8 +199,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     origem: {
       fonte: "contacts.email (alias `{{email}}`)",
       regra:
-        "Alias de `contact.email` no `renderTemplate`, com o mesmo alcance do telefone: só a " +
-        "automação. No Inbox o token é literal e na campanha entra em `desconhecidas`.",
+        "Alias of `contact.email` in `renderTemplate`, with the same reach as the phone: only automation. In the Inbox the token is literal and in the campaign it goes into `desconhecidas`.",
     },
     disponivelEm: ["automacao"],
   },
@@ -222,17 +208,11 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     grupo: "campo-do-negocio",
     descricao:
       "DEAL path: custom field (campaign, flow) or card column (automation)",
-    exemplo: "{{lead.gancho}} → “vi que vocês vendem bolo de casamento”",
+    exemplo: "{{lead.gancho}} → “I saw you sell wedding cakes”",
     origem: {
       fonte: "crm_leads.custom_fields (jsonb) e as colunas de crm_leads",
       regra:
-        "MESMO TOKEN, TRÊS LEITURAS: na campanha, `{{lead.gancho}}` e `{{lead.custom_fields.gancho}}` " +
-        "são o mesmo campo personalizado; na automação, `{{lead.gancho}}` é a COLUNA `gancho` (que " +
-        "não existe, e sai vazio) e o campo personalizado exige `{{lead.custom_fields.gancho}}`; no " +
-        "fluxo, `lead_custom` lê o `custom_fields` do negócio mais recente. Leitura só de " +
-        "propriedade própria (nada de protótipo), lista separada por vírgula — com o rótulo da " +
-        "opção quando o funil declara (#3605) —, e objeto/vazio/ausente são FALTA na campanha. " +
-        "A divergência de sentido está em `SENTIDOS_DIVERGENTES`.",
+        "SAME TOKEN, THREE READINGS: in the campaign, `{{lead.gancho}}` and `{{lead.custom_fields.gancho}}` are the same custom field; in automation, `{{lead.gancho}}` is the COLUMN `gancho` (which doesn't exist, and comes out empty) and the custom field requires `{{lead.custom_fields.gancho}}`; in the flow, `lead_custom` reads the most recent deal's `custom_fields`. It reads only own properties (no prototype), a comma-separated list — with the option's label when the pipeline declares it (#3605) —, and object/empty/absent are MISSING in the campaign. The difference in meaning is in `SENTIDOS_DIVERGENTES`.",
     },
     disponivelEm: ["campanha", "automacao", "fluxo"],
   },
@@ -240,15 +220,11 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     nome: "contato.*",
     grupo: "campo-do-contato",
     descricao: "CONTACT custom field, written as `{{contato.<campo>}}`",
-    exemplo: "{{contato.link_previa}} → “https://<a-loja-do-cliente>/previa/ana”",
+    exemplo: "{{contato.link_previa}} → “https://<the-customer-store>/previa/ana”",
     origem: {
-      fonte: "contacts.custom_fields (jsonb) do contato",
+      fonte: "the contact's contacts.custom_fields (jsonb)",
       regra:
-        "Dialeto da campanha: `{{contato.gancho}}` e `{{contato.custom_fields.gancho}}` são o " +
-        "mesmo campo. Mesma leitura de `lead.*` sobre o mapa do contato: propriedade própria, " +
-        "lista separada por vírgula, vazio e ausente são FALTA (a pessoa sai da lista). Na " +
-        "automação essa raiz não existe — lá o campo do contato é `{{contact.custom_fields.x}}` " +
-        "— e o token sai VAZIO; no Inbox, literal.",
+        "Campaign dialect: `{{contato.gancho}}` and `{{contato.custom_fields.gancho}}` are the same field. Same reading as `lead.*` over the contact's map: own property, comma-separated list, empty and absent are MISSING (the person leaves the list). In automation this root doesn't exist — there the contact's field is `{{contact.custom_fields.x}}` — and the token comes out EMPTY; in the Inbox, literal.",
     },
     disponivelEm: ["campanha"],
   },
@@ -261,12 +237,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     origem: {
       fonte: "colunas de contacts e contacts.custom_fields (jsonb)",
       regra:
-        "Dialeto da automação (o contexto de `renderTemplate` tem a linha inteira do contato em " +
-        "`contact`). Alias de CRM nunca é atendido por campo homônimo: `{{nome}}` continua sendo " +
-        "o nome da pessoa, não um campo personalizado chamado `nome`. O campo do nome da agenda " +
-        "do celular (apelido interno da equipe) é bloqueado de propósito e sai vazio (PR #2439), " +
-        "sem virar texto na mensagem. Fora da " +
-        "automação não existe: na campanha é literal, no Inbox é literal.",
+        "Automation dialect (the `renderTemplate` context has the contact's whole row in `contact`). A CRM alias is never served by a field with the same name: `{{nome}}` is still the person's name, not a custom field called `nome`. The phone address book name field (the team's internal nickname) is blocked on purpose and comes out empty (PR #2439), without turning into text in the message. Outside automation it doesn't exist: in the campaign it's literal, in the Inbox it's literal.",
     },
     disponivelEm: ["automacao"],
   },
@@ -369,87 +340,80 @@ export const LACUNAS_CONHECIDAS: readonly Lacuna[] = [
     variavel: "saudacao",
     fonte: "fluxo",
     efeito:
-      "Não há origem para escolher: o passo do modelo aprovado só oferece nome, primeiro nome e " +
-      "campo do negócio.",
+      "There's no source to choose: the approved template step only offers name, first name and deal field.",
   },
   {
     variavel: "telefone",
     fonte: "inbox",
-    efeito: "Literal `{{telefone}}` na mensagem do cliente — o Inbox não conhece telefone.",
+    efeito: "Literal `{{telefone}}` in the customer's message — the Inbox doesn't know the phone.",
   },
   {
     variavel: "telefone",
     fonte: "campanha",
     efeito:
-      "Fica LITERAL e entra em `desconhecidas` na prévia: o operador vê `{{telefone}}` na " +
-      "mensagem antes de apertar, mas o token não é resolvido.",
+      "It stays LITERAL and goes into `desconhecidas` in the preview: the operator sees `{{telefone}}` in the message before sending, but the token isn't resolved.",
   },
   {
     variavel: "telefone",
     fonte: "fluxo",
-    efeito: "Sem origem equivalente: o slot do modelo aprovado não aceita telefone.",
+    efeito: "No equivalent source: the approved template slot doesn't accept a phone.",
   },
   {
     variavel: "email",
     fonte: "inbox",
-    efeito: "Literal `{{email}}` na mensagem do cliente — o Inbox não conhece e-mail.",
+    efeito: "Literal `{{email}}` in the customer's message — the Inbox doesn't know the email.",
   },
   {
     variavel: "email",
     fonte: "campanha",
     efeito:
-      "Fica LITERAL e entra em `desconhecidas` na prévia, como o telefone: a campanha só " +
-      "resolve o que o snapshot da audiência carrega.",
+      "It stays LITERAL and goes into `desconhecidas` in the preview, like the phone: the campaign only resolves what the audience snapshot carries.",
   },
   {
     variavel: "email",
     fonte: "fluxo",
-    efeito: "Sem origem equivalente: o slot do modelo aprovado não aceita e-mail.",
+    efeito: "No equivalent source: the approved template slot doesn't accept an email.",
   },
   {
     variavel: "lead.*",
     fonte: "inbox",
     efeito:
-      "Literal `{{lead.gancho}}` na mensagem — o Inbox não lê campo personalizado do negócio.",
+      "Literal `{{lead.gancho}}` in the message — the Inbox doesn't read the deal's custom field.",
   },
   {
     variavel: "contato.*",
     fonte: "inbox",
     efeito:
-      "Literal `{{contato.gancho}}` na mensagem — o Inbox não lê campo personalizado do contato.",
+      "Literal `{{contato.gancho}}` in the message — the Inbox doesn't read the contact's custom field.",
   },
   {
     variavel: "contato.*",
     fonte: "automacao",
     efeito:
-      "Sai VAZIO: o contexto da automação tem `contact` e `lead`, não `contato`. Quem copia a " +
-      "sintaxe da campanha para uma automação perde o valor em silêncio.",
+      "It comes out EMPTY: the automation context has `contact` and `lead`, not `contato`. Whoever copies the campaign syntax into an automation silently loses the value.",
   },
   {
     variavel: "contato.*",
     fonte: "fluxo",
     efeito:
-      "Campo do CONTATO não é origem: o fluxo só lê campo do NEGÓCIO. Escolhê-lo pularia o " +
-      "passo — a limitação está registrada no #2791.",
+      "A CONTACT field isn't a source: the flow only reads DEAL fields. Choosing it would skip the step — the limitation is recorded in #2791.",
   },
   {
     variavel: "contact.*",
     fonte: "inbox",
-    efeito: "Literal `{{contact.phone_number}}` na mensagem — o Inbox não lê a linha do contato.",
+    efeito: "Literal `{{contact.phone_number}}` in the message — the Inbox doesn't read the contact's row.",
   },
   {
     variavel: "contact.*",
     fonte: "campanha",
     efeito:
-      "Literal + `desconhecidas`: a campanha só aceita a raiz `contato`, então quem escreve a " +
-      "sintaxe da automação vê o token cru na prévia.",
+      "Literal + `desconhecidas`: the campaign only accepts the `contato` root, so whoever writes the automation syntax sees the raw token in the preview.",
   },
   {
     variavel: "contact.*",
     fonte: "fluxo",
     efeito:
-      "Campo do CONTATO não é origem no fluxo: `lead_custom` lê só o negócio (#2791), e não há " +
-      "origem para `{{contact.*}}`.",
+      "A CONTACT field isn't a source in the flow: `lead_custom` only reads the deal (#2791), and there's no source for `{{contact.*}}`.",
   },
 ];
 
@@ -469,11 +433,10 @@ export const SENTIDOS_DIVERGENTES: readonly SentidoDivergente[] = [
   {
     variavel: "lead.*",
     sentidoPorFonte: {
-      campanha: "campo personalizado do negócio (`crm_leads.custom_fields`)",
+      campanha: "deal custom field (`crm_leads.custom_fields`)",
       automacao:
-        "COLUNA do card (`crm_leads.<coluna>`, ex. `{{lead.title}}`); campo personalizado só " +
-        "com `{{lead.custom_fields.<campo>}}` ou o atalho `{{<campo>}}`",
-      fluxo: "campo personalizado do negócio mais recente (`lead_custom`)",
+        "card COLUMN (`crm_leads.<column>`, e.g. `{{lead.title}}`); a custom field only with `{{lead.custom_fields.<field>}}` or the shortcut `{{<field>}}`",
+      fluxo: "custom field of the most recent deal (`lead_custom`)",
     },
   },
 ];
@@ -496,26 +459,22 @@ export interface VocabularioAberto {
 export const VOCABULARIOS_ABERTOS: readonly VocabularioAberto[] = [
   {
     arquivo: "lib/propostas/documento/variaveis.ts",
-    dialeto: "Qualquer caminho `{{a.b}}` sobre os dados do documento de proposta.",
+    dialeto: "Any `{{a.b}}` path over the proposal document's data.",
     motivo:
-      "O vocabulário é o modelo da proposta, que a organização escreve. Nenhuma outra tela " +
-      'resolve esses nomes: `{{cliente.nome}}` vira "[a definir]" fora da proposta.',
+      "The vocabulary is the proposal template, which the organization writes. No other screen resolves these names: `{{cliente.nome}}` becomes \"[to be defined]\" outside the proposal.",
   },
   {
     arquivo: "lib/leads/campos-do-funil.ts",
     dialeto:
-      "Campos criados pela organização: atalho `{{<campo>}}` (automação), `{{lead.<campo>}}` e " +
-      "`{{contato.<campo>}}` (campanha), `{{contact.custom_fields.<campo>}}` (automação).",
+      "Fields created by the organization: shortcut `{{<field>}}` (automation), `{{lead.<field>}}` and `{{contato.<field>}}` (campaign), `{{contact.custom_fields.<field>}}` (automation).",
     motivo:
-      "As chaves nascem no funil em runtime, com rótulo e opções de lista. O catálogo guarda a " +
-      "FORMA (`lead.*`, `contato.*`, `contact.*`); a lista sai de `camposDoFunil` na hora.",
+      "The keys are created in the pipeline at runtime, with a label and list options. The catalog stores the FORM (`lead.*`, `contato.*`, `contact.*`); the list comes from `camposDoFunil` on the spot.",
   },
   {
     arquivo: "app/app/webhooks/_components/ActionConfigForm.tsx",
     dialeto:
-      "Extras do seletor único: o título do card (`{{lead.title}}`) e os campos do funil.",
+      "Extras of the single selector: the card's title (`{{lead.title}}`) and the pipeline's fields.",
     motivo:
-      "É seletor de tela, não resolvedor: o catálogo só tem o curinga `lead.*`, que o seletor " +
-      "mostra como dica (não insere), e o caminho concreto que a tela oferece vem daqui.",
+      "It's a screen selector, not a resolver: the catalog only has the `lead.*` wildcard, which the selector shows as a hint (it doesn't insert it), and the concrete path the screen offers comes from here.",
   },
 ];

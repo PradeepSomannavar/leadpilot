@@ -88,7 +88,7 @@ export const filtroDeAudienciaSchema = z
       f.cadastrado_de !== null ||
       f.cadastrado_ate !== null ||
       f.incluir_contatos.length > 0,
-    { message: "Escolha pelo menos um critério — audiência sem recorte não se confere." },
+    { message: "Choose at least one criterion — an audience without a selection can't be checked." },
   );
 
 export type FiltroDeAudiencia = z.infer<typeof filtroDeAudienciaSchema>;

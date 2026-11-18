@@ -221,7 +221,7 @@ export function esforcoDeRaciocinioOpenAI(
   const v = valor?.trim().toLowerCase();
   if (!v) return null;
   if (!(ESFORCOS_OPENAI as readonly string[]).includes(v)) {
-    throw new Error(`OPENAI_REASONING_EFFORT inválido — use ${ESFORCOS_OPENAI.join(', ')} (ou deixe vazio)`);
+    throw new Error(`invalid OPENAI_REASONING_EFFORT — use ${ESFORCOS_OPENAI.join(', ')} (or leave it empty)`);
   }
   return v as EsforcoDeRaciocinioOpenAI;
 }
@@ -436,7 +436,7 @@ export function createDefaultRegistry(opts?: {
     custom: (apiKey, modelId, baseUrl) => {
       if (!baseUrl) {
         throw new Error(
-          "custom_provider_sem_base_url: cadastre o endereço (base URL) na credencial do provedor personalizado",
+          "custom_provider_sem_base_url: add the address (base URL) to the custom provider's credential",
         );
       }
       return createOpenAI({

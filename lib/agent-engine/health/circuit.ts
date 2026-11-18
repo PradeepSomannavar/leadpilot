@@ -203,16 +203,12 @@ function diagnosisBody(reason: Exclude<HoldReason, 'go_live'>, rates: SessionRat
   if (reason === 'block_rate') {
     const rate = rates.totalSends > 0 ? rates.blockedSends / rates.totalSends : 0;
     return (
-      `Bloqueios em ${pct(rate)} dos ${rates.totalSends} últimos envios do número ` +
-      `(limiar ${pct(k.blockRateThreshold)}). Outbound em espera automática — a fila retém, nada é perdido. ` +
-      'Verifique o número (possível queima do WhatsApp) e resolva este item para retomar.'
+      `Blocks on ${pct(rate)} of the number's last ${rates.totalSends} sends (threshold ${pct(k.blockRateThreshold)}). Outbound on automatic hold — the queue holds it, nothing is lost. Check the number (possible WhatsApp burn) and resolve this item to resume.`
     );
   }
   const rate = rates.sentLeads > 0 ? rates.respondedLeads / rates.sentLeads : 0;
   return (
-    `Taxa de resposta em ${pct(rate)} (${rates.respondedLeads} de ${rates.sentLeads} leads contatados ` +
-    `responderam; piso ${pct(k.responseRateFloor)}). Outbound em espera automática — a fila retém. ` +
-    'Verifique a abordagem/o número e resolva este item para retomar.'
+    `Reply rate at ${pct(rate)} (${rates.respondedLeads} of ${rates.sentLeads} contacted leads replied; floor ${pct(k.responseRateFloor)}). Outbound on automatic hold — the queue holds it. Check the approach/the number and resolve this item to resume.`
   );
 }
 
@@ -311,7 +307,7 @@ async function evaluateSession(
         reason === 'go_live'
           ? textoDoGoLive(await idiomaDaOrg())
           : {
-              title: 'Saúde do número degradada — outbound em espera automática',
+              title: 'Number health degraded — outbound on automatic hold',
               body: diagnosisBody(reason, rates, k),
             };
       // inbox item 1× por episódio: só cria se não há item aberto do número (dedup).
@@ -396,7 +392,7 @@ async function evaluateSession(
     try {
       await client.query('rollback');
     } catch (rollbackErr) {
-      throw new AggregateError([err, rollbackErr], 'rollback falhou na avaliação de saúde do número');
+      throw new AggregateError([err, rollbackErr], 'rollback failed in the number health evaluation');
     }
     throw err;
   } finally {

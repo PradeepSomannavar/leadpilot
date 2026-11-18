@@ -82,7 +82,7 @@ export async function desligarNoPrazo(deps: DepsDoDesligamento): Promise<FimDoDe
   clearTimeout(timer);
 
   if (fim === "prazo-estourado") {
-    deps.log.error("shutdown: prazo total estourado — saindo sem esperar", {
+    deps.log.error("shutdown: total deadline exceeded — exiting without waiting", {
       grace_ms: deps.prazoMs,
       // Medido, não estimado: é o que a evidência da issue precisa mostrar.
       decorrido_ms: agora() - inicio,

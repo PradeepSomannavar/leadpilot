@@ -18,8 +18,8 @@ export const EVENTO_PROPOSTA_PRONTA_PARA_REVISAO = "proposal.ready_for_review";
 const TITULO_MAXIMO = 80;
 
 export function tituloDoAviso(titulo: string | null, cliente: string | null): string {
-  const nome = (titulo ?? "").trim().slice(0, TITULO_MAXIMO) || "sem título";
-  return cliente ? `Proposta «${nome}» de ${cliente} está pronta para revisão` : `Proposta «${nome}» está pronta para revisão`;
+  const nome = (titulo ?? "").trim().slice(0, TITULO_MAXIMO) || "untitled";
+  return cliente ? `Proposal «${nome}» for ${cliente} is ready for review` : `Proposal «${nome}» is ready for review`;
 }
 
 async function contatoDaProposta(
@@ -74,7 +74,7 @@ export async function avisarQuePropostaPrecisaDeRevisao(
       kind: "proposta_pronta_para_revisao",
       severity: "warn",
       title: tituloDoAviso(proposta?.titulo ?? null, cliente),
-      body: "A IA rascunhou esta proposta. Confirme o modelo, preencha o que falta no documento e confira os preços antes de enviar.",
+      body: "The AI drafted this proposal. Confirm the template, fill in what's missing in the document and check the prices before sending.",
       ref_kind: "proposal",
       ref_id: propostaId,
       status: "open",

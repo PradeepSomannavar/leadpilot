@@ -46,7 +46,7 @@ export async function GET(): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao consultar o trunk SIP.", 500, { requestId });
+  if (error) return fail("internal_error", "Error querying the SIP trunk.", 500, { requestId });
   return ok(data ?? null, { requestId });
 }
 
@@ -91,11 +91,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   if (!guardado.ok) {
     if (guardado.motivo === "senha_obrigatoria_na_criacao") {
-      return fail("password_required", "Senha é obrigatória ao cadastrar o trunk pela primeira vez.", 422, {
+      return fail("password_required", "A password is required when adding the trunk for the first time.", 422, {
         requestId,
       });
     }
-    return fail("internal_error", "Erro ao salvar o trunk SIP.", 500, { requestId, details: guardado.detalhe });
+    return fail("internal_error", "Error saving the SIP trunk.", 500, { requestId, details: guardado.detalhe });
   }
 
   const { data: created } = await createAdminClient()

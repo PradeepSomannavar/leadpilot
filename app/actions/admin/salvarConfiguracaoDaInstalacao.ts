@@ -69,12 +69,12 @@ export async function salvarConfiguracaoDaInstalacao(
     // com o provedor, registra o webhook e recusa trocar o provedor de quem tem
     // assinatura viva; a Régua valida 5–30 dias. Por aqui passariam sem nada
     // disso (spec da cobrança do revendedor §7a, §10).
-    return { ok: false, erro: "Esta configuração não pode ser alterada por aqui." };
+    return { ok: false, erro: "This setting can't be changed here." };
   }
 
   const limpo = valor.trim();
   if (limpo.length === 0) {
-    return { ok: false, erro: "Escreva um valor, ou use “Voltar ao padrão” para limpar." };
+    return { ok: false, erro: "Enter a value, or use “Back to default” to clear it." };
   }
 
   const r = await gravarPelaTela(chave, limpo, {
@@ -89,11 +89,10 @@ export async function salvarConfiguracaoDaInstalacao(
       return {
         ok: false,
         erro:
-          "Esta instalação está sem a chave que protege segredos guardados, então nada foi salvo. " +
-          "Peça a quem cuida do servidor para conferir a chave de criptografia no arquivo de instalação.",
+          "This installation is missing the key that protects stored secrets, so nothing was saved. Ask whoever runs the server to check the encryption key in the installation file.",
       };
     }
-    return { ok: false, erro: "Não consegui salvar agora. Tente de novo em instantes." };
+    return { ok: false, erro: "Couldn't save right now. Try again in a moment." };
   }
 
   await audit({
@@ -126,11 +125,11 @@ export async function voltarConfiguracaoAoPadrao(chave: string): Promise<Resulta
 
   const doCatalogo = acharChave(chave);
   if (!doCatalogo || doCatalogo.controle !== "edita" || doCatalogo.telaDona === "cobranca") {
-    return { ok: false, erro: "Esta configuração não pode ser alterada por aqui." };
+    return { ok: false, erro: "This setting can't be changed here." };
   }
 
   const r = await voltarAoAmbiente(chave);
-  if (!r.ok) return { ok: false, erro: "Não consegui limpar agora. Tente de novo em instantes." };
+  if (!r.ok) return { ok: false, erro: "Couldn't clear right now. Try again in a moment." };
 
   await audit({
     action: "platform.config_reset",

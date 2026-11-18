@@ -362,7 +362,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
           const dadosDoAtestado: DadosDoAtestado = {
             request_id: requestId,
             organization_id: orgId,
-            organization_name: org?.legal_name ?? org?.display_name ?? "não informado",
+            organization_name: org?.legal_name ?? org?.display_name ?? "not provided",
             organization_document: org?.cnpj ?? null,
             // O mesmo piso do relatório do art. 18, II (`lgpd-export-worker.ts`):
             // sem encarregado no cadastro da organização, vale o da instalação.

@@ -47,7 +47,7 @@ function decodificar(id: string, natureza: string): BuscaCodificada {
   if (!id.startsWith(MARCA))
     // FECHADO, como o padrão de `provider.ts`: um id que não é deste provedor
     // é configuração/estado errado, e seguir mascararia o problema.
-    throw new ProspectingError(`Busca de teste desconhecida: ${natureza} não é deste provedor.`);
+    throw new ProspectingError(`Unknown test search: ${natureza} isn't from this provider.`);
   try {
     const carga = JSON.parse(Buffer.from(id.slice(MARCA.length), "base64url").toString("utf8"));
     if (
@@ -59,7 +59,7 @@ function decodificar(id: string, natureza: string): BuscaCodificada {
   } catch {
     // cai no erro de baixo: id malformado é a mesma história que id desconhecido
   }
-  throw new ProspectingError(`Busca de teste ilegível: ${natureza} corrompido.`);
+  throw new ProspectingError(`Unreadable test search: ${natureza} corrupted.`);
 }
 
 /**

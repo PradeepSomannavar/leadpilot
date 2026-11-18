@@ -63,7 +63,7 @@ export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
   cor_ausente: {
     modo: "silencio",
     porque:
-      "não é ajuste nem recusa — significa que aquela fonte não declara cor. A tela já diz 'nenhuma cor definida' no lugar certo, e repetir isso como aviso ensina a ignorar avisos",
+      "it's neither an adjustment nor a refusal — it means that source doesn't declare a color. The screen already says 'no color set' in the right place, and repeating it as a warning teaches people to ignore warnings",
   },
   envelope_malformado: {
     modo: "frase",
@@ -119,7 +119,7 @@ export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
   accent_deslocado: {
     modo: "com_contexto",
     porque:
-      "a frase muda com o modo (claro ou escuro) e com o sentido do ajuste — 'um tom mais escuro' e 'um tom mais claro' são as duas respostas certas, em situações opostas",
+      "the sentence changes with the mode (light or dark) and with the direction of the adjustment — 'a darker shade' and 'a lighter shade' are the two right answers, in opposite situations",
   },
   accent_sem_contraste_possivel: {
     modo: "frase",
@@ -130,12 +130,12 @@ export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
   semantica_deslocada: {
     modo: "com_contexto",
     porque:
-      "as cores de alerta afetadas entram numa frase só; uma linha por cor e por modo daria até oito avisos dizendo o mesmo",
+      "the affected alert colors go into a single sentence; one line per color and per mode would give up to eight warnings saying the same thing",
   },
   redundancia_nao_cromatica_necessaria: {
     modo: "com_contexto",
     porque:
-      "é o caso extremo do anterior (não há afastamento possível) e entra na mesma frase agrupada",
+      "it's the extreme case of the previous one (no separation is possible) and goes into the same grouped sentence",
   },
 
   // ── serialização: a última porta antes de a cor virar pixel ──
@@ -145,7 +145,7 @@ export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
   token_nao_serializado: {
     modo: "silencio",
     porque:
-      "é o outro lado do aviso sobre as cores de alerta, que já aparece agrupado; dizer o mesmo fato duas vezes só faz a lista crescer até ninguém ler",
+      "it's the other side of the warning about the alert colors, which already appears grouped; saying the same fact twice only makes the list grow until nobody reads it",
   },
 };
 
@@ -260,8 +260,7 @@ export function avisosDaMarca(
         avisos.push({
           tom: "informativo",
           texto:
-            `No modo ${modo}, os botões usam exatamente a sua cor — o sistema conferiu que o ` +
-            `texto em cima dela fica legível.`,
+            `In ${modo} mode, buttons use exactly your color — the system checked that the text on top of it stays readable.`,
         });
         continue;
       }
@@ -269,8 +268,7 @@ export function avisosDaMarca(
       avisos.push({
         tom: "informativo",
         texto:
-          `No modo ${modo}, os botões usam um tom ${degraus > 0 ? "mais escuro" : "mais claro"} ` +
-          `que a sua cor — é o que mantém o texto em cima deles legível.`,
+          `In ${modo} mode, buttons use a shade ${degraus > 0 ? "mais escuro" : "mais claro"} than your color — that's what keeps the text on top of them readable.`,
       });
       continue;
     }
@@ -292,9 +290,7 @@ export function avisosDaMarca(
     avisos.push({
       tom: "atencao",
       texto:
-        `Sua cor ficou parecida com a que o sistema usa para indicar ` +
-        `${listar([...coresDeAlerta].sort())}. Nesta versão ele ainda não afasta esses tons ` +
-        `sozinho — vale conferir se os avisos continuam fáceis de distinguir.`,
+        `Your color ended up similar to the one the system uses to indicate ${listar([...coresDeAlerta].sort())}. In this version it doesn't yet move those shades apart on its own — it's worth checking that warnings are still easy to tell apart.`,
     });
   }
 

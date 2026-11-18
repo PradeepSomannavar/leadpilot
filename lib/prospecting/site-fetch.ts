@@ -278,15 +278,15 @@ function normalizar(texto: string | null): string | null {
 function montarResumo(html: string): string | null {
   const partes: string[] = [];
   const titulo = normalizar(conteudoDoTitulo(html));
-  if (titulo) partes.push(`Título: ${titulo}`);
+  if (titulo) partes.push(`Title: ${titulo}`);
   const descricao =
     normalizar(descricaoComNomeAntes(html)) ?? normalizar(descricaoComConteudoAntes(html));
-  if (descricao) partes.push(`Descrição: ${descricao}`);
+  if (descricao) partes.push(`Description: ${descricao}`);
   const cabecalhos = conteudosDeH1H2(html)
     .map((c) => semTags(c).replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .slice(0, 6);
-  if (cabecalhos.length > 0) partes.push(`Cabeçalhos: ${cabecalhos.join(" | ")}`);
+  if (cabecalhos.length > 0) partes.push(`Headers: ${cabecalhos.join(" | ")}`);
   const corpo = textoVisivel(html).slice(0, MAX_CHARS_RESUMO);
   if (corpo) partes.push(`Trecho: ${corpo}`);
   if (partes.length === 0) return null;

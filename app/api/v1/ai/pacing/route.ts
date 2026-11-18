@@ -185,7 +185,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (!windowIsValid(eff.windowStartHour, eff.windowEndHour)) {
     return fail(
       "validation_failed",
-      `Janela inválida: início (${eff.windowStartHour}h) precisa ser antes do fim (${eff.windowEndHour}h).`,
+      `Invalid window: the start (${eff.windowStartHour}h) must be before the end (${eff.windowEndHour}h).`,
       422,
       { requestId },
     );
@@ -198,7 +198,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (!windowIsValid(eff.respostaStartHour, eff.respostaEndHour)) {
     return fail(
       "validation_failed",
-      `Janela de resposta inválida: início (${eff.respostaStartHour}h) precisa ser antes do fim (${eff.respostaEndHour}h). Use 0 e 24 para responder a qualquer hora.`,
+      `Invalid reply window: the start (${eff.respostaStartHour}h) must be before the end (${eff.respostaEndHour}h). Use 0 and 24 to reply at any time.`,
       422,
       { requestId },
     );
@@ -209,7 +209,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (eff.atrasoMinimoMs > eff.atrasoMaximoMs) {
     return fail(
       "validation_failed",
-      `Atraso humano inválido: o mínimo (${eff.atrasoMinimoMs} ms) precisa ser menor ou igual ao máximo (${eff.atrasoMaximoMs} ms).`,
+      `Invalid human delay: the minimum (${eff.atrasoMinimoMs} ms) must be less than or equal to the maximum (${eff.atrasoMaximoMs} ms).`,
       422,
       { requestId },
     );

@@ -282,7 +282,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // de propósito: quem decide descartá-la é a pessoa, na mesma tela.
     return fail(
       "campo_fora_do_funil",
-      t("Este campo não está mais declarado no funil do negócio — descarte a sugestão."),
+      t("This field is no longer declared in the deal's pipeline — discard the suggestion."),
       422,
       { requestId },
     );

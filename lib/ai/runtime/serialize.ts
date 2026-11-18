@@ -61,7 +61,7 @@ function resumirResultadoReceita(result: unknown): unknown {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(result as Record<string, unknown>)) {
       if (RESULTADO_RESUMIDO.has(k) && Array.isArray(v)) {
-        out[k] = `[${v.length} itens resumidos pelo rastro]`;
+        out[k] = `[${v.length} items summarized by the trail]`;
       } else {
         out[k] = redactValue(v);
       }

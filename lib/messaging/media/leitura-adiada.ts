@@ -75,7 +75,7 @@ export const ANCORA_ISO_8601 =
 
 /** Diagnóstico em `metadata.media_derived_motivo`; nenhum código lê este texto. */
 export const MOTIVO_SEM_LEITOR =
-  "foto guardada sem descrição: nenhuma IA nem integração desta empresa lê a descrição agora; ela é feita quando aparecer quem a leia";
+  "photo stored without a description: no AI or integration of this company reads the description right now; it's made when someone appears who reads it";
 
 /** Fotos reabertas por empresa (cron) ou por conversa (dreno) numa rodada. */
 export const LOTE_DE_REABERTURA = 100;
@@ -117,37 +117,37 @@ export function adiarSemLeitorLigado(valor: string): boolean {
  * perderia a descrição de foto em empresa sem leitor.
  */
 export const LEITORES_DA_DESCRICAO: Record<string, string> = {
-  "lib/agent-engine/agent/contexto-do-atendimento.ts": "agente que vê imagens",
-  "lib/agent-engine/agent/conversa-do-caso/leitura.ts": "agente que vê imagens | caso aberto sem agente no ar",
-  "lib/agent-engine/agent/inbound-turn.ts": "agente que vê imagens",
-  "lib/agent-engine/agent/palavra-chave-do-gatilho.ts": "agente que vê imagens",
-  "lib/agent-engine/agent/resolve-turn-agent.ts": "agente que vê imagens",
-  "lib/agent-engine/edge/crm/get-lead-context.ts": "agente que vê imagens | inscrição sem agente",
-  "lib/agent-engine/edge/crm/send-message.ts": "agente que vê imagens (só cita a coluna)",
-  "lib/ai/voz/texto-falavel.ts": "agente que vê imagens (só cita a coluna)",
-  "workers/ai-sentiment-worker.pedidos.ts": "agente que vê imagens",
-  "lib/followup/atendimento.ts": "agente que vê imagens | inscrição sem agente",
-  "lib/mcp/conferencia-de-campos.ts": "agente que vê imagens | token vivo",
-  "lib/mcp/media-derived-read.ts": "token vivo (só com o escopo messages:derived:read)",
-  "lib/mcp/tools/propostas.ts": "agente que vê imagens | token vivo",
-  "app/api/v1/messages/_handler.ts": "token vivo | humano: só áudio",
-  "lib/conversoes/valor-da-conversa.ts": "conexão de anúncio | venda pelo canal",
-  "components/inbox/media/MediaRenderer.tsx": "humano: só áudio",
+  "lib/agent-engine/agent/contexto-do-atendimento.ts": "agent that sees images",
+  "lib/agent-engine/agent/conversa-do-caso/leitura.ts": "agent that sees images | case open with no agent live",
+  "lib/agent-engine/agent/inbound-turn.ts": "agent that sees images",
+  "lib/agent-engine/agent/palavra-chave-do-gatilho.ts": "agent that sees images",
+  "lib/agent-engine/agent/resolve-turn-agent.ts": "agent that sees images",
+  "lib/agent-engine/edge/crm/get-lead-context.ts": "agent that sees images | enrollment without an agent",
+  "lib/agent-engine/edge/crm/send-message.ts": "agent that sees images (only cites the column)",
+  "lib/ai/voz/texto-falavel.ts": "agent that sees images (only cites the column)",
+  "workers/ai-sentiment-worker.pedidos.ts": "agent that sees images",
+  "lib/followup/atendimento.ts": "agent that sees images | enrollment without an agent",
+  "lib/mcp/conferencia-de-campos.ts": "agent that sees images | live token",
+  "lib/mcp/media-derived-read.ts": "live token (only with the messages:derived:read scope)",
+  "lib/mcp/tools/propostas.ts": "agent that sees images | live token",
+  "app/api/v1/messages/_handler.ts": "live token | human: audio only",
+  "lib/conversoes/valor-da-conversa.ts": "ad connection | sale through the channel",
+  "components/inbox/media/MediaRenderer.tsx": "human: audio only",
   "lib/lgpd/export-collector.ts": "minimização",
   "lib/lgpd/pdf-renderer.tsx": "minimização",
   "app/api/v1/lgpd/requests/[id]/preview/route.ts": "minimização",
-  "lib/lgpd/cascata.ts": "só zera",
-  "lib/conversas/exporta-pdf.ts": "fora: decisão do dono",
+  "lib/lgpd/cascata.ts": "only zeroes",
+  "lib/conversas/exporta-pdf.ts": "out: owner's decision",
   "workers/media-derive-worker.ts": "escritor",
-  "lib/messaging/media/escada-de-transcricao.ts": "escritor (áudio)",
+  "lib/messaging/media/escada-de-transcricao.ts": "writer (audio)",
   "lib/api/handlers/types.ts": "tipo",
   "lib/types/messaging.ts": "tipo",
-  "lib/messaging/media/leitura-adiada.ts": "este mapa",
+  "lib/messaging/media/leitura-adiada.ts": "this map",
   // A máscara do texto retido (#4500): lê a coluna só para saber se HÁ texto a
   // esconder e devolve `null` no lugar. Não entrega descrição a ninguém — pelo
   // contrário, é o caminho que a tira do payload —, então não pede componente
   // novo no predicado.
-  "lib/messaging/texto-retido.ts": "só mascara",
+  "lib/messaging/texto-retido.ts": "only masks",
 };
 
 /**

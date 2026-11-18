@@ -419,14 +419,14 @@ async function quemEstaSaindoSemId(
     .select("id", { count: "exact", head: true })
     .eq("campaign_id", campanhaId)
     .eq("status", "sending");
-  if (error) throw new Error(`destinatários em voo: ${error.message}`);
+  if (error) throw new Error(`recipients in flight: ${error.message}`);
   if (!count) return null;
   const { data, error: erroDaCampanha } = await admin
     .from("campaigns")
     .select("provider_broadcast_id")
     .eq("id", campanhaId)
     .maybeSingle();
-  if (erroDaCampanha) throw new Error(`id da transmissão: ${erroDaCampanha.message}`);
+  if (erroDaCampanha) throw new Error(`broadcast id: ${erroDaCampanha.message}`);
   return (data as { provider_broadcast_id: string | null } | null)?.provider_broadcast_id
     ? "outra_rodada"
     : "outra_velocidade";
@@ -480,7 +480,7 @@ async function descartarRascunho(
     .update({ provider_broadcast_id: null })
     .eq("id", campanha.id)
     .eq("provider_broadcast_id", id);
-  if (error) throw new Error(`rascunho da transmissão: ${error.message}`);
+  if (error) throw new Error(`broadcast draft: ${error.message}`);
   logger.warn("[campanha] rascunho da transmissão refeito: podia trazer quem saiu da lista", { campanha: campanha.id });
   return { ...SO_O_CONTADOR, pulados, detalhe: "rascunho_refeito" };
 }
@@ -515,7 +515,7 @@ async function revalidar(
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .range(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA - 1);
-    if (error) throw new Error(`destinatários da transmissão (${status}): ${error.message}`);
+    if (error) throw new Error(`broadcast recipients (${status}): ${error.message}`);
     const linhas = (data ?? []) as unknown as Array<{
       id: string;
       contact_id: string;
@@ -562,7 +562,7 @@ async function revalidar(
       .in("recipient_address_hash", hashes.slice(i, i + IDS_POR_FILTRO));
     // Sem a lista, não se sabe quem pediu para não receber, e o que sai daqui sai
     // para todos de uma vez: a rodada cai e a seguinte confere de novo.
-    if (error) throw new Error(`lista de exclusão da transmissão: ${error.message}`);
+    if (error) throw new Error(`broadcast exclusion list: ${error.message}`);
     for (const l of (data ?? []) as Array<{ recipient_address_hash: string }>) suprimidos.add(l.recipient_address_hash);
   }
 
@@ -620,7 +620,7 @@ async function reservar(
       )
       .eq("status", "pending")
       .select("id");
-    if (error) throw new Error(`reserva da transmissão: ${error.message}`);
+    if (error) throw new Error(`broadcast reservation: ${error.message}`);
     for (const l of (data ?? []) as Array<{ id: string }>) reservadosIds.add(l.id);
   }
   return prontos.filter((p) => reservadosIds.has(p.id));
@@ -818,7 +818,7 @@ export async function modeloDaTransmissao(
     return {
       ok: false,
       codigo: "modelo_sem_valores",
-      detalhe: err instanceof Error ? err.message.slice(0, 300) : "Falta valor para uma variável do modelo.",
+      detalhe: err instanceof Error ? err.message.slice(0, 300) : "A value is missing for a template variable.",
     };
   }
   const valoresDoCorpo = contrato.slots
@@ -1019,7 +1019,7 @@ async function destinatariosEntregues(admin: SupabaseClient, campanhaId: string)
       .in("status", ["pending", "queued", "sending", "sent", "delivered", "read", "failed"])
       .order("id", { ascending: true })
       .range(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA - 1);
-    if (error) throw new Error(`destinatários da transmissão: ${error.message}`);
+    if (error) throw new Error(`broadcast recipients: ${error.message}`);
     const linhas = (data ?? []) as unknown as Array<
       Omit<Nosso, "telefone"> & { recipient_address: string | null; contacts: { phone_number: string | null } | null }
     >;
@@ -1238,7 +1238,7 @@ async function pararNoProvedor(
     await avisarDoCancelamento(admin, campanhaId, id, {
       codigo: "transmissao_envio_pode_continuar",
       detalhe: DETALHE_ENVIO_PODE_CONTINUAR,
-      motivo: `estado depois do cancelamento: ${depois ?? "não lido"}`,
+      motivo: `state after cancellation: ${depois ?? "não lido"}`,
     });
   }
   return { apagado: false };
@@ -1283,7 +1283,7 @@ export async function encerrarTransmissao(
     await avisarDoCancelamento(admin, campanha.id, id, {
       codigo: "transmissao_cancelamento_recusado",
       detalhe: DETALHE_CANCELAMENTO_SEM_CONEXAO,
-      motivo: "sem conexão com o provedor",
+      motivo: "no connection to the provider",
     });
     return fecharQuemFicou(admin, campanha.id, "cancelled", agora);
   }

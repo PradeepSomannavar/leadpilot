@@ -69,7 +69,7 @@ export async function GET(
   };
 
   if (!alvo || (await semFicha())) {
-    return fail("not_found", "Este módulo não guarda esta informação nesta instalação.", 404);
+    return fail("not_found", "This module doesn't store this information on this installation.", 404);
   }
 
   let consulta = admin
@@ -81,14 +81,14 @@ export async function GET(
   // que não a tem devolveria a lista inteira da organização, o que seria uma surpresa silenciosa.
   if (query.data.contato) {
     if (!alvo.refDoContato) {
-      return fail("invalid_request", "Esta informação não é ligada a um contato.", 400);
+      return fail("invalid_request", "This information isn't linked to a contact.", 400);
     }
     consulta = consulta.eq(alvo.refDoContato, query.data.contato);
   }
 
   const { data, error } = await consulta.order("created_at", { ascending: false }).limit(query.data.limite);
   if (error) {
-    return fail("upstream_unavailable", "Não foi possível ler agora.", 503);
+    return fail("upstream_unavailable", "Couldn't read it right now.", 503);
   }
 
   return ok({

@@ -363,14 +363,14 @@ export async function sendTurnMessage(
         throw err;
       }
       if (err instanceof ApiError && err.status === 404) {
-        await touchLedgerError(db, input.tenantId, idempotencyKey, 'conversa não encontrada');
-        throw new SendToolError('envio recusado: conversa não encontrada');
+        await touchLedgerError(db, input.tenantId, idempotencyKey, 'conversation not found');
+        throw new SendToolError('sending refused: conversation not found');
       }
       // Qualquer outra falha (Supabase fora, erro interno do handler): transiente —
       // o ledger fica 'requested' e o replay reconcilia pela key.
       const msg = err instanceof Error ? err.message : String(err);
       await touchLedgerError(db, input.tenantId, idempotencyKey, msg);
-      throw new CrmTransportError(`handler de envio indisponível: ${msg.slice(0, 120)}`);
+      throw new CrmTransportError(`sending handler unavailable: ${msg.slice(0, 120)}`);
     }
 
     return message;
@@ -424,7 +424,7 @@ export async function applySendOutcome(
         db,
         job.jobId,
         job.workerId,
-        'envio vetado pelo sink: contato bloqueado (is_blocked) — opt-out irrevogável',
+        'sending vetoed by the sink: contact blocked (is_blocked) — irrevocable opt-out',
         job.jobClaim?.acquired_at,
       );
       if (job.leadId) {
@@ -436,7 +436,7 @@ export async function applySendOutcome(
       const requeued = await rescheduleJob(db, job.jobId, job.workerId, {
         delayMs: knobs.queuedRetryDelayMs,
         acquiredAt: job.jobClaim?.acquired_at,
-        reason: 'sessão do canal fora (resposta queued) — reagendado sem consumir attempts',
+        reason: 'channel session down (response queued) — rescheduled without consuming attempts',
       });
       return { action: 'requeued', job: requeued };
     }

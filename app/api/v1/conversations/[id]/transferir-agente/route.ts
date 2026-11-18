@@ -94,7 +94,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   let corpo: z.infer<typeof corpoSchema>;
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (process.env.SUPABASE_DB_URL === undefined || process.env.SUPABASE_DB_URL === "") {
       return fail(
         "unavailable",
-        t("Passagem entre agentes de IA indisponível nesta instalação."),
+        t("Handoff between AI agents is unavailable on this installation."),
         503,
         { requestId },
       );

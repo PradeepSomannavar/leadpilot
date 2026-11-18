@@ -85,7 +85,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     expected_revision: z.number().int().positive().optional(),
     devolver_ao_automatico: z.boolean().optional(),
   }).safeParse(body);
-  if (!parsed.success) return fail("validation_failed", "Revisão inválida.", 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", "Invalid review.", 422, { requestId });
   const { id } = await ctx.params;
   const supabase = await createClient();
 

@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
   if (!campos.success)
     return fail(
       "validation_failed",
-      "Confira os campos: nome da campanha, público ou segmento e de onde veio a lista.",
+      "Check the fields: campaign name, audience or segment and where the list came from.",
       422,
       { requestId, headers },
     );
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return fail(
       "prospecting_unavailable",
-      "Não foi possível conferir a planilha agora. Tente novamente.",
+      "Couldn't check the spreadsheet right now. Try again.",
       500,
       { requestId, headers },
     );
@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
   if (previa.entram.length === 0)
     return fail(
       "validation_failed",
-      "Nenhuma linha da planilha pode entrar: confira os motivos de cada linha recusada.",
+      "No row of the spreadsheet can go in: check the reasons for each rejected row.",
       422,
       {
         requestId,

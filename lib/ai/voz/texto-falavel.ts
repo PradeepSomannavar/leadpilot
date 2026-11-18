@@ -93,7 +93,7 @@ export function porExtenso(n: number): string {
 
   const partes: string[] = [];
   if (milhoes > 0) {
-    partes.push(milhoes === 1 ? "um milhão" : `${grupoDeTres(milhoes)} milhões`);
+    partes.push(milhoes === 1 ? "one million" : `${grupoDeTres(milhoes)} milhões`);
   }
   if (milhares > 0) {
     partes.push(milhares === 1 ? "mil" : `${grupoDeTres(milhares)} mil`);

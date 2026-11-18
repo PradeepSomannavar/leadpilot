@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
 
   const corpo = esquema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) {
-    return fail("validation_error", t("Aviso inválido."), 400, {
+    return fail("validation_error", t("Invalid announcement."), 400, {
       requestId,
       details: corpo.error.flatten(),
     });
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
   const titulo = corpo.data.titulo;
   const texto = corpo.data.corpo;
   if (!texto.trim()) {
-    return fail("validation_error", t("Título e corpo são obrigatórios."), 400, { requestId });
+    return fail("validation_error", t("Title and body are required."), 400, { requestId });
   }
 
   // UM relógio para a decisão, para o achatamento da tolerância e para o
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (error || !aviso) {
-    return fail("internal_error", "Não foi possível criar o aviso.", 500, {
+    return fail("internal_error", "Couldn't create the announcement.", 500, {
       requestId,
       details: error?.message,
     });

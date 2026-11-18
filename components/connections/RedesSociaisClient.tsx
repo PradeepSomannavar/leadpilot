@@ -116,7 +116,7 @@ export function RedesSociaisClient() {
       setExcluding(null);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível excluir o canal.");
+      setError(e instanceof Error ? e.message : "Couldn't delete the channel.");
     } finally {
       setBusy(null);
     }
@@ -130,7 +130,7 @@ export function RedesSociaisClient() {
       setConfirmandoDesvincular(false);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível desvincular o perfil.");
+      setError(e instanceof Error ? e.message : "Couldn't unlink the profile.");
     } finally {
       setBusy(null);
     }
@@ -154,8 +154,8 @@ export function RedesSociaisClient() {
           ...current,
           [id]:
             result.data.status === "healthy"
-              ? "Conexão verificada"
-              : "A conexão precisa de atenção",
+              ? "Connection verified"
+              : "The connection needs attention",
         }));
       } else if (body.action === "resync") {
         toast.success(
@@ -178,7 +178,7 @@ export function RedesSociaisClient() {
         await load();
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível concluir a conexão.");
+      setError(e instanceof Error ? e.message : "Couldn't complete the connection.");
     } finally {
       setBusy(null);
     }

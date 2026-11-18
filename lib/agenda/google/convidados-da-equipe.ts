@@ -124,7 +124,7 @@ export async function emailsDeQuemSaiuDoEvento(
     .select("user_id,revoked_at")
     .eq("organization_id", org)
     .in("user_id", ids);
-  if (error) throw new Error("Falha ao conferir quem saiu do evento.");
+  if (error) throw new Error("Failed to check who left the event.");
   const ficam = new Set(normalizarConvidadosDaEquipe(listados));
   const sairam = ((vinculos ?? []) as Array<{ user_id: string; revoked_at: string | null }>)
     .filter((v) => v.revoked_at !== null || !ficam.has(String(v.user_id).toLowerCase()))
@@ -135,12 +135,12 @@ export async function emailsDeQuemSaiuDoEvento(
     .select("account_email")
     .eq("organization_id", org)
     .in("user_id", sairam);
-  if (erroContas) throw new Error("Falha ao conferir quem saiu do evento.");
+  if (erroContas) throw new Error("Failed to check who left the event.");
   const emails = ((contas ?? []) as Array<{ account_email: string | null }>).map((c) => c.account_email);
   const admin = resolveAdmin(db);
   for (const id of admin ? sairam : []) {
     const { data, error: erroUsuario } = await admin!.getUserById(id);
-    if (erroUsuario) throw new Error("Falha ao conferir quem saiu do evento.");
+    if (erroUsuario) throw new Error("Failed to check who left the event.");
     emails.push(data.user?.email ?? null);
   }
   return emails.filter((e): e is string => Boolean(e?.trim()));

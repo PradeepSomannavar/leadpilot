@@ -110,7 +110,7 @@ export async function createCompanyHandler(
       .eq("organization_id", ctx.organization_id)
       .eq("normalized_cnpj", normalized)
       .maybeSingle();
-    if (dup) err(ctx, 409, "conflict", "Já existe empresa com este CNPJ.");
+    if (dup) err(ctx, 409, "conflict", "There's already a company with this CNPJ.");
   }
 
   const insert = {
@@ -134,7 +134,7 @@ export async function createCompanyHandler(
 
   const { data, error } = await supabase.from("companies").insert(insert).select(SELECT).single();
   if (error) {
-    if (error.code === "23505") err(ctx, 409, "conflict", "CNPJ já cadastrado.");
+    if (error.code === "23505") err(ctx, 409, "conflict", "CNPJ already registered.");
     err(ctx, 500, "internal_error", error.message);
   }
 
@@ -302,7 +302,7 @@ export async function deleteCompanyHandler(
       ctx,
       409,
       "conflict",
-      `Não é possível excluir: ${vinculos} pessoa(s) vinculada(s) a esta empresa. Remova os vínculos antes.`,
+      `Can't delete: ${vinculos} person(s) linked to this company. Remove the links first.`,
       { linked_people: vinculos },
     );
 
@@ -314,7 +314,7 @@ export async function deleteCompanyHandler(
   if (error) {
     // Rede para FK futura sem cascade (23503): informar o motivo.
     if (error.code === "23503")
-      err(ctx, 409, "conflict", "Não é possível excluir: há vínculos ativos com esta empresa.");
+      err(ctx, 409, "conflict", "Can't delete: there are active links to this company.");
     err(ctx, 500, "internal_error", error.message);
   }
 

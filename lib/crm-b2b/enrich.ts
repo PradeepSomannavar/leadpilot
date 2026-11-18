@@ -38,7 +38,7 @@ export async function enrichCompanyFromBrasilApi(
     .maybeSingle();
 
   if (loadErr || !row) {
-    return { status: "failed", error: loadErr?.message ?? "empresa não encontrada" };
+    return { status: "failed", error: loadErr?.message ?? "company not found" };
   }
 
   const normalized = normalizeCnpj(opts.cnpj ?? row.normalized_cnpj ?? row.cnpj);
@@ -47,12 +47,12 @@ export async function enrichCompanyFromBrasilApi(
       .from("companies")
       .update({
         enrichment_status: "failed",
-        enrichment_error: "CNPJ inválido para enriquecimento",
+        enrichment_error: "invalid CNPJ for enrichment",
         enriched_at: new Date().toISOString(),
       })
       .eq("organization_id", organizationId)
       .eq("id", companyId);
-    return { status: "failed", error: "CNPJ inválido" };
+    return { status: "failed", error: "invalid CNPJ" };
   }
 
   await supabase

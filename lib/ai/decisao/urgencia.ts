@@ -71,19 +71,19 @@ export const PERGUNTAS_DA_URGENCIA: Record<string, Pergunta> = {
   risco_agora: {
     tipo: "noul",
     instrucao:
-      "A mensagem relata uma situação em que a segurança física ou a saúde de alguém está em risco AGORA (acidente, incêndio, gás, freio falhando, ferimento, desmaio), em qualquer idioma?",
+      "Does the message describe a situation where someone's physical safety or health is at risk NOW (accident, fire, gas, failing brakes, injury, fainting), in any language?",
     criterios: {
-      true: "Alguém corre perigo agora: acidente, fogo ou fumaça, vazamento de gás, freio que não segura, ferimento, desmaio ou mal súbito.",
-      false: "Qualquer outra coisa: pergunta sobre produto, preço, prazo, praga ou manutenção, sem ninguém em perigo agora.",
+      true: "Someone is in danger now: accident, fire or smoke, gas leak, brakes that won't hold, injury, fainting or sudden illness.",
+      false: "Anything else: a question about product, price, time frame, pests or maintenance, with nobody in danger now.",
     },
   },
   hipotetico: {
     tipo: "noul",
     instrucao:
-      "A mensagem é uma pergunta hipotética, um evento passado já resolvido ou uma figura de linguagem, e não uma situação que está acontecendo agora?",
+      "Is the message a hypothetical question, a past event already resolved or a figure of speech, and not a situation happening now?",
     criterios: {
-      true: "Fala como exemplo, chance teórica, fato que já passou ou brincadeira — não há nada acontecendo agora.",
-      false: "Descreve algo que está acontecendo agora, como um relato do cliente sobre o que acabou de ocorrer.",
+      true: "Speaks as an example, a theoretical chance, something that already happened or a joke — nothing is happening now.",
+      false: "Describes something happening now, like the customer's report of what just occurred.",
     },
   },
 };

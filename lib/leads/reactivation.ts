@@ -135,7 +135,7 @@ export async function venceReativacoes(
     .eq("organization_id", organizationId)
     .eq("status", "pending")
     .lt("expires_at", now.toISOString());
-  if (error) throw new Error(`vencimento de reativação: ${error.message}`);
+  if (error) throw new Error(`reactivation due date: ${error.message}`);
 
   const vencidas = (data ?? []) as unknown as PropostaVencida[];
   const r: ResultadoDoVencimento = { vencidas: 0, itensDeCaixa: 0, falhasDeAtividade: 0 };
@@ -196,12 +196,9 @@ export async function venceReativacoes(
           organization_id: organizationId,
           kind: "reactivation_expired",
           severity: "warn",
-          title: `Decida sobre ${r.vencidas} ${r.vencidas === 1 ? "negócio parado" : "negócios parados"} — a sugestão de retomar venceu`,
+          title: `Decide on ${r.vencidas} ${r.vencidas === 1 ? "negócio parado" : "negócios parados"} — the suggestion to re-engage expired`,
           body:
-            `${r.vencidas === 1 ? "Um negócio esfriou" : `${r.vencidas} negócios esfriaram`} e a sugestão de ` +
-            `retomar contato ficou sem resposta até o prazo. Eles saíram do quadro para não ` +
-            `parecerem em andamento. Retomar ou encerrar — as duas são decisões; deixar como ` +
-            `está é a única que não é.`,
+            `${r.vencidas === 1 ? "Um negócio esfriou" : `${r.vencidas} negócios esfriaram`} and the suggestion to get back in touch got no response by the deadline. They left the board so they don't look like they're in progress. Re-engage or close — both are decisions; leaving it as it is is the only one that isn't.`,
           ref_kind: "organization",
           ref_id: organizationId,
         })

@@ -142,7 +142,7 @@ export function montarEscada(spec: EscadaSpec): FlowGraph {
     {
       id: FIM_ESGOTOU,
       type: "end",
-      label: "Fim: sem resposta",
+      label: "End: no reply",
       position: { x: xFim, y: 200 },
       config: { outcome: "exhausted" },
     },

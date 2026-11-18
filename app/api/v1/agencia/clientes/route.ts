@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const desligado = await seAgenciasDesligado(requestId);
   if (desligado) return desligado;
   const input = querySchema.safeParse(Object.fromEntries(req.nextUrl.searchParams));
-  if (!input.success) return fail("validation_error", "Página inválida.", 422, { requestId });
+  if (!input.success) return fail("validation_error", "Invalid page.", 422, { requestId });
   const auth = await requireAgencia(requestId);
   if (!auth.ok) return auth.response;
   const inicio = (input.data.pagina - 1) * 30;
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
       .single(),
   ]);
   if (vinculos.error || configuracao.error)
-    return fail("upstream_unavailable", "Não foi possível carregar os clientes.", 503, {
+    return fail("upstream_unavailable", "Couldn't load the clients.", 503, {
       requestId,
     });
   const ids = (vinculos.data ?? []).map((v) => v.organization_id);
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
         .in("id", ids)
     : { data: [], error: null };
   if (orgs.error)
-    return fail("upstream_unavailable", "Não foi possível carregar os clientes.", 503, {
+    return fail("upstream_unavailable", "Couldn't load the clients.", 503, {
       requestId,
     });
   const porId = new Map((orgs.data ?? []).map((org) => [org.id, org]));
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
   if (!input.success || !key.success)
     return fail(
       "validation_error",
-      "Informe nome, identificador e chave de criação válidos.",
+      "Enter a valid name, identifier and creation key.",
       422,
       { requestId },
     );
@@ -90,10 +90,10 @@ export async function POST(req: NextRequest) {
   });
   if (error) {
     const message = error.message.includes("agencia_limite_atingido")
-      ? "O limite de organizações clientes foi atingido."
+      ? "The client organization limit has been reached."
       : error.message.includes("agencia_cobranca_exige_plataforma")
-        ? "Com cobrança ativa, a criação exige uma política comercial definida pela plataforma."
-        : "Não foi possível criar o cliente. Confira o identificador e sua autorização.";
+        ? "With billing on, creating one requires a commercial policy defined by the platform."
+        : "Couldn't create the client. Check the identifier and your authorization.";
     return fail("conflict", message, 409, { requestId });
   }
   if (data.created)

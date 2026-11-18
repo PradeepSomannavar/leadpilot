@@ -82,7 +82,7 @@ export async function vinculoAtivo(userId: string): Promise<string | null> {
   // a quem já tinha uma. Quem decide o que fazer com a falha é quem chama
   // (`app/auth/callback/route.ts` degrada para falha FECHADA); aqui ela sobe alto.
   if (error) {
-    throw new Error(`provisioning: leitura do vínculo ativo falhou: ${error.message}`);
+    throw new Error(`provisioning: reading the active membership failed: ${error.message}`);
   }
 
   return data?.organization_id ?? null;
@@ -229,7 +229,7 @@ async function empresaDoIdReservado(
     .select("id, slug, created_by")
     .eq("id", id)
     .maybeSingle();
-  if (error) throw new Error(`signup provisioning: leitura da empresa reservada falhou: ${error.message}`);
+  if (error) throw new Error(`signup provisioning: reading the reserved company failed: ${error.message}`);
   if (!org) return { tipo: "livre" };
   if (org.created_by !== userId) return { tipo: "de_outro" };
 
@@ -238,7 +238,7 @@ async function empresaDoIdReservado(
     .select("user_id, revoked_at")
     .eq("organization_id", id);
   if (erroVinculos) {
-    throw new Error(`signup provisioning: leitura dos vínculos da empresa reservada falhou: ${erroVinculos.message}`);
+    throw new Error(`signup provisioning: reading the reserved company's memberships failed: ${erroVinculos.message}`);
   }
   const lista = vinculos ?? [];
   if (lista.length === 0) return { tipo: "adotar", org: { id: org.id, slug: org.slug } };
@@ -358,7 +358,7 @@ export async function provisionExternalTenant(
       .eq("slug", slug)
       .maybeSingle();
     if (error) {
-      throw new Error(`provisioning: busca da organização falhou: ${error.message}`);
+      throw new Error(`provisioning: looking up the organization failed: ${error.message}`);
     }
     if (!data) return null;
     const achado = marcadorDe(data.settings);
@@ -367,7 +367,7 @@ export async function provisionExternalTenant(
     }
     const ownerId = data.created_by ?? (await findAdminMember(admin, data.id));
     if (!ownerId) {
-      throw new Error(`provisioning: replay sem admin encontrado para org ${data.id}`);
+      throw new Error(`provisioning: replay with no admin found for org ${data.id}`);
     }
     await garantirAdminDaOrganizacao(admin, {
       organizationId: data.id,
@@ -470,7 +470,7 @@ async function vinculoVivo(
   }
   const { data, error } = await consulta.limit(1).maybeSingle();
   if (error) {
-    throw new Error(`provisioning: busca do vínculo do dono falhou: ${error.message}`);
+    throw new Error(`provisioning: looking up the owner's membership failed: ${error.message}`);
   }
   return data ? { organizationId: data.organization_id, role: data.role } : null;
 }
@@ -513,7 +513,7 @@ async function garantirAdminDaOrganizacao(
     accepted_at: new Date().toISOString(),
   });
   if (error && error.code !== "23505") {
-    throw new Error(`provisioning: completar o vínculo do dono falhou: ${error.message}`);
+    throw new Error(`provisioning: completing the owner's membership failed: ${error.message}`);
   }
   // Sobrou só `23505`: já havia linha (revogada, rebaixada, ou corrida com
   // outra chamada). Nada mudou — e o que não teve efeito não audita.
@@ -565,7 +565,7 @@ async function findAdminMember(
     .limit(1)
     .maybeSingle();
   if (error) {
-    throw new Error(`provisioning: busca do admin da organização falhou: ${error.message}`);
+    throw new Error(`provisioning: looking up the organization's admin failed: ${error.message}`);
   }
   return data?.user_id ?? null;
 }
@@ -644,7 +644,7 @@ async function ensureExternalOwnerUser(
     if (orfa) return orfa;
     throw new EmailJaTemContaError();
   }
-  throw new Error(`provisioning: criar dono falhou: ${error?.message ?? "sem usuário"}`);
+  throw new Error(`provisioning: criar dono falhou: ${error?.message ?? "no user"}`);
 }
 
 /** Contas por página na varredura do diretório. O servidor pode reduzir. */
@@ -685,7 +685,7 @@ async function donoOrfaoDesteProvisionamento(
       perPage: CONTAS_POR_PAGINA,
     });
     if (error) {
-      throw new Error(`provisioning: busca da conta do dono falhou: ${error.message}`);
+      throw new Error(`provisioning: looking up the owner's account failed: ${error.message}`);
     }
     if (data.users.length === 0) break;
     const achada = data.users.find((u) => u.email?.toLowerCase() === email);

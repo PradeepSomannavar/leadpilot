@@ -76,7 +76,7 @@ async function rodarVencimento(
       organizationId: p.organization_id, leadId: p.lead_id, contactId: p.contact_id,
       type: "proposal_expired", sourceModule: "proposals", sourceId: p.id,
       actor: { type: "api_token", id: "cron:proposal-expiry" },
-      reason: "Proposta venceu sem decisão do cliente",
+      reason: "Proposal expired without a decision from the customer",
     });
 
     // Dedupe: não abre um segundo aviso se já existe um aberto para esta proposta.
@@ -93,8 +93,8 @@ async function rodarVencimento(
         organization_id: p.organization_id,
         kind: "proposal_expired_notice",
         severity: "warn",
-        title: "Uma proposta venceu sem decisão do cliente",
-        body: "O prazo de validade passou e ninguém marcou aceite ou recusa. Reveja a proposta e decida os próximos passos com o cliente.",
+        title: "A proposal expired without a decision from the customer",
+        body: "The validity period has passed and no one marked it accepted or declined. Review the proposal and decide the next steps with the customer.",
         ref_kind: "proposal",
         ref_id: p.id,
       });

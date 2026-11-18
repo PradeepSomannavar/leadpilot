@@ -219,7 +219,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     (arquivo as { id?: string } | null)?.id ?? null,
   );
   if (desfecho === "tentar_de_novo") {
-    return fail("upstream_unavailable", "banco indisponível — reentregue o evento", 503, {
+    return fail("upstream_unavailable", "database unavailable — redeliver the event", 503, {
       requestId,
       headers: { "Retry-After": String(REENTREGA_EM_SEGUNDOS) },
     });

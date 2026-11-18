@@ -318,12 +318,10 @@ export function decidirAfirmacoes(
 export function renderVetoDeAfirmacao(veredito: VereditoDaAfirmacao, frase: string | null): string {
   if (veredito === "contradiz") {
     return (
-      `A base consultada diz o contrário de "${frase}". Não envie esta afirmação: ` +
-      "reformule a partir do que está escrito no material."
+      `The consulted base says the opposite of "${frase}". Don't send this claim: rephrase it from what's written in the material.`
     );
   }
   return (
-    `Isto não está na base consultada: "${frase}". Consulte o material de novo ou diga que vai ` +
-    "confirmar antes de afirmar."
+    `This isn't in the consulted base: "${frase}". Look up the material again or say you'll confirm before claiming it.`
   );
 }

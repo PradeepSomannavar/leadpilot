@@ -38,6 +38,6 @@ export async function grupoDaOrganizacao(
     .maybeSingle();
   // Falha de leitura não vira "inválido": quem decide é quem chamou, e um 422
   // por erro de infraestrutura mandaria a pessoa "consertar" um dado correto.
-  if (error) throw new Error("Erro ao conferir o grupo da resposta rápida.");
+  if (error) throw new Error("Error checking the quick reply's group.");
   return data !== null;
 }

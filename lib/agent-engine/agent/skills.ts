@@ -99,7 +99,7 @@ export function validateSkillBody(body: string): void {
   const lines = countLines(body);
   if (lines > MAX_SKILL_BODY_LINES) {
     throw new Error(
-      `corpo de skill com ${lines} linhas excede o teto de ${MAX_SKILL_BODY_LINES} (regra 9) — quebre em skills menores`,
+      `skill body with ${lines} lines exceeds the cap of ${MAX_SKILL_BODY_LINES} (rule 9) — split it into smaller skills`,
     );
   }
 }
@@ -124,10 +124,10 @@ export async function insertSkillVersion(
   },
 ): Promise<SkillVersionRow> {
   if (input.name.trim() === '') {
-    throw new Error('skill sem name — o índice precisa de um nome estável');
+    throw new Error('skill without name — the index needs a stable name');
   }
   if (input.description.trim() === '') {
-    throw new Error('skill sem description — o índice residente precisa da descrição');
+    throw new Error('skill without description — the resident index needs the description');
   }
   validateSkillBody(input.body);
   const matcher = skillMatcherSchema.parse(input.matcher);
@@ -176,7 +176,7 @@ export async function setSkillPointer(
     [input.versionId, input.name, input.tenantId],
   );
   if (rowCount === 0) {
-    throw new Error('versão de skill não encontrada para o escopo (tenant/name) — ponteiro não movido');
+    throw new Error('skill version not found for the scope (tenant/name) — pointer not moved');
   }
 }
 

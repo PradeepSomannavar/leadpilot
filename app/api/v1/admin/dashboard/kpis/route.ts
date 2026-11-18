@@ -185,8 +185,8 @@ export async function GET(_req: NextRequest) {
       tenant_name: (org as { display_name?: string })?.display_name ?? row.organization_id,
       message:
         row.status === "ban_suspected"
-          ? "Sessão WAHA com suspeita de banimento"
-          : `Sessão desconectada inesperadamente${row.status_reason ? `: ${row.status_reason}` : ""}`,
+          ? "WAHA session suspected of being banned"
+          : `Session disconnected unexpectedly${row.status_reason ? `: ${row.status_reason}` : ""}`,
       link: `/admin/tenants/${row.organization_id}/health`,
       created_at: row.updated_at,
     });
@@ -211,7 +211,7 @@ export async function GET(_req: NextRequest) {
       tenant_id: row.organization_id,
       tenant_name: (org as { display_name?: string })?.display_name ?? row.organization_id,
       message: isOverdue
-        ? `Requisição LGPD vencida em ${venceEm}`
+        ? `LGPD request overdue on ${venceEm}`
         : `Prazo LGPD expira em ${venceEm}`,
       link: "/admin/lgpd",
       created_at: row.created_at,
@@ -284,8 +284,8 @@ export async function GET(_req: NextRequest) {
       tenant_name: row.nome,
       message:
         row.modo === "bloquear"
-          ? `Budget IA ${Math.round(row.pct * 100)}% do teto (gasto acumulado) — este tenant escolheu parar a IA no limite`
-          : `Budget IA ${Math.round(row.pct * 100)}% do teto (gasto acumulado)`,
+          ? `AI budget ${Math.round(row.pct * 100)}% of the cap (accumulated spend) — this tenant chose to stop the AI at the limit`
+          : `AI budget ${Math.round(row.pct * 100)}% of the cap (accumulated spend)`,
       // Leva à saúde DO TENANT, e não a `/admin/usage`: é a única tela de admin
       // que lê a régua real (`fn_gasto_de_ia_do_mes`). Quem clicar por causa
       // deste alerta chega no número que decide, não em outro acumulado.
@@ -315,7 +315,7 @@ export async function GET(_req: NextRequest) {
         kind: "tenant_pending_overflow",
         tenant_id: orgId,
         tenant_name: name,
-        message: `${count} conversas pendentes sem atendimento`,
+        message: `${count} pending conversations with no one handling them`,
         link: `/admin/tenants/${orgId}/health`,
         created_at: new Date().toISOString(),
       });

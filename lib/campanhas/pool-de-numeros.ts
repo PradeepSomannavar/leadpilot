@@ -19,7 +19,7 @@ export async function lerPoolExtra(
     .select("channel_session_id")
     .eq("organization_id", organizationId)
     .eq("campaign_id", campanhaId);
-  if (error) throw new Error(`pool de números: leitura — ${error.message}`);
+  if (error) throw new Error(`number pool: read — ${error.message}`);
   return (data ?? []).map((l) => (l as { channel_session_id: string }).channel_session_id);
 }
 
@@ -59,7 +59,7 @@ export async function gravarPool(
       .select("id")
       .eq("organization_id", entrada.organizationId)
       .in("id", desejados);
-    if (error) throw new Error(`pool de números: conexões — ${error.message}`);
+    if (error) throw new Error(`number pool: connections — ${error.message}`);
     validos = (data ?? []).map((l) => (l as { id: string }).id);
   }
   const recusados = desejados.filter((id) => !validos.includes(id));
@@ -75,7 +75,7 @@ export async function gravarPool(
       .eq("organization_id", entrada.organizationId)
       .eq("campaign_id", entrada.campanhaId)
       .in("channel_session_id", remover);
-    if (error) throw new Error(`pool de números: remoção — ${error.message}`);
+    if (error) throw new Error(`number pool: removal — ${error.message}`);
   }
   if (inserir.length > 0) {
     const { error } = await admin.from("campaign_channel_sessions").insert(
@@ -85,7 +85,7 @@ export async function gravarPool(
         channel_session_id,
       })),
     );
-    if (error) throw new Error(`pool de números: gravação — ${error.message}`);
+    if (error) throw new Error(`number pool: write — ${error.message}`);
   }
 
   return { ok: recusados.length === 0, recusados, gravados: validos };

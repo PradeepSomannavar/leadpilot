@@ -87,7 +87,7 @@ export function criaRetornoDbPg(db: pg.Pool): RetornoDb {
         [orgId, input.contactId, { ...input.payload, service_boundary: boundary, conversation_id: boundary?.conversation_id }, input.quando],
       );
       const row = rows[0];
-      if (row === undefined) throw new Error("retorno_insert_failed: sem linha");
+      if (row === undefined) throw new Error("retorno_insert_failed: no row");
       return paraRetorno(row, input.contactId);
     },
 

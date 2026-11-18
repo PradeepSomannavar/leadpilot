@@ -128,7 +128,7 @@ export async function withProspectingLock<T>(
       ).rows[0]?.locked === true;
     if (!locked)
       throw new ProspectingError(
-        "Uma operação está em andamento. Tente novamente em alguns segundos.",
+        "An operation is in progress. Try again in a few seconds.",
         409,
       );
     return await fn(db);
@@ -160,7 +160,7 @@ export async function credential(db: pg.Pool | pg.PoolClient, admin: SupabaseCli
   const key = await decryptWebhookSecret(admin, encrypted.toString("hex"));
   if (!key)
     throw new ProspectingError(
-      "Não foi possível abrir a chave de busca. Salve a configuração novamente.",
+      "Couldn't open the search key. Save the settings again.",
     );
   return key;
 }
@@ -181,7 +181,7 @@ export async function configureCredential(
   if (!(await provedorExigeCredencialDaOrganizacao(pool, org))) return;
   const encrypted = await encryptWebhookSecret(admin, key);
   if (!encrypted)
-    throw new ProspectingError("A cifra de credenciais da instalação não está disponível.");
+    throw new ProspectingError("The installation's credential encryption isn't available.");
   await pool.query(
     "insert into prospecting_settings(organization_id,credential_encrypted) values ($1,$2::bytea) on conflict(organization_id) do update set credential_encrypted=excluded.credential_encrypted,updated_at=now()",
     [org, encrypted],
@@ -233,7 +233,7 @@ export async function createSearch(
           campaign.id,
           error instanceof ProspectingError
             ? error.message
-            : "Não foi possível confirmar a busca. Confira as execuções no provedor antes de repetir.",
+            : "Couldn't confirm the search. Check the runs at the provider before repeating.",
         ],
       );
     }
@@ -299,13 +299,13 @@ export async function synchronizeSearch(db: pg.PoolClient, admin: SupabaseClient
   if (["FAILED", "ABORTED", "TIMED-OUT"].includes(run.status)) {
     await db.query(
       "update prospecting_campaigns set search_status='failed',error=$3,updated_at=now() where organization_id=$1 and id=$2",
-      [c.organization_id, c.id, `A busca terminou com estado ${run.status}.`],
+      [c.organization_id, c.id, `The search ended with state ${run.status}.`],
     );
     return;
   }
   if (run.status !== "SUCCEEDED") return;
   const dataset = run.defaultDatasetId ?? c.dataset_id;
-  if (!dataset) throw new ProspectingError("Busca concluída sem resultado disponível.");
+  if (!dataset) throw new ProspectingError("Search completed with no result available.");
   const items = await provedor.readResults(key, dataset, c.search.limit);
   let invalidos = 0;
   const validos: Prospect[] = [];
@@ -578,7 +578,7 @@ function canalReconectando(status: string): boolean {
  * envio sai sozinho quando `next_send_at` vencer com o canal de volta.
  */
 export const MSG_CANAL_RECONECTANDO =
-  "A conexão de saída está reconectando. Tente de novo em instantes.";
+  "The outgoing connection is reconnecting. Try again in a moment.";
 
 /**
  * A RECUSA DO CANAL QUE NÃO VOLTA SOZINHO — e o motivo do TETO do adiamento.
@@ -590,7 +590,7 @@ export const MSG_CANAL_RECONECTANDO =
  * mesma que o operador já conhece do canal caído de vez.
  */
 export const MSG_CANAL_DESCONECTADO =
-  "A conexão de saída está desconectada e precisa ser reconectada antes de a campanha continuar.";
+  "The outgoing connection is disconnected and needs to be reconnected before the campaign continues.";
 
 /**
  * AS DUAS CAUSAS DO "O AGENTE AINDA NÃO SERVE" — SEPARADAS (issue #4118).
@@ -626,14 +626,14 @@ export function faltasDoAgentePublicado(
     faltas.push({
       causa: "ferramenta",
       frase:
-        'O agente publicado não pode mover oportunidade de etapa. Ligue "Mover oportunidade de etapa" na aba "Organiza o sistema" do agente.',
+        'The published agent can\'t move opportunities between stages. Turn on "Move opportunity between stages" in the agent\'s "Organizes the system" tab.',
     });
   if (!agent.pipeline_ids?.includes(funil.id))
     faltas.push({
       causa: "funil",
       frase: funil.name
-        ? `O agente publicado não tem acesso ao funil "${funil.name}". Marque esse funil em "Organiza o sistema" › "Em que negócios ele pode mexer".`
-        : 'O agente publicado não tem acesso ao funil desta campanha. Marque esse funil em "Organiza o sistema" › "Em que negócios ele pode mexer".',
+        ? `The published agent doesn't have access to the pipeline "${funil.name}". Check that pipeline in "Organizes the system" › "Which deals it can work on".`
+        : 'The published agent doesn\'t have access to this campaign\'s pipeline. Check that pipeline in "Organizes the system" › "Which deals it can work on".',
     });
   return faltas;
 }
@@ -647,7 +647,7 @@ export function faltasDoAgentePublicado(
  * de publicar em cada frase.
  */
 export const FECHO_DA_VERSAO_PUBLICADA =
-  "A campanha usa a versão publicada do agente: o ajuste só vale depois de publicar.";
+  "The campaign uses the agent's published version: the adjustment only applies after publishing.";
 
 export function mensagemDoAgenteIncompleto(
   faltas: readonly FaltaDoAgentePublicado[],
@@ -682,14 +682,14 @@ async function validarTextoDaSaidaNoIdioma(
   if (problema === null) return;
   if (problema === "sem_palavra")
     throw new ProspectingError(
-      `O texto da opção de parar precisa conter "${palavraDeSaida(idioma)}", a palavra que a pessoa responde para sair nesta instalação.`,
+      `The stop option's text must contain "${palavraDeSaida(idioma)}", the word the person replies with to opt out on this installation.`,
       422,
       "campanha",
     );
   throw new ProspectingError(
     problema === "longo"
-      ? `O texto da opção de parar tem até ${TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA} caracteres.`
-      : "O texto da opção de parar não pode ter link.",
+      ? `The stop option's text has up to ${TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA} characters.`
+      : "The stop option's text can't have a link.",
     422,
     "campanha",
   );
@@ -708,7 +708,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
   const midia = config.midia_da_abordagem;
   if (midia && !isMediaPathInOrganization(midia.storage_path, org))
     throw new ProspectingError(
-      "A mídia da abordagem precisa ser um arquivo desta organização. Escolha o arquivo de novo.",
+      "The outreach media must be a file from this organization. Choose the file again.",
       422,
       "campanha",
     );
@@ -718,7 +718,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
       [org, config.agent_id],
     )
   ).rows[0];
-  if (!agent) throw new ProspectingError("Escolha um agente publicado e em operação automática.");
+  if (!agent) throw new ProspectingError("Choose a published agent in automatic operation.");
   // O NOME do funil só é buscado quando ele é a causa: o operador lê "Clínicas de
   // Sorocaba", não um uuid — e a frase é a única coisa que ele tem para achar a
   // caixa certa em "Em que negócios ele pode mexer".
@@ -761,11 +761,11 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
   // campanha (issue #3073): o canal voltou a `WORKING` e a campanha não.
   if (!channel)
     throw new ProspectingError(
-      "A conexão escolhida não existe nesta organização ou foi arquivada. Escolha uma conexão ativa para esta campanha.",
+      "The chosen connection doesn't exist in this organization or was archived. Choose an active connection for this campaign.",
     );
   if (!capabilitiesOf(channel.provider).freeformOutsideWindow)
     throw new ProspectingError(
-      "Esta conexão exige modelo aprovado e ainda não participa desta campanha. Escolha uma conexão que permita iniciar conversas de texto.",
+      "This connection requires an approved template and isn't part of this campaign yet. Choose a connection that allows starting text conversations.",
     );
   // O ÚNICO dos três que NÃO é defeito: a sessão está voltando sozinha.
   if (canalReconectando(channel.status))
@@ -780,7 +780,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
   if (router) {
     if (!router.sticky || !router.members.some((m) => m.agentId === config.agent_id))
       throw new ProspectingError(
-        "Inclua o agente no roteador deste canal e ative a continuidade do agente antes de iniciar.",
+        "Add the agent to this channel's router and turn on the agent's continuity before starting.",
       );
   } else {
     const bound = await loadPublishedAgentConfig(
@@ -790,7 +790,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
     );
     if (bound?.agentId !== config.agent_id)
       throw new ProspectingError(
-        "Publique o agente no canal escolhido para que ele também atenda às respostas.",
+        "Publish the agent on the chosen channel so it also handles the replies.",
       );
   }
   const stages = (
@@ -801,7 +801,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
   ).rows;
   if (config.stage_id === config.qualified_stage_id || stages.length !== 2)
     throw new ProspectingError(
-      "Escolha duas etapas abertas e diferentes do mesmo funil: entrada e qualificados.",
+      "Choose two open, different stages from the same pipeline: entry and qualified.",
     );
   return config;
 }
@@ -824,7 +824,7 @@ export async function triarCandidato(
   campaignId: string,
   p: Candidate,
 ): Promise<{ motivo: string } | { contatoDaCampanha: string | null }> {
-  if (!p.phone) return { motivo: "Sem telefone brasileiro válido." };
+  if (!p.phone) return { motivo: "No valid Brazilian phone number." };
   // O WhatsApp já respondeu que este número não existe lá (`whatsapp.ts`): abordar
   // seria escrever (e pagar) uma mensagem que ninguém recebe.
   const semWhatsapp = motivoSemWhatsapp(p.data);
@@ -851,13 +851,13 @@ export async function triarCandidato(
     if (owned.rows[0]) contactId = owned.rows[0].id;
   }
   if (known.rows.length && !contactId)
-    return { motivo: "Contato já existe no CRM; atendimento preservado." };
+    return { motivo: "Contact already exists in the CRM; conversation kept." };
   // `p.contact_id` preenchido não é passe livre: ele precisa ser o MESMO contato
   // que o telefone acha. Antes bastava vir preenchido para pular a recusa — e
   // um telefone que virou atendimento de OUTRO contato depois da pegada seguia
   // para a abordagem fria por cima dele.
   if (contactId && known.rows.some((r: { id: string }) => r.id !== contactId))
-    return { motivo: "Contato já existe no CRM; atendimento preservado." };
+    return { motivo: "Contact already exists in the CRM; conversation kept." };
   return { contatoDaCampanha: contactId };
 }
 
@@ -973,7 +973,7 @@ export async function criarPegadaDoCandidato(
 ): Promise<Candidate> {
   // A triagem já recusou quem não tem telefone; esta guarda só diz isso ao compilador,
   // que não enxerga a triagem daqui (no laço original o `continue` já estreitava o tipo).
-  if (!p.phone) throw new ProspectingError("Sem telefone brasileiro válido.", 422, "candidato");
+  if (!p.phone) throw new ProspectingError("No valid Brazilian phone number.", 422, "candidato");
   // ─── O CARIMBO DO PEDIDO (#3072) ─────────────────────────────────────────
   //
   // Este `requestId` vai parar em `metadata.request_id` do `lead.created` que o
@@ -1011,7 +1011,8 @@ export async function criarPegadaDoCandidato(
     // descreve o que o motor lê. `contact_tags` já chega normalizada (minúscula, sem
     // repetida) pelo `campaignConfigSchema`; ausente/vazio cai no `[]` do schema.
     tags: [...(config.contact_tags ?? [])],
-    description: `Campanha: ${c.name}\nQualificação: ${config.qualification}`.slice(0, 2000),
+    description: `Campaign: ${c.name}
+Qualification: ${config.qualification}`.slice(0, 2000),
   });
   let contactId = contatoDaCampanha ?? p.contact_id;
   if (!contactId) {
@@ -1125,7 +1126,7 @@ export async function prepararCandidatoNoEnvio(
         [
           org,
           p.id,
-          "Os dados desta empresa não passam na validação do cadastro (por exemplo, nome curto demais).",
+          "This company's data doesn't pass the profile validation (for example, name too short).",
         ],
       );
       return null;
@@ -1135,7 +1136,7 @@ export async function prepararCandidatoNoEnvio(
     const detalhe = error instanceof Error ? error.message.slice(0, 300) : "";
     await db.query(
       "update prospecting_candidates set status='failed',error=$3,updated_at=now() where organization_id=$1 and id=$2 and status='queued'",
-      [org, p.id, `Não foi possível colocar esta empresa no funil.${detalhe ? ` ${detalhe}` : ""}`],
+      [org, p.id, `Couldn't put this company in the pipeline.${detalhe ? ` ${detalhe}` : ""}`],
     );
     return null;
   }
@@ -1214,14 +1215,14 @@ export async function activateCampaign(
         [org, id],
       )
     ).rows[0];
-    if (!c) throw new ProspectingError("Campanha não encontrada.", 404);
+    if (!c) throw new ProspectingError("Campaign not found.", 404);
     // A MESMA recusa da retomada (#4359): rascunho arquivado que inicia fica
     // invisível na lista e enviando. Desarquivar primeiro.
     if (arquivadaEm(c.config))
       throw new ProspectingError("Desarquive a campanha antes de iniciar.", 409);
     if (c.status !== "draft" || c.search_status !== "succeeded")
       throw new ProspectingError(
-        "Aguarde a busca terminar; uma campanha já iniciada deve ser retomada.",
+        "Wait for the search to finish; a campaign already started should be resumed.",
         409,
       );
     // A TRAVA É DO NÚMERO, não da organização (#3896). Duas campanhas em
@@ -1235,7 +1236,7 @@ export async function activateCampaign(
       const salva = campaignConfigSchema.safeParse(c.config);
       if (salva.success && JSON.stringify(salva.data) !== JSON.stringify(config))
         throw new ProspectingError(
-          "A preparação já começou. Retome com a mesma configuração da campanha.",
+          "The preparation has already started. Resume it with the same campaign settings.",
           409,
         );
     }
@@ -1315,10 +1316,10 @@ export async function selecionarNaFila(
         [org, campaignId],
       )
     ).rows[0];
-    if (!c) throw new ProspectingError("Campanha não encontrada.", 404);
+    if (!c) throw new ProspectingError("Campaign not found.", 404);
     // Pausada: o envio só roda em `running`, então ninguém está no meio de uma abordagem.
     if (c.status !== "paused" || !c.config)
-      throw new ProspectingError("Pause a campanha antes de mudar quem está na fila.", 409);
+      throw new ProspectingError("Pause the campaign before changing who's in the queue.", 409);
     const soNoEnvio = c.config.funnel_entry === "on_send";
     const { rows } = selected
       ? await db.query<{ id: string }>(FILA_REMARCAR_SQL, [
@@ -1364,7 +1365,7 @@ export async function descartarDesmarcadas(pool: pg.Pool, org: string, campaignI
         [org, campaignId],
       )
     ).rows[0];
-    if (!c) throw new ProspectingError("Campanha não encontrada.", 404);
+    if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "draft" && c.status !== "paused")
       throw new ProspectingError("Pause a campanha antes de excluir as desmarcadas.", 409);
     const { rows } = await db.query<{ id: string }>(DESCARTAR_DESMARCADAS_SQL, [
@@ -1419,7 +1420,7 @@ export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: C
         [org, id],
       )
     ).rows[0];
-    if (!c) throw new ProspectingError("Campanha não encontrada.", 404);
+    if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "paused" || !c.config)
       throw new ProspectingError("Pause a campanha antes de ajustar o ritmo.", 409);
     const changed = await db.query(AJUSTE_DE_RITMO_SQL, [
@@ -1459,7 +1460,7 @@ export async function adjustTags(pool: pg.Pool, org: string, id: string, etiquet
         [org, id],
       )
     ).rows[0];
-    if (!c) throw new ProspectingError("Campanha não encontrada.", 404);
+    if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "paused" || !c.config)
       throw new ProspectingError("Pause a campanha antes de ajustar as etiquetas.", 409);
     const changed = await db.query(AJUSTE_DE_ETIQUETAS_SQL, [
@@ -1522,7 +1523,7 @@ export const DESCARTA_PREVIAS_DA_FILA_SQL =
   "update prospecting_candidates set data = data - 'previa', updated_at = now() where organization_id = $1 and campaign_id = $2 and status in ('new','queued') and data ? 'previa'";
 
 export const MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR =
-  "Pause a campanha antes de editar a instrução e os critérios.";
+  "Pause the campaign before editing the instruction and criteria.";
 
 export async function editBriefing(
   pool: pg.Pool,
@@ -1537,7 +1538,7 @@ export async function editBriefing(
         [org, id],
       )
     ).rows[0];
-    if (!c) throw new ProspectingError("Campanha não encontrada.", 404);
+    if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "paused" || !c.config)
       throw new ProspectingError(MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR, 409);
     const anterior = {
@@ -1634,7 +1635,7 @@ async function lerArquivamento(
   );
   // Sem linha = não é desta organização (o filtro é sempre `organization_id`): 404,
   // nunca "arquivei a campanha de outro cliente".
-  if (!rows[0]) throw new ProspectingError("Campanha não encontrada.", 404);
+  if (!rows[0]) throw new ProspectingError("Campaign not found.", 404);
   return rows[0];
 }
 

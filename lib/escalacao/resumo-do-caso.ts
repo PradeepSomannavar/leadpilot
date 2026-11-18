@@ -113,7 +113,7 @@ export function montarResumoDoCaso(
       texto.length > TETO_DA_ULTIMA_FALA
         ? `${texto.slice(0, TETO_DA_ULTIMA_FALA - 1).trimEnd()}…`
         : texto;
-    cabeca.push(`Último do cliente: ${cortado}`);
+    cabeca.push(`Customer's last message: ${cortado}`);
   }
   if (razao !== "") cabeca.push(`Motivo: ${razao}`);
   if (falas.length === 0) return cabeca.join("\n");

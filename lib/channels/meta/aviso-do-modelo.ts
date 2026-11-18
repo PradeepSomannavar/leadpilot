@@ -82,39 +82,39 @@ const DESFECHOS: Record<string, Desfecho> = {
   APPROVED: {
     rotulo: "aprovado",
     severity: "info",
-    frase: "A Meta aprovou o modelo: ele já pode ser escolhido nos disparos.",
+    frase: "Meta approved the template: it can now be chosen in broadcasts.",
   },
   REJECTED: {
     rotulo: "rejeitado",
     severity: "critical",
     frase:
-      "A Meta rejeitou o modelo e ele NÃO pode ser enviado. Corrija o texto e envie de novo para revisão.",
+      "Meta rejected the template and it can NOT be sent. Fix the text and send it again for review.",
   },
   PAUSED: {
     rotulo: "pausado",
     severity: "warn",
     frase:
-      "A Meta pausou o modelo por qualidade das mensagens enviadas. Ele volta sozinho se a qualidade melhorar; até lá, não conta com ele.",
+      "Meta paused the template because of the quality of the messages sent. It comes back on its own if quality improves; until then, don't count on it.",
   },
   DISABLED: {
     rotulo: "desativado",
     severity: "critical",
-    frase: "A Meta desativou o modelo: ele não pode mais ser enviado.",
+    frase: "Meta deactivated the template: it can no longer be sent.",
   },
   PENDING: {
-    rotulo: "em análise",
+    rotulo: "under review",
     severity: "info",
-    frase: "O modelo entrou na fila de revisão da Meta. Nada a fazer por enquanto.",
+    frase: "The template entered Meta's review queue. Nothing to do for now.",
   },
   IN_APPEAL: {
     rotulo: "em recurso",
     severity: "warn",
-    frase: "O modelo está em recurso na Meta. Ele só volta a valer quando a revisão terminar.",
+    frase: "The template is under appeal at Meta. It only becomes valid again when the review ends.",
   },
   PENDING_DELETION: {
-    rotulo: "aguardando exclusão",
+    rotulo: "awaiting deletion",
     severity: "warn",
-    frase: "A Meta está excluindo o modelo: ele sai do ar em breve.",
+    frase: "Meta is deleting the template: it goes offline soon.",
   },
 };
 
@@ -126,17 +126,17 @@ const DESFECHOS: Record<string, Desfecho> = {
  * desconhecido seria adivinhar o problema do cliente.
  */
 const MOTIVOS: Record<string, string> = {
-  ABUSIVE_CONTENT: "O texto foi considerado abusivo pela Meta.",
+  ABUSIVE_CONTENT: "The text was considered abusive by Meta.",
   INVALID_FORMAT:
-    "O formato não segue o que a Meta aceita — confira variáveis, exemplos, cabeçalho e botões.",
-  INVALID_MEDIA: "A imagem ou o arquivo do cabeçalho não foi aceito.",
-  INVALID_PARAMETER: "Um dos campos do modelo está inválido.",
-  INVALID_PARAMETERS: "Um dos campos do modelo está inválido.",
+    "The format doesn't follow what Meta accepts — check variables, examples, header and buttons.",
+  INVALID_MEDIA: "The header image or file wasn't accepted.",
+  INVALID_PARAMETER: "One of the template's fields is invalid.",
+  INVALID_PARAMETERS: "One of the template's fields is invalid.",
   PROMOTIONAL:
-    "O texto parece promoção, e a categoria escolhida não permite conteúdo promocional.",
-  TAG_MISMATCH: "A categoria escolhida não combina com o conteúdo do texto.",
-  INCORRECT_CATEGORY: "A categoria do modelo não corresponde ao conteúdo do texto.",
-  SCAM: "O texto foi classificado como golpe pela Meta.",
+    "The text looks like a promotion, and the chosen category doesn't allow promotional content.",
+  TAG_MISMATCH: "The chosen category doesn't match the text's content.",
+  INCORRECT_CATEGORY: "The template's category doesn't match the text's content.",
+  SCAM: "The text was classified as a scam by Meta.",
 };
 
 const STR = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
@@ -170,8 +170,8 @@ export function avisoDoStatusDoModelo(status: StatusDoModelo): AvisoDoModelo | n
   const motivo = status.event.toUpperCase() === "REJECTED" ? motivoLegivel(status.reason) : null;
   const corpo = [
     desfecho.frase,
-    motivo ?? (status.event.toUpperCase() === "REJECTED" ? "A Meta não detalhou o motivo." : null),
-    `Modelo "${nome}", idioma ${idioma}. Confira em Conexões › Modelos.`,
+    motivo ?? (status.event.toUpperCase() === "REJECTED" ? "Meta didn't detail the reason." : null),
+    `Template "${nome}", language ${idioma}. Check it in Connections › Templates.`,
   ]
     .filter((linha): linha is string => !!linha)
     .join(" ");

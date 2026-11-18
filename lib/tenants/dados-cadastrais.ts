@@ -25,7 +25,7 @@ export async function gravarDadosCadastrais(
 ): Promise<ResultadoDaGravacao> {
   const pais = dados.country ?? null;
   if (pais !== null && !paisesOferecidos().some((p) => p.codigo === pais)) {
-    return { ok: false, erro: `País sem perfil revisado: ${pais}` };
+    return { ok: false, erro: `Country without a reviewed profile: ${pais}` };
   }
 
   const { error } = await admin

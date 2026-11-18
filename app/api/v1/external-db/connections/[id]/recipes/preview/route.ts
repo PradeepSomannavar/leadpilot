@@ -36,11 +36,11 @@ type Ctx = { params: Promise<{ id: string }> };
 /** O corpo da pré-visualização: qual instância e com quais parâmetros de busca. */
 const previewBodySchema = z
   .object({
-    instancia_id: z.string().uuid().describe("A instância de receita a executar."),
+    instancia_id: z.string().uuid().describe("The recipe instance to run."),
     busca: z
       .unknown()
       .optional()
-      .describe("Os parâmetros de busca da receita (validados pelo Zod dela)."),
+      .describe("The recipe's search parameters (validated by its Zod schema)."),
   })
   .strict();
 
@@ -90,12 +90,12 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id)
     .maybeSingle();
 
-  if (erroConexao) return fail("internal_error", "Erro ao ler a conexão.", 500, { requestId });
+  if (erroConexao) return fail("internal_error", "Error reading the connection.", 500, { requestId });
   if (!conexao) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // A instância está na coluna `receitas` da mesma linha — organização já filtrada.
   const lida = lerReceitasDoBanco(conexao.receitas);
-  if (!lida.ok) return fail("internal_error", "As receitas da conexão estão corrompidas.", 500, { requestId });
+  if (!lida.ok) return fail("internal_error", "The connection's recipes are corrupted.", 500, { requestId });
   const instancia = lida.instancias.find((i) => i.id === instancia_id);
   if (!instancia) return fail("not_found", t("Recipe not found in this connection."), 404, { requestId });
 

@@ -41,7 +41,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
   const p = proposta as PropostaParaDocumento & { status: string; conversation_id: string | null; contact_id: string | null };
   if (p.status !== "rascunho") {
     return fail("proposal_context_stale", t("You can only fill in the document of a proposal that's in draft."), 409, { requestId });

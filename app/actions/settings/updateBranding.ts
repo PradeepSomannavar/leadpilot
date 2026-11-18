@@ -129,7 +129,7 @@ export async function updateBranding(
   // no mapeador (a cor precisa ser hexadecimal); o cru fica no log.
   if (error) {
     return respostaParaOperador(error, {
-      contexto: "[marca] falha ao gravar a marca da instalação",
+      contexto: "[marca] failed to save the installation branding",
     });
   }
 

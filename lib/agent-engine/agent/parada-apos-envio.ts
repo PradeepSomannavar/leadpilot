@@ -50,9 +50,7 @@ export const CAMPO_ENCERRA_TURNO = {
     .boolean()
     .optional()
     .describe(
-      'true SÓ se esta é sua última ação neste turno. Se depois dela você ainda vai chamar ' +
-        'qualquer ferramenta (outra mensagem, passar para a equipe, agendar retorno, registrar ' +
-        'nota, etiqueta ou estágio), não marque. Marcar não dispensa nenhuma dessas ações.',
+      "true ONLY if this is your last action this turn. If after it you'll still call any tool (another message, hand over to the team, schedule a follow-up, record a note, tag or stage), don't mark it. Marking it doesn't excuse you from any of those actions.",
     ),
 };
 

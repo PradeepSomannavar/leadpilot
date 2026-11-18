@@ -186,14 +186,14 @@ async function prazoDoSilencioDaEmpresaMs(
 }
 
 /** Motivo gravado quando uma pessoa responde pelo canal, fora do CRM. */
-export const MOTIVO_ATENDIMENTO_MANUAL = "Atendimento manual pelo canal (resposta fora do CRM)";
+export const MOTIVO_ATENDIMENTO_MANUAL = "Manual support through the channel (reply outside the CRM)";
 
 /**
  * Motivo gravado quando o operador manda `#off` do celular. Separado do motivo
  * acima de propósito: a tela e a trilha precisam distinguir "alguém respondeu à
  * mão" de "alguém desligou o automático com o comando".
  */
-export const MOTIVO_COMANDO_OFF = "Comando #off enviado pelo celular";
+export const MOTIVO_COMANDO_OFF = "#off command sent from the phone";
 
 export interface PausaPorAtendimentoManualInput {
   organizationId: string;

@@ -257,7 +257,7 @@ export type ActivityType =
   | "cold_call_result";
 
 export const ACTIVITY_LABELS: Record<ActivityType, string> = {
-  cold_call_result: "Ligação de cold call",
+  cold_call_result: "Cold call",
   lead_created: "Entered the pipeline",
   stage_changed: "Changed stage",
   agent_move_corrected: "Correction of what the assistant had done",
@@ -353,7 +353,7 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   voice_call_unanswered: "Unanswered voice call",
   payment_confirmed: "Payment confirmed by the provider's notice",
   task_created: "Tarefa combinada",
-  task_completed: "Tarefa concluída",
+  task_completed: "Task completed",
   task_plan_applied: "Plano de tarefas aplicado",
   // Rótulo com OBJETO e sem jargão de banco: "Mesclado" sozinho é palavra de
   // engenheiro. O que aconteceu, para quem lê a timeline do negócio, é que dois
@@ -365,13 +365,13 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   proposal_sent: "Sent proposal",
   proposal_accepted: "Proposta aceita",
   proposal_declined: "Proposta recusada",
-  proposal_expired: "Proposta venceu sem decisão",
-  proposal_value_changed: "Valor do negócio atualizado pela proposta",
-  proposal_followup_skipped: "Follow-up automático não agendado",
+  proposal_expired: "Proposal expired without a decision",
+  proposal_value_changed: "Deal value updated by the proposal",
+  proposal_followup_skipped: "Automatic follow-up not scheduled",
   // Rótulos com o veredito, nunca o mecanismo: quem lê a timeline quer saber
   // que o contato saiu da operação (ou voltou), não o nome da coluna.
-  contact_marked_personal: "Marcado como pessoal",
-  contact_unmarked_personal: "Desmarcado como pessoal",
+  contact_marked_personal: "Marked as personal",
+  contact_unmarked_personal: "Unmarked as personal",
   // Rótulo que diz DUAS coisas de uma vez: que entrou sozinho (e não por
   // digitação de alguém) e de onde veio. Só assim quem lê a linha do tempo não
   // vai procurar quem foi que digitou o número.
@@ -379,7 +379,7 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   // Rótulo com objeto, como o resto ("Documento anexado", não "Anexou"): o que
   // quem lê a timeline do negócio precisa saber é que um documento entrou; qual
   // campo e qual arquivo saem do payload (`field_key`/`file_name`).
-  document_attached: "Documento anexado ao negócio",
+  document_attached: "Document attached to the deal",
 };
 
 /** Quando o tipo é legado/desconhecido, a linha ainda é honesta — sem jargão. */
@@ -461,19 +461,19 @@ export function actorLabel(actorKind: string | null): string {
 
 /** Como os campos do lead se chamam para quem lê — nunca o nome da coluna. */
 const NOME_DO_CAMPO: Record<string, string> = {
-  title: "o título",
-  description: "a descrição",
+  title: "the title",
+  description: "the description",
   value_cents: "o valor",
   recurring_value_cents: "o valor recorrente",
   recurring_period: "a periodicidade",
-  recurring_months: "a duração",
+  recurring_months: "the duration",
   currency: "a moeda",
-  owner_user_id: "o responsável",
-  owner_agent_id: "o agente responsável",
+  owner_user_id: "the person responsible",
+  owner_agent_id: "the responsible agent",
   expected_close_date: "a data prevista de fechamento",
   tags: "as tags",
   custom_fields: "os campos personalizados",
-  lost_reason: "o motivo da perda",
+  lost_reason: "the loss reason",
   contact_id: "o contato",
 };
 

@@ -64,11 +64,11 @@ function erroHttp(status: number): ResultadoDeEnvio {
   if (status === 429 || status >= 500)
     return {
       tipo: "transitorio",
-      detalhe: `Google temporariamente indisponível (HTTP ${status}).`,
+      detalhe: `Google temporarily unavailable (HTTP ${status}).`,
     };
   return {
     tipo: "permanente",
-    detalhe: `Google recusou a operação (HTTP ${status}). Confira a Data Manager API no projeto Google Cloud, a autorização e a conta/ação de conversão.`,
+    detalhe: `Google refused the operation (HTTP ${status}). Check the Data Manager API in the Google Cloud project, the authorization and the conversion account/action.`,
   };
 }
 
@@ -83,7 +83,7 @@ async function chamar(
       ok: false,
       resultado: {
         tipo: "permanente",
-        detalhe: "Configure o aplicativo OAuth do Google nesta instalação.",
+        detalhe: "Set up Google's OAuth app on this installation.",
       },
     };
   const token = await renovarToken(app, credencial.google.refreshToken, { agora: new Date() });
@@ -93,7 +93,7 @@ async function chamar(
       resultado: {
         tipo: token.motivo === "resposta_invalida" ? "transitorio" : "permanente",
         detalhe:
-          "Não foi possível renovar a autorização do Google. Tente novamente ou reconecte a conta.",
+          "Couldn't renew the Google authorization. Try again or reconnect the account.",
       },
     };
   try {
@@ -115,7 +115,7 @@ async function chamar(
       resultado: {
         tipo: "transitorio",
         detalhe:
-          "Sem resposta legível do Google. Nova tentativa será feita com o mesmo identificador da venda.",
+          "No readable response from Google. A new attempt will be made with the same sale identifier.",
       },
     };
   }
@@ -131,12 +131,12 @@ export async function enviarDataManager(
   if (!lida.success)
     return {
       tipo: "transitorio",
-      detalhe: "Google não devolveu o protocolo. O envio ainda não foi confirmado.",
+      detalhe: "Google didn't return the receipt. The sending hasn't been confirmed yet.",
     };
   return {
     tipo: "processando",
     protocolo: lida.data.requestId,
-    detalhe: "Google recebeu a requisição e ainda está processando a conversão.",
+    detalhe: "Google received the request and is still processing the conversion.",
   };
 }
 
@@ -153,7 +153,7 @@ export async function consultarDataManager(
   if (!lida.success || lida.data.requestStatusPerDestination.length !== 1) {
     return {
       tipo: "transitorio",
-      detalhe: "Google ainda não devolveu um diagnóstico reconhecido para esta conversão.",
+      detalhe: "Google hasn't returned a recognized diagnosis for this conversion yet.",
     };
   }
   const status = lida.data.requestStatusPerDestination[0]!;
@@ -165,14 +165,14 @@ export async function consultarDataManager(
     return {
       tipo: "permanente",
       detalhe:
-        "A conexão mudou de conta ou ação desde o envio. Restaure o destino original para consultar o protocolo; a venda não foi reenviada.",
+        "The connection changed account or action since the sending. Restore the original destination to look up the receipt; the sale wasn't resent.",
     };
   }
   if (status.requestStatus === "SUCCESS") {
     const avisos = status.warningInfo?.warningCounts?.length ?? 0;
     return {
       tipo: "ok",
-      detalhe: `Processamento concluído pelo Google${avisos ? " com avisos; consulte os diagnósticos da conta" : ""}. A atribuição deve ser conferida no gerenciador de anúncios.`,
+      detalhe: `Processing completed by Google${avisos ? " com avisos; consulte os diagnósticos da conta" : ""}. Attribution should be checked in the ads manager.`,
     };
   }
   if (status.requestStatus === "FAILED" || status.requestStatus === "PARTIAL_SUCCESS") {
@@ -185,12 +185,12 @@ export async function consultarDataManager(
     return {
       tipo: "permanente",
       rejeicaoConfirmada: true,
-      detalhe: `Google concluiu o processamento com rejeição: ${codigos || status.requestStatus}. Consulte os diagnósticos da conta.`,
+      detalhe: `Google finished processing with a rejection: ${codigos || status.requestStatus}. See the account's diagnostics.`,
     };
   }
   return {
     tipo: "processando",
     protocolo,
-    detalhe: "Aguardando conclusão do processamento pelo Google.",
+    detalhe: "Waiting for Google to finish processing.",
   };
 }

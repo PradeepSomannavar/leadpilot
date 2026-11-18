@@ -575,7 +575,7 @@ const acoesFixas = [
         ctx.addIssue({
           code: "custom",
           path: ["membro_id"],
-          message: "Escolha a pessoa da equipe que recebe os envios desta regra.",
+          message: "Choose the team member who receives this rule's sends.",
         });
       }
     }),
@@ -596,10 +596,10 @@ const acoesFixas = [
       const campos = config.google_ads_fields ?? [];
       const quantidade = config.tags.length + campos.length;
       if (quantidade < 1 || quantidade > 10) {
-        ctx.addIssue({ code: "custom", path: ["tags"], message: "Escolha de uma a dez etiquetas, incluindo os campos do Google Ads." });
+        ctx.addIssue({ code: "custom", path: ["tags"], message: "Choose from one to ten tags, including the Google Ads fields." });
       }
       if (new Set(campos).size !== campos.length) {
-        ctx.addIssue({ code: "custom", path: ["google_ads_fields"], message: "Escolha cada campo do Google Ads uma única vez." });
+        ctx.addIssue({ code: "custom", path: ["google_ads_fields"], message: "Choose each Google Ads field only once." });
       }
     }),
   }),
@@ -810,7 +810,7 @@ export const aiDecideSchema = z.object({
             ctx.addIssue({
               code: "custom",
               path: [indice, "id"],
-              message: "Cada opção precisa de um id único: é o id que a IA escolhe e o que a execução acerta.",
+              message: "Each option needs a unique id: it's the id the AI chooses and the one the execution matches.",
             });
           }
           vistos.add(opcao.id);
@@ -878,7 +878,7 @@ export const updateWebhookSourceSchema = createWebhookSourceSchema.partial().ext
    */
   meta_page_id: z
     .string()
-    .regex(/^\d{1,32}$/, "O id da página é só de dígitos.")
+    .regex(/^\d{1,32}$/, "The page id is digits only.")
     .nullish(),
   /**
    * O token de PÁGINA, em texto claro, só nesta entrada (issue #3768).
@@ -948,7 +948,7 @@ function recusarAntecedenciaTorta(
   ctx.addIssue({
     code: "custom",
     path: ["trigger_config", "dias_antecedencia"],
-    message: "Escolha entre 0 e 365 dias de antecedência (0 = no dia do aniversário).",
+    message: "Choose between 0 and 365 days in advance (0 = on the birthday).",
   });
 }
 
@@ -1014,7 +1014,7 @@ function exigirConfigDosGatilhosDeTempo(
     ctx.addIssue({
       code: "custom",
       path: ["trigger_config"],
-      message: "Escolha há quantos dias de silêncio e de quem é o silêncio (equipe, cliente ou qualquer).",
+      message: "Choose how many days of silence and whose silence it is (team, customer or either).",
     });
     return;
   }
@@ -1023,7 +1023,7 @@ function exigirConfigDosGatilhosDeTempo(
     ctx.addIssue({
       code: "custom",
       path: ["trigger_config"],
-      message: "Escolha há quantos dias o negócio está parado na mesma etapa.",
+      message: "Choose how many days the deal has been stalled in the same stage.",
     });
   }
 }

@@ -44,7 +44,7 @@ async function entidade(ctx: Ctx, requestId: string) {
   if (!ehEntidadeDoCatalogo(tipo)) {
     return {
       ok: false as const,
-      response: fail("not_found", "Catálogo desconhecido.", 404, { requestId }),
+      response: fail("not_found", "Unknown catalog.", 404, { requestId }),
     };
   }
   // #1907: `commission_rules` é tabela do módulo `financeiro` (a comanda). Sem ele
@@ -53,7 +53,7 @@ async function entidade(ctx: Ctx, requestId: string) {
   if (tipo === "regras_de_comissao" && !(await moduloLigado(createAdminClient(), "financeiro"))) {
     return {
       ok: false as const,
-      response: fail("not_found", "Catálogo desconhecido.", 404, { requestId }),
+      response: fail("not_found", "Unknown catalog.", 404, { requestId }),
     };
   }
   return { ok: true as const, tipo, tabela: ENTIDADES_DO_CATALOGO[tipo] };
@@ -128,14 +128,14 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) {
     // 23505 é o nome repetido entre os ATIVOS — recusa esperada, não erro.
     if (error.code === "23505") {
-      return fail("conflict", `${t(ROTULO_DA_ENTIDADE[e.tipo])}: ${t("esse nome já existe.")}`, 409, {
+      return fail("conflict", `${t(ROTULO_DA_ENTIDADE[e.tipo])}: ${t("that name already exists.")}`, 409, {
         requestId,
       });
     }
     // 23503 é a FK: forma de pagamento apontando para conta que não é da
     // organização, ou que não existe.
     if (error.code === "23503") {
-      return fail("validation_failed", t("A conta informada não existe nesta organização."), 422, {
+      return fail("validation_failed", t("The given account doesn't exist in this organization."), 422, {
         requestId,
       });
     }
@@ -176,7 +176,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const corpo = await req.json().catch(() => ({}));
   const base = alterarSchema.safeParse(corpo);
-  if (!base.success) return fail("validation_failed", t("id inválido."), 422, { requestId });
+  if (!base.success) return fail("validation_failed", t("invalid id."), 422, { requestId });
 
   // Cada campo opcional: alterar um não obriga a reenviar os outros. E só o que
   // veio no corpo é gravado — ver `lerAlteracao`.
@@ -199,14 +199,14 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   if (error) {
     if (error.code === "23505") {
-      return fail("conflict", `${t(ROTULO_DA_ENTIDADE[e.tipo])}: ${t("esse nome já existe.")}`, 409, {
+      return fail("conflict", `${t(ROTULO_DA_ENTIDADE[e.tipo])}: ${t("that name already exists.")}`, 409, {
         requestId,
       });
     }
     // Os mesmos da criação: 23503 é conta de outra organização (ou inexistente),
     // 23514 é a regra de comissão que ficaria sem alvo. Recusa, não erro.
     if (error.code === "23503") {
-      return fail("validation_failed", t("A conta informada não existe nesta organização."), 422, {
+      return fail("validation_failed", t("The given account doesn't exist in this organization."), 422, {
         requestId,
       });
     }
@@ -217,7 +217,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
-  if (!data) return fail("not_found", t("Não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Not found."), 404, { requestId });
 
   void audit({
     action: "financeiro.catalogo_alterado",
@@ -247,7 +247,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx): Promise<Response> {
   const lido = z
     .object({ id: z.string().uuid() })
     .safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) return fail("validation_failed", t("id inválido."), 422, { requestId });
+  if (!lido.success) return fail("validation_failed", t("invalid id."), 422, { requestId });
 
   // INATIVA. Ver o cabeçalho: o passado não se reescreve.
   const supabase = await createClient();
@@ -263,7 +263,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", t("Não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Not found."), 404, { requestId });
 
   void audit({
     action: "financeiro.catalogo_inativado",

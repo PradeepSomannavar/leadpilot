@@ -51,13 +51,13 @@ const PADROES_UNIVERSAIS: readonly PadraoDePiiDoPais[] = [
     tipo: "email",
     marcador: "[EMAIL]",
     fonte: "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}",
-    naoCobre: "e-mail quebrado por espaço ou com o arroba escrito por extenso",
+    naoCobre: "email broken by a space or with the at sign written out",
   },
   {
     tipo: "phone",
     marcador: "[TELEFONE]",
     fonte: "\\b\\(?\\d{2}\\)?\\s*9?\\d{4,5}-?\\d{4}\\b",
-    naoCobre: "número em formato internacional com `+` e DDI, e fixo com mais de 8 dígitos após o DDD",
+    naoCobre: "number in international format with `+` and country code, and landline with more than 8 digits after the area code",
   },
 ];
 

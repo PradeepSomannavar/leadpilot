@@ -68,28 +68,28 @@ export function AtestadoDeAnonimizacaoPdf({ dados, codigo, algoritmo }: PropsDoA
   const e = dados.evidencia;
   const executor = e.executor
     ? `${e.executor.nome}${e.executor.papel ? ` — ${e.executor.papel}` : ""}${e.executor.email ? ` <${e.executor.email}>` : ""}`
-    : "execução automática do sistema";
+    : "automatic system execution";
   return (
     <Document>
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
-          <Text style={styles.title}>Atestado de Anonimização de Dados Pessoais</Text>
+          <Text style={styles.title}>Personal Data Anonymization Certificate</Text>
           <Text style={styles.subtitle}>{`Protocolo #${dados.request_id.slice(0, 8)}`}</Text>
         </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Controlador</Text>
           <View style={styles.row}>
-            <Text style={styles.label}>Razão social:</Text>
+            <Text style={styles.label}>Legal name:</Text>
             <Text style={styles.value}>{dados.organization_name}</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>CNPJ:</Text>
-            <Text style={styles.value}>{dados.organization_document ?? "não cadastrado"}</Text>
+            <Text style={styles.value}>{dados.organization_document ?? "not registered"}</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>Encarregado (DPO):</Text>
-            <Text style={styles.value}>{dados.organization_email ?? "não cadastrado"}</Text>
+            <Text style={styles.value}>{dados.organization_email ?? "not registered"}</Text>
           </View>
         </View>
 
@@ -105,19 +105,17 @@ export function AtestadoDeAnonimizacaoPdf({ dados, codigo, algoritmo }: PropsDoA
             <Text style={styles.value}>{dados.request_id}</Text>
           </View>
           <Text style={styles.notaFina}>
-            O requerente é identificado apenas pelo protocolo do pedido: este documento não reproduz nome,
-            documento nem contato do titular — nem mascarados. É a trilha de auditoria que guarda o vínculo com
-            o pedido.
+            The requester is identified only by the request's reference number: this document doesn't reproduce the data subject's name, document or contact — not even masked. It's the audit trail that keeps the link to the request.
           </Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Declaração</Text>
+          <Text style={styles.sectionTitle}>Declaration</Text>
           <Text style={styles.declaracao}>{textoDaDeclaracao(dados)}</Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Execução</Text>
+          <Text style={styles.sectionTitle}>Execution</Text>
           <View style={styles.row}>
             <Text style={styles.label}>Data e hora:</Text>
             <Text style={styles.value}>{dataHoraNoFuso(e.em, dados.fuso)}</Text>
@@ -128,16 +126,16 @@ export function AtestadoDeAnonimizacaoPdf({ dados, codigo, algoritmo }: PropsDoA
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>IP de origem:</Text>
-            <Text style={styles.value}>{e.ip ?? "sem ato humano (execução automática)"}</Text>
+            <Text style={styles.value}>{e.ip ?? "without a human act (automatic execution)"}</Text>
           </View>
           <View style={styles.row}>
-            <Text style={styles.label}>Origem do pedido:</Text>
-            <Text style={styles.value}>{e.origem === "aprovacao_manual" ? "aprovação no painel" : "automática"}</Text>
+            <Text style={styles.label}>Origin of the request:</Text>
+            <Text style={styles.value}>{e.origem === "aprovacao_manual" ? "approval on the dashboard" : "automática"}</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>Escopo:</Text>
             <Text style={styles.value}>
-              {dados.escopo === "tenant" ? "base completa da organização" : "dados do titular"}
+              {dados.escopo === "tenant" ? "organization's complete base" : "data subject's data"}
             </Text>
           </View>
         </View>
@@ -145,20 +143,20 @@ export function AtestadoDeAnonimizacaoPdf({ dados, codigo, algoritmo }: PropsDoA
         <View style={styles.caixa}>
           <Text style={styles.caixaTitulo}>
             {algoritmo === "hmac-sha256"
-              ? "Código de autenticidade (HMAC-SHA256)"
-              : "Código de integridade (SHA-256 — instalação sem chave de assinatura)"}
+              ? "Authenticity code (HMAC-SHA256)"
+              : "Integrity code (SHA-256 — installation without a signing key)"}
           </Text>
           <Text style={styles.codigo}>{codigo}</Text>
           <Text style={styles.notaFina}>
             {algoritmo === "hmac-sha256"
-              ? "Produzido com a chave de assinatura desta instalação sobre os campos declarados neste documento: só quem tem a chave reproduz o código, e qualquer edição em qualquer campo o invalida."
-              : "Esta instalação não tem chave de assinatura configurada: o código prova que os campos declarados não foram editados, mas não prova a origem do documento."}
-            {` Formato ${VERSAO_DO_ATESTADO}. O código é citável e reconferível pelo controlador.`}
+              ? "Produced with this installation's signing key over the fields declared in this document: only whoever has the key can reproduce the code, and any edit to any field invalidates it."
+              : "This installation has no signing key set up: the code proves the declared fields weren't edited, but doesn't prove the document's origin."}
+            {` Format ${VERSAO_DO_ATESTADO}. The code can be cited and rechecked by the controller.`}
           </Text>
         </View>
 
         <Text style={styles.footer} fixed render={({ pageNumber, totalPages }) =>
-          `Documento gerado automaticamente pelo sistema do controlador · página ${pageNumber} de ${totalPages}`
+          `Document generated automatically by the controller's system · page ${pageNumber} of ${totalPages}`
         } />
       </Page>
     </Document>

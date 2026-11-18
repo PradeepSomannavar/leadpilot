@@ -30,7 +30,7 @@ async function sessionRow(db: Database, orgId: string, campaignId: string) {
     "select name,agent_setup,agent_setup_revision,status,search_status,config from prospecting_campaigns where organization_id=$1 and id=$2",
     [orgId, campaignId],
   );
-  if (!result.rows[0]) throw new AgentSetupError("Campanha não encontrada.", 404);
+  if (!result.rows[0]) throw new AgentSetupError("Campaign not found.", 404);
   return result.rows[0];
 }
 
@@ -108,12 +108,12 @@ export async function mutateAgentSession(
     const current = decodeSession(row);
     if (current.revision !== revision)
       throw new AgentSetupError(
-        "A configuração mudou em outra janela. Recarregue a conversa para continuar.",
+        "The settings changed in another window. Reload the conversation to continue.",
         409,
       );
     if (row.status !== "draft" || row.config || row.search_status !== "succeeded")
       throw new AgentSetupError(
-        "A preparação desta campanha já começou ou a busca ainda não terminou.",
+        "This campaign's preparation has already started or the search hasn't finished yet.",
         409,
       );
     const next = agentSetupSessionSchema.parse(change(current.session));
@@ -126,7 +126,7 @@ export async function mutateAgentSession(
       [actor.orgId, campaignId, revision, JSON.stringify(next)],
     );
     if (!updated.rows[0])
-      throw new AgentSetupError("A configuração mudou. Recarregue a conversa.", 409);
+      throw new AgentSetupError("The settings changed. Reload the conversation.", 409);
     await db.query("commit");
     result = { revision: Number(updated.rows[0].agent_setup_revision), session: next };
   } catch (error) {

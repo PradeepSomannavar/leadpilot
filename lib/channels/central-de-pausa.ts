@@ -180,7 +180,7 @@ export async function sincronizarAvisoDePausa(
 /** O corpo de resolução do caminho em que a linha do canal já não existe. */
 function resolverCorpo(item: ItemDePausaAberto, motivoLivel: string): string {
   const anterior = (item.body ?? "").trim();
-  const linha = `Resolvido pelo sistema: ${motivoLivel}.`;
+  const linha = `Resolved by the system: ${motivoLivel}.`;
   return anterior === "" ? linha : `${anterior}\n\n${linha}`;
 }
 

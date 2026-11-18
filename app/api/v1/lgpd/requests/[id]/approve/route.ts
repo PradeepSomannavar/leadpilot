@@ -133,7 +133,7 @@ export async function POST(
   if (request.status !== "received") {
     return fail(
       "conflict",
-      `Solicitação está em status '${request.status}' — apenas 'received' pode ser aprovada.`,
+      `The request is in status '${request.status}' — only 'received' can be approved.`,
       409,
       { requestId },
     );

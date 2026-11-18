@@ -131,14 +131,13 @@ function deveFalar(
  * `textoParaFalar`: o bloco pede o curto, a régua de lá continua sendo a garantia.
  */
 export const BLOCO_DA_RESPOSTA_FALADA =
-  '## Esta resposta vai sair como NOTA DE VOZ\n' +
-  'O cliente vai OUVIR o que você mandar com send_message: a voz é gerada a partir do seu texto. ' +
-  'Escreva para ser ouvido, no idioma da conversa:\n' +
-  '- curto: no máximo uns 20 segundos de fala (cerca de 300 caracteres);\n' +
-  '- uma ideia por vez, com frases simples, como num áudio de WhatsApp;\n' +
-  '- sem listas, tópicos, emojis, siglas nem símbolos; números e preços escritos como se falam;\n' +
-  '- se fizer sentido, termine com UMA pergunta.\n' +
-  'Link, endereço longo ou dado para copiar não cabem em áudio: se precisar mandar, mande por escrito.';
+  `## This reply will go out as a VOICE NOTE
+The customer will HEAR what you send with send_message: the voice is generated from your text. Write to be heard, in the conversation's language:
+- short: at most about 20 seconds of speech (around 300 characters);
+- one idea at a time, with simple sentences, like a WhatsApp audio;
+- no lists, bullet points, emojis, acronyms or symbols; numbers and prices written as they're spoken;
+- if it makes sense, finish with ONE question.
+A link, long address or data to copy doesn't fit in audio: if you need to send it, send it in writing.`;
 
 /** O bloco da resposta falada, ou `null` quando este turno sai em texto. */
 export function blocoDaRespostaFalada(voz: VozResolvidaDoTurno | null): string | null {

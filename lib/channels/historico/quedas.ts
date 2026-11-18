@@ -354,7 +354,7 @@ async function prepararDaOrganizacao(
       if (aoVivo === null || !esperado) {
         // Ainda não dá para confirmar. Só cancela depois do teto de espera.
         if (agora.getTime() - new Date(imp.created_at).getTime() > TETO_PARA_CONFIRMAR_NUMERO_MS) {
-          if (await cancelarAguardando(admin, organizationId, imp, "número não confirmado", "numero_nao_confirmado")) {
+          if (await cancelarAguardando(admin, organizationId, imp, "number not confirmed", "numero_nao_confirmado")) {
             canceladas += 1;
           }
         }
@@ -363,7 +363,7 @@ async function prepararDaOrganizacao(
 
       // Comparação pelas variantes do nono dígito: 12 e 13 dígitos são o mesmo celular.
       if (canonicalPhoneBR(aoVivo) !== canonicalPhoneBR(esperado)) {
-        if (await cancelarAguardando(admin, organizationId, imp, "o número da conexão mudou", "numero_mudou")) {
+        if (await cancelarAguardando(admin, organizationId, imp, "the connection's number changed", "numero_mudou")) {
           canceladas += 1;
         }
         continue;

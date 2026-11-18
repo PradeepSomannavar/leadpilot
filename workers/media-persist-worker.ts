@@ -163,7 +163,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
           metadata: {
             ...(msg.metadata ?? {}),
             media_derived_motivo:
-              "o canal desta conversa não expõe download de mídia de entrada, então os bytes nunca vão chegar ao Storage",
+              "this conversation's channel doesn't expose incoming media download, so the bytes will never reach Storage",
           },
         })
         .eq("id", msg.id)
@@ -186,7 +186,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
       logger.error("[media-persist] download failed permanently", { message_id: msg.id, detail });
       await markStatus("failed", {}, {
         status: "failed",
-        motivo: `não consegui baixar a mídia em todas as tentativas: ${detail}`,
+        motivo: `I couldn't download the media on every attempt: ${detail}`,
       });
     }
     return { consumer_key, status: "error", detail };
@@ -204,7 +204,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
       });
       await markStatus("failed", {}, {
         status: "failed",
-        motivo: `não consegui salvar a mídia no Storage em todas as tentativas: ${uploadErr.message}`,
+        motivo: `I couldn't save the media to Storage on every attempt: ${uploadErr.message}`,
       });
     }
     return { consumer_key, status: "error", detail: uploadErr.message };
@@ -255,7 +255,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
     });
     await markStatus("stored", {}, {
       status: "failed",
-      motivo: `não consegui verificar se a conversa é de grupo, então a derivação não foi pedida: ${convErr.message}`,
+      motivo: `I couldn't check whether the conversation is a group, so the derivation wasn't requested: ${convErr.message}`,
     });
     return { consumer_key, status: "ok" };
   }
@@ -309,7 +309,7 @@ export async function persistMessageMedia(row: EventRow): Promise<HandlerResult>
       // nula aqui é o mesmo silêncio do resto da #2171.
       await markStatus("stored", {}, {
         status: "failed",
-        motivo: `não consegui pedir a derivação textual da mídia: ${emitErr.message}`,
+        motivo: `I couldn't request the media's text derivation: ${emitErr.message}`,
       });
     }
   }

@@ -131,8 +131,7 @@ export async function prepararFotosDoProduto(
       ok: false,
       code: 'produto_nao_encontrado',
       message:
-        `não há produto ativo com o código ${JSON.stringify(input.codigo)} no catálogo. Use o ` +
-        '`codigo` que crm_search_products devolveu, ou envie sem produto_codigo.',
+        `there's no active product with code ${JSON.stringify(input.codigo)} in the catalog. Use the \`codigo\` that crm_search_products returned, or send without produto_codigo.`,
     };
   }
   // Só caminho que é DESTE produto: a linha é gravável pelo PostgREST e a cópia

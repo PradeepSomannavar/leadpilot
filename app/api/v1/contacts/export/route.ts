@@ -107,7 +107,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!FORMATOS.includes(bruto as FormatoDeExport)) {
     return fail(
       "validation_failed",
-      t("Formato não suportado: use ?formato=csv ou ?formato=vcf."),
+      t("Format not supported: use ?formato=csv or ?formato=vcf."),
       422,
       { requestId },
     );

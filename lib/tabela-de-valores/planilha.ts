@@ -168,7 +168,7 @@ export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): LeituraOk | Le
   if (sheet.rows.length > TABELA_MAX_LINHAS) {
     // Importar "as primeiras 2.000" em silêncio faria o operador achar que a
     // tabela inteira entrou.
-    return { erro: `Máximo de ${TABELA_MAX_LINHAS} linhas de dados por planilha.` };
+    return { erro: `At most ${TABELA_MAX_LINHAS} data rows per spreadsheet.` };
   }
 
   const colunas = new Map<Campo, number>();
@@ -185,9 +185,7 @@ export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): LeituraOk | Le
     const encontradas = sheet.headers.map((h) => h.trim()).filter(Boolean);
     return {
       erro:
-        "A planilha precisa de uma coluna com o CÓDIGO do procedimento e outra com a DESCRIÇÃO. " +
-        `Encontrei: ${encontradas.join(", ") || "no column"}. ` +
-        "Cabeçalhos aceitos: codigo/código/code e descricao/descripción/description/procedimento.",
+        `The spreadsheet needs one column with the procedure's CODE and another with the DESCRIPTION. I found: ${encontradas.join(", ") || "no column"}. Accepted headers: codigo/código/code and descricao/descripción/description/procedimento.`,
     };
   }
   const temValor = (["us_partida", "us_limite", "brl_partida", "brl_limite"] as Campo[]).some((c) =>
@@ -278,7 +276,7 @@ export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): LeituraOk | Le
 
     const jaVisto = codigosVistos.get(codigo);
     if (jaVisto !== undefined)
-      return recusar("repetido_na_planilha", `já na linha ${jaVisto}`);
+      return recusar("repetido_na_planilha", `already on row ${jaVisto}`);
     codigosVistos.set(codigo, linha);
 
     itens.push({

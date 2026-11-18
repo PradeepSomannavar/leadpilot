@@ -170,7 +170,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (uploadErr) {
     console.error("[conhecimento-upload] upload falhou:", uploadErr.message);
-    return fail("internal_error", "Erro ao guardar o arquivo.", 500, { requestId });
+    return fail("internal_error", "Error storing the file.", 500, { requestId });
   }
 
   // Recusar o ilegível ENQUANTO a pessoa olha para a tela. Descobrir isso só
@@ -185,7 +185,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("unprocessable_entity", t(err.message), 422, { requestId });
     }
     console.error("[conhecimento-upload] extração falhou:", err);
-    return fail("internal_error", "Erro ao ler o arquivo.", 500, { requestId });
+    return fail("internal_error", "Error reading the file.", 500, { requestId });
   }
 
   const { data: ks, error: ksErr } = await admin
@@ -215,13 +215,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (ksErr?.code === "23505") {
       return fail(
         "knowledge_source_name_in_use",
-        `Já existe um material chamado "${name}". Escolha outro nome.`,
+        `There's already a material named "${name}". Choose another name.`,
         409,
         { requestId },
       );
     }
     console.error("[conhecimento-upload] insert falhou:", ksErr?.message);
-    return fail("internal_error", "Erro ao registrar o material.", 500, { requestId });
+    return fail("internal_error", "Error registering the material.", 500, { requestId });
   }
 
   const ksId = (ks as { id: string }).id;

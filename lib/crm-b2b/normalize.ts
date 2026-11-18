@@ -18,7 +18,7 @@ const FORMA_NORMALIZADA = /^[0-9A-Z]{14}$/;
  * à mão divergem no primeiro ajuste.
  */
 export const MENSAGEM_DE_CNPJ_INVALIDO =
-  "CNPJ inválido: confira as 12 posições (dígitos ou letras) e os 2 dígitos verificadores.";
+  "Invalid CNPJ: check the 12 positions (digits or letters) and the 2 check digits.";
 
 /**
  * Devolve as 14 posições do CNPJ em MAIÚSCULA e sem máscara, ou `null` quando

@@ -292,7 +292,7 @@ export function textoDaPergunta(campo: CampoPendenteParaCaptura): string {
   const q = campo.question?.trim();
   if (q !== undefined && q !== "") return q;
   const label = campo.label.trim();
-  if (label === "") return "Pode me contar mais?";
+  if (label === "") return "Can you tell me more?";
   return label.endsWith("?") ? label : `${label}?`;
 }
 

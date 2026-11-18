@@ -35,10 +35,10 @@ export async function POST(
   const { user: authUser, org: activeOrg } = authz;
 
   if (!z.string().uuid().safeParse(id).success) {
-    return fail("invalid_request", t("Convite inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid invite."), 400, { requestId });
   }
   if (!isServiceRoleConfigured()) {
-    return fail("unavailable", t("Envio de e-mail não configurado nesta instalação."), 503, {
+    return fail("unavailable", t("Sending email isn't set up on this installation."), 503, {
       requestId,
     });
   }
@@ -53,15 +53,15 @@ export async function POST(
     .eq("id", id)
     .maybeSingle();
   if (readErr) return fail("internal_error", readErr.message, 500, { requestId });
-  if (!row) return fail("not_found", t("Convite não encontrado."), 404, { requestId });
+  if (!row) return fail("not_found", t("Invite not found."), 404, { requestId });
 
   const convite = row as ConviteDeTime;
   const status = statusConvite(convite);
   if (status === "aceito") {
-    return fail("state_conflict", t("Este convite já foi aceito."), 409, { requestId });
+    return fail("state_conflict", t("This invite has already been accepted."), 409, { requestId });
   }
   if (status === "revogado") {
-    return fail("state_conflict", t("Este convite foi revogado. Envie um novo."), 409, {
+    return fail("state_conflict", t("This invite was revoked. Send a new one."), 409, {
       requestId,
     });
   }

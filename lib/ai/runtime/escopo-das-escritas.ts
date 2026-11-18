@@ -124,8 +124,7 @@ const FORA_DA_CONVERSA = {
   permitido: false,
   motivo: "fora_da_conversa",
   mensagem:
-    "esta conversa é com outra pessoa — um registro que não é deste cliente não é seu para " +
-    "alterar; siga a conversa com quem está falando.",
+    "this conversation is with another person — a record that isn't this customer's isn't yours to change; carry on the conversation with whoever is talking.",
 } as const;
 
 /** `true` quando o registro existe nesta organização E é do contato do turno. */
@@ -230,7 +229,7 @@ export async function escritaCabeNoTurno(
     return {
       permitido: false,
       motivo: "escrita_sem_escopo_do_turno",
-      mensagem: "esta ação não está disponível durante uma conversa; siga a conversa normalmente.",
+      mensagem: "this action isn't available during a conversation; carry on the conversation normally.",
     };
   }
   try {
@@ -250,7 +249,7 @@ export async function escritaCabeNoTurno(
     return {
       permitido: false,
       motivo: "indisponivel",
-      mensagem: "não consegui conferir o registro desta conversa agora; tente de novo.",
+      mensagem: "couldn't check this conversation's record right now; try again.",
     };
   }
   return { permitido: true };

@@ -90,6 +90,6 @@ export async function lerIdentidadeDaMeta(
     .select("settings")
     .eq("id", organizationId)
     .maybeSingle();
-  if (error) throw new Error(`leitura da identidade da Meta falhou: ${error.message}`);
+  if (error) throw new Error(`reading Meta's identity failed: ${error.message}`);
   return identidadeDaMeta((data as { settings?: unknown } | null)?.settings);
 }

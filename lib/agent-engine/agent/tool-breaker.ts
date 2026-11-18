@@ -149,8 +149,7 @@ export function wrapToolsWithBreaker(tools: ToolSet, opts: ToolBreakerOptions): 
         });
         return blocked(
           'circuit_breaker_same_tool',
-          `a tool ${toolName} foi DESATIVADA pelo circuit breaker neste turno: acumulou ${n} falhas com argumentos variados. ` +
-            'Não a chame de novo neste turno — siga com o que você já tem ou encerre o turno explicando o impasse.',
+          `the tool ${toolName} was DISABLED by the circuit breaker this turn: it piled up ${n} failures with varied arguments. Don't call it again this turn — carry on with what you already have or end the turn explaining the deadlock.`,
         );
       }
       const exactCount = exactFailures.get(exactKey) ?? 0;
@@ -163,8 +162,7 @@ export function wrapToolsWithBreaker(tools: ToolSet, opts: ToolBreakerOptions): 
         });
         return blocked(
           'circuit_breaker_exact_failure',
-          `chamada BLOQUEADA pelo circuit breaker: ${toolName} já falhou ${exactCount}x com exatamente estes mesmos argumentos neste turno — repetir não vai funcionar. ` +
-            'Mude a abordagem (argumentos diferentes ou outra tool) ou encerre o turno explicando o impasse.',
+          `call BLOCKED by the circuit breaker: ${toolName} has already failed ${exactCount}x with exactly these same arguments this turn — repeating won't work. Change the approach (different arguments or another tool) or end the turn explaining the deadlock.`,
         );
       }
       const prog = readOnly.has(toolName) ? progress.get(exactKey) : undefined;
@@ -177,8 +175,7 @@ export function wrapToolsWithBreaker(tools: ToolSet, opts: ToolBreakerOptions): 
         });
         return blocked(
           'circuit_breaker_no_progress',
-          `chamada BLOQUEADA pelo circuit breaker: ${toolName} já devolveu o MESMO resultado ${prog.repeats}x seguidas — reler não traz informação nova. ` +
-            'Use a informação que você já tem ou encerre o turno.',
+          `call BLOCKED by the circuit breaker: ${toolName} has already returned the SAME result ${prog.repeats}x in a row — rereading brings no new information. Use the information you already have or end the turn.`,
         );
       }
 
@@ -194,7 +191,7 @@ export function wrapToolsWithBreaker(tools: ToolSet, opts: ToolBreakerOptions): 
 
         if (perTool >= t.sameToolFailureHalt) {
           halted.add(toolName);
-          logWarn('breaker: tool desativada pelo resto do run (same_tool_failure halt)', {
+          logWarn('breaker: tool disabled for the rest of the run (same_tool_failure halt)', {
             tool: toolName,
             mode: 'same_tool_failure',
             failures: perTool,
@@ -202,8 +199,7 @@ export function wrapToolsWithBreaker(tools: ToolSet, opts: ToolBreakerOptions): 
         }
         if (exact >= t.exactFailureWarn) {
           warnings.push(
-            `${toolName} já falhou ${exact}x com estes mesmos argumentos neste turno; ` +
-              `a partir de ${t.exactFailureBlock} falhas iguais a chamada será bloqueada — mude a abordagem.`,
+            `${toolName} has already failed ${exact}x with these same arguments this turn; from ${t.exactFailureBlock} identical failures on, the call will be blocked — change the approach.`,
           );
           logWarn('breaker: warn (exact_failure)', {
             tool: toolName,
@@ -214,7 +210,7 @@ export function wrapToolsWithBreaker(tools: ToolSet, opts: ToolBreakerOptions): 
         }
         if (perTool >= t.sameToolFailureWarn && !halted.has(toolName)) {
           warnings.push(
-            `${toolName} acumulou ${perTool} falhas neste turno; com ${t.sameToolFailureHalt} falhas a tool será desativada.`,
+            `${toolName} piled up ${perTool} failures this turn; at ${t.sameToolFailureHalt} failures the tool will be disabled.`,
           );
           logWarn('breaker: warn (same_tool_failure)', {
             tool: toolName,
@@ -229,7 +225,7 @@ export function wrapToolsWithBreaker(tools: ToolSet, opts: ToolBreakerOptions): 
         progress.set(exactKey, { lastResultHash: resultHash, repeats });
         if (repeats >= t.noProgressWarn) {
           warnings.push(
-            `${toolName} devolveu o mesmo resultado ${repeats}x seguidas — você não está progredindo; não repita esta leitura sem necessidade.`,
+            `${toolName} returned the same result ${repeats}x in a row — you're not making progress; don't repeat this reading unless needed.`,
           );
           logWarn('breaker: warn (idempotent_no_progress)', {
             tool: toolName,

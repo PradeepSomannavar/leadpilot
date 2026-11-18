@@ -13,12 +13,12 @@ export async function listarLinks(admin: SupabaseClient, org: string): Promise<L
     .select("id,organization_id,name,whatsapp_e164,message_template,use_case,utm,enabled")
     .eq("organization_id", org)
     .order("created_at", { ascending: false });
-  if (error) throw new Error("Não foi possível ler os links.");
+  if (error) throw new Error("Couldn't read the links.");
   return (data ?? []) as LinkRastreavel[];
 }
 export async function metricasLinks(admin: SupabaseClient, org: string): Promise<MetricasLink[]> {
   const { data, error } = await admin.rpc("fn_metricas_links_rastreaveis", { p_org: org });
-  if (error) throw new Error("Não foi possível ler as métricas dos links.");
+  if (error) throw new Error("Couldn't read the links' metrics.");
   return (data ?? []) as MetricasLink[];
 }
 /** Falha da gravação perde atribuição, mas preserva o acesso ao atendimento. */

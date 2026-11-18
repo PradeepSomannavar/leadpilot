@@ -54,7 +54,7 @@ export function janelaDoMes(mes: string): { from: string; to: string } {
   const ano = Number(anoTexto);
   const mesZero = Number(mesTexto) - 1;
   if (!Number.isInteger(ano) || !Number.isInteger(mesZero) || mesZero < 0 || mesZero > 11) {
-    throw new Error(`mês inválido: ${mes}`);
+    throw new Error(`invalid month: ${mes}`);
   }
   return { from: primeiroDiaLocal(ano, mesZero), to: primeiroDiaLocal(ano, mesZero + 1) };
 }

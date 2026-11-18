@@ -129,7 +129,7 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
        */
       sendUpdates: "all" | "none" = "all",
     ): Promise<EventoDoGoogle | null> {
-      if (method !== "POST" && !etag) throw new Error("Escrita sem versão remota recusada.");
+      if (method !== "POST" && !etag) throw new Error("Write without a remote version refused.");
       try {
         const result = await request(
           `${path(calendar, method === "POST" ? undefined : event)}?sendUpdates=${sendUpdates}${method === "DELETE" ? "" : "&conferenceDataVersion=1"}`,
@@ -185,7 +185,7 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
         entries.push(...r.items);
         page = r.nextPageToken;
         if (page && seen.has(page))
-          throw new Error("Catálogo sem progresso. Tente atualizar novamente.");
+          throw new Error("Catalog not progressing. Try refreshing again.");
         if (page) seen.add(page);
       } while (page);
       return entries;
@@ -223,9 +223,9 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
         .passthrough()
         .parse(await r.json());
       if (!parsed.meetingUri || parsed.config?.accessType !== "OPEN") {
-        throw new Error("O Google não devolveu um espaço aberto válido.");
+        throw new Error("Google didn't return a valid open space.");
       }
-      if (!meetVideoUrl(parsed.meetingUri)) throw new Error("O Google não devolveu um link de vídeo válido.");
+      if (!meetVideoUrl(parsed.meetingUri)) throw new Error("Google didn't return a valid video link.");
       return { meetingUri: parsed.meetingUri };
     },
   };

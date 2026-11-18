@@ -501,7 +501,7 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
     .eq("language", body.language);
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!linhas || linhas.length === 0) {
-    return fail("not_found", "modelo não encontrado", 404, { requestId });
+    return fail("not_found", "template not found", 404, { requestId });
   }
 
   // Confere TUDO antes de escrever qualquer linha: recusar a segunda depois de

@@ -120,7 +120,7 @@ export function falarQuando(quando: string): string {
   if (!m) return quando.trim();
   const [, diaDaSemana, dia, mes, hora, minuto] = m;
   const horaFalada = minuto === "00" ? `${Number(hora)} horas` : `${Number(hora)} e ${Number(minuto)}`;
-  return `${diaDaSemana}, ${Number(dia)} de ${MESES[Number(mes) - 1] ?? ""}, às ${horaFalada}`.replace(
+  return `${diaDaSemana}, ${Number(dia)} ${MESES[Number(mes) - 1] ?? ""}, at ${horaFalada}`.replace(
     "de ,",
     "de",
   );
@@ -298,7 +298,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
       if (lista.length === 0) {
         return duasFrases(
           textoDe(r.mensagem) ||
-            "Não encontrei os atendimentos cadastrados nesta empresa. Alguém da equipe confirma.",
+            "I couldn't find the services registered at this company. Someone from the team will confirm.",
         );
       }
       const falados = lista
@@ -308,25 +308,25 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
             ? `${t.nome}, ${t.duracao_minutos} minutos`
             : t.nome,
         );
-      return duasFrases(`Os atendimentos são: ${juntarFalado(falados)}. Qual deles você quer?`);
+      return duasFrases(`The services are: ${juntarFalado(falados)}. Which one do you want?`);
     },
 
     async horariosLivres(args) {
       const tipo = textoDe(args.tipo);
-      if (tipo === "") return "Preciso saber qual atendimento você quer antes de olhar a agenda.";
+      if (tipo === "") return "I need to know which service you want before looking at the calendar.";
       const payload = await horariosLivresDoPeriodo(tipo, args);
       const horarios = listaDe<HorarioFalado>(payload.horarios);
       if (horarios.length === 0) {
         if (payload.publicou_horarios === false) {
-          return "O atendente ainda não publicou os horários dele. Alguém da equipe confirma.";
+          return "The agent hasn't published their hours yet. Someone from the team will confirm.";
         }
         return duasFrases(
           textoDe(payload.mensagem) ||
-            "Não achei horário livre nesse período. Quer que eu olhe outro dia?",
+            "I didn't find a free time in that period. Want me to look at another day?",
         );
       }
       const falados = horarios.slice(0, OPCOES_FALADAS).map((h) => falarQuando(h.quando));
-      return duasFrases(`Tenho ${juntarFalado(falados)}. Qual serve para você?`);
+      return duasFrases(`I have ${juntarFalado(falados)}. Which one works for you?`);
     },
 
     async listarCompromissos(args) {
@@ -339,17 +339,16 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
       );
       if (lista.length === 0) {
         return duasFrases(
-          textoDe(r.mensagem) || "Não encontrei nenhum compromisso marcado no seu nome.",
+          textoDe(r.mensagem) || "I didn't find any appointment booked under your name.",
         );
       }
       const primeiro = lista[0]!;
       const nome = primeiro.titulo || primeiro.tipo?.nome || "um compromisso";
       if (lista.length === 1) {
-        return duasFrases(`Você tem ${nome} em ${falarQuando(primeiro.quando)}.`);
+        return duasFrases(`You have ${nome} on ${falarQuando(primeiro.quando)}.`);
       }
       return duasFrases(
-        `Você tem ${nome} em ${falarQuando(primeiro.quando)}, e mais ${lista.length - 1}. ` +
-          "Quer remarcar algum deles?",
+        `You have ${nome} on ${falarQuando(primeiro.quando)}, and ${lista.length - 1} more. Do you want to reschedule any of them?`,
       );
     },
 
@@ -357,33 +356,33 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
       if (!entrada.contactId) {
         return {
           recusa:
-            "Não consigo marcar por esta ligação porque não identifiquei seu cadastro. Alguém da equipe confirma com você.",
+            "I can't book through this call because I didn't identify your profile. Someone from the team will confirm with you.",
         };
       }
       const hora = normalizarHora(textoDe(args.hora));
       if (hora === null) {
-        return { recusa: "Não entendi a hora — pode repetir que horas você prefere?" };
+        return { recusa: "I didn't catch the time — can you repeat what time you prefer?" };
       }
 
       if (args.remarcar === true) {
         const futuros = await compromissosFuturos();
         const atual = futuros[0];
         if (!atual) {
-          return { recusa: "Não encontrei compromisso marcado no seu nome. Quer marcar um novo?" };
+          return { recusa: "I didn't find an appointment booked under your name. Do you want to book a new one?" };
         }
         // Com dois ou mais, "o mais próximo" pode não ser o que a pessoa quer
         // mover — e ela ouviria o resumo de outro. Por telefone, a equipe decide.
         if (futuros.length > 1) {
           return {
             recusa:
-              "Você tem mais de um compromisso marcado, e por esta ligação eu só consigo remarcar quando há um. Alguém da equipe confirma com você qual mudar.",
+              "You have more than one appointment booked, and through this call I can only reschedule when there's one. Someone from the team will confirm with you which one to change.",
           };
         }
         const tipoDoCompromisso = atual.tipo?.slug ?? "";
         if (tipoDoCompromisso === "") {
           return {
             recusa:
-              "Não consegui identificar o tipo do seu compromisso para achar outro horário. Alguém da equipe confirma.",
+              "I couldn't identify the type of your appointment to find another time. Someone from the team will confirm.",
           };
         }
         const payload = await horariosLivresDoPeriodo(tipoDoCompromisso, args);
@@ -394,25 +393,25 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
           return {
             recusa: duasFrases(
               alternativas === ""
-                ? "Não tem vaga nesse horário. Quer que eu olhe outro dia?"
-                : `Não tem vaga nesse horário.${alternativas}`,
+                ? "There's no opening at that time. Want me to look at another day?"
+                : `There's no opening at that time.${alternativas}`,
             ),
           };
         }
-        const nome = atual.tipo?.nome || (await nomeDoTipo(tipoDoCompromisso)) || "seu compromisso";
+        const nome = atual.tipo?.nome || (await nomeDoTipo(tipoDoCompromisso)) || "your appointment";
         return {
           operacao: "remarcar",
           // Só o que o handler precisa: a organização e o contato vêm da ligação.
           args: { appointment_id: atual.id, new_starts_at: escolhido.inicio },
           resumo: duasFrases(
-            `Remarcar ${nome}, de ${falarQuando(atual.quando)} para ${falarQuando(escolhido.quando)}.`,
+            `Reschedule ${nome}, from ${falarQuando(atual.quando)} to ${falarQuando(escolhido.quando)}.`,
           ),
         };
       }
 
       const tipo = textoDe(args.tipo);
       if (tipo === "") {
-        return { recusa: "Preciso saber qual atendimento você quer marcar." };
+        return { recusa: "I need to know which service you want to book." };
       }
       const payload = await horariosLivresDoPeriodo(tipo, args);
       const horarios = listaDe<HorarioFalado>(payload.horarios);
@@ -422,8 +421,8 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
         return {
           recusa: duasFrases(
             alternativas === ""
-              ? "Não tem vaga nesse horário. Quer que eu olhe outro dia?"
-              : `Não tem vaga nesse horário.${alternativas}`,
+              ? "There's no opening at that time. Want me to look at another day?"
+              : `There's no opening at that time.${alternativas}`,
           ),
         };
       }
@@ -438,7 +437,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
     async executar(operacao, args) {
       if (operacao === "marcar") {
         if (!entrada.contactId) {
-          return "Não consigo marcar por esta ligação. Alguém da equipe confirma com você.";
+          return "I can't book through this call. Someone from the team will confirm with you.";
         }
         // A validação é o schema da PRÓPRIA tool de texto: se um dia o contrato
         // dela mudar, quem quebra aqui é este ponto, não a agenda.
@@ -447,7 +446,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
           contact_id: entrada.contactId,
         });
         if (!lido.success) {
-          return "Não consegui concluir o agendamento. Alguém da equipe confirma com você.";
+          return "I couldn't complete the booking. Someone from the team will confirm with you.";
         }
         const r = (await escritaAuditada(crmBookAppointment, lido.data, "marcado")) as {
           marcado?: boolean;
@@ -462,7 +461,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
         }
         if (r.aguarda_confirmacao === true) {
           return duasFrases(
-            `Separei ${falarQuando(quando)} para você. O horário ficou reservado e a equipe confirma.`,
+            `I set aside ${falarQuando(quando)} for you. The time is reserved and the team will confirm.`,
           );
         }
         return duasFrases(`Pronto: marquei ${falarQuando(quando)}.`);
@@ -470,7 +469,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
 
       const lido = z.object(crmRescheduleAppointment.inputSchema).safeParse(args);
       if (!lido.success) {
-        return "Não consegui concluir a remarcação. Alguém da equipe confirma com você.";
+        return "I couldn't complete the rescheduling. Someone from the team will confirm with you.";
       }
       const r = (await escritaAuditada(crmRescheduleAppointment, lido.data, "remarcado")) as {
         remarcado?: boolean;
@@ -482,7 +481,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
       if (r.remarcado === false || quando === "") {
         return await recusaDeEscrita(r, args, operacao);
       }
-      return duasFrases(`Pronto: remarquei para ${falarQuando(quando)}.`);
+      return duasFrases(`Done: I rescheduled it to ${falarQuando(quando)}.`);
     },
   };
 
@@ -543,11 +542,11 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
       if (tipo !== "") {
         const payload = await horariosLivresDoPeriodo(tipo, {});
         const alternativas = alternativasFaladas(payload);
-        if (alternativas !== "") return duasFrases(`Não deu para confirmar esse horário.${alternativas}`);
+        if (alternativas !== "") return duasFrases(`I couldn't confirm that time.${alternativas}`);
       }
     }
     return duasFrases(
-      textoDe(r.mensagem) || "Não consegui concluir o agendamento. Alguém da equipe confirma.",
+      textoDe(r.mensagem) || "I couldn't complete the booking. Someone from the team will confirm.",
     );
   }
 }

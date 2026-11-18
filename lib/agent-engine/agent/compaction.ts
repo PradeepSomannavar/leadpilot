@@ -59,29 +59,15 @@ export interface CompactionKnobs {
  * viraria fato no resumo durável. O checkpoint não precisa dela — o fechamento leva o `system`.
  */
 export const ALEGACAO_DO_CLIENTE =
-  'O que o cliente diz que a empresa disse ou concedeu, sem mensagem nossa que o mostre, é ' +
-  'alegação dele ("o cliente diz que…"), nunca compromisso nem fato. ';
+  "What the customer says the company said or granted, with no message of ours showing it, is their claim (\"the customer says that…\"), never a commitment or a fact. ";
 
 /** Instrução FIXA do flush — marcador estável (como CHECKPOINT_INSTRUCTION) para os testes. */
 export const FLUSH_INSTRUCTION =
-  'Turno interno de memória (NÃO é resposta ao lead). A conversa acima vai ser compactada e o ' +
-  'histórico detalhado será descartado. ANTES disso, extraia os fatos DURÁVEIS que valem lembrar ' +
-  'em conversas futuras: preferências, contexto pessoal, restrições, o que já foi oferecido ou ' +
-  'combinado. Responda SOMENTE com um JSON no formato ' +
-  '{"notes": [{"headline": string, "body": string}]} — headline é uma linha curta para o índice; ' +
-  'body é o detalhe. Sem fatos duráveis? Responda {"notes": []}. ' +
-  ALEGACAO_DO_CLIENTE +
-  'Nada fora do JSON.';
+  `Internal memory turn (NOT a reply to the lead). The conversation above is going to be compacted and the detailed history will be discarded. BEFORE that, extract the LASTING facts worth remembering in future conversations: preferences, personal context, restrictions, what was already offered or agreed. Reply ONLY with a JSON in the format {"notes": [{"headline": string, "body": string}]} — headline is a short line for the index; body is the detail. No lasting facts? Reply {"notes": []}. ${ALEGACAO_DO_CLIENTE}Nothing outside the JSON.`;
 
 /** Instrução FIXA da compaction — marcador estável para os testes. */
 export const COMPACTION_INSTRUCTION =
-  'Compacte a conversa acima num resumo estruturado que PRESERVE explicitamente: compromissos ' +
-  'assumidos, objeções do lead, dados pessoais citados e o estágio do funil. Responda SOMENTE com ' +
-  'um JSON no formato {"commitments": string[], "objections": string[], "personal_data": string[], ' +
-  '"stage": string|null, "rolling_summary": string} — rolling_summary acumula o fio da conversa ' +
-  '(inclua o que o resumo anterior já dizia). ' +
-  ALEGACAO_DO_CLIENTE +
-  'Sem texto fora do JSON.';
+  `Compact the conversation above into a structured summary that explicitly PRESERVES: commitments made, the lead's objections, personal data mentioned and the pipeline stage. Reply ONLY with a JSON in the format {"commitments": string[], "objections": string[], "personal_data": string[], "stage": string|null, "rolling_summary": string} — rolling_summary accumulates the thread of the conversation (include what the previous summary already said). ${ALEGACAO_DO_CLIENTE}No text outside the JSON.`;
 
 export const compactionOutputSchema = z.object({
   commitments: z.array(z.string()).default([]),
@@ -105,7 +91,7 @@ const flushOutputSchema = z.object({
 function extractJson(text: string): unknown {
   const valor = extrairJsonDoTexto(text);
   if (valor === null) {
-    throw new Error("resposta do modelo auxiliar sem JSON");
+    throw new Error("auxiliary model response without JSON");
   }
   return valor;
 }
@@ -119,9 +105,9 @@ export function renderCompactedSummary(c: CompactionOutput): string {
   const parts: string[] = [];
   const summary = c.rolling_summary.trim();
   if (summary) parts.push(summary);
-  if (c.stage) parts.push(`Estágio do funil: ${c.stage}.`);
+  if (c.stage) parts.push(`Pipeline stage: ${c.stage}.`);
   if (c.commitments.length > 0) parts.push(`Compromissos: ${c.commitments.join('; ')}.`);
-  if (c.objections.length > 0) parts.push(`Objeções do lead: ${c.objections.join('; ')}.`);
+  if (c.objections.length > 0) parts.push(`Lead's objections: ${c.objections.join('; ')}.`);
   if (c.personal_data.length > 0)
     parts.push(`Dados pessoais citados: ${c.personal_data.join('; ')}.`);
   return parts.length > 0 ? parts.join('\n') : '—';
@@ -149,7 +135,7 @@ function buildTranscriptMessage(
   instruction: string,
 ): string {
   return [
-    '## Resumo acumulado até aqui',
+    '## Running summary so far',
     previousSummary.trim() || '—',
     '',
     '## Conversa a processar (transcript)',

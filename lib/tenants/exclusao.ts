@@ -156,11 +156,11 @@ function mensagemDe(err: unknown): string {
 }
 
 const MENSAGEM_DE_COBRANCA =
-  "Esta empresa está suspensa por falta de pagamento. Excluí-la deixaria a assinatura cobrando no provedor: resolva a cobrança antes.";
+  "This company is suspended for non-payment. Deleting it would leave the subscription charging at the provider: resolve the billing first.";
 
 /** A releitura do provedor falhou: a exclusão recusa em vez de decidir pelo estado gravado. */
 const MENSAGEM_DE_PROVEDOR_INDISPONIVEL =
-  "Não foi possível confirmar com o provedor de cobrança se esta empresa ainda tem assinatura ativa. Nada foi apagado. Tente de novo; se persistir, confira a conexão do provedor em Cobrança.";
+  "Couldn't confirm with the billing provider whether this company still has an active subscription. Nothing was deleted. Try again; if it persists, check the provider connection in Billing.";
 
 /**
  * A recusa do gatilho da migration 0601 (`organizacao_com_assinatura_viva`).
@@ -170,7 +170,7 @@ const MENSAGEM_DE_PROVEDOR_INDISPONIVEL =
  * também.
  */
 const MENSAGEM_DE_ASSINATURA_VIVA =
-  "Esta empresa ainda tem assinatura ativa no provedor de cobrança. Cancele a assinatura antes de excluir: excluí-la agora deixaria o provedor cobrando sem ninguém aqui para cancelar.";
+  "This company still has an active subscription with the billing provider. Cancel the subscription before deleting: deleting it now would leave the provider charging with nobody here to cancel.";
 
 /** Passo 3 — a voz é por organização, não por canal; o id veio do inventário. */
 async function desligarVoz(orgId: string, sessaoDeVoz: string | null): Promise<DesfechoExterno> {
@@ -328,7 +328,7 @@ export async function excluirOrganizacao(
   if (motivo.length < 10) {
     throw new ExclusaoRecusada(
       "motivo_curto",
-      "Informe o motivo da exclusão (mínimo 10 caracteres).",
+      "Enter the reason for the deletion (at least 10 characters).",
     );
   }
 
@@ -342,7 +342,7 @@ export async function excluirOrganizacao(
   if (!estaSuspensa(org.status)) {
     throw new ExclusaoRecusada(
       "state_conflict",
-      "Só uma organização suspensa pode ser excluída. Suspenda-a antes.",
+      "Only a suspended organization can be deleted. Suspend it first.",
     );
   }
   // Tipo nulo vale como administrativa — a régua de `lib/organizacao/operante.ts`.
@@ -352,7 +352,7 @@ export async function excluirOrganizacao(
   if (entrada.confirmacao !== org.slug) {
     throw new ExclusaoRecusada(
       "confirmacao_divergente",
-      "A confirmação não confere com o identificador da organização.",
+      "The confirmation doesn't match the organization's identifier.",
     );
   }
 
@@ -398,7 +398,7 @@ export async function excluirOrganizacao(
     if (rpcErr.code === "PT409" && rpcErr.message === "organizacao_com_assinatura_viva")
       throw new ExclusaoRecusada("exclusao_com_assinatura_viva", MENSAGEM_DE_ASSINATURA_VIVA);
     if (rpcErr.code === "PT409")
-      throw new ExclusaoRecusada("state_conflict", "A organização não está mais suspensa.");
+      throw new ExclusaoRecusada("state_conflict", "The organization is no longer suspended.");
     if (rpcErr.code === "PT404")
       throw new ExclusaoRecusada("not_found", "Organization not found.");
     // Sem código, o erro não veio do Postgres: a resposta não chegou (rede,
@@ -443,7 +443,7 @@ async function retomar(admin: SupabaseClient, entrada: Entrada): Promise<Resulta
   if (entrada.confirmacao !== lapide.slug) {
     throw new ExclusaoRecusada(
       "confirmacao_divergente",
-      "A confirmação não confere com o identificador da organização.",
+      "The confirmation doesn't match the organization's identifier.",
     );
   }
 

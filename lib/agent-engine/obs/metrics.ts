@@ -287,15 +287,7 @@ export async function evaluateCacheHitAlert(
      )`,
     [
       tenantId,
-      `Razão de cache nas chamadas cacheáveis (entrada ≥ ${CACHEABLE_INPUT_TOKENS_MIN} tokens) ` +
-        `dos últimos ${runs} runs da janela = ${(avgRatio * 100).toFixed(1)}% ` +
-        `(alvo ≥ ${(knobs.cacheHitAlertThreshold * 100).toFixed(0)}%). ` +
-        `Recorte por finalidade: ${descreveRecorte(agregaPor(recorte, 'purpose'))}. ` +
-        `Recorte por provedor: ${descreveRecorte(agregaPor(recorte, 'provider'))}. ` +
-        'Chamadas com entrada abaixo desse mínimo ficam fora da conta — nenhum provedor guarda ' +
-        'prefixo desse tamanho em cache, então elas não dizem nada sobre o prefixo do prompt. ' +
-        'O recorte acima mostra onde a razão cai; meça a causa antes de concluir ' +
-        '(prefixo do prompt ou conteúdo volátil antes do último breakpoint — ver CLAUDE.md regra 15).',
+      `Cache ratio on cacheable calls (input ≥ ${CACHEABLE_INPUT_TOKENS_MIN} tokens) of the last ${runs} runs in the window = ${(avgRatio * 100).toFixed(1)}% (target ≥ ${(knobs.cacheHitAlertThreshold * 100).toFixed(0)}%). Breakdown by purpose: ${descreveRecorte(agregaPor(recorte, 'purpose'))}. Breakdown by provider: ${descreveRecorte(agregaPor(recorte, 'provider'))}. Calls with input below that minimum are left out of the count — no provider caches a prefix that size, so they say nothing about the prompt prefix. The breakdown above shows where the ratio drops; measure the cause before concluding (prompt prefix or volatile content before the last breakpoint — see CLAUDE.md rule 15).`,
       CACHE_ALERT_REF_KIND,
     ],
   );

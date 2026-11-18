@@ -35,28 +35,26 @@ import type { McpToolDefinition } from "../types";
 const MAX_BASE64 = 6_000_000;
 
 const inputShape = {
-  channel_session_id: z.string().uuid().describe("Sessão de canal (número) cujo Status será publicado."),
-  image_base64: z.string().min(100).max(MAX_BASE64).describe("Imagem em base64, sem o prefixo `data:`."),
+  channel_session_id: z.string().uuid().describe("Channel session (number) whose Status will be posted."),
+  image_base64: z.string().min(100).max(MAX_BASE64).describe("Image in base64, without the `data:` prefix."),
   image_mime: z.enum(["image/jpeg", "image/png"]).optional().default("image/jpeg"),
-  caption: z.string().max(1000).optional().describe("Legenda curta que acompanha a imagem."),
+  caption: z.string().max(1000).optional().describe("Short caption that accompanies the image."),
   contacts: z
     .array(z.string().min(8).max(20))
     .max(500)
     .optional()
-    .describe("Telefones que verão o Status (com DDI; a máscara é ignorada). Quem pediu para sair, foi anonimizado ou é contato pessoal fica de fora, e `excluded_opt_out` diz quantos."),
+    .describe("Phone numbers that will see the Status (with country code; the mask is ignored). Those who asked to opt out, were anonymized or are personal contacts are left out, and `excluded_opt_out` says how many."),
   all_contacts: z
     .boolean()
     .optional()
-    .describe("true = todos os contatos do número. A conexão precisa guardar histórico. Só use com autorização explícita do dono."),
-  idempotency_key: z.string().min(1).max(200).optional().describe("Deduplicação (24h): a mesma chave devolve a publicação anterior."),
+    .describe("true = all of the number's contacts. The connection needs to keep history. Only use it with the owner's explicit authorization."),
+  idempotency_key: z.string().min(1).max(200).optional().describe("Deduplication (24h): the same key returns the previous post."),
 };
 
 export const crmPublishWhatsappStatus: McpToolDefinition<typeof inputShape> = {
   name: "crm_publish_whatsapp_status",
   description:
-    "Publica uma IMAGEM no Status do WhatsApp do número `channel_session_id`. " +
-    "Informe `contacts` (telefones que verão) ou `all_contacts: true` (todos os contatos) — um dos dois é obrigatório. " +
-    "Use só depois de o dono aprovar a peça. Forneça `idempotency_key` para não publicar em dobro num retry (TTL 24h).",
+    "Posts an IMAGE to the WhatsApp Status of the number `channel_session_id`. Provide `contacts` (phone numbers that will see it) or `all_contacts: true` (all contacts) — one of the two is required. Only use it after the owner approves the post. Provide `idempotency_key` so it isn't posted twice on a retry (TTL 24h).",
   inputSchema: inputShape,
   category: "write",
   requiresRole: "manager",

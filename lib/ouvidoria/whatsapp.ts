@@ -129,24 +129,25 @@ export interface RascunhoDaOuvidoria {
  */
 export function textoInicial(): string {
   return (
-    "Ouvidoria: recebemos sua mensagem. Pode escrever o relato em quantas " +
-    "mensagens precisar — quando terminar, responda PRONTO."
+    "Ombudsman: we received your message. You can write your report in as many messages as you need — when you're finished, reply DONE."
   );
 }
 
 export function textoDoResumo(resumo: string, mensagens: number): string {
   const origem = mensagens > 1 ? ` (${mensagens} mensagens)` : "";
   return (
-    `Resumo do seu relato${origem}:\n\n${resumo}\n\n` +
-    "Responda CONFIRMAR para registrar ou CANCELAR para descartar."
+    `Summary of your report${origem}:
+
+${resumo}
+
+Reply CONFIRM to register it or CANCEL to discard it.`
   );
 }
 
 /** A ÚNICA frase que pode carregar protocolo — e só com a linha já gravada. */
 export function textoDaConfirmacao(protocolo: string): string {
   return (
-    `Manifestação registrada. Protocolo ${protocolo}. ` +
-    "Guarde este número para acompanhar o andamento."
+    `Report registered. Reference number ${protocolo}. Keep this number to follow its progress.`
   );
 }
 
@@ -157,19 +158,17 @@ export function textoDaConfirmacao(protocolo: string): string {
  */
 export function textoDaFalha(): string {
   return (
-    "Não conseguimos registrar sua manifestação agora e nada foi gravado. " +
-    "Responda CONFIRMAR para tentar de novo."
+    "We couldn't register your report right now and nothing was saved. Reply CONFIRM to try again."
   );
 }
 
 export function textoDoCancelamento(): string {
-  return "Manifestação descartada. Nada foi registrado.";
+  return "Report discarded. Nothing was registered.";
 }
 
 export function textoDoLimite(): string {
   return (
-    "O relato atingiu o tamanho máximo que conseguimos guardar. " +
-    "Responda PRONTO para conferir o resumo do que já foi anotado."
+    "The report reached the maximum size we can store. Reply DONE to check the summary of what was already noted."
   );
 }
 
@@ -222,7 +221,7 @@ export function pedeOuvidoria(texto: string | null): boolean {
  */
 export function ehFimDoRelato(texto: string | null): boolean {
   if (!texto) return false;
-  return /^(pronto|terminei|acabei|fim|acabou|era isso|e isso|so isso)$/u.test(
+  return /^(pronto|terminei|acabei|fim|acabou|era isso|e isso|so isso|done|finished|im done|thats it|thats all|end)$/u.test(
     semPontuacaoFinal(texto),
   );
 }
@@ -230,7 +229,7 @@ export function ehFimDoRelato(texto: string | null): boolean {
 /** A pessoa confirmou o registro? Idem: palavra sozinha, não frase. */
 export function ehConfirmacao(texto: string | null): boolean {
   if (!texto) return false;
-  return /^(confirmo|confirmar|confirma|sim|pode registrar|registra|registrar)$/u.test(
+  return /^(confirmo|confirmar|confirma|sim|pode registrar|registra|registrar|confirm|confirmed|yes|register|submit)$/u.test(
     semPontuacaoFinal(texto),
   );
 }
@@ -238,7 +237,7 @@ export function ehConfirmacao(texto: string | null): boolean {
 /** A pessoa desistiu? */
 export function ehCancelamento(texto: string | null): boolean {
   if (!texto) return false;
-  return /^(cancelar|cancela|cancelado|nao|nao quero|desisto|desistir|apagar)$/u.test(
+  return /^(cancelar|cancela|cancelado|nao|nao quero|desisto|desistir|apagar|cancel|canceled|cancelled|no|discard|delete)$/u.test(
     semPontuacaoFinal(texto),
   );
 }

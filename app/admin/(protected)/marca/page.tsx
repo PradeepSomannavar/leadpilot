@@ -23,7 +23,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 import { FormularioDaMarca } from "./_form";
 
-export const metadata = { title: "Marca da instalação" };
+export const metadata = { title: "Installation branding" };
 export const dynamic = "force-dynamic";
 
 /**

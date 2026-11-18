@@ -48,8 +48,8 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id)
     .maybeSingle();
 
-  if (propostaError) return fail("internal_error", t("Falha ao carregar a proposta."), 500, { requestId });
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (propostaError) return fail("internal_error", t("Failed to load the proposal."), 500, { requestId });
+  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
   const { data: itens, error: itensError } = await supabase
     .from("crm_proposal_items")
@@ -58,7 +58,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("proposal_id", id)
     .order("position", { ascending: true });
 
-  if (itensError) return fail("internal_error", t("Falha ao carregar os itens."), 500, { requestId });
+  if (itensError) return fail("internal_error", t("Failed to load the items."), 500, { requestId });
 
   // N4 — preço ATUAL do catálogo junto do item, para o editor detectar drift.
   // Uma consulta em lote (não N): item manual (product_id nulo) nunca participa;
@@ -118,7 +118,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!propostaAtual) {
     return fail(
       "proposal_context_stale",
-      t("A proposta mudou (ou não está mais em rascunho). Recarregue antes de editar."),
+      t("The proposal changed (or is no longer a draft). Reload before editing."),
       409,
       { requestId },
     );
@@ -146,11 +146,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("id, revision")
     .maybeSingle();
 
-  if (error) return fail("internal_error", t("Falha ao editar a proposta."), 500, { requestId });
+  if (error) return fail("internal_error", t("Failed to edit the proposal."), 500, { requestId });
   if (!proposta) {
     return fail(
       "proposal_context_stale",
-      t("A proposta mudou (ou não está mais em rascunho). Recarregue antes de editar."),
+      t("The proposal changed (or is no longer a draft). Reload before editing."),
       409,
       { requestId },
     );
@@ -161,7 +161,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .delete()
     .eq("organization_id", authz.org.orgId)
     .eq("proposal_id", id);
-  if (deleteError) return fail("internal_error", t("Falha ao remover os itens anteriores."), 500, { requestId });
+  if (deleteError) return fail("internal_error", t("Failed to remove the previous items."), 500, { requestId });
 
   if (input.itens.length > 0) {
     const { error: insertError } = await supabase.from("crm_proposal_items").insert(
@@ -176,7 +176,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
         position: it.position,
       })),
     );
-    if (insertError) return fail("internal_error", t("Falha ao gravar os itens."), 500, { requestId });
+    if (insertError) return fail("internal_error", t("Failed to save the items."), 500, { requestId });
   }
 
   void resolverAvisoDeRevisaoSeProntaOuEncerrada(supabase, authz.org.orgId, id);
@@ -227,11 +227,11 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("id")
     .maybeSingle();
 
-  if (error) return fail("internal_error", t("Falha ao descartar a proposta."), 500, { requestId });
+  if (error) return fail("internal_error", t("Failed to discard the proposal."), 500, { requestId });
   if (!proposta) {
     return fail(
       "proposal_context_stale",
-      t("Só é possível descartar uma proposta em rascunho."),
+      t("You can only discard a draft proposal."),
       409,
       { requestId },
     );

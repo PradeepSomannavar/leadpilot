@@ -61,8 +61,7 @@ export function juntarCatalogoComHandlers(
     const entrada = porNome.get(handler.name);
     if (!entrada) {
       throw new Error(
-        `mcp/tools: handler "${handler.name}" nao tem entrada em lib/mcp/tools/catalogo/ — ` +
-          `a tela mostraria a capacidade sem rotulo nem explicacao`,
+        `mcp/tools: handler "${handler.name}" has no entry in lib/mcp/tools/catalogo/ — the screen would show the capability without a label or explanation`,
       );
     }
     return {

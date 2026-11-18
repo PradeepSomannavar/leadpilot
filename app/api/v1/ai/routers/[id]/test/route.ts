@@ -59,7 +59,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   if (Array.isArray(loaded.senderRoutes) && loaded.senderRoutes.length > 0) {
-    return fail("state_conflict", "Este roteador escolhe pelo remetente. Teste enviando do número autorizado pelo WhatsApp; uma frase digitada aqui não informa a origem.", 409, { requestId });
+    return fail("state_conflict", "This router chooses by sender. Test by sending from the authorized number on WhatsApp; a sentence typed here doesn't say where it came from.", 409, { requestId });
   }
 
   const llmCfg = llmEdgeConfigFromEnv(env);

@@ -103,7 +103,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
       error: error.message,
       requestId,
     });
-    return fail("internal_error", t("Não foi possível carregar o contexto da passagem."), 500, {
+    return fail("internal_error", t("Couldn't load the handoff's context."), 500, {
       requestId,
     });
   }

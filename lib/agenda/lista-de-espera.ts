@@ -119,7 +119,7 @@ export const configDaListaDeEsperaSchema = z
     prazo_minimo_minutos: MINUTOS_DA_OFERTA,
   })
   .refine((c) => c.prazo_minimo_minutos <= c.prazo_maximo_minutos, {
-    message: "O prazo mínimo não pode passar do máximo.",
+    message: "The minimum notice can't be longer than the maximum.",
   });
 export type ConfigDaListaDeEspera = z.infer<typeof configDaListaDeEsperaSchema>;
 
@@ -295,8 +295,6 @@ export function textoDaOferta(
   const limite = rotuloLocal(expiraEm, vaga.timeZone);
   const ate = limite.slice(-5);
   return (
-    `Abriu ${quando} para ${servico.nome} (${servico.duracaoMinutos} min). ` +
-    `Quer esse horário? Me responde SIM até ${ate} — se eu não tiver resposta até lá, ` +
-    `ele vai para a próxima pessoa da lista.`
+    `${quando} opened up for ${servico.nome} (${servico.duracaoMinutos} min). Do you want this time? Reply YES by ${ate} — if I don't get a reply by then, it goes to the next person on the list.`
   );
 }

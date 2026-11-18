@@ -177,7 +177,7 @@ export async function geocodificarReverso(
     try {
       corpo = await res.json();
     } catch {
-      return { ok: false, motivo: "rede", detalhe: `HTTP ${res.status} sem JSON` };
+      return { ok: false, motivo: "rede", detalhe: `HTTP ${res.status} without JSON` };
     }
     return lerRespostaDoGoogle(corpo);
   } catch (err) {

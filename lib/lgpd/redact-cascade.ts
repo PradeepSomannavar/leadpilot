@@ -85,7 +85,7 @@ async function enfileirarMidiaNaFila(
   // cascata e reprocessar do que anonimizar pela metade.
   if (error) {
     throw new Error(
-      `[lgpd-redact-cascade] mídia não enfileirada (${alvo.bucket}/${alvo.objectPath}): ${error.message}`,
+      `[lgpd-redact-cascade] media not enqueued (${alvo.bucket}/${alvo.objectPath}): ${error.message}`,
     );
   }
 }
@@ -183,7 +183,7 @@ export async function cascadeRedactContact(args: CascadeArgs): Promise<CascadeRe
     .eq("organization_id", args.organizationId)
     .eq("contact_id", args.contactId);
   if (conversasErro) {
-    throw new Error(`[lgpd-redact-cascade] conversas do contato não lidas: ${conversasErro.message}`);
+    throw new Error(`[lgpd-redact-cascade] contact's conversations not read: ${conversasErro.message}`);
   }
   const idsDasConversas = (conversasDoContato ?? []).map((linha) => linha.id);
   if (idsDasConversas.length > 0) {
@@ -194,7 +194,7 @@ export async function cascadeRedactContact(args: CascadeArgs): Promise<CascadeRe
       .in("conversation_id", idsDasConversas)
       .not("media_storage_path", "is", null);
     if (notasErro) {
-      throw new Error(`[lgpd-redact-cascade] notas da conversa não lidas: ${notasErro.message}`);
+      throw new Error(`[lgpd-redact-cascade] conversation notes not read: ${notasErro.message}`);
     }
     for (const nota of notasComMidia ?? []) {
       const caminho = nota.media_storage_path;
@@ -215,7 +215,7 @@ export async function cascadeRedactContact(args: CascadeArgs): Promise<CascadeRe
     .eq("organization_id", args.organizationId)
     .eq("contact_id", args.contactId);
   if (leadsErro) {
-    throw new Error(`[lgpd-redact-cascade] leads do contato não lidos: ${leadsErro.message}`);
+    throw new Error(`[lgpd-redact-cascade] contact's leads not read: ${leadsErro.message}`);
   }
   // Só no negócio de que o contato é o titular: o negócio só ligado pela
   // `crm_lead_links` tem outro titular e mantém os anexos, como no passo 5a da RPC.
@@ -227,7 +227,7 @@ export async function cascadeRedactContact(args: CascadeArgs): Promise<CascadeRe
       .eq("organization_id", args.organizationId)
       .in("lead_id", idsDosLeads);
     if (anexosErro) {
-      throw new Error(`[lgpd-redact-cascade] anexos dos leads não lidos: ${anexosErro.message}`);
+      throw new Error(`[lgpd-redact-cascade] leads' attachments not read: ${anexosErro.message}`);
     }
     for (const anexo of anexosDosLeads ?? []) {
       if (!anexo.storage_path) continue;
@@ -252,7 +252,7 @@ export async function cascadeRedactContact(args: CascadeArgs): Promise<CascadeRe
       .eq("organization_id", args.organizationId)
       .in("lead_id", idsDosLeads);
     if (apagarErro) {
-      throw new Error(`[lgpd-redact-cascade] anexos dos leads não apagados: ${apagarErro.message}`);
+      throw new Error(`[lgpd-redact-cascade] leads' attachments not deleted: ${apagarErro.message}`);
     }
   }
 

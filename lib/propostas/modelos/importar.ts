@@ -47,26 +47,7 @@ function sistema(): string {
     .map(([caminho, rotulo]) => `{{${caminho}}} = ${rotulo}`)
     .join("; ");
   return (
-    "Você transforma a proposta comercial que uma empresa já usa num MODELO reutilizável, " +
-    "chamando a ferramenta propor_modelo. Divida o texto em seções na ordem em que aparecem, " +
-    "mantendo a redação da empresa. Troque por variável {{caminho}} não só o dado de UM cliente " +
-    "específico (nome de pessoa ou empresa, valores, datas, prazos, endereços, quantidades), mas " +
-    "também tudo que MUDA DE UM PROJETO PARA OUTRO: a lista de páginas ({{scope.pages_list}}), as " +
-    "funcionalidades ({{scope.features_list}}), as integrações ({{scope.integrations_list}}), os tipos " +
-    "de item ou serviço atendidos, o que o cliente fornece ({{scope.content.client_provided_list}}) e " +
-    "o que a empresa fornece ({{scope.content.provider_provided_list}}), o que está incluído " +
-    "({{included.list}}), o que não está ({{excluded.list}}) e o objetivo do projeto " +
-    "({{project.objective}}). Exemplos neutros: num site, a lista de páginas e as integrações variam; " +
-    "numa automação, os gatilhos, as ações e os sistemas integrados variam; num sistema, os módulos, " +
-    "os perfis de usuário e os fluxos variam. Use primeiro " +
-    `este vocabulário: ${vocabulario}. ` +
-    "Valor total → {{investment.total_formatted}}; prazo → {{schedule.estimated_days}}; validade → " +
-    "{{commercial_terms.validity_days}}. Se precisar de uma variável fora do vocabulário, use " +
-    "{{scope.nome_em_snake_case}}. Seções que nem todo cliente leva (módulos opcionais como blog, " +
-    "área de membros, locação, integrações específicas): conditional=true e required=false. Mantenha " +
-    "a redação da empresa em tudo que é fixo (apresentação, metodologia, garantia, condições). Nunca " +
-    "invente conteúdo que não está no texto. O nome do modelo descreve o tipo " +
-    "de proposta (ex.: 'Site institucional'), nunca o nome do cliente."
+    `You turn the commercial proposal a company already uses into a reusable TEMPLATE, calling the propor_modelo tool. Split the text into sections in the order they appear, keeping the company's wording. Replace with a {{path}} variable not only the data of ONE specific customer (name of a person or company, amounts, dates, time frames, addresses, quantities), but also everything that CHANGES FROM ONE PROJECT TO ANOTHER: the list of pages ({{scope.pages_list}}), the features ({{scope.features_list}}), the integrations ({{scope.integrations_list}}), the types of item or service covered, what the customer provides ({{scope.content.client_provided_list}}) and what the company provides ({{scope.content.provider_provided_list}}), what's included ({{included.list}}), what isn't ({{excluded.list}}) and the project goal ({{project.objective}}). Neutral examples: for a website, the list of pages and the integrations vary; for an automation, the triggers, actions and integrated systems vary; for a system, the modules, user profiles and flows vary. Use this vocabulary first: ${vocabulario}. Total amount → {{investment.total_formatted}}; time frame → {{schedule.estimated_days}}; validity → {{commercial_terms.validity_days}}. If you need a variable outside the vocabulary, use {{scope.name_in_snake_case}}. Sections not every customer gets (optional modules like blog, members area, rentals, specific integrations): conditional=true and required=false. Keep the company's wording in everything that's fixed (introduction, methodology, warranty, terms). Never make up content that isn't in the text. The template's name describes the type of proposal (e.g.: 'Company website'), never the customer's name.`
   );
 }
 
@@ -80,8 +61,11 @@ export async function gerarModeloDoTexto(input: {
     {
       role: "user",
       content:
-        `Texto da proposta da empresa:\n\n${input.texto.slice(0, TEXTO_MAXIMO)}\n\n` +
-        "Chame a ferramenta propor_modelo SEMPRE, com o modelo inteiro.",
+        `The company's proposal text:
+
+${input.texto.slice(0, TEXTO_MAXIMO)}
+
+ALWAYS call the propor_modelo tool, with the whole template.`,
     },
   ];
   const { result } = await runModelCall(input.pool, input.cfg, {
@@ -102,7 +86,7 @@ export async function gerarModeloDoTexto(input: {
   const usados = new Set<string>();
   const sections: SecaoDoModelo[] = parsed.data.secoes.map((s) => ({
     id: idNormalizado(s.id || s.title, usados),
-    title: s.title.trim() || "Seção",
+    title: s.title.trim() || "Section",
     titleEs: null,
     body: s.body,
     bodyEs: null,

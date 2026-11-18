@@ -54,7 +54,7 @@ export async function POST(): Promise<Response> {
       error: err instanceof Error ? err.message : String(err),
       requestId,
     });
-    return fail("internal_error", "Erro ao listar os materiais.", 500, { requestId });
+    return fail("internal_error", "Error listing the materials.", 500, { requestId });
   }
 
   if (fila.total > 0) {

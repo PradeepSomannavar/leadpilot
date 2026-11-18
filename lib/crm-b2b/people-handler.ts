@@ -91,7 +91,7 @@ export async function getPersonHandler(supabase: SB, ctx: HandlerCtx, id: string
     .eq("id", id)
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Pessoa não encontrada.");
+  if (!data) err(ctx, 404, "not_found", "Person not found.");
 
   const { data: links } = await supabase
     .from("company_people")
@@ -198,7 +198,7 @@ export async function patchPersonHandler(
     .select(SELECT)
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Pessoa não encontrada.");
+  if (!data) err(ctx, 404, "not_found", "Person not found.");
 
   await audit({
     organizationId: ctx.organization_id,
@@ -234,7 +234,7 @@ export async function linkCompanyPersonHandler(
     .single();
 
   if (error) {
-    if (error.code === "23505") err(ctx, 409, "conflict", "Vínculo já existe.");
+    if (error.code === "23505") err(ctx, 409, "conflict", "Link already exists.");
     err(ctx, 422, "validation_failed", error.message);
   }
 
@@ -265,7 +265,7 @@ export async function patchCompanyPersonHandler(
     .select("*")
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Vínculo não encontrado.");
+  if (!data) err(ctx, 404, "not_found", "Link not found.");
 
   await audit({
     organizationId: ctx.organization_id,
@@ -292,7 +292,7 @@ export async function linkContactToPersonHandler(
       .eq("organization_id", ctx.organization_id)
       .eq("id", personId)
       .maybeSingle();
-    if (!person) err(ctx, 404, "not_found", "Pessoa não encontrada.");
+    if (!person) err(ctx, 404, "not_found", "Person not found.");
   }
 
   const { data, error } = await supabase
@@ -338,7 +338,7 @@ export async function unlinkCompanyPersonHandler(
     .select("id, company_id, person_id")
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Vínculo não encontrado.");
+  if (!data) err(ctx, 404, "not_found", "Link not found.");
 
   await audit({
     organizationId: ctx.organization_id,

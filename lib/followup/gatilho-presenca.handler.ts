@@ -13,7 +13,7 @@ export const followupGatilhoPresencaHandler: EventHandler = {
     return {
       consumer_key: this.key,
       status: error ? "error" : "ok",
-      detail: error ? `Recuperação indisponível: ${error.message}` : String(data?.result),
+      detail: error ? `Recovery unavailable: ${error.message}` : String(data?.result),
     };
   },
 };

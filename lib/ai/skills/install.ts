@@ -52,7 +52,7 @@ export async function importSkillPackage(
       console.error(
         `[install-skill] upload falhou (${objectPath}): ${error.message} — versão órfã ${version.id} fica no banco, ponteiro não move`,
       );
-      throw new Error(`falha ao subir arquivo do pacote de skill: ${f.path}`);
+      throw new Error(`failed to upload a skill package file: ${f.path}`);
     }
     uploaded.push(objectPath);
   }
@@ -89,7 +89,7 @@ export async function installPlatformSkill(
   );
   const platform = rows[0];
   if (platform === undefined) {
-    throw new Error(`skill de plataforma '${input.name}' não encontrada no catálogo — nada para instalar`);
+    throw new Error(`platform skill '${input.name}' not found in the catalog — nothing to install`);
   }
 
   const version = await insertSkillVersion(deps.db, {

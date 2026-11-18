@@ -94,7 +94,7 @@ const ESPERA_TETO_MS = 24 * 60 * 60 * 1000;
  * Fixo, sem a contagem: o dedup casa pelo título, e um título com número abriria
  * um segundo aviso quando 1 virasse 2, com o primeiro ainda aberto.
  */
-const TITULO_DA_ESPERA = "Mensagens ficaram esperando e não saíram";
+const TITULO_DA_ESPERA = "Messages were left waiting and didn't go out";
 
 interface EsperaRow {
   id: string;
@@ -252,10 +252,7 @@ async function avisarEsperaEsquecida(
       severity: "critical",
       title: TITULO_DA_ESPERA,
       body:
-        `${n === 1 ? "Uma mensagem segue" : `${n} mensagens seguem`} aguardando envio, ` +
-        `e a conexão já está de pé. Abra a conversa para decidir o que fazer. ` +
-        `Nada foi reenviado automaticamente: o texto pode não fazer mais sentido ` +
-        `depois de tanto tempo.`,
+        `${n === 1 ? "Uma mensagem segue" : `${n} mensagens seguem`} waiting to send, and the connection is already up. Open the conversation to decide what to do. Nothing was resent automatically: the text may no longer make sense after so long.`,
       ref_kind: "conversation",
       ref_id: linhas[0]?.conversation_id ?? null,
     });
@@ -311,7 +308,7 @@ export async function recoverStuckMessages(
   const porOrg = new Map<string, StuckMessage[]>();
   for (const m of stuck) porOrg.set(m.organization_id, [...(porOrg.get(m.organization_id) ?? []), m]);
 
-  const MOTIVO_DO_TIMEOUT = `Envio não confirmado em ${STUCK_AFTER_MS / 60000} min — marcada como falha por recover-stuck-messages.`;
+  const MOTIVO_DO_TIMEOUT = `Sending not confirmed within ${STUCK_AFTER_MS / 60000} min — marked as failed by recover-stuck-messages.`;
   let marcadas = 0;
   const orgsComAviso: string[] = [];
 
@@ -388,12 +385,10 @@ export async function recoverStuckMessages(
       severity: "critical",
       title:
         n === 1
-          ? "Uma resposta não chegou ao cliente"
-          : `${n} respostas não chegaram ao cliente`,
+          ? "A reply didn't reach the customer"
+          : `${n} replies didn't reach the customer`,
       body:
-        `Ficaram mais de ${STUCK_AFTER_MS / 60000} minutos aguardando envio e foram marcadas como falha. ` +
-        `Verifique se a conexão do WhatsApp está ativa e se o worker de envio está rodando. ` +
-        `Nada foi reenviado automaticamente — reenviar sem saber a causa arrisca mandar a mesma mensagem duas vezes.`,
+        `They stayed more than ${STUCK_AFTER_MS / 60000} minutes waiting to send and were marked as failed. Check that the WhatsApp connection is active and the sending worker is running. Nothing was resent automatically — resending without knowing the cause risks sending the same message twice.`,
       ref_kind: "conversation",
       ref_id: mensagens[0]?.conversation_id ?? null,
     });

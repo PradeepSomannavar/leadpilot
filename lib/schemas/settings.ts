@@ -183,7 +183,7 @@ export const chaveDeCampoDoFunilSchema = z
   .string()
   .min(1)
   .max(40)
-  .regex(/^[a-z][a-z0-9_]*$/i, "Use letras, números e underscore");
+  .regex(/^[a-z][a-z0-9_]*$/i, "Use letters, numbers and underscore");
 
 export const customFieldSchema = z.object({
   key: chaveDeCampoDoFunilSchema,
@@ -359,7 +359,7 @@ export type CustomFieldDef = z.infer<typeof customFieldSchema>;
 export const MAX_CAMPOS_DO_NEGOCIO = 50;
 
 /** A recusa do teto, legível: diz o número e o que não entra na conta. */
-export const MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO = `O funil aceita no máximo ${MAX_CAMPOS_DO_NEGOCIO} campos do negócio. Os campos do contato não entram nesta conta.`;
+export const MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO = `The pipeline accepts at most ${MAX_CAMPOS_DO_NEGOCIO} deal fields. Contact fields don't count toward this.`;
 
 /**
  * A recusa da chave repetida (#4043), legível — e com a chave dentro.
@@ -370,7 +370,7 @@ export const MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO = `O funil aceita no máximo 
  * calado; com reordenar, "qual dos dois vem primeiro" deixa de ter resposta.
  */
 export const MENSAGEM_DE_CHAVE_REPETIDA = (chave: string) =>
-  `A chave "${chave}" aparece mais de uma vez nos campos deste funil. Cada campo precisa de uma chave própria.`;
+  `The key "${chave}" appears more than once in this pipeline's fields. Each field needs its own key.`;
 
 /**
  * `fields` do PATCH: a cota conta só os campos do NEGÓCIO.
@@ -630,7 +630,7 @@ export const platformBrandingSchema = z.object({
   accent_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use uma cor no formato #rrggbb" })
+    .refine(ehHexValido, { message: "Use a color in the #rrggbb format" })
     .nullable(),
   /**
    * A cor da marca NO TEMA ESCURO (#2482) — o par de `accent_hex`, do mesmo
@@ -645,7 +645,7 @@ export const platformBrandingSchema = z.object({
   accent_dark_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use uma cor no formato #rrggbb" })
+    .refine(ehHexValido, { message: "Use a color in the #rrggbb format" })
     .nullable(),
   show_powered_by: z.boolean(),
 });
@@ -675,13 +675,13 @@ export const marcaDaOrganizacaoSchema = z.object({
   accent_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use uma cor no formato #rrggbb" })
+    .refine(ehHexValido, { message: "Use a color in the #rrggbb format" })
     .nullable(),
   /** A cor do TEMA ESCURO (#2482) — o par de `accent_hex`, mesma validação. */
   accent_dark_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use uma cor no formato #rrggbb" })
+    .refine(ehHexValido, { message: "Use a color in the #rrggbb format" })
     .nullable(),
   /**
    * O remetente do e-mail de AUTOMAÇÃO da organização (#3287, fatia 1) — o nome
@@ -724,7 +724,7 @@ export type MarcaDaOrganizacaoInput = z.infer<typeof marcaDaOrganizacaoSchema>;
  * recusa de domínio não verificado é mensagem própria, não erro cru da API.
  */
 export const contaResendDaOrganizacaoSchema = z.object({
-  api_key: z.string().trim().min(10, "Cole a chave da sua conta Resend.").max(200),
+  api_key: z.string().trim().min(10, "Paste the key from your Resend account.").max(200),
   from_email: z
     .string()
     .trim()
@@ -752,7 +752,7 @@ export const agendaSettingsWriteSchema = z.strictObject({
    * decidindo naquele instante.
    */
   pending_expires_after_minutes: z.number().int().min(15).max(10080).default(1440),
-}).refine(v => v.unknown_protection_minutes >= v.confirmation_delay_minutes, {message:"O prazo de proteção deve ser maior que o prazo de confirmação."});
+}).refine(v => v.unknown_protection_minutes >= v.confirmation_delay_minutes, {message:"The protection deadline must be longer than the confirmation deadline."});
 export const agendaSettingsSchema = agendaSettingsWriteSchema.catch({confirmation_delay_minutes:10,unknown_protection_minutes:1440,pending_expires_after_minutes:1440});
 
 /**

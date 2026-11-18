@@ -69,9 +69,9 @@ import { TAREFA_DO_CLIMA } from "./tarefas";
  * desfecho no worker, com o Jev decidindo.
  */
 export const NIVEIS_DE_CLIMA = [
-  "cliente irritado, revoltado ou ameaçando sair — hostilidade aberta com quem responde: ameaça, xingamento ou pedido agressivo de falar com uma pessoa",
-  "cliente insatisfeito COM O ATENDIMENTO, sem hostilidade aberta — reclamando de demora, de resposta que não resolve ou de cobrança fechada",
-  "cliente apenas relatando o problema que o trouxe até aqui ou trocando informação, sem irritação com quem responde (ex.: \"Fui bloqueado na Uber\")",
+  "customer angry, outraged or threatening to leave — open hostility toward whoever is replying: a threat, swearing or an aggressive demand to talk to a person",
+  "customer dissatisfied WITH THE SERVICE, without open hostility — complaining about delays, a reply that doesn't solve it or a curt charge",
+  "customer just describing the problem that brought them here or exchanging information, without irritation toward whoever is replying (e.g.: \"I got blocked on Uber\")",
   "cliente satisfeito ou colaborativo",
   "cliente entusiasmado, elogiando ou agradecendo",
 ] as const;
@@ -82,7 +82,7 @@ export const NIVEIS_DE_CLIMA = [
  * no #2216 — aqui ela vale para o caminho em que o Jev decide.
  */
 const INSTRUCAO =
-  "Com base na ÚLTIMA mensagem do cliente, em que ponto está o clima da conversa? Meça a hostilidade com o ATENDIMENTO, não o assunto: relatar o problema que a pessoa descreve é informação, não reclamação.";
+  "Based on the customer's LAST message, where is the mood of the conversation? Measure hostility toward the SERVICE, not the subject: describing the problem the person has is information, not a complaint.";
 
 export interface EntradaDoClima {
   organizationId: string;

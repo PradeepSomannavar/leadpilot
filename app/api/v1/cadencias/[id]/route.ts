@@ -48,7 +48,7 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Módulo indisponível.", 404, { requestId });
+  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { id } = await ctx.params;
 
@@ -74,7 +74,7 @@ export async function PATCH(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Módulo indisponível.", 404, { requestId });
+  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await ctx.params;
@@ -101,7 +101,7 @@ export async function PATCH(
     if (!transicoesValidas[atual.status]?.includes(novoStatus)) {
       return fail(
         "cadencia_estado_invalido",
-        t("Não é possível mudar de {{de}} para {{para}}.")
+        t("Can't change from {{de}} to {{para}}.")
           .replace("{{de}}", atual.status)
           .replace("{{para}}", novoStatus),
         409,
@@ -133,7 +133,7 @@ export async function PATCH(
       .maybeSingle();
     if (error) return fail("internal_error", error.message, 500, { requestId });
     if (!data) {
-      return fail("cadencia_estado_invalido", t("O estado da cadência mudou. Recarregue a tela."), 409, { requestId });
+      return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
     }
 
     if (novoStatus === "ativa" || novoStatus === "pausada") {
@@ -188,7 +188,7 @@ export async function PATCH(
     .select(COLUNAS)
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("cadencia_estado_invalido", t("O estado da cadência mudou. Recarregue a tela."), 409, { requestId });
+  if (!data) return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
 
   // Editar rascunho/pausada NÃO audita — nada saiu dela, mesmo critério de
   // `campaign.*` (edição de rascunho não audita).
@@ -205,7 +205,7 @@ export async function DELETE(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Módulo indisponível.", 404, { requestId });
+  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await ctx.params;
@@ -214,7 +214,7 @@ export async function DELETE(
   const atual = await carregar(supabase, org.orgId, id);
   if (!atual) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
   if (atual.status === "ativa") {
-    return fail("cadencia_nao_editavel", t("A cadência está no ar. Pause antes de excluir."), 409, { requestId });
+    return fail("cadencia_nao_editavel", t("The cadence is live. Pause it before deleting."), 409, { requestId });
   }
 
   const { data: historico, error: erroHistorico } = await supabase.from("email_cadence_enrollments")
@@ -228,7 +228,7 @@ export async function DELETE(
     .eq("organization_id", org.orgId)
     .eq("id", id).eq("status", atual.status).eq("versao", atual.versao).select("id").maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!excluida) return fail("cadencia_estado_invalido", t("O estado da cadência mudou. Recarregue a tela."), 409, { requestId });
+  if (!excluida) return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
 
   void audit({
     action: "cadencia.deleted",

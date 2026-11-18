@@ -84,7 +84,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const parsed = conectarSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_request", "Informe o token do robô (@BotFather).", 422, { requestId });
+    return fail("invalid_request", "Enter the bot token (@BotFather).", 422, { requestId });
   }
 
   const orgId = authz.org.orgId;

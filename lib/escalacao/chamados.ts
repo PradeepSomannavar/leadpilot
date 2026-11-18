@@ -53,8 +53,7 @@ function recorte(visiveisPara: ConversasVisiveis): string[] | null {
   if (visiveisPara === "todas") return null;
   if (!Array.isArray(visiveisPara)) {
     throw new Error(
-      "chamados: `visiveisPara` é obrigatório — declare `\"todas\"` (cliente admin por " +
-        "contrato, como o MCP) ou o conjunto de conversas que a RLS devolveu para a sessão.",
+      "tickets: `visiveisPara` is required — declare `\"todas\"` (admin client by contract, like MCP) or the set of conversations RLS returned for the session.",
     );
   }
   return visiveisPara;

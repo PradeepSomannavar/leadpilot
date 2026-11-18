@@ -61,15 +61,12 @@ export type ScheduleFollowupResult =
     };
 
 const PAYLOAD_TEACHING =
-  'Campos aceitos: reason (por que agendar), promised_at (data ISO 8601 do retorno, no futuro), ' +
-  'promise (o que você prometeu ao lead), context_snapshot (contexto curto para o run futuro), ' +
-  'lead_id (opcional: o negócio deste cliente a que o retorno pertence) — nada além. ' +
-  'Cliente e organização vêm do runtime; lead_id só escolhe ENTRE os negócios deste cliente.';
+  "Accepted fields: reason (why schedule), promised_at (ISO 8601 date of the follow-up, in the future), promise (what you promised the lead), context_snapshot (short context for the future run), lead_id (optional: this customer's deal the follow-up belongs to) — nothing else. Customer and organization come from the runtime; lead_id only chooses AMONG this customer's deals.";
 
 function teachInvalidPayload(issues: string): ScheduleFollowupResult {
   return {
     ok: false,
-    error: { code: 'invalid_payload', message: `payload inválido em schedule_followup (${issues}). ${PAYLOAD_TEACHING}` },
+    error: { code: 'invalid_payload', message: `invalid payload in schedule_followup (${issues}). ${PAYLOAD_TEACHING}` },
   };
 }
 
@@ -93,7 +90,7 @@ export async function applyScheduleFollowup(
 ): Promise<ScheduleFollowupResult> {
   const forbidden = findForbiddenKey(rawInput);
   if (forbidden !== null) {
-    return teachInvalidPayload(`campos não reconhecidos: ${forbidden}`);
+    return teachInvalidPayload(`unrecognized fields: ${forbidden}`);
   }
   const parsed = scheduleFollowupInputSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -126,7 +123,7 @@ export async function applyScheduleFollowup(
     switch (resultado.codigo) {
       case 'instante_invalido':
         return teachInvalidPayload(
-          `promised_at não é uma data ISO 8601 válida. AGORA é ${agoraIso} — some o prazo pedido a este instante e mande o resultado absoluto`,
+          `promised_at isn't a valid ISO 8601 date. NOW is ${agoraIso} — add the requested time frame to this instant and send the absolute result`,
         );
       case 'instante_no_passado':
         return {
@@ -134,8 +131,7 @@ export async function applyScheduleFollowup(
           error: {
             code: 'promised_at_in_past',
             message:
-              `a data prometida (promised_at) já passou: AGORA é ${agoraIso}. Some o prazo ` +
-              `combinado a este instante e mande a data absoluta resultante — não repita a mesma data.`,
+              `the promised date (promised_at) has already passed: NOW is ${agoraIso}. Add the agreed time frame to this instant and send the resulting absolute date — don't repeat the same date.`,
           },
         };
       case 'instante_fora_da_janela': {
@@ -146,9 +142,7 @@ export async function applyScheduleFollowup(
           error: {
             code: 'promised_at_out_of_window',
             message:
-              `horário fora da janela aceitável de follow-up. AGORA é ${agoraIso}; o retorno tem de ` +
-              `cair entre ${cedoDemais} e ${tardeDemais} ` +
-              `(${duracaoLegivel(resultado.janela.minAheadMs)} a ${duracaoLegivel(resultado.janela.maxAheadMs)} a partir de agora).`,
+              `time outside the acceptable follow-up window. NOW is ${agoraIso}; the follow-up has to fall between ${cedoDemais} and ${tardeDemais} (${duracaoLegivel(resultado.janela.minAheadMs)} to ${duracaoLegivel(resultado.janela.maxAheadMs)} from now).`,
           },
         };
       }
@@ -164,11 +158,7 @@ export async function applyScheduleFollowup(
           error: {
             code: 'already_pending',
             message:
-              `este lead JÁ tem um follow-up agendado${quando ? ` para ${quando}` : ''} — ` +
-              `não agende outro (evita bombardear o lead com confirmações repetidas). ` +
-              `Se precisa mudar o horário, encerre o turno; o follow-up existente vai disparar no horário combinado. ` +
-              `Use SEMPRE data ABSOLUTA (ex.: "2026-07-25T13:00:00Z"), nunca relativa como "amanhã" — ` +
-              `a promessa é lida dias depois e "amanhã" fica sem sentido.`,
+              `this lead ALREADY has a follow-up scheduled${quando ? ` para ${quando}` : ''} — don't schedule another one (avoids bombarding the lead with repeated confirmations). If you need to change the time, end the turn; the existing follow-up will trigger at the agreed time. ALWAYS use an ABSOLUTE date (e.g.: "2026-07-25T13:00:00Z"), never a relative one like "tomorrow" — the promise is read days later and "tomorrow" makes no sense.`,
           },
         };
       }
@@ -203,7 +193,6 @@ export async function applyScheduleFollowup(
     cronJobId: resultado.retorno.id,
     promisedAt: new Date(resultado.retorno.quando),
     message:
-      `retorno agendado para ${input.promised_at}. Encerre o turno agora; ` +
-      `o sistema fará o follow-up com o lead no horário combinado.`,
+      `follow-up scheduled for ${input.promised_at}. End the turn now; the system will follow up with the lead at the agreed time.`,
   };
 }

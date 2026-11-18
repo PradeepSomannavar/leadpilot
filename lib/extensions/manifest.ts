@@ -166,7 +166,7 @@ const httpsUrlSchema = z
     return (
       url.protocol === "https:" && url.username === "" && url.password === "" && url.hash === ""
     );
-  }, "url de loja precisa ser https, sem credencial e sem fragmento");
+  }, "store url must be https, without credentials and without a fragment");
 
 function textSchema(maxCharacters: number) {
   return z.string().refine((text) => text.trim().length > 0 && [...text].length <= maxCharacters);
@@ -341,10 +341,10 @@ const manifestSchema: z.ZodType<ExtensionManifest> = z
   .superRefine((manifest, context) => {
     if (manifest.profile === "declarative") {
       if (manifest.data.mode !== "none") {
-        context.addIssue({ code: "custom", message: "perfil declarativo não declara dados" });
+        context.addIssue({ code: "custom", message: "declarative profile doesn't declare data" });
       }
       if (!("density" in manifest.configuration)) {
-        context.addIssue({ code: "custom", message: "perfil declarativo exige configuração" });
+        context.addIssue({ code: "custom", message: "declarative profile requires configuration" });
       }
       if (manifest.contributions.crm_cards === undefined) {
         context.addIssue({ code: "custom", message: "perfil declarativo contribui cards" });
@@ -352,13 +352,13 @@ const manifestSchema: z.ZodType<ExtensionManifest> = z
       return;
     }
     if (manifest.contributions.crm_cards !== undefined) {
-      context.addIssue({ code: "custom", message: "perfil de dados não contribui card" });
+      context.addIssue({ code: "custom", message: "data profile doesn't contribute a card" });
     }
     if (manifest.data.mode !== "declarado") {
       context.addIssue({ code: "custom", message: "perfil de dados declara objetos" });
     }
     if ("density" in manifest.configuration) {
-      context.addIssue({ code: "custom", message: "perfil de dados não tem configuração de card" });
+      context.addIssue({ code: "custom", message: "data profile has no card configuration" });
     }
   });
 

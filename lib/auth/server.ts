@@ -280,8 +280,7 @@ async function lerPermissoes(
       message: detalhe.message,
     });
     throw new Error(
-      `auth_permissions_unavailable: ${detalhe.message} — permissões não puderam ser ` +
-        `resolvidas; a sessão NÃO foi rebaixada por decisão de autorização.`,
+      `auth_permissions_unavailable: ${detalhe.message} — permissions couldn't be resolved; the session was NOT downgraded by an authorization decision.`,
     );
   }
 

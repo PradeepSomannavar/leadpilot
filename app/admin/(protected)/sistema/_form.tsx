@@ -388,8 +388,8 @@ export const MODULOS_NA_TELA: ReadonlyArray<{
     id: "modulo-link-de-pagamento",
     rotulo: "Payment link in the conversation",
     descricao:
-      "Ligado, a atendente registra numa conversa o valor a cobrar e recebe um endereço de aviso, que ela cola como URL do Webhook ao criar o link de pagamento na InfinitePay. Quando o cliente paga, o aviso marca o recebimento como pago e leva o negócio para a etapa de ganho, se o valor bater com o registrado. Desligado, ninguém registra recebimento e os avisos são recusados; os recebimentos já registrados ficam guardados.",
-    foraDoMenu: "Não cria porta no menu do CRM: por enquanto o recebimento é registrado pela API, em /api/v1/conversations/[id]/pagamentos.",
+      "When on, the agent records in a conversation the amount to charge and receives a notification address, which they paste as the Webhook URL when creating the payment link in InfinitePay. When the customer pays, the notification marks the payment as paid and moves the deal to the won stage, if the amount matches what was recorded. When off, nobody records payments and the notifications are refused; payments already recorded stay saved.",
+    foraDoMenu: "Doesn't add an entry to the CRM menu: for now the payment is recorded through the API, at /api/v1/conversations/[id]/pagamentos.",
   },
   {
     modulo: "canal_bot",

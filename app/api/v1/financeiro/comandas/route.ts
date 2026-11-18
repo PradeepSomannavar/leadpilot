@@ -149,7 +149,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // 23505 = a corrida que o índice único pegou: o número foi tomado entre a
     // chamada da sequência e o insert, ou o agendamento já tinha comanda.
     if (error.code === "23505") {
-      return fail("conflict", "Esta comanda já foi aberta.", 409, { requestId });
+      return fail("conflict", "This tab has already been opened.", 409, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }

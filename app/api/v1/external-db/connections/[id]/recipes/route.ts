@@ -52,7 +52,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id)
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao ler as receitas.", 500, { requestId });
+  if (error) return fail("internal_error", "Error reading the recipes.", 500, { requestId });
   if (!data) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // Bruto inválido → lista vazia: o que o assistente enxerga é nada, falha fechada.
@@ -141,7 +141,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id)
     .maybeSingle();
 
-  if (erroConexao) return fail("internal_error", "Erro ao ler a conexão.", 500, { requestId });
+  if (erroConexao) return fail("internal_error", "Error reading the connection.", 500, { requestId });
   if (!conexao) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // Se alguma receita só aceita mysql, a conexão deve ser mysql.
@@ -169,7 +169,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("receitas")
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao salvar as receitas.", 500, { requestId });
+  if (error) return fail("internal_error", "Error saving the recipes.", 500, { requestId });
   if (!atualizado) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   const lida = lerReceitasDoBanco(atualizado.receitas);

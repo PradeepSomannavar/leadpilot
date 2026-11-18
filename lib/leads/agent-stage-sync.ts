@@ -127,7 +127,7 @@ export function resolveDestinoDoAgente(
  * qualifying" é vocabulário que o usuário nunca viu.
  */
 export function razaoDaMudancaPeloAgente(stageName: string, passo: string): string {
-  return `Movido para ${stageName} pelo assistente (passo "${passo}" do atendimento)`;
+  return `Moved to ${stageName} by the assistant (conversation step "${passo}")`;
 }
 
 export type { RiskBucket };
@@ -290,8 +290,8 @@ export async function sincronizaEstagioDoAgente(
         leadId: lead.id,
         detalhe:
           veredito.motivo === "escopo_vazio"
-            ? "nenhum funil liberado para este assistente"
-            : "o negócio está num funil que este assistente não cuida",
+            ? "no pipeline enabled for this assistant"
+            : "the deal is in a pipeline this assistant doesn't look after",
       };
     }
   }

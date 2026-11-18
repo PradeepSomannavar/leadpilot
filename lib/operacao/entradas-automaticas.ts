@@ -131,7 +131,7 @@ async function fonteDaOrg(
       "not_found",
       undefined,
       deps.requestId,
-      "Essa entrada automática de contatos não existe aqui.",
+      "That automatic contact input doesn't exist here.",
     );
   }
   return data as unknown as { id: string; name: string; path_token: string; is_active: boolean };
@@ -163,7 +163,7 @@ async function destinoValido(
       "unprocessable_entity",
       undefined,
       deps.requestId,
-      "Esse funil não existe aqui. Escolha um funil da sua empresa para receber os contatos.",
+      "That pipeline doesn't exist here. Choose a pipeline from your company to receive the contacts.",
     );
   }
 
@@ -183,7 +183,7 @@ async function destinoValido(
       "unprocessable_entity",
       undefined,
       deps.requestId,
-      "Essa etapa não pertence ao funil escolhido. Escolha uma etapa do mesmo funil.",
+      "That stage doesn't belong to the chosen pipeline. Choose a stage from the same pipeline.",
     );
   }
   // Etapa arquivada sumiu do quadro: os contatos entrariam onde ninguém olha.
@@ -193,7 +193,7 @@ async function destinoValido(
       "unprocessable_entity",
       undefined,
       deps.requestId,
-      "Essa etapa foi arquivada e não aparece mais no quadro. Escolha uma etapa em uso.",
+      "That stage was archived and no longer appears on the board. Choose a stage in use.",
     );
   }
 }

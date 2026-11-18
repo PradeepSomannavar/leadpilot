@@ -46,13 +46,13 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
   let decisao;
   try {
     decisao = decidirRevisao(proposta as never);
   } catch {
-    return fail("proposal_context_stale", t("Esta proposta não pode ser revisada neste estado."), 409, { requestId });
+    return fail("proposal_context_stale", t("This proposal can't be revised in this state."), 409, { requestId });
   }
 
   const { data: itensDaV1 } = await admin
@@ -118,11 +118,11 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .single();
   if (novaErr) {
     if ((novaErr as { code?: string }).code === "23505") {
-      return fail("validation_failed", t("Este negócio já tem um rascunho de proposta aberto."), 409, { requestId });
+      return fail("validation_failed", t("This deal already has an open proposal draft."), 409, { requestId });
     }
-    return fail("internal_error", t("Falha ao criar a revisão."), 500, { requestId });
+    return fail("internal_error", t("Failed to create the revision."), 500, { requestId });
   }
-  if (!nova) return fail("internal_error", t("Falha ao criar a revisão."), 500, { requestId });
+  if (!nova) return fail("internal_error", t("Failed to create the revision."), 500, { requestId });
 
   if (resolvido.itens.length > 0) {
     const { error: itensErr } = await admin.from("crm_proposal_items").insert(
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       // A v2 nasceu mas sem itens — descarta-a; a v1 continua `enviada` (D3,
       // mesmo raciocínio de "não substitui uma cadeia por uma v2 vazia").
       await admin.from("crm_proposals").delete().eq("organization_id", authz.org.orgId).eq("id", nova.id);
-      return fail("internal_error", t("Falha ao copiar os itens da revisão."), 500, { requestId });
+      return fail("internal_error", t("Failed to copy the revision's items."), 500, { requestId });
     }
   }
 

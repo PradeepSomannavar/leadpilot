@@ -11,7 +11,7 @@ export function mensagemDaRecusaDeLeitura(erro: unknown): string {
   if (erro instanceof GoogleHttpError) {
     return classificarErroDoGoogle(erro, "sincronizar").mensagem;
   }
-  return "A leitura não terminou. Tente sincronizar novamente nas configurações.";
+  return "The reading didn't finish. Try syncing again in the settings.";
 }
 
 /** Ids por consulta de vínculo: mantém a URL do `.in` bem abaixo de 8 KB. */
@@ -52,7 +52,7 @@ export async function syncCalendar(
   });
   if (!raw) return "busy";
   const c = calendarSnapshotSchema.parse(raw);
-  if (!c.sync_cursor) throw new Error("Leitura sem cursor reservado.");
+  if (!c.sync_cursor) throw new Error("Reading without a reserved cursor.");
   const fence: CalendarFence = { id: c.id, claim: c.claim, cursor: c.sync_cursor };
   const call = (action: string, args: Record<string, unknown> = {}) =>
     googleRpc(db, "fn_google_calendar", {
@@ -70,7 +70,7 @@ export async function syncCalendar(
         .select("timezone")
         .eq("id", org)
         .single();
-      if (error || !organization?.timezone) throw new Error("Fuso da organização indisponível.");
+      if (error || !organization?.timezone) throw new Error("Organization time zone unavailable.");
       timeZone = organization.timezone;
     }
     const page = await googleTransport(token, transport).page(
@@ -80,7 +80,7 @@ export async function syncCalendar(
     const eventIds = page.items
       .map((item) => item.id?.trim())
       .filter((eventId): eventId is string => Boolean(eventId));
-    if (eventIds.length !== page.items.length) throw new Error("Evento sem identidade no lote do Google.");
+    if (eventIds.length !== page.items.length) throw new Error("Event with no identity in the Google batch.");
     const linkedByEventId = new Map<string, string>();
     // Em blocos: o `.in` vai na URL do PostgREST, e 250 ids do Google (a página
     // cheia) passam do limite de linha de requisição comum em proxy (8 KB).
@@ -104,7 +104,7 @@ export async function syncCalendar(
     const windowStart = Date.parse(c.sync_cursor.window_start);
     const windowEnd = Date.parse(c.sync_cursor.window_end);
     if (!Number.isFinite(windowStart) || !Number.isFinite(windowEnd) || windowEnd <= windowStart) {
-      throw new Error("Janela de cobertura inválida.");
+      throw new Error("Invalid coverage window.");
     }
     for (const rawEvent of page.items) {
       const event = rawEvent as EventoDoGoogle;
@@ -120,15 +120,15 @@ export async function syncCalendar(
         });
         // A página foi lida, mas o vínculo ocupado impede gravar o checkpoint.
         if (result === "busy") return "deferred";
-        if (result === "failed") throw new Error("Compromisso vinculado ainda não reconciliado.");
+        if (result === "failed") throw new Error("Linked appointment not reconciled yet.");
         pruneIds.add(eventId);
         continue;
       }
       if (ehEventoNosso(event.id))
-        throw new Error("Evento do produto sem vínculo. Revise a publicação antiga.");
+        throw new Error("Product event with no link. Review the old publication.");
       const read = doEventoDoGoogle(event, { fusoDoCalendario: timeZone! });
       if (read.tipo === "recusado")
-        throw new Error("Evento inválido. A leitura não foi concluída.");
+        throw new Error("Invalid event. The reading wasn't completed.");
       if (read.tipo === "cancelado") {
         items.push({
           external_event_id: read.externalEventId,

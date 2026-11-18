@@ -46,13 +46,13 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("id, status, number")
     .eq("id", id)
     .maybeSingle();
-  if (!comanda) return fail("not_found", "Comanda não encontrada.", 404, { requestId });
+  if (!comanda) return fail("not_found", "Tab not found.", 404, { requestId });
   if (comanda.status !== "open") {
     return fail(
       "conflict",
       comanda.status === "finalized"
-        ? "Comanda já finalizada. Para desfazer, use o estorno."
-        : "Comanda cancelada não aceita alteração.",
+        ? "Tab already closed. To undo it, use the reversal."
+        : "A canceled tab can't be changed.",
       409,
       { requestId },
     );
@@ -70,7 +70,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", "Item não encontrado nesta comanda.", 404, { requestId });
+  if (!data) return fail("not_found", "Item not found in this tab.", 404, { requestId });
 
   await audit({
     action: "comanda.item_removido",

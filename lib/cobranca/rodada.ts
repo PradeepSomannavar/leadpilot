@@ -67,7 +67,7 @@ export async function rodadaDaCobranca(admin: SupabaseClient, deps: Dependencias
     .eq("precisa_reler", true)
     .order("relida_em", { ascending: true, nullsFirst: true })
     .limit(LIMITE_DA_RECONCILIACAO);
-  if (error) throw new Error(`cobranca: reconciliáveis ilegíveis (${error.code ?? "sem_codigo"})`);
+  if (error) throw new Error(`cobranca: unreadable reconcilable items (${error.code ?? "sem_codigo"})`);
   const fila = ((conjunto ?? []) as Reconciliavel[])
     .filter((l) => l.precisa_reler)
     .sort((a, b) => instante(a.relida_em) - instante(b.relida_em))
@@ -100,7 +100,7 @@ export async function rodadaDaCobranca(admin: SupabaseClient, deps: Dependencias
       // range sem ordem total não é paginação: o Postgres não garante a mesma ordem entre duas leituras
       .order("organization_id", { ascending: true })
       .range(inicio, inicio + PAGE_SIZE - 1);
-    if (erroDoLote) throw new Error(`cobranca: assinaturas ilegíveis (${erroDoLote.code ?? "sem_codigo"})`);
+    if (erroDoLote) throw new Error(`cobranca: unreadable subscriptions (${erroDoLote.code ?? "sem_codigo"})`);
     const linhasDoLote = (lote ?? []) as Array<{ organization_id: string }>;
     if (linhasDoLote.length === 0) break;
     todas.push(...linhasDoLote);
@@ -125,7 +125,7 @@ async function avisarTetoDeIa(admin: SupabaseClient): Promise<number> {
     .from("cobranca_planos")
     .select("id, teto_ia_usd_cents")
     .not("teto_ia_usd_cents", "is", null);
-  if (error) throw new Error(`cobranca: planos ilegíveis (${error.code ?? "sem_codigo"})`);
+  if (error) throw new Error(`cobranca: unreadable plans (${error.code ?? "sem_codigo"})`);
   const tetoDoPlano = new Map(((planos ?? []) as Array<{ id: string; teto_ia_usd_cents: number }>).map((p) => [p.id, p.teto_ia_usd_cents]));
   if (tetoDoPlano.size === 0) return 0;
 
@@ -138,7 +138,7 @@ async function avisarTetoDeIa(admin: SupabaseClient): Promise<number> {
       .in("plano_id", [...tetoDoPlano.keys()])
       .order("organization_id", { ascending: true })
       .range(inicioTeto, inicioTeto + PAGE_SIZE - 1);
-    if (erroDoLote) throw new Error(`cobranca: assinaturas com teto ilegíveis (${erroDoLote.code ?? "sem_codigo"})`);
+    if (erroDoLote) throw new Error(`cobranca: unreadable capped subscriptions (${erroDoLote.code ?? "sem_codigo"})`);
     const linhasDoLote = (lote ?? []) as Array<{ organization_id: string; plano_id: string }>;
     if (linhasDoLote.length === 0) break;
     comTeto.push(...linhasDoLote);
@@ -156,7 +156,7 @@ async function avisarTetoDeIa(admin: SupabaseClient): Promise<number> {
       .from("organizations")
       .select("id, status, locale")
       .in("id", ids.slice(i, i + LOTE_DE_EMPRESAS));
-    if (erroDasOrgs) throw new Error(`cobranca: empresas ilegíveis (${erroDasOrgs.code ?? "sem_codigo"})`);
+    if (erroDasOrgs) throw new Error(`cobranca: unreadable companies (${erroDasOrgs.code ?? "sem_codigo"})`);
     orgs.push(...((lote ?? []) as typeof orgs));
   }
   const idiomaDe = new Map<string, Idioma>(

@@ -30,11 +30,11 @@ export async function POST(
   const { user, org: activeOrg } = authz;
 
   const wacalls = getWacallsClient();
-  if (!wacalls) return fail("wacalls_not_configured", "Chamada de voz não configurada.", 503, { requestId });
+  if (!wacalls) return fail("wacalls_not_configured", "Voice calls aren't set up.", 503, { requestId });
 
   const supabase = await createClient();
   const call = await resolveVoiceCall(supabase, activeOrg.orgId, id);
-  if (!call) return fail("not_found", "Chamada não encontrada.", 404, { requestId });
+  if (!call) return fail("not_found", "Call not found.", 404, { requestId });
 
   // Já conectada COM ESTA PESSOA na linha: atender de novo é o mesmo desfecho,
   // e responder sucesso é honesto. Já conectada com OUTRA pessoa é o caso
@@ -43,7 +43,7 @@ export async function POST(
     return ok({ id, status: "connected" }, { requestId });
   }
   if (call.ownerUserId && call.ownerUserId !== user.id) {
-    return fail("voice_call_taken", "Outra pessoa já atendeu esta chamada.", 409, { requestId });
+    return fail("voice_call_taken", "Someone else already answered this call.", 409, { requestId });
   }
 
   try {
@@ -58,7 +58,7 @@ export async function POST(
     // falava sozinha, com o painel de chamada em andamento aberto na frente
     // dela. Perder a corrida é um desfecho legítimo e tem de ser dito.
     if (msg.includes("409") || msg.includes("already")) {
-      return fail("voice_call_taken", "Outra pessoa já atendeu esta chamada.", 409, { requestId });
+      return fail("voice_call_taken", "Someone else already answered this call.", 409, { requestId });
     }
     return fail("wacalls_error", wacallsFriendlyError(err), 502, { requestId });
   }

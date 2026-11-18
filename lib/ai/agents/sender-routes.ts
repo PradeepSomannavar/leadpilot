@@ -13,7 +13,7 @@ export const senderRoutesSchema = z
       phone: z
         .string()
         .transform(telefoneDoRemetente)
-        .refine((v): v is string => v !== null, "Informe telefone completo com DDI."),
+        .refine((v): v is string => v !== null, "Enter the full phone number with the country code."),
       agent_id: z.string().uuid(),
     }),
   )
@@ -22,7 +22,7 @@ export const senderRoutesSchema = z
     const phones = new Set<string>();
     routes.forEach((route, i) => {
       if (route.phone && phones.has(route.phone))
-        ctx.addIssue({ code: "custom", path: [i, "phone"], message: "Número repetido." });
+        ctx.addIssue({ code: "custom", path: [i, "phone"], message: "Repeated number." });
       if (route.phone) phones.add(route.phone);
     });
   });

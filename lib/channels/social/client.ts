@@ -27,8 +27,8 @@ export async function socialRequest(
   if (!response.ok)
     throw new SocialError(
       response.status === 401 || response.status === 403
-        ? "Acesso recusado. Confira a chave e as permissões no provedor."
-        : `O provedor não concluiu a operação (HTTP ${response.status}).`,
+        ? "Access refused. Check the key and the permissions at the provider."
+        : `The provider didn't complete the operation (HTTP ${response.status}).`,
       response.status === 429 ? 429 : 502,
       response.status,
     );
@@ -48,7 +48,7 @@ export async function listSocialAccounts(key: string, profileId: string): Promis
   const parsed = z
     .object({ accounts: z.array(accountSchema) })
     .safeParse(await socialRequest(key, `accounts?profileId=${encodeURIComponent(profileId)}`));
-  if (!parsed.success) throw new SocialError("O provedor retornou uma lista de contas inválida.");
+  if (!parsed.success) throw new SocialError("The provider returned an invalid account list.");
   return parsed.data.accounts.filter(
     (a) => (typeof a.profileId === "string" ? a.profileId : a.profileId._id) === profileId,
   );

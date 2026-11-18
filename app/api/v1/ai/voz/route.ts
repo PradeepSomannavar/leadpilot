@@ -178,7 +178,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     .maybeSingle();
 
   if (error || !gravado) {
-    return fail("internal_error", t("Erro ao salvar a voz."), 500, { requestId });
+    return fail("internal_error", t("Error saving the voice."), 500, { requestId });
   }
 
   void audit({

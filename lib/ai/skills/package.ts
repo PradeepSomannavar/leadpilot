@@ -176,15 +176,15 @@ function parseFrontmatter(raw: string): {
  */
 function mensagemDoMatcherInvalido(campo: string): string {
   if (campo === 'any_keywords') {
-    return 'O "matcher" do SKILL.md tem "any_keywords" inválido — use uma lista com pelo menos 1 palavra (cada uma de 1 a 120 caracteres). Para uma skill SEM ativação por palavra, tire o matcher do frontmatter.';
+    return 'The SKILL.md "matcher" has invalid "any_keywords" — use a list with at least 1 word (each one 1 to 120 characters). For a skill WITHOUT keyword activation, remove the matcher from the frontmatter.';
   }
   if (campo === 'probe_keywords') {
-    return 'O "matcher" do SKILL.md tem "probe_keywords" inválido — use uma lista de palavras não vazias (até 50).';
+    return 'The SKILL.md "matcher" has invalid "probe_keywords" — use a list of non-empty words (up to 50).';
   }
   if (campo === 'any_tags') {
-    return 'O "matcher" do SKILL.md tem "any_tags" inválido — use uma lista de etiquetas não vazias (até 20, com até 40 caracteres cada).';
+    return 'The SKILL.md "matcher" has invalid "any_tags" — use a list of non-empty tags (up to 20, each up to 40 characters).';
   }
-  return 'O "matcher" do SKILL.md está inválido — os campos são any_keywords, probe_keywords e any_tags, cada um como lista de textos não vazios.';
+  return 'The SKILL.md "matcher" is invalid — the fields are any_keywords, probe_keywords and any_tags, each as a list of non-empty texts.';
 }
 
 /**
@@ -218,7 +218,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
         if (f.originalSize > MAX_FILE_BYTES) {
           oversize = {
             code: 'skill_file_too_large',
-            message: `O arquivo "${f.name}" tem mais de ${MAX_FILE_BYTES / 1024 / 1024}MB.`,
+            message: `The file "${f.name}" is larger than ${MAX_FILE_BYTES / 1024 / 1024}MB.`,
           };
           return false;
         }
@@ -234,7 +234,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
       },
     });
   } catch {
-    return fail('skill_zip_invalid', 'Não consegui abrir o arquivo .zip — verifique se o pacote não está corrompido.');
+    return fail('skill_zip_invalid', 'Couldn\'t open the .zip file — check that the package isn\'t corrupted.');
   }
   // O filtro acima descarta entradas silenciosamente — não podemos seguir como se o
   // arquivo parcial resultante fosse o pacote completo.
@@ -243,18 +243,18 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
   const entryNames = Object.keys(unzipped).filter((p) => !p.endsWith('/'));
 
   if (entryNames.length > MAX_FILES) {
-    return fail('skill_too_many_files', `O pacote tem ${entryNames.length} arquivos — o limite é ${MAX_FILES}.`);
+    return fail('skill_too_many_files', `The package has ${entryNames.length} files — the limit is ${MAX_FILES}.`);
   }
 
   for (const p of entryNames) {
     if (!isSafePath(p)) {
-      return fail('skill_unsafe_path', `Caminho não permitido no pacote: "${p}" (sem "..", sem caminho absoluto).`);
+      return fail('skill_unsafe_path', `Path not allowed in the package: "${p}" (no "..", no absolute path).`);
     }
     const recusadoPeloStorage = p.split('/').find((segmento) => !segmentoCabeNoStorage(segmento));
     if (recusadoPeloStorage !== undefined) {
       return fail(
         'skill_storage_name_invalid',
-        `O nome "${recusadoPeloStorage}" tem caractere que o Storage recusa em nome de arquivo — use letras sem acento, números, ponto, hífen, sublinhado ou espaço.`,
+        `The name "${recusadoPeloStorage}" has a character Storage refuses in a file name — use letters without accents, numbers, dot, hyphen, underscore or space.`,
       );
     }
   }
@@ -264,7 +264,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
     const bytes = unzipped[p];
     if (bytes === undefined) continue;
     if (bytes.byteLength > MAX_FILE_BYTES) {
-      return fail('skill_file_too_large', `O arquivo "${p}" tem mais de ${MAX_FILE_BYTES / 1024 / 1024}MB.`);
+      return fail('skill_file_too_large', `The file "${p}" is larger than ${MAX_FILE_BYTES / 1024 / 1024}MB.`);
     }
     totalBytes += bytes.byteLength;
     if (totalBytes > MAX_TOTAL_BYTES) {
@@ -284,7 +284,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
     }
     return fail(
       'skill_md_missing',
-      `O pacote tem SKILL.md em mais de um diretório (${raiz.candidatos.join(', ')}) — não dá para escolher por você. Envie um .zip com um diretório só.`,
+      `The package has SKILL.md in more than one directory (${raiz.candidatos.join(', ')}) — it can't choose for you. Send a .zip with a single directory.`,
     );
   }
   const prefixo = raiz.prefixo;
@@ -300,7 +300,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
   const skillMdRaw = new TextDecoder('utf-8').decode(skillMdBytes);
   const fmMatch = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(skillMdRaw);
   if (!fmMatch) {
-    return fail('skill_frontmatter_invalid', 'SKILL.md precisa começar com um frontmatter delimitado por "---".');
+    return fail('skill_frontmatter_invalid', 'SKILL.md must start with a frontmatter delimited by "---".');
   }
   const [, frontmatterRaw, bodyRaw] = fmMatch;
   const { name, description, matcher, chavesDeMatcherDesconhecidas, matcherEmLinha } = parseFrontmatter(
@@ -313,7 +313,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
   if (!segmentoCabeNoStorage(name)) {
     return fail(
       'skill_storage_name_invalid',
-      `O nome da skill ("${name}") tem caractere que o Storage recusa em nome de arquivo — use letras sem acento, números, ponto, hífen, sublinhado ou espaço.`,
+      `The skill's name ("${name}") has a character Storage refuses in a file name — use letters without accents, numbers, dot, hyphen, underscore or space.`,
     );
   }
   if (description === undefined || description === '') {
@@ -322,7 +322,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
   if (matcherEmLinha) {
     return fail(
       'skill_frontmatter_invalid',
-      'O "matcher" do SKILL.md precisa vir em bloco, uma chave por linha (ex.: "matcher:" e abaixo "  any_keywords: [frete, entrega]"); a forma em linha "matcher: { ... }" não é lida.',
+      'The SKILL.md "matcher" must come as a block, one key per line (e.g.: "matcher:" and below it "  any_keywords: [shipping, delivery]"); the inline form "matcher: { ... }" isn\'t read.',
     );
   }
   // Typo dentro do matcher (`any_tag`) não vira "sem matcher": recusa nomeando a chave.
@@ -330,7 +330,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
   if (chaveDesconhecida !== undefined) {
     return fail(
       'skill_frontmatter_invalid',
-      `O "matcher" do SKILL.md tem campo desconhecido ("${chaveDesconhecida}") — os campos são any_keywords, probe_keywords e any_tags.`,
+      `The SKILL.md "matcher" has an unknown field ("${chaveDesconhecida}") — the fields are any_keywords, probe_keywords and any_tags.`,
     );
   }
   // Matcher AUSENTE é legítimo (#4458): skill do ecossistema publica só name/description.
@@ -347,7 +347,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
   try {
     validateSkillBody(body);
   } catch (e) {
-    return fail('skill_frontmatter_invalid', e instanceof Error ? e.message : 'corpo de skill inválido');
+    return fail('skill_frontmatter_invalid', e instanceof Error ? e.message : 'invalid skill body');
   }
 
   const files: Array<{ path: string; bytes: Uint8Array; entry: SkillManifestEntry }> = [];
@@ -366,7 +366,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
     } else if (caminho.startsWith('assets/')) {
       const ext = extensionOf(caminho);
       if (!ASSET_EXTENSIONS.has(ext)) {
-        return fail('skill_asset_extension_invalid', `Extensão não permitida em "${caminho}" — use: ${[...ASSET_EXTENSIONS].join(', ')}.`);
+        return fail('skill_asset_extension_invalid', `Extension not allowed in "${caminho}" — use: ${[...ASSET_EXTENSIONS].join(', ')}.`);
       }
       kind = 'asset';
     } else if (prefixo !== '') {
@@ -377,7 +377,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
     } else {
       return fail(
         'skill_unexpected_path',
-        `Arquivo fora do esperado: "${caminho}" — o pacote só aceita SKILL.md, references/ e assets/.`,
+        `Unexpected file: "${caminho}" — the package only accepts SKILL.md, references/ and assets/.`,
       );
     }
 

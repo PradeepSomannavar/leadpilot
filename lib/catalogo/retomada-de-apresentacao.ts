@@ -91,8 +91,8 @@ export function respostaAoVetoDaApresentacao(
     code: "catalog_presentation_vetoed",
     message:
       enviadas === 0
-        ? `A apresentação não foi enviada. ${motivo} Siga esse motivo e responda ao cliente usando send_message, com suas palavras.`
-        : `A apresentação parou depois de ${enviadas} mensagem(ns) que o cliente já recebeu. ${motivo} Siga esse motivo e complete a resposta usando send_message, com suas palavras, sem repetir o que já foi enviado.`,
+        ? `The presentation wasn't sent. ${motivo} Follow that reason and reply to the customer using send_message, in your own words.`
+        : `The presentation stopped after ${enviadas} message(s) the customer already received. ${motivo} Follow that reason and complete the reply using send_message, in your own words, without repeating what was already sent.`,
   };
 }
 
@@ -192,7 +192,7 @@ export async function resumePersistedCatalogPresentation(
     const rescheduled = await rescheduleJob(pool, job.id, ctx.workerId, {
       acquiredAt: claim.acquired_at,
       delayMs: deps.queuedRetryDelayMs,
-      reason: "apresentacao do catalogo aguardando agente despausado",
+      reason: "catalog presentation waiting for the agent to be unpaused",
     });
     if (rescheduled === null) {
       throw new CatalogPresentationResumeError("catalog_presentation_job_lease_lost");
@@ -290,11 +290,9 @@ export async function resumePersistedCatalogPresentation(
       job.organization_id,
       {
         kind: "other",
-        title: "Apresentação do catálogo interrompida: a mídia do produto mudou",
+        title: "Catalog presentation interrupted: the product's media changed",
         body:
-          `A foto ou o áudio do produto ${materialized.error.product_code} foi trocado ou removido ` +
-          `enquanto a apresentação esperava para continuar. O cliente já tinha recebido ${sentBefore} ` +
-          "mensagem(ns); o agente responde o restante com as próprias palavras.",
+          `The photo or audio of product ${materialized.error.product_code} was changed or removed while the presentation was waiting to continue. The customer had already received ${sentBefore} message(s); the agent replies to the rest in its own words.`,
         refKind: "conversation",
         refId: input.conversationId,
       },
@@ -311,7 +309,7 @@ export async function resumePersistedCatalogPresentation(
       disposition: "vetoed",
       code: CODIGO_MIDIA_DA_APRESENTACAO_INDISPONIVEL,
       message:
-        "a foto ou o áudio de um dos produtos foi trocado ou removido no catálogo e não pode mais ser enviado.",
+        "the photo or audio of one of the products was changed or removed in the catalog and can no longer be sent.",
       sent: sentBefore,
       nextSeq,
     };
@@ -417,7 +415,7 @@ export async function resumePersistedCatalogPresentation(
           result.next_allowed_at.getTime() - (deps.clock?.() ?? new Date()).getTime(),
           1_000,
         ),
-        reason: `apresentacao do catalogo adiada pelo guardrail ${result.code}`,
+        reason: `catalog presentation postponed by guardrail ${result.code}`,
       });
       if (rescheduled === null) {
         throw new CatalogPresentationResumeError("catalog_presentation_job_lease_lost");
@@ -447,7 +445,7 @@ export async function resumePersistedCatalogPresentation(
         pool,
         job.id,
         ctx.workerId,
-        `apresentacao do catalogo interrompida pelo guardrail ${result.code}`,
+        `catalog presentation interrupted by guardrail ${result.code}`,
         claim.acquired_at,
       );
       if (cancelled === null) {

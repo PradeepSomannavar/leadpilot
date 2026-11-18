@@ -89,7 +89,7 @@ export async function listarEventos(
     try {
       bruto = await resposta.json();
     } catch {
-      return { ok: false, erro: { status: resposta.status }, detalhe: `HTTP ${resposta.status} com corpo ilegível` };
+      return { ok: false, erro: { status: resposta.status }, detalhe: `HTTP ${resposta.status} with unreadable body` };
     }
 
     if (!resposta.ok) {

@@ -85,7 +85,7 @@ export const PORTAS_SOCIAIS: Record<PortaSocialId, PortaSocial> = {
    */
   direta: {
     id: "direta",
-    rotulo: "conexão direta",
+    rotulo: "direct connection",
     providerNoBanco: null,
     exige: ["conta_autorizada", "credencial_da_conta"],
     implementada: false,
@@ -98,7 +98,7 @@ export const PORTAS_SOCIAIS: Record<PortaSocialId, PortaSocial> = {
    */
   intermediada: {
     id: "intermediada",
-    rotulo: "conexão por parceiro",
+    rotulo: "partner connection",
     providerNoBanco: SOCIAL_PROVIDER,
     exige: ["credencial_da_conta"],
     implementada: true,

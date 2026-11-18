@@ -111,11 +111,11 @@ function lerAlvo(
   tema: unknown,
 ): { alvo: Alvo } | { mensagem: string } {
   const pecaLida = pecaSchema.safeParse(peca ?? undefined);
-  if (!pecaLida.success) return { mensagem: "Campo 'peca' inválido." };
+  if (!pecaLida.success) return { mensagem: "Invalid 'peca' field." };
   const temaLido = temaSchema.safeParse(tema ?? undefined);
-  if (!temaLido.success) return { mensagem: "Campo 'tema' inválido." };
+  if (!temaLido.success) return { mensagem: "Invalid 'tema' field." };
   if (pecaLida.data === "icone" && escopo !== "instalacao") {
-    return { mensagem: "O ícone da aba é da instalação, não de uma organização." };
+    return { mensagem: "The tab icon belongs to the installation, not to an organization." };
   }
   return { alvo: { peca: pecaLida.data, tema: temaLido.data } };
 }
@@ -180,7 +180,7 @@ async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recu
       return {
         recusa: {
           codigo: "forbidden_role",
-          mensagem: "Só quem administra a instalação pode trocar o logo do sistema.",
+          mensagem: "Only installation administrators can change the system logo.",
           status: 403,
         },
       };
@@ -208,7 +208,7 @@ async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recu
     return {
       recusa: {
         codigo: "forbidden_role",
-        mensagem: "Só quem administra a empresa pode trocar o logo dela.",
+        mensagem: "Only company administrators can change its logo.",
         status: 403,
       },
     };
@@ -219,7 +219,7 @@ async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recu
     return {
       recusa: {
         codigo: "mfa_required",
-        mensagem: "Confirme o segundo fator nesta sessão para trocar o logo.",
+        mensagem: "Confirm the second factor in this session to change the logo.",
         status: 403,
       },
     };
@@ -305,7 +305,7 @@ async function gravarCaminho(
     if (error.code === "42501") {
       return {
         codigo: "forbidden_role",
-        mensagem: "Só quem administra a empresa pode trocar o logo dela.",
+        mensagem: "Only company administrators can change its logo.",
         status: 403,
       };
     }

@@ -63,7 +63,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .limit(TETO_DE_ORGANIZACOES);
   if (error) {
     logger.error("[agenda-resumo-do-dia] configurações não lidas", { error: error.message, requestId });
-    return fail("internal_error", "Falha ao buscar configurações.", 500, { requestId });
+    return fail("internal_error", "Failed to fetch settings.", 500, { requestId });
   }
   const ligadas = ((data ?? []) as Array<{ organization_id: string }>).map((l) => l.organization_id);
   if (ligadas.length === 0) return ok({ organizacoes: 0, enviados: 0, desfechos: {} }, { requestId });

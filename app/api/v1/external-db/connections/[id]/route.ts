@@ -65,7 +65,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) {
-    return fail("internal_error", "Erro ao consultar a conexão.", 500, { requestId });
+    return fail("internal_error", "Error querying the connection.", 500, { requestId });
   }
   if (!data) return fail("not_found", "Connection not found.", 404, { requestId });
   return ok(data, { requestId });
@@ -109,7 +109,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const input = parsed.data;
 
   if (Object.keys(input).length === 0) {
-    return fail("validation_failed", t("Nada para atualizar."), 422, { requestId });
+    return fail("validation_failed", t("Nothing to update."), 422, { requestId });
   }
 
   if (input.host !== undefined) {
@@ -119,8 +119,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       return fail(
         dns ? "validation_failed" : "external_db_destino_bloqueado",
         dns
-          ? t("Não foi possível resolver o endereço informado. Confira o host.")
-          : t("O endereço informado não é um destino permitido pela política de rede."),
+          ? t("Couldn't resolve the given address. Check the host.")
+          : t("The given address isn't a destination allowed by the network policy."),
         422,
         { requestId, details: { motivo: alvo.motivo } },
       );
@@ -142,11 +142,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   if (error) {
     if (error.code === "23505") {
-      return fail("external_db_label_em_uso", t("Já existe uma conexão com este nome."), 409, {
+      return fail("external_db_label_em_uso", t("There's already a connection with this name."), 409, {
         requestId,
       });
     }
-    return fail("internal_error", "Erro ao atualizar a conexão.", 500, { requestId });
+    return fail("internal_error", "Error updating the connection.", 500, { requestId });
   }
   if (!atualizado) return fail("not_found", t("Connection not found."), 404, { requestId });
 
@@ -203,7 +203,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) {
-    return fail("internal_error", "Erro ao remover a conexão.", 500, { requestId });
+    return fail("internal_error", "Error removing the connection.", 500, { requestId });
   }
   if (!removido) return fail("not_found", t("Connection not found."), 404, { requestId });
 

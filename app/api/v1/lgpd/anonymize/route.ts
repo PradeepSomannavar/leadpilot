@@ -123,13 +123,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     p_contact_id: existing.id,
   });
   if (c1Err) {
-    if (c1Err.code === "42501") return fail("forbidden", "Sem permissão para anonimizar este contato.", 403, { requestId });
+    if (c1Err.code === "42501") return fail("forbidden", "No permission to anonymize this contact.", 403, { requestId });
     if (c1Err.code === "P0002") return fail("not_found", "Contact not found.", 404, { requestId });
-    if (c1Err.code === "40001") return fail("state_conflict", "O contato está em atualização. Tente novamente.", 409, { requestId });
+    if (c1Err.code === "40001") return fail("state_conflict", "The contact is being updated. Try again.", 409, { requestId });
     return fail("internal_error", `contacts: ${c1Err.message}`, 500, { requestId });
   }
   const step = z.object({ already_anonymized: z.boolean(), anonymized_at: z.string().nullable() }).safeParse(stepData);
-  if (!step.success) return fail("internal_error", "Não foi possível confirmar a anonimização.", 500, { requestId });
+  if (!step.success) return fail("internal_error", "Couldn't confirm the anonymization.", 500, { requestId });
   const retomada = step.data.already_anonymized;
 
   // ── Passos 2 e 3 — a MESMA função que o cron de retenção usa ──────────

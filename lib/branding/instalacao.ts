@@ -424,14 +424,14 @@ async function lerLinha(): Promise<LinhaDaMarca | null | "erro"> {
     if (error) {
       avisarUmaVez(
         `leitura|${error.code ?? "?"}`,
-        "marca da instalação: não deu para ler do banco; vale o .env",
+        "installation branding: couldn't read it from the database; the .env applies",
         { codigo: error.code, detalhe: error.message },
       );
       return "erro";
     }
     return (data as LinhaDaMarca | null) ?? null;
   } catch (erro) {
-    avisarUmaVez("leitura|excecao", "marca da instalação: leitura falhou; vale o .env", {
+    avisarUmaVez("leitura|excecao", "installation branding: read failed; the .env applies", {
       detalhe: erro instanceof Error ? erro.message : String(erro),
     });
     return "erro";
@@ -467,7 +467,7 @@ async function semear(
       if (error.code !== "23505") {
         avisarUmaVez(
           `semeadura|${error.code ?? "?"}`,
-          "marca da instalação: não deu para semear do .env; vale o .env em runtime",
+          "installation branding: couldn't seed it from the .env; the .env applies at runtime",
           { acao, codigo: error.code, detalhe: error.message },
         );
       }
@@ -475,7 +475,7 @@ async function semear(
     }
     return (data as LinhaDaMarca | null) ?? null;
   } catch (erro) {
-    avisarUmaVez("semeadura|excecao", "marca da instalação: semeadura falhou", {
+    avisarUmaVez("semeadura|excecao", "installation branding: seeding failed", {
       acao,
       detalhe: erro instanceof Error ? erro.message : String(erro),
     });
@@ -527,7 +527,7 @@ export async function registrarEstadoDaMarca(
       })
       .eq("id", 1);
     if (error) {
-      avisarUmaVez(`estado|${error.code ?? "?"}`, "marca da instalação: estado não gravado", {
+      avisarUmaVez(`estado|${error.code ?? "?"}`, "installation branding: state not saved", {
         codigo: error.code,
         detalhe: error.message,
       });
@@ -539,7 +539,7 @@ export async function registrarEstadoDaMarca(
     // acabamos de gravar faria o render seguinte tentar gravar de novo.
     invalidarMarcaDaInstalacao();
   } catch (erro) {
-    avisarUmaVez("estado|excecao", "marca da instalação: estado não gravado", {
+    avisarUmaVez("estado|excecao", "installation branding: state not saved", {
       detalhe: erro instanceof Error ? erro.message : String(erro),
     });
   }

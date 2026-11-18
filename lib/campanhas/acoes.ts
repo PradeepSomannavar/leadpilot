@@ -113,7 +113,7 @@ export async function carregarCampanha(
     return {
       ok: false,
       codigo: "campanha_nao_encontrada",
-      mensagem: "Campanha não encontrada.",
+      mensagem: "Campaign not found.",
       status: 404,
     };
   }
@@ -122,7 +122,7 @@ export async function carregarCampanha(
     return {
       ok: false,
       codigo: "campanha_estado_invalido",
-      mensagem: `A campanha está num estado que este sistema não conhece ("${campanha.status}").`,
+      mensagem: `The campaign is in a state this system doesn't know ("${campanha.status}").`,
       status: 409,
     };
   }
@@ -171,8 +171,7 @@ function faltaParaEnviar(c: CampanhaCarregada): Recusa | null {
       ok: false,
       codigo: "campanha_base_legal_invalida",
       mensagem:
-        "Interesse legítimo exige a referência da avaliação (LIA). Sem ela não há como responder " +
-        "a quem perguntar com base em quê recebeu a mensagem.",
+        "Legitimate interest requires the assessment reference (LIA). Without it there's no way to answer anyone who asks on what basis they received the message.",
       status: 422,
     };
   }
@@ -250,7 +249,7 @@ export async function prepararAcao(
     return {
       ok: false,
       codigo: "campanha_nao_editavel",
-      mensagem: "Esta campanha já enviou mensagens; refazer a lista mudaria o que já foi dito.",
+      mensagem: "This campaign has already sent messages; redoing the list would change what was already said.",
       status: 409,
     };
   }
@@ -266,7 +265,7 @@ export async function prepararAcao(
     return {
       ok: false,
       codigo: "campanha_preparando",
-      mensagem: "A preparação desta campanha já está em andamento.",
+      mensagem: "This campaign's preparation is already in progress.",
       status: 409,
     };
   }
@@ -286,7 +285,7 @@ export async function prepararAcao(
       return {
         ok: false,
         codigo: "campanha_sem_audiencia",
-        mensagem: "O recorte não encontrou nenhum contato. Ajuste o filtro.",
+        mensagem: "The selection didn't find any contacts. Adjust the filter.",
         status: 422,
       };
     }
@@ -296,7 +295,7 @@ export async function prepararAcao(
         ok: false,
         codigo: "campanha_sem_elegiveis",
         mensagem:
-          "O recorte encontrou contatos, mas nenhum pode receber — veja os motivos na prévia.",
+          "The selection found contacts, but none can receive — see the reasons in the preview.",
         status: 422,
       };
     }
@@ -318,7 +317,7 @@ export async function prepararAcao(
       return {
         ok: false,
         codigo: "internal_error",
-        mensagem: `Não foi possível concluir a preparação da campanha: ${erroAoConcluir.message}`,
+        mensagem: `Couldn't complete the campaign's preparation: ${erroAoConcluir.message}`,
         status: 500,
       };
     }
@@ -366,7 +365,7 @@ export async function iniciarAcao(
     return {
       ok: false,
       codigo: "campanha_sem_elegiveis",
-      mensagem: "Nenhum destinatário elegível. Prepare a campanha antes de iniciar.",
+      mensagem: "No eligible recipient. Prepare the campaign before starting.",
       status: 422,
     };
   }
@@ -403,7 +402,7 @@ export async function agendarAcao(
     return {
       ok: false,
       codigo: "campanha_agenda_invalida",
-      mensagem: "Escolha uma data no futuro — para enviar agora, use Iniciar.",
+      mensagem: "Choose a date in the future — to send now, use Start.",
       status: 422,
     };
   }
@@ -511,7 +510,7 @@ function filaNaoFechada(gravado?: Record<string, unknown>): Recusa {
     ok: false,
     codigo: "internal_error",
     mensagem:
-      "A campanha está cancelada, mas não foi possível fechar a fila de quem ainda não recebeu. Cancele de novo para concluir.",
+      "The campaign is canceled, but the queue of those who haven't received it yet couldn't be closed. Cancel again to finish.",
     status: 500,
     ...(gravado ? { gravado } : {}),
   };
@@ -556,7 +555,7 @@ export async function duplicarAcao(
     return {
       ok: false,
       codigo: "campanha_estado_invalido",
-      mensagem: error?.message ?? "Não foi possível duplicar a campanha.",
+      mensagem: error?.message ?? "Couldn't duplicate the campaign.",
       status: 422,
     };
   }
@@ -591,7 +590,7 @@ export async function testarAcao(
     return {
       ok: false,
       codigo: "campanha_nao_encontrada",
-      mensagem: "Contato de teste não encontrado nesta organização.",
+      mensagem: "Test contact not found in this organization.",
       status: 404,
     };
   }
@@ -620,7 +619,7 @@ export async function testarAcao(
     return {
       ok: false,
       codigo: "campanha_conteudo_invalido",
-      mensagem: `Este contato não pode receber: ${motivo}.`,
+      mensagem: `This contact can't receive: ${motivo}.`,
       status: 422,
     };
   }
@@ -650,7 +649,7 @@ export async function testarAcao(
       return {
         ok: false,
         codigo: "campanha_conteudo_invalido",
-        mensagem: `Este contato não preenche o modelo (${r.problemas.join("; ")}) — escolha outro para o teste.`,
+        mensagem: `This contact doesn't fill in the template (${r.problemas.join("; ")}) — choose another one for the test.`,
         status: 422,
       };
     }
@@ -671,7 +670,7 @@ export async function testarAcao(
       return {
         ok: false,
         codigo: "campanha_conteudo_invalido",
-        mensagem: `Falta ${render.faltando.join(", ")} no cadastro deste contato — escolha outro para o teste.`,
+        mensagem: `${render.faltando.join(", ")} is missing from this contact's profile — choose another one for the test.`,
         status: 422,
       };
     }
@@ -683,7 +682,7 @@ export async function testarAcao(
     return {
       ok: false,
       codigo: "campanha_conteudo_invalido",
-      mensagem: "Campanha de e-mail não tem teste de envio: o despacho do e-mail é a fatia seguinte.",
+      mensagem: "An email campaign has no test send: email dispatch is the next slice.",
       status: 422,
     };
   }
@@ -723,7 +722,7 @@ export async function testarAcao(
       codigo: "campanha_canal_indisponivel",
       mensagem: frase
         ? `O envio de teste falhou: ${frase}`
-        : "O envio de teste falhou no canal. Verifique a conexão antes de iniciar a campanha.",
+        : "The test send failed on the channel. Check the connection before starting the campaign.",
       status: 409,
     };
   }
@@ -734,7 +733,7 @@ function conflitoDeCorrida(): Recusa {
   return {
     ok: false,
     codigo: "campanha_estado_invalido",
-    mensagem: "O estado da campanha mudou enquanto esta ação era processada. Recarregue a tela.",
+    mensagem: "The campaign's status changed while this action was being processed. Reload the screen.",
     status: 409,
   };
 }

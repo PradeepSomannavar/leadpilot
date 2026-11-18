@@ -203,7 +203,7 @@ export function operacoesDeModelos(fonte: FonteDosModelos): ChannelTemplateOps {
     const id = achados[0];
     if (!id) {
       throw new ErroDeModelosDaGraph(
-        `${rotulo}_variante_ausente: ${name} (${language}) não está nesta conta.`,
+        `${rotulo}_variante_ausente: ${name} (${language}) isn't on this account.`,
         null,
         null,
       );

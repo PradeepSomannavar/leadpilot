@@ -95,8 +95,7 @@ export function declararPlano<L extends { readonly id: string; readonly nome: st
     const { coluna, minimo } = RECURSOS[recurso];
     if (!Object.hasOwn(bruta, coluna)) {
       throw new Error(
-        `plano ${linha.id}: a linha não trouxe a coluna ${coluna} (recurso ${recurso}) — ` +
-          "SELECT parcial não vira 'sem limite'",
+        `plan ${linha.id}: the row didn't bring the column ${coluna} (feature ${recurso}) — a partial SELECT doesn't become 'no limit'`,
       );
     }
     const teto = bruta[coluna];
@@ -106,8 +105,7 @@ export function declararPlano<L extends { readonly id: string; readonly nome: st
     }
     if (typeof teto !== "number" || !Number.isInteger(teto) || teto < minimo) {
       throw new Error(
-        `plano ${linha.id}: ${coluna}=${JSON.stringify(teto)} não é teto válido de ${recurso} ` +
-          `(inteiro >= ${minimo}, ou null)`,
+        `plan ${linha.id}: ${coluna}=${JSON.stringify(teto)} isn't a valid cap for ${recurso} (integer >= ${minimo}, or null)`,
       );
     }
     recursos[recurso] = teto;

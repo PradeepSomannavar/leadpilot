@@ -350,7 +350,7 @@ const corpoDoPut = z.object({
     .min(1)
     .refine((p) => ehProvedorSuportado(p) || ehProvedorDeServicoSuportado(p), {
       message:
-        "provedor não suportado por esta instalação — escolha um da lista em Agente de IA → Provedores",
+        "provider not supported by this installation — choose one from the list in AI Agent → Providers",
     }),
   model_id: z.string().min(1),
   credential_id: z.string().uuid().nullable().optional(),
@@ -376,7 +376,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (desligado) return desligado;
 
   const ponto = PONTO_POR_ID.get(corpo.purpose);
-  if (!ponto) return fail("ponto_desconhecido", `"${corpo.purpose}" não é um ponto do sistema`, 404);
+  if (!ponto) return fail("ponto_desconhecido", `"${corpo.purpose}" isn't a system point`, 404);
 
   const db = await createClient();
 
@@ -443,8 +443,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     if (cred.provider !== corpo.provider) {
       return fail(
         "credencial_de_outro_provedor",
-        `a chave escolhida é de ${cred.provider}, mas o ponto foi configurado para ${corpo.provider}. ` +
-          `Modelo e chave precisam ser do mesmo provedor, senão a chamada é recusada pelo endpoint.`,
+        `the chosen key is from ${cred.provider}, but the point was set up for ${corpo.provider}. The model and key must be from the same provider, otherwise the endpoint refuses the call.`,
         422,
       );
     }
@@ -508,7 +507,7 @@ const corpoDoPatch = z.object({
     .min(1)
     .refine(ehProvedorSuportado, {
       message:
-        "provedor não suportado por esta instalação — escolha um da lista em Agente de IA → Provedores",
+        "provider not supported by this installation — choose one from the list in AI Agent → Providers",
     }),
   default_model: z.string().min(1),
 });
@@ -584,14 +583,14 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       if (algumDoProvedor) {
         return fail(
           "modelo_desconhecido",
-          t(`"${corpo.default_model}" não está no catálogo de ${corpo.provider}`),
+          t(`"${corpo.default_model}" isn't in the ${corpo.provider} catalog`),
           404,
         );
       }
     }
     avisos = [
       t(
-        `o catálogo de ${corpo.provider} ainda não foi sincronizado nesta instalação, então não deu para conferir "${corpo.default_model}" — se o identificador estiver errado, todo ponto que herda o padrão vai falhar.`,
+        `the ${corpo.provider} catalog hasn't been synced on this installation yet, so "${corpo.default_model}" couldn't be checked — if the identifier is wrong, every point that inherits the default will fail.`,
       ),
     ];
   }

@@ -68,7 +68,7 @@ export async function copiarArquivosDoPacote(
     const { data, error } = await bucket.download(origem);
     if (error !== null || data === null) {
       await removerJaCopiados(bucket, copiados);
-      throw new Error(`não foi possível ler o arquivo '${caminho}' da versão anterior do pacote (${origem})`);
+      throw new Error(`couldn't read the file '${caminho}' from the package's previous version (${origem})`);
     }
     // arrayBuffer, e não text(): asset é binário (png/pdf) e texto destruiria
     // o arquivo na ida e na volta.
@@ -78,7 +78,7 @@ export async function copiarArquivosDoPacote(
     if (uploadErr !== null) {
       await removerJaCopiados(bucket, copiados);
       throw new Error(
-        `não foi possível copiar o arquivo '${caminho}' para a versão nova do pacote (${destino}): ${uploadErr.message}`,
+        `couldn't copy the file '${caminho}' to the package's new version (${destino}): ${uploadErr.message}`,
       );
     }
     copiados.push(destino);

@@ -64,7 +64,7 @@ async function lerAgenciaDoTenant(orgId: string) {
       .eq("agencia_id", orgId),
   ]);
   if (config.error || clientes.error)
-    throw new Error("Não foi possível carregar a configuração de agência.");
+    throw new Error("Couldn't load the agency settings.");
   return { config: config.data, utilizadas: clientes.count ?? 0 };
 }
 
@@ -149,7 +149,7 @@ async function lerCobrancaDoTenant(orgId: string) {
   ]);
   if (planos.error || assinatura.error || org.error) {
     throw new Error(
-      `cobrança do tenant: leitura falhou (${planos.error?.code ?? assinatura.error?.code ?? org.error?.code})`,
+      `tenant billing: read failed (${planos.error?.code ?? assinatura.error?.code ?? org.error?.code})`,
     );
   }
   const rotulo = (org.data?.settings as { plan?: unknown } | null)?.plan;

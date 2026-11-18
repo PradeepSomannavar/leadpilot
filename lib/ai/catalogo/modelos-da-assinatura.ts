@@ -37,7 +37,7 @@ export class FalhaAoListarModelosDaAssinatura extends Error {
   readonly status: number | null;
 
   constructor(motivo: string, opcoes?: { status?: number; cause?: unknown }) {
-    super(`listagem de modelos da assinatura falhou: ${motivo}`, { cause: opcoes?.cause });
+    super(`listing the subscription's models failed: ${motivo}`, { cause: opcoes?.cause });
     this.name = "FalhaAoListarModelosDaAssinatura";
     this.motivo = motivo;
     this.status = opcoes?.status ?? null;

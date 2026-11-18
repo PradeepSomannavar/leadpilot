@@ -117,7 +117,7 @@ export interface DepsDoLaco {
  * últimos com este literal — mudar a marca sem mudar quem a procura deixa o
  * CI vermelho, em vez de deixar o gate cego em silêncio.
  */
-export const MARCA_LACO_CARREGADO = 'event-log drain: laço carregado';
+export const MARCA_LACO_CARREGADO = 'event-log drain: loop loaded';
 
 /** Estado do laço para quem pergunta de fora — hoje, o `/healthz` do worker. */
 export interface ProntidaoDoLacoDeEventLog {
@@ -127,7 +127,7 @@ export interface ProntidaoDoLacoDeEventLog {
   motivo: string | null;
 }
 
-const AINDA_NAO_TENTOU = 'o laço ainda não tentou carregar';
+const AINDA_NAO_TENTOU = 'the loop hasn\'t tried to load yet';
 
 let prontidao: ProntidaoDoLacoDeEventLog = {
   carregado: false,

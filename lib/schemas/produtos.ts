@@ -85,13 +85,13 @@ export function precoParaCentavos(entrada: string): number | null {
 const codigo = z
   .string()
   .trim()
-  .min(1, "o código não pode ficar em branco")
+  .min(1, "the code can't be blank")
   .max(60)
   // Sem espaço nas pontas nem espaço duplo: o código é identidade, e "IP15 "
   // criando uma segunda linha de "IP15" é duplicata que ninguém vê.
   .transform((v) => v.replace(/\s+/g, " "));
 
-const nome = z.string().trim().min(2, "o nome precisa de ao menos 2 letras").max(200);
+const nome = z.string().trim().min(2, "the name needs at least 2 letters").max(200);
 
 /**
  * A FOTO QUE VEM POR URL — a lista que a rota BAIXA e guarda (#3587, fatia 1).
@@ -114,7 +114,7 @@ const nome = z.string().trim().min(2, "o nome precisa de ao menos 2 letras").max
  * perceber. O que não dá para decidir sem baixar (link morto, arquivo que não é
  * JPG/PNG, acima de 5 MB) é recusado pela rota, com o motivo do downloader.
  */
-const urlDeFoto = z.string().trim().min(1, "a foto está em branco").max(2000);
+const urlDeFoto = z.string().trim().min(1, "the photo is blank").max(2000);
 
 /** O que o `fetch` do servidor consegue abrir: `data:`/`file:`/`ftp:` não. */
 function ehEnderecoHttp(valor: string): boolean {
@@ -133,14 +133,14 @@ function ehEnderecoHttp(valor: string): boolean {
  */
 const fotos = z
   .array(urlDeFoto)
-  .max(MAXIMO_DE_FOTOS, `a lista aceita no máximo ${MAXIMO_DE_FOTOS} fotos, na ordem da capa`)
+  .max(MAXIMO_DE_FOTOS, `the list accepts at most ${MAXIMO_DE_FOTOS} photos, in cover order`)
   .superRefine((lista, ctx) => {
     lista.forEach((valor, indice) => {
       if (ehEnderecoHttp(valor)) return;
       ctx.addIssue({
         code: "custom",
         path: [indice],
-        message: `a foto ${indice + 1} não é um endereço http(s): ${valor}`,
+        message: `photo ${indice + 1} isn't an http(s) address: ${valor}`,
       });
     });
   });
@@ -152,7 +152,7 @@ export const produtoCreateSchema = z.object({
   marca: z.string().trim().max(80).optional(),
   categoria: z.string().trim().max(80).optional(),
   capacidade: z.string().trim().max(60).optional(),
-  preco_cents: z.number().int().min(0, "preço não pode ser negativo"),
+  preco_cents: z.number().int().min(0, "price can't be negative"),
   // ⚠️ `moeda` NÃO entra aqui de propósito, e a ausência é a regra.
   //
   // Ela esteve neste schema e era controle decorativo ao contrário: a rota

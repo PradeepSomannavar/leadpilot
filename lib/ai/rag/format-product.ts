@@ -64,7 +64,7 @@ export function formatProductForRag(product: NuvemshopProduct): string {
       ? product.variants
           .map((v) => {
             const parts: string[] = [];
-            if (v.price) parts.push(`Preço: R$ ${v.price}`);
+            if (v.price) parts.push(`Price: R$ ${v.price}`);
             if (v.sku) parts.push(`SKU: ${v.sku}`);
             return parts.join(", ");
           })
@@ -79,8 +79,8 @@ export function formatProductForRag(product: NuvemshopProduct): string {
 
   const lines: string[] = [
     `Produto: ${name}`,
-    `Descrição: ${description || "N/A"}`,
-    `Preço: ${price}`,
+    `Description: ${description || "N/A"}`,
+    `Price: ${price}`,
     `Variantes: ${variants}`,
     `Categorias: ${categories}`,
     `SKU: ${sku}`,

@@ -129,9 +129,8 @@ export function renderBriefingDoOperador(
       ? []
       : [
           '',
-          `Identificadores deste atendimento: lead_id=${ids.leadId ?? '(sem card)'} · contact_id=${ids.contactId} · conversation_id=${ids.conversationId}.`,
-          'Ao usar ferramentas de lead, use o `lead_id` acima (o card do funil) — nunca invente UUID. ' +
-            (ids.leadId === null ? 'Não há card para este contato: não chame ferramentas de lead.' : ''),
+          `Identificadores deste atendimento: lead_id=${ids.leadId ?? '(no card)'} · contact_id=${ids.contactId} · conversation_id=${ids.conversationId}.`,
+          `When using lead tools, use the \`lead_id\` above (the pipeline card) — never make up a UUID. ${(ids.leadId === null ? 'Não há card para este contato: não chame ferramentas de lead.' : '')}`,
         ];
   const comAgora = (linhas: string[]): string =>
     (agoraBlock === '' ? linhas : [agoraBlock, '', ...linhas]).concat(idsLinhas).join('\n');
@@ -140,24 +139,24 @@ export function renderBriefingDoOperador(
     // modelo "não houve declaração" e pedir que ele olhe o estado é diferente de
     // deixá-lo achar que o turno foi vazio.
     return comAgora([
-      'O turno anterior NÃO deixou declaração do que aconteceu (fechamento incompleto).',
-      'Verifique o estado do lead e registre o que estiver claramente pendente.',
-      'Na dúvida, não faça nada.',
+      'The previous turn did NOT leave a statement of what happened (incomplete closing).',
+      'Check the lead\'s state and record what\'s clearly pending.',
+      'When in doubt, do nothing.',
     ]);
   }
-  const linhas = ['Foi isto que aconteceu na conversa que acabou:'];
+  const linhas = ['This is what happened in the conversation that just ended:'];
   if (declaracao.intencoes.length > 0) {
-    linhas.push('', 'O que a pessoa quer:');
+    linhas.push('', 'What the person wants:');
     for (const i of declaracao.intencoes)
       linhas.push(`- ${i.o_que} (na conversa: "${i.evidencia}")`);
   }
   if (promessas.length > 0) {
-    linhas.push('', 'O que foi prometido a ela (precisa existir no sistema):');
+    linhas.push('', 'What was promised to them (it needs to exist in the system):');
     for (const p of promessas) {
       linhas.push(`- ${p.o_que}${p.prazo === null ? '' : ` — até ${p.prazo}`}`);
     }
   }
-  linhas.push('', 'Deixe o sistema refletindo isso. O que já estiver registrado, não repita.');
+  linhas.push('', 'Make the system reflect this. Don\'t repeat what\'s already recorded.');
   return comAgora(linhas);
 }
 
@@ -340,7 +339,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
     const tenantId = job.organization_id;
     const leadId = job.contact_id;
     if (leadId === null) {
-      throw new Error('operator_turn sem contact_id — o CHECK da fila deveria impedir');
+      throw new Error('operator_turn without contact_id — the queue\'s CHECK should prevent it');
     }
     const payload = operatorTurnPayloadSchema.parse(job.payload);
     const log = withFields(deps.log, {

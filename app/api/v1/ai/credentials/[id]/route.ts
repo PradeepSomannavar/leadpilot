@@ -65,14 +65,14 @@ const patchSchema = z
     label: z.string().trim().min(1).max(80).optional(),
   })
   .refine((v) => v.api_key !== undefined || v.label !== undefined, {
-    message: "Informe a chave nova ou o rótulo.",
+    message: "Enter the new key or the label.",
   });
 
 /** Quantos nomes cabem na frase antes de virar "e mais N". */
 const LIMITE_DE_NOMES = 5;
 
 function nomeDaVersao(v: VersaoQueBloqueia): string {
-  if (!v.agentName) return `versão ${v.versionNumber ?? "sem número"}`;
+  if (!v.agentName) return `versão ${v.versionNumber ?? "no number"}`;
   return v.versionNumber != null ? `${v.agentName} v${v.versionNumber}` : v.agentName;
 }
 
@@ -90,41 +90,35 @@ function descreverBloqueio(versoes: VersaoQueBloqueia[]): string {
   const n = versoes.length;
   const nomes = versoes.slice(0, LIMITE_DE_NOMES).map(nomeDaVersao);
   const restantes = n - nomes.length;
-  const lista = restantes > 0 ? `${nomes.join(", ")} e mais ${restantes}` : nomes.join(", ");
-  const sujeito = n === 1 ? "1 versão de agente" : `${n} versões de agente`;
-  const abertura = `Esta chave está em uso por ${sujeito} (${lista}).`;
+  const lista = restantes > 0 ? `${nomes.join(", ")} and ${restantes} more` : nomes.join(", ");
+  const sujeito = n === 1 ? "1 agent version" : `${n} agent versions`;
+  const abertura = `This key is in use by ${sujeito} (${lista}).`;
 
   const congeladas = versoesCongeladas(versoes);
 
   if (congeladas.length === 0) {
     const acao =
-      n === 1 ? "Aponte essa versão para outra chave" : "Aponte essas versões para outra chave";
+      n === 1 ? "Point that version to another key" : "Point those versions to another key";
     const dano =
       n === 1
-        ? "apagar a versão destruiria o agente e o histórico dele"
-        : "apagar as versões destruiria os agentes e o histórico deles";
+        ? "deleting the version would destroy the agent and its history"
+        : "deleting the versions would destroy the agents and their history";
     return `${abertura} ${acao} antes de excluir — ${dano}.`;
   }
 
   const quais = congeladas.slice(0, LIMITE_DE_NOMES).map(nomeDaVersao);
   const mais = congeladas.length - quais.length;
-  const onde = mais > 0 ? `${quais.join(", ")} e mais ${mais}` : quais.join(", ");
+  const onde = mais > 0 ? `${quais.join(", ")} and ${mais} more` : quais.join(", ");
   const quantas =
     congeladas.length === 1
       ? n === 1
-        ? "Ela já saiu do rascunho"
-        : "1 delas já saiu do rascunho"
-      : `${congeladas.length} delas já saíram do rascunho`;
+        ? "It's already out of draft"
+        : "1 of them is already out of draft"
+      : `${congeladas.length} of them are already out of draft`;
   const recorte = congeladas.length < n ? ` (${onde})` : "";
 
   return (
-    `${abertura} ${quantas}${recorte}: versão fora de rascunho é congelada — o banco recusa ` +
-    `até trocar a chave dela (trigger de imutabilidade), então não há como repontá-la nem ` +
-    `apagá-la sem perder o histórico. Esta credencial não pode ser excluída enquanto esse ` +
-    (congeladas.length < n ? "histórico existir. Repontar a versão em rascunho não desbloqueia a exclusão. " : "histórico existir. ") +
-    `A saída é "Editar credencial": a chave nova (ou só o rótulo) entra na MESMA credencial, ` +
-    `o vínculo das versões continua válido e o próximo atendimento já usa a chave nova. ` +
-    `Se a chave vazou, revogue-a no painel do provedor.`
+    `${abertura} ${quantas}${recorte}: a version out of draft is frozen — the database refuses even to change its key (immutability trigger), so there's no way to repoint or delete it without losing the history. This credential can't be deleted while that ${(congeladas.length < n ? "histórico existir. Repontar a versão em rascunho não desbloqueia a exclusão. " : "histórico existir. ")}The way out is "Edit credential": the new key (or just the label) goes into the SAME credential, the versions' link stays valid and the next conversation already uses the new key. If the key leaked, revoke it in the provider's dashboard.`
   );
 }
 
@@ -307,7 +301,7 @@ export async function DELETE(
       return fail(
         "credential_in_use",
         t(
-          "Uma versão de agente passou a usar esta chave agora. Recarregue a página e tente de novo — se o uso for de propósito, a saída é Editar credencial, que mantém válidas as versões que já usam esta chave.",
+          "An agent version just started using this key. Reload the page and try again — if the use is intentional, the way out is Edit credential, which keeps the versions already using this key valid.",
         ),
         409,
         { requestId },

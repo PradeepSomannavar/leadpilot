@@ -59,8 +59,7 @@ import type { JornadaDaAgenda } from "./horarios-livres";
  * (Achado do MaestroConexoes relendo a implementação da própria proposta.)
  */
 export const RECUSA_PARA_O_CLIENTE =
-  "Os horários de atendimento ainda não estão disponíveis. Não ofereça horários " +
-  "e não diga que está lotado — avise que alguém da equipe confirma o horário.";
+  "The service hours aren't available yet. Don't offer times and don't say it's fully booked — let them know someone from the team will confirm the time.";
 
 export type LeituraDaJornada =
   | {
@@ -146,7 +145,7 @@ export function lerJornadaDoBanco(scheduleDoBanco: unknown): LeituraDaJornada {
   if (scheduleDoBanco === null || scheduleDoBanco === undefined) {
     return {
       ok: false,
-      motivoParaOperador: "ainda não foi configurada. Configure em Equipe → Atendimento.",
+      motivoParaOperador: "hasn't been set up yet. Set it up in Team → Service.",
       motivoParaCliente: RECUSA_PARA_O_CLIENTE,
     };
   }
@@ -163,7 +162,7 @@ export function lerJornadaDoBanco(scheduleDoBanco: unknown): LeituraDaJornada {
     const onde = primeiro?.path?.length ? ` (em \`${primeiro.path.join(".")}\`)` : "";
     return {
       ok: false,
-      motivoParaOperador: `está mal configurada: ${primeiro?.message ?? "formato inesperado"}${onde}`,
+      motivoParaOperador: `is misconfigured: ${primeiro?.message ?? "formato inesperado"}${onde}`,
       motivoParaCliente: RECUSA_PARA_O_CLIENTE,
     };
   }

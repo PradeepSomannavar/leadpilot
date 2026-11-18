@@ -211,7 +211,7 @@ export function motivoDoMeet(erro: unknown): MotivoDoMeet {
     return {
       codigo: "forbidden",
       status: 403,
-      texto: "Esta ação exige o responsável pelo compromisso e uma conversa disponível.",
+      texto: "This action requires the person responsible for the appointment and an available conversation.",
       naoRepetir: true,
     };
   return DESCONHECIDO;

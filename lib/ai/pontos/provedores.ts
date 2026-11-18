@@ -66,7 +66,7 @@ export type PaisDaSede = Exclude<PaisDoProvedor, "desconhecido" | "operador">;
 export const NOME_DO_PAIS: Record<Exclude<PaisDoProvedor, "desconhecido" | "operador">, string> = {
   US: "Estados Unidos",
   CN: "China",
-  UE: "União Europeia",
+  UE: "European Union",
 };
 
 /** Como a chave daquele provedor é validada e o que a tela precisa pedir. */
@@ -183,7 +183,7 @@ export const PROVEDORES = [
   },
   {
     id: PROVEDOR_POR_ASSINATURA,
-    rotulo: "OpenAI pela assinatura (ChatGPT)",
+    rotulo: "OpenAI through the subscription (ChatGPT)",
     // A assinatura é da OpenAI: mesma sede do `openai`, o dado sai para a mesma
     // empresa. A residência por projeto do `openai` é da API; para a assinatura
     // o catálogo não registra declaração de região.
@@ -204,7 +204,7 @@ export const PROVEDORES = [
     ondePegarAChave: "https://chatgpt.com/",
     // Placeholder do campo de chave, que para este provedor não tem o que
     // colar: o texto já diz a recusa antes de a pessoa tentar.
-    prefixoDaChave: "conectado pelo login — não se cola chave",
+    prefixoDaChave: "connected through login — no key to paste",
   },
   {
     id: "google",
@@ -286,7 +286,7 @@ export const PROVEDORES = [
   },
   {
     id: "custom",
-    rotulo: "Provedor personalizado (compatível com OpenAI)",
+    rotulo: "Custom provider (OpenAI-compatible)",
     // O endpoint é do próprio operador (gateway, LiteLLM, proxy corporativo):
     // não há terceiro a nomear, e o dado fica no servidor dele.
     pais: "operador",

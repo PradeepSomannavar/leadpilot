@@ -33,7 +33,7 @@ const TETOS_OPCIONAIS = Object.fromEntries(
 
 const campos = {
   nome: z.string().trim().min(1).max(60),
-  preco_cents: z.number().int().min(500, "O preço mínimo é 5,00 na moeda do plano: abaixo disso o boleto não sai."),
+  preco_cents: z.number().int().min(500, "The minimum price is 5.00 in the plan's currency: below that the bank slip doesn't go out."),
   intervalo: z.enum(INTERVALOS),
   trial_dias: z.number().int().min(0).max(90),
   padrao_no_cadastro: z.boolean(),
@@ -54,7 +54,7 @@ export const novoPlanoSchema = z.strictObject({
 export const edicaoDoPlanoSchema = z
   .strictObject({ ...campos, ...TETOS, arquivado: z.boolean() })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, "Nada para mudar.");
+  .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 
 /**
  * O `SELECT` do plano inteiro — string LITERAL de propósito: o supabase-js só

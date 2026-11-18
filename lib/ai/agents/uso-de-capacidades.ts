@@ -99,10 +99,10 @@ function recomendar(
   switch (sinal) {
     case "so_falha":
       return uso.total === 1
-        ? "A única tentativa falhou. Abra a execução para ver o motivo — enquanto isso o agente tenta e não consegue."
-        : `Todas as ${uso.total} tentativas falharam. Abra as execuções para ver o motivo — enquanto isso o agente tenta e não consegue.`;
+        ? "The only attempt failed. Open the run to see the reason — meanwhile the agent keeps trying and failing."
+        : `All ${uso.total} attempts failed. Open the runs to see the reason — meanwhile the agent keeps trying and failing.`;
     case "falhando":
-      return `${uso.falhas} de ${uso.total} tentativas falharam. Vale abrir as execuções e entender o que a impede.`;
+      return `${uso.falhas} of ${uso.total} attempts failed. It's worth opening the runs to understand what's stopping it.`;
     case "fora_da_configuracao":
       // Não afirme a causa: quem cai aqui pode ser o pedido de ajuda humana
       // (que o sistema oferece sozinho) ou uma capacidade desligada DEPOIS de
@@ -110,13 +110,13 @@ function recomendar(
       // segunda hipótese, e foi o que a prova em tela pegou.
       return "The agent used this capability without it being turned on in this configuration. Either it was turned off after already being used, or it's the human-help request — the system offers that one on its own when handoff to a person is enabled.";
     case "nunca_usada":
-      return `Ligada e nunca usada nos últimos ${janelaEmDias} dias. Ela ocupa uma das vagas e concorre com as outras quando o agente escolhe o que fazer — considere desligar.`;
+      return `On and never used in the last ${janelaEmDias} days. It takes up one of the slots and competes with the others when the agent chooses what to do — consider turning it off.`;
     case "so_em_teste":
       return "It's only been used in your tests. No real support interaction has needed it yet.";
     case "saudavel":
       return uso.em_teste > 0
-        ? `${uso.total} usos, nenhuma falha (${uso.em_teste} em teste).`
-        : `${uso.total} usos, nenhuma falha.`;
+        ? `${uso.total} uses, no failures (${uso.em_teste} in tests).`
+        : `${uso.total} uses, no failures.`;
   }
 }
 

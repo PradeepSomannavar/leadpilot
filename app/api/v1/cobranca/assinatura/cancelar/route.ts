@@ -41,7 +41,7 @@ export async function POST() {
   const linha = data as { provedor: ProvedorDeCobranca | null; provedor_assinatura_id: string | null; proximo_vencimento: string | null; cancela_no_fim: boolean } | null;
   if (!linha) return fail("not_found", "Your company has no billing plan.", 404, { requestId });
   if (!linha.provedor || !linha.provedor_assinatura_id) {
-    return fail("state_conflict", "Não há assinatura paga para cancelar.", 409, { requestId });
+    return fail("state_conflict", "There's no paid subscription to cancel.", 409, { requestId });
   }
   if (linha.cancela_no_fim) return ok({ changed: false, acesso_ate: linha.proximo_vencimento }, { requestId });
   if (!(await limiteDoProvedorPorOrg(orgId))) {

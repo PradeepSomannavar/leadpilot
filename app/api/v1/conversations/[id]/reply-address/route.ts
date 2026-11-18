@@ -75,7 +75,7 @@ export async function GET(_req: NextRequest, ctx: Context): Promise<Response> {
       .eq("id", conversa.contact_id)
       .maybeSingle();
     if (errFicha) {
-      return fail("internal_error", "Não foi possível ler a ficha.", 500, { requestId });
+      return fail("internal_error", "Couldn't read the profile.", 500, { requestId });
     }
     // Mesma resposta das portas irmãs da conversa (spec 21, D10).
     if (ehContatoPessoal(ficha)) {
@@ -90,7 +90,7 @@ export async function GET(_req: NextRequest, ctx: Context): Promise<Response> {
       .eq("organization_id", organizationId)
       .eq("contact_id", conversa.contact_id);
     if (errExtras) {
-      return fail("internal_error", "Não foi possível ler os telefones da ficha.", 500, { requestId });
+      return fail("internal_error", "Couldn't read the profile's phone numbers.", 500, { requestId });
     }
     extras = (linhas ?? []) as Array<{ phone_number: string; wa_lid: string | null }>;
   }

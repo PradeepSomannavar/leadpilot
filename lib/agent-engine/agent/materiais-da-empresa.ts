@@ -154,19 +154,21 @@ function emLinha(texto: string, limite: number): string {
 export function descreverMateriais(materiais: readonly MaterialOferecivel[]): string {
   if (materiais.length === 0) {
     return (
-      '\n\nMateriais da empresa disponíveis para envio nesta conversa: NENHUM. ' +
-      'Não use `material_id` — não há material cadastrado para este agente neste canal.'
+      `
+
+Company materials available to send in this conversation: NONE. Don't use \`material_id\` — there's no material registered for this agent on this channel.`
     );
   }
   const linhas = materiais.map((m) => {
     const nome = emLinha(m.nome, 80);
     const quando = emLinha(m.quandoEnviar, MAXIMO_DO_QUANDO_ENVIAR);
-    return quando === '' ? `- ${m.id} — ${nome}` : `- ${m.id} — ${nome} — quando enviar: ${quando}`;
+    return quando === '' ? `- ${m.id} — ${nome}` : `- ${m.id} — ${nome} — when to send: ${quando}`;
   });
   return (
-    '\n\nMateriais da empresa que você PODE enviar nesta conversa ' +
-    '(use o id em `material_id`; o material vai como DOCUMENTO e o texto de `body` vira a legenda dele):\n' +
-    linhas.join('\n')
+    `
+
+Company materials you CAN send in this conversation (use the id in \`material_id\`; the material goes as a DOCUMENT and the \`body\` text becomes its caption):
+${linhas.join('\n')}`
   );
 }
 
@@ -263,9 +265,7 @@ export async function prepararMaterialDaEmpresa(
       ok: false,
       code: 'material_nao_encontrado',
       message:
-        `não há material ATIVO com o id ${JSON.stringify(input.materialId)} na lista deste agente. ` +
-        'Use um dos ids que a descrição desta ferramenta lista — material de outro agente, inativo ' +
-        'ou inexistente não é enviado. Se não houver lista, responda sem material.',
+        `there's no ACTIVE material with id ${JSON.stringify(input.materialId)} in this agent's list. Use one of the ids this tool's description lists — material from another agent, inactive or nonexistent, isn't sent. If there's no list, reply without material.`,
     };
   }
 
@@ -276,8 +276,7 @@ export async function prepararMaterialDaEmpresa(
       ok: false,
       code: 'material_fora_da_organizacao',
       message:
-        'o arquivo deste material não está na pasta desta empresa — ele não é enviado. ' +
-        'Avise a equipe; nenhum texto deve prometer o material.',
+        "this material's file isn't in this company's folder — it isn't sent. Tell the team; no text should promise the material.",
     };
   }
 
@@ -299,8 +298,7 @@ export async function prepararMaterialDaEmpresa(
       ok: false,
       code: 'material_tamanho_invalido',
       message:
-        'o arquivo deste material está vazio ou sem tamanho registrado — ele não é enviado. ' +
-        'Avise a equipe; responda sem prometer o material.',
+        "this material's file is empty or has no recorded size — it isn't sent. Tell the team; reply without promising the material.",
     };
   }
   if (tamanho > TAMANHO_MAXIMO_DO_MATERIAL) {
@@ -308,9 +306,7 @@ export async function prepararMaterialDaEmpresa(
       ok: false,
       code: 'material_grande_demais',
       message:
-        `o arquivo deste material tem ${tamanhoLegivel(tamanho)}, acima do limite de ` +
-        `${tamanhoLegivel(TAMANHO_MAXIMO_DO_MATERIAL)} — ele não é enviado. ` +
-        'Avise a equipe; responda sem prometer o material.',
+        `this material's file is ${tamanhoLegivel(tamanho)}, above the limit of ${tamanhoLegivel(TAMANHO_MAXIMO_DO_MATERIAL)} — it isn't sent. Tell the team; reply without promising the material.`,
     };
   }
 
@@ -331,9 +327,7 @@ export async function prepararMaterialDaEmpresa(
       ok: false,
       code: 'material_limite_do_dia',
       message:
-        `o material ${JSON.stringify(material.nome)} já foi enviado ${historico.nasUltimas24h} vezes ` +
-        'nesta conversa nas últimas 24 horas — o limite é 3. NÃO envie de novo; ' +
-        'se o cliente pedir outra vez, responda em texto e diga que o arquivo já está acima na conversa.',
+        `material ${JSON.stringify(material.nome)} has already been sent ${historico.nasUltimas24h} times in this conversation in the last 24 hours — the limit is 3. DON'T send it again; if the customer asks again, reply in text and say the file is already above in the conversation.`,
     };
   }
   if (historico.ultimo !== null && input.clientePediu !== true) {
@@ -341,9 +335,7 @@ export async function prepararMaterialDaEmpresa(
       ok: false,
       code: 'material_ja_enviado',
       message:
-        `o material ${JSON.stringify(material.nome)} já foi enviado nesta conversa nos últimos 7 dias ` +
-        'e o cliente NÃO pediu de novo — ele NÃO foi reenviado. Não prometa outro envio; ' +
-        'se o cliente pedir explicitamente, chame de novo com `cliente_pediu: true`.',
+        `material ${JSON.stringify(material.nome)} was already sent in this conversation in the last 7 days and the customer did NOT ask again — it was NOT resent. Don't promise another sending; if the customer explicitly asks, call again with \`cliente_pediu: true\`.`,
     };
   }
 
@@ -363,8 +355,7 @@ export async function prepararMaterialDaEmpresa(
       ok: false,
       code: 'material_nao_copiado',
       message:
-        'não consegui preparar o arquivo deste material agora — ele NÃO foi enviado. ' +
-        'Responda sem prometer o envio do arquivo e diga que a equipe envia em seguida.',
+        "couldn't prepare this material's file right now — it was NOT sent. Reply without promising to send the file and say the team will send it shortly.",
     };
   }
 

@@ -49,14 +49,11 @@ const LIMITE = 500;
 
 /** O que o corpo do aviso diz a quem abre a Central. Sem jargão e com a saída. */
 const CORPO_DO_AVISO =
-  "Este canal está em modo de teste e não tem nenhum número autorizado, " +
-  "então a IA não responde a ninguém nele — as mensagens chegam no Inbox e " +
-  "ficam sem resposta automática. Em Conexões, autorize os números de teste " +
-  "ou abra o canal ao público.";
+  "This channel is in test mode and has no authorized number, so the AI doesn't reply to anyone on it — messages arrive in the Inbox and get no automatic reply. In Connections, authorize the test numbers or open the channel to the public.";
 
 const MOTIVO_LEGIVEL: Record<MotivoDaResolucao, string> = {
-  ganhou_numero: "o canal ganhou número autorizado",
-  saiu_do_modo_de_teste: "o canal saiu do modo de teste",
+  ganhou_numero: "the channel got an authorized number",
+  saiu_do_modo_de_teste: "the channel left test mode",
   canal_arquivado: "o canal foi arquivado",
 };
 
@@ -120,7 +117,9 @@ async function handle(req: NextRequest): Promise<Response> {
       .from("agent_inbox_items")
       .update({
         status: "resolved",
-        body: `${CORPO_DO_AVISO}\n\nResolvido pelo sistema: ${MOTIVO_LEGIVEL[motivo]}.`,
+        body: `${CORPO_DO_AVISO}
+
+Resolved by the system: ${MOTIVO_LEGIVEL[motivo]}.`,
       })
       .eq("id", aviso.id)
       // O `status` no filtro é a trava: duas rodadas simultâneas (cron + curl à
@@ -151,8 +150,10 @@ async function handle(req: NextRequest): Promise<Response> {
         // assim de propósito. Crítico aqui gastaria o alarme que a Central
         // reserva para o que já custou dinheiro ou cliente.
         severity: "warn",
-        title: "Este canal está em modo de teste — a IA não responde ninguém",
-        body: `${CORPO_DO_AVISO}\n\nAssim há ${desfecho.diasMudo} dia(s).`,
+        title: "This channel is in test mode — the AI doesn't reply to anyone",
+        body: `${CORPO_DO_AVISO}
+
+It's been like this for ${desfecho.diasMudo} day(s).`,
         ref_kind: "channel_session",
         ref_id: canal.id,
       })

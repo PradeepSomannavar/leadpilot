@@ -328,7 +328,7 @@ async function gravarTelefoneDeFichaVazia(
         transactional: {
           granted: true,
           granted_at: new Date().toISOString(),
-          source: "informado pelo titular em atendimento; aplicado automaticamente sem decisão humana",
+          source: "provided by the data subject in a conversation; applied automatically without a human decision",
         },
       },
     })
@@ -484,16 +484,13 @@ export async function vencePropostasDeDado(
           severity: "info",
           title:
             n === 1
-              ? "Uma informação de cliente venceu sem alguém conferir"
-              : `${n} informações de clientes venceram sem alguém conferir`,
+              ? "A piece of customer information expired without anyone checking it"
+              : `${n} pieces of customer information expired without anyone checking them`,
           // Diz o que ACONTECEU e o que fazer. Não repete o valor: o aviso é
           // lido por quem talvez não devesse ver o dado, e o dado continua na
           // ficha de quem tem acesso a ela.
           body:
-            `O assistente ouviu ${n === 1 ? "um dado" : "alguns dados"} na conversa com ` +
-            `${n === 1 ? "um cliente" : "clientes"} e ninguém confirmou a tempo. ` +
-            `${n === 1 ? "Ele saiu" : "Eles saíram"} da ficha para não parecer que já estava salvo. ` +
-            `Se a informação ainda importa, peça de novo ou preencha à mão.`,
+            `The assistant heard ${n === 1 ? "um dado" : "alguns dados"} in the conversation with ${n === 1 ? "um cliente" : "clientes"} and nobody confirmed it in time. ${n === 1 ? "Ele saiu" : "Eles saíram"} from the profile so it doesn't look like it was already saved. If the information still matters, ask again or fill it in by hand.`,
           ref_kind: "organization",
           ref_id: organizationId,
         })

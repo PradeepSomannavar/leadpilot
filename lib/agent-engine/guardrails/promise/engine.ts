@@ -123,8 +123,7 @@ export function decidePromise(args: { candidate: string; table: import('./table'
         allow: false,
         code: 'promise_out_of_table',
         reason:
-          `o preço ${naMoeda(p.value, p.moeda)} está fora da tabela do playbook (mínimo permitido: ` +
-          `${naMoeda(table.minPriceCents, p.moeda)}); corrija para um valor da tabela antes de reenviar.`,
+          `the price ${naMoeda(p.value, p.moeda)} is outside the playbook table (minimum allowed: ${naMoeda(table.minPriceCents, p.moeda)}); change it to a value from the table before resending.`,
         detail: { promise_kind: 'price', detected_cents: p.value, allowed_min_cents: table.minPriceCents },
       };
     }
@@ -133,8 +132,7 @@ export function decidePromise(args: { candidate: string; table: import('./table'
         allow: false,
         code: 'promise_out_of_table',
         reason:
-          `o desconto de ${p.value}% está fora da tabela do playbook (máximo permitido: ` +
-          `${table.maxDiscountPercent}%); corrija antes de reenviar.`,
+          `the ${p.value}% discount is outside the playbook table (maximum allowed: ${table.maxDiscountPercent}%); fix it before resending.`,
         detail: { promise_kind: 'discount', detected_percent: p.value, allowed_max_percent: table.maxDiscountPercent },
       };
     }
@@ -143,8 +141,7 @@ export function decidePromise(args: { candidate: string; table: import('./table'
         allow: false,
         code: 'promise_out_of_table',
         reason:
-          `o parcelamento em ${p.value}x está fora da tabela do playbook (máximo permitido: ` +
-          `${table.maxInstallments}x); corrija antes de reenviar.`,
+          `installments in ${p.value}x are outside the playbook table (maximum allowed: ${table.maxInstallments}x); fix it before resending.`,
         detail: { promise_kind: 'installments', detected: p.value, allowed_max: table.maxInstallments },
       };
     }

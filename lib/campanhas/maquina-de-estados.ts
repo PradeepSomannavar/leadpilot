@@ -58,10 +58,10 @@ export function podeTransitar(de: StatusDaCampanha, para: StatusDaCampanha): Res
   if (de === para) {
     // Repetir a ação não é erro de estado — é clique duplo, e quem chama decide
     // se responde 200 (idempotente) ou 409. A máquina só diz que não é avanço.
-    return { pode: false, motivo: `A campanha já está em "${de}".` };
+    return { pode: false, motivo: `The campaign is already in "${de}".` };
   }
   if (PERMITIDO[de].includes(para)) return { pode: true };
-  return { pode: false, motivo: `Uma campanha em "${de}" não pode passar para "${para}".` };
+  return { pode: false, motivo: `A campaign in "${de}" can't move to "${para}".` };
 }
 
 /** Os estados em que editar conteúdo/audiência é permitido. */

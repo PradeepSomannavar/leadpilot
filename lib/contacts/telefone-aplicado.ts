@@ -96,7 +96,7 @@ export async function registrarTelefoneAplicadoNaTimeline(
     organizationId: p.organizationId,
     contactId: p.contactId,
     agentId: p.agentId,
-    reason: `Número aplicado na ficha pelo assistente: ${p.telefone}`,
+    reason: `Number applied to the profile by the assistant: ${p.telefone}`,
     payload: { campo: "phone_number", telefone: p.telefone, automatico: true, trecho: p.trecho ?? null },
   });
 }
@@ -114,7 +114,7 @@ export async function registrarNomeAplicadoNaTimeline(
     organizationId: p.organizationId,
     contactId: p.contactId,
     agentId: p.agentId,
-    reason: `Nome aplicado na ficha pelo assistente: ${p.nome}`,
+    reason: `Name applied to the profile by the assistant: ${p.nome}`,
     payload: { campo: "name", nome: p.nome, automatico: true },
   });
 }

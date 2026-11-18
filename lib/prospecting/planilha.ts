@@ -76,7 +76,7 @@ export type LeituraDaPlanilhaDeProspeccao =
 export function lerPlanilhaDeProspeccao(sheet: SheetMatrix): LeituraDaPlanilhaDeProspeccao {
   if (sheet.rows.length > PLANILHA_MAX_LINHAS) {
     // Importar "os primeiros 500" em silêncio deixaria o operador achar que a lista inteira entrou.
-    return { erro: `Máximo de ${PLANILHA_MAX_LINHAS} linhas de dados.` };
+    return { erro: `At most ${PLANILHA_MAX_LINHAS} data rows.` };
   }
 
   const colunas = new Map<Campo, number[]>();
@@ -94,10 +94,7 @@ export function lerPlanilhaDeProspeccao(sheet: SheetMatrix): LeituraDaPlanilhaDe
     const encontradas = sheet.headers.map((h) => h.trim()).filter(Boolean);
     return {
       erro:
-        "A planilha precisa de uma coluna com o nome da empresa e outra com o telefone. " +
-        `Encontrei: ${encontradas.join(", ") || "no column"}. ` +
-        `Nomes aceitos para a empresa: ${COLUNAS.name.join(", ")}. ` +
-        `Nomes aceitos para o telefone: ${COLUNAS.phone.join(", ")}.`,
+        `The spreadsheet needs one column with the company name and another with the phone. I found: ${encontradas.join(", ") || "no column"}. Accepted names for the company: ${COLUNAS.name.join(", ")}. Accepted names for the phone: ${COLUNAS.phone.join(", ")}.`,
     };
   }
 

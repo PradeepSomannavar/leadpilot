@@ -137,8 +137,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (pedido.is_archived === true) {
     return fail(
       "unprocessable_entity",
-      `Para arquivar «${alvo.name}», use a opção Arquivar da lista de funis — ela confere antes se algum ` +
-        `formulário ou automação ainda manda negócio para ele. Por aqui só dá para tirar do arquivo.`,
+      `To archive «${alvo.name}», use the Archive option in the pipeline list — it first checks whether any form or automation still sends deals to it. Here you can only unarchive.`,
       422,
       { requestId },
     );
@@ -165,7 +164,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (alvo.is_archived && !soTiraDoArquivo) {
     return fail(
       "state_conflict",
-      `O funil «${alvo.name}» está arquivado e não está mais na sua lista. Tire-o do arquivo antes de editar.`,
+      `The «${alvo.name}» pipeline is archived and is no longer in your list. Unarchive it before editing.`,
       409,
       { requestId },
     );
@@ -182,8 +181,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (pedido.is_default === false) {
     return fail(
       "unprocessable_entity",
-      `«${alvo.name}» é o funil padrão e a organização precisa de um. Marque OUTRO funil como padrão — ` +
-        `o padrão se muda, não se apaga.`,
+      `«${alvo.name}» is the default pipeline and the organization needs one. Mark ANOTHER pipeline as default — the default moves, it isn't deleted.`,
       422,
       { requestId },
     );

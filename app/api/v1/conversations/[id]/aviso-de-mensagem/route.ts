@@ -104,6 +104,6 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
       error: err instanceof Error ? err.message : String(err),
       requestId,
     });
-    return fail("internal_error", t("Não foi possível decidir o aviso da mensagem."), 500, { requestId });
+    return fail("internal_error", t("Couldn't decide the message's notification."), 500, { requestId });
   }
 }

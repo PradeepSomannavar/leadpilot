@@ -174,26 +174,26 @@ export async function processarRetorno(
 }
 
 const TEXTOS: Record<DesfechoDoRetorno | "pedido_invalido_inicio", { titulo: string; corpo: string }> = {
-  autorizado: { titulo: "Acesso autorizado", corpo: "Pronto! Você já pode voltar à conversa." },
+  autorizado: { titulo: "Acesso autorizado", corpo: "Done! You can go back to the conversation now." },
   pedido_invalido: {
-    titulo: "Link expirado ou já usado",
-    corpo: "Este link de autorização não vale mais. Volte à conversa e peça um novo.",
+    titulo: "Link expired or already used",
+    corpo: "This authorization link is no longer valid. Go back to the conversation and ask for a new one.",
   },
   pedido_invalido_inicio: {
-    titulo: "Link expirado ou já usado",
-    corpo: "Este link de autorização não vale mais. Volte à conversa e peça um novo.",
+    titulo: "Link expired or already used",
+    corpo: "This authorization link is no longer valid. Go back to the conversation and ask for a new one.",
   },
   recusado_pelo_contato: {
-    titulo: "Acesso não autorizado",
-    corpo: "Nenhum acesso foi concedido. Se quiser, volte à conversa e peça um novo link.",
+    titulo: "Access not authorized",
+    corpo: "No access was granted. If you want, go back to the conversation and ask for a new link.",
   },
   servidor_indisponivel: {
-    titulo: "Serviço indisponível",
-    corpo: "Não foi possível concluir agora. Volte à conversa e tente de novo mais tarde.",
+    titulo: "Service unavailable",
+    corpo: "Couldn't complete it right now. Go back to the conversation and try again later.",
   },
   troca_falhou: {
-    titulo: "Não foi possível concluir",
-    corpo: "A autorização não pôde ser concluída. Volte à conversa e peça um novo link.",
+    titulo: "Couldn't complete it",
+    corpo: "The authorization couldn't be completed. Go back to the conversation and ask for a new link.",
   },
 };
 

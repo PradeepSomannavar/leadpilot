@@ -17,7 +17,7 @@ import { z } from "zod";
 const flexibleTimestamp = z
   .string()
   .min(10)
-  .refine((s) => !Number.isNaN(Date.parse(s)), "expected_updated_at deve ser um timestamp válido");
+  .refine((s) => !Number.isNaN(Date.parse(s)), "expected_updated_at must be a valid timestamp");
 
 export const moveLeadSchema = z.object({
   stage_id: z.string().uuid(),
@@ -204,7 +204,7 @@ export function categoriaPadraoDoMotivo(valor: string): CategoriaDePerda | undef
  * permissive here to not block tenant-specific extensions.
  */
 export const loseLeadSchema = z.object({
-  lost_reason: z.string().min(1, "lost_reason é obrigatório").max(500),
+  lost_reason: z.string().min(1, "lost_reason is required").max(500),
 });
 export type LoseLeadInput = z.infer<typeof loseLeadSchema>;
 

@@ -210,7 +210,7 @@ function humanizeElapsed(ms: number): string {
     const hours = Math.floor(ms / HOUR_MS);
     return hours === 1 ? '1 hour' : `${hours} horas`;
   }
-  return 'menos de uma hora';
+  return 'less than an hour';
 }
 
 /**
@@ -232,27 +232,27 @@ export function buildTemporalBlock(input: {
     const elapsedMs = input.now.getTime() - Date.parse(input.lastInbound.sentAt);
     parts.push(
       Number.isNaN(elapsedMs)
-        ? 'Você está retomando o contato com o lead após o intervalo combinado.'
-        : `Passaram ${humanizeElapsed(Math.max(0, elapsedMs))} desde a última resposta do lead.`,
+        ? 'You\'re resuming contact with the lead after the agreed interval.'
+        : `${humanizeElapsed(Math.max(0, elapsedMs))} have passed since the lead's last reply.`,
     );
   } else {
-    parts.push('Você está retomando o contato com o lead; não há resposta recente registrada na conversa.');
+    parts.push('You\'re resuming contact with the lead; there\'s no recent reply recorded in the conversation.');
   }
 
   const promise = input.promise?.trim();
   if (promise) {
     parts.push(
-      input.promisedAt ? `Você prometeu: ${promise} (para ${input.promisedAt}).` : `Você prometeu: ${promise}.`,
+      input.promisedAt ? `You promised: ${promise} (for ${input.promisedAt}).` : `You promised: ${promise}.`,
     );
   }
 
   const reason = input.reason?.trim();
   if (reason) {
-    parts.push(`Motivo do follow-up: ${reason}.`);
+    parts.push(`Follow-up reason: ${reason}.`);
   }
 
   if (input.lastInbound !== null) {
-    parts.push(`A última coisa que o lead disse foi: "${input.lastInbound.body}".`);
+    parts.push(`The last thing the lead said was: "${input.lastInbound.body}".`);
   }
 
   return parts.join(' ');
@@ -268,17 +268,17 @@ function buildFollowupOpeningMessage(
   projeta = false,
 ): string {
   return [
-    'Follow-up agendado: você havia combinado retornar a este lead — NÃO houve nova mensagem dele desde então.',
+    'Scheduled follow-up: you had agreed to get back to this lead — there has been NO new message from them since then.',
     '',
-    '## Contexto temporal do follow-up',
+    '## Follow-up timing context',
     temporalBlock,
     '',
     ...ritualBlocks(previous, leadState, context, notesIndexBlock, projeta),
     '',
-    'Retome a conversa com naturalidade usando a tool send_message — NUNCA escreva a resposta como texto direto',
-    '(texto fora de tool é descartado pelo runtime). Use get_lead_context se precisar reler o contexto.',
-    'Houve avanço REAL no funil neste turno? Marque-o com update_lead_state (só o próximo estágio válido).',
-    'Aprendeu algo durável sobre o lead? Salve com save_lead_note (a headline entra no índice de memória).',
+    'Resume the conversation naturally using the send_message tool — NEVER write the reply as direct text',
+    '(text outside a tool is discarded by the runtime). Use get_lead_context if you need to reread the context.',
+    'Was there REAL progress in the pipeline this turn? Mark it with update_lead_state (only the next valid stage).',
+    'Did you learn something lasting about the lead? Save it with save_lead_note (the headline goes into the memory index).',
   ].join('\n');
 }
 
@@ -302,10 +302,10 @@ export function buildFlowStepOpeningMessage(
   promptHint: string | undefined,
 ): string {
   const partes = [
-    'Passo de um fluxo de follow-up: a equipe configurou esta mensagem para sair agora. Não presuma',
-    'conversa nem combinado que não estejam no histórico abaixo — se o histórico está vazio, este é o primeiro contato.',
+    'Step of a follow-up flow: the team set up this message to go out now. Don\'t assume',
+    'a conversation or agreement that isn\'t in the history below — if the history is empty, this is the first contact.',
     '',
-    '## Contexto temporal do follow-up',
+    '## Follow-up timing context',
     temporalBlock,
     '',
     ...ritual,
@@ -313,12 +313,12 @@ export function buildFlowStepOpeningMessage(
   ];
   if (negocioBlock !== '') partes.push(negocioBlock, '');
   partes.push(
-    'Escreva a mensagem usando a tool send_message — NUNCA escreva a resposta como texto direto',
-    '(texto fora de tool é descartado pelo runtime). Use get_lead_context se precisar reler o contexto.',
-    'Houve avanço REAL no funil neste turno? Marque-o com update_lead_state (só o próximo estágio válido).',
-    'Aprendeu algo durável sobre o lead? Salve com save_lead_note (a headline entra no índice de memória).',
+    'Write the message using the send_message tool — NEVER write the reply as direct text',
+    '(text outside a tool is discarded by the runtime). Use get_lead_context if you need to reread the context.',
+    'Was there REAL progress in the pipeline this turn? Mark it with update_lead_state (only the next valid stage).',
+    'Did you learn something lasting about the lead? Save it with save_lead_note (the headline goes into the memory index).',
   );
-  if (promptHint) partes.push('', '## Orientação do passo do fluxo', promptHint);
+  if (promptHint) partes.push('', '## Guidance for the flow step', promptHint);
   return partes.join('\n');
 }
 
@@ -435,7 +435,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
     const tenantId = job.organization_id;
     const leadId = job.contact_id;
     if (leadId === null) {
-      throw new Error('job followup_turn sem contact_id — o CHECK da fila deveria impedir');
+      throw new Error('followup_turn job without contact_id — the queue\'s CHECK should prevent it');
     }
     const payload = followupTurnPayloadSchema.parse(job.payload);
 
@@ -446,7 +446,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
        join channel_sessions cs on cs.id=c.channel_session_id and cs.organization_id=c.organization_id
        where c.organization_id=$1 and c.id=$2 and c.contact_id=$3`,
       [tenantId, boundary!.conversation_id, leadId]);
-    if (!targetRows[0]) throw new Error('conversa de origem indisponível');
+    if (!targetRows[0]) throw new Error('source conversation unavailable');
     if (targetRows[0].archived_at) throw new Error('canal arquivado');
     // Canal DESATIVADO (#2329): consumir SEM ERRO, em vez de `throw`.
     //
@@ -519,7 +519,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
           const complete = deps.completeFollowupTurn;
           if (!complete) {
             throw new Error(
-              'passo adiado por pessoa no comando sem completeFollowupTurn — o enrollment não saberia do adiamento',
+              'step postponed by a person in control without completeFollowupTurn — the enrollment wouldn\'t know about the postponement',
             );
           }
           await rescheduleReentry(pool, { tenantId, leadId, jobId: job.id, at: pessoa.ate, payload: job.payload });
@@ -632,7 +632,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
           const complete = deps.completeFollowupTurn;
           if (!complete || payload.node_id === undefined) {
             throw new Error(
-              'follow-up adiado pela janela própria sem completeFollowupTurn/node_id — o enrollment não saberia do adiamento',
+              'follow-up postponed by its own window without completeFollowupTurn/node_id — the enrollment wouldn\'t know about the postponement',
             );
           }
           await rescheduleReentry(pool, {
@@ -781,12 +781,12 @@ async function runFlowDrivenTurn(
   },
 ): Promise<void> {
   if (input.nodeId === undefined || input.purpose === undefined) {
-    throw new Error('followup_turn dirigido por fluxo sem node_id/purpose no payload — payload do engine incompleto');
+    throw new Error('flow-driven followup_turn without node_id/purpose in the payload — incomplete engine payload');
   }
   const complete = deps.completeFollowupTurn;
   if (!complete) {
     throw new Error(
-      'followup_turn dirigido por fluxo sem completeFollowupTurn nos deps do handler — a ponte não foi injetada na wiring (workers/agent-worker/main.ts)',
+      'flow-driven followup_turn without completeFollowupTurn in the handler\'s deps — the bridge wasn\'t injected in the wiring (workers/agent-worker/main.ts)',
     );
   }
   const { enrollmentId, nodeId } = input;
@@ -870,7 +870,7 @@ async function runFlowDrivenTurn(
           nodeId,
           result: {
             kind: 'skipped',
-            reason: 'A janela de 24 horas deste canal está fechada: fora dela só um modelo aprovado pode sair, e mídia com legenda é mensagem livre. A mídia não foi enviada, e o texto não saiu sozinho.',
+            reason: 'This channel\'s 24-hour window is closed: outside it only an approved template can go out, and media with a caption is a free-form message. The media wasn\'t sent, and the text didn\'t go out on its own.',
           },
         });
         return;
@@ -917,7 +917,7 @@ async function runFlowDrivenTurn(
       if (desfecho.kind === 'sent') {
         await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'sent' } });
       } else if (desfecho.kind === 'skipped') {
-        await complete(pool,{jobId:job.id,jobClaim:claimOfJob(job),organizationId:target.tenantId,enrollmentId,nodeId,result:{kind:'skipped',reason:'O envio foi recusado pelas regras do atendimento.'}});
+        await complete(pool,{jobId:job.id,jobClaim:claimOfJob(job),organizationId:target.tenantId,enrollmentId,nodeId,result:{kind:'skipped',reason:'The sending was refused by the service rules.'}});
       } else {
         await complete(pool,{jobId:job.id,jobClaim:claimOfJob(job),organizationId:target.tenantId,enrollmentId,nodeId,result:{kind:'deferred',until:desfecho.until,reason:desfecho.reason}});
       }
@@ -981,7 +981,7 @@ async function runFlowDrivenTurn(
       maxTokens: deps.knobs.maxContextTokens,
     });
     if (!context.ok) {
-      throw new Error(`turno de classificação do fluxo falhou em get_lead_context (${context.error.code})`);
+      throw new Error(`flow classification turn failed in get_lead_context (${context.error.code})`);
     }
     const envioFechadoEm = await envioDoFluxoFechadoEm(pool, target.tenantId, enrollmentId);
     // Sem envio do fluxo antes deste nó, vale a regra de antes: a última inbound
@@ -1058,7 +1058,7 @@ async function runFlowDrivenTurn(
   // para devolver um plano vazio seria pagar por nada.
   const esperas = input.waits ?? [];
   if (esperas.length === 0) {
-    throw new Error('turno de planejamento de tempo sem esperas no payload — o engine só o enfileira quando há espera adaptativa');
+    throw new Error('timing planning turn without waits in the payload — the engine only enqueues it when there\'s an adaptive wait');
   }
   const context = await getLeadContext(
     pool,
@@ -1067,7 +1067,7 @@ async function runFlowDrivenTurn(
     { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
   );
   if (!context.ok) {
-    throw new Error(`turno de planejamento de tempo do fluxo falhou em get_lead_context (${context.error.code})`);
+    throw new Error(`flow timing planning turn failed in get_lead_context (${context.error.code})`);
   }
   const plano = await planFollowupTiming(
     pool,
@@ -1106,7 +1106,7 @@ async function runDeterministicReentry(
 ): Promise<void> {
   const template = await loadReentryTemplate(pool, target.tenantId);
   if (template === null) {
-    throw new Error('re-entrada determinística sem template apontado para o tenant — publique um template e mova o ponteiro');
+    throw new Error('deterministic re-entry with no template pointed for the tenant — publish a template and move the pointer');
   }
   // Re-entrada por template: honra a camada da organização, como na main.
   await sendFixedOutbound(
@@ -1249,7 +1249,7 @@ async function resolveFlowSendBody(
     variaveis: input.templateValues,
   });
   if (aprovado === null) {
-    throw new Error('followup_turn sem modelo de mensagem — o template_id do passo não existe nesta organização');
+    throw new Error('followup_turn without a message template — the step\'s template_id doesn\'t exist in this organization');
   }
   return aprovado;
 }
@@ -1288,12 +1288,12 @@ async function resolveModeloAprovado(
     { organizationId: tenantId, name: alvo.name, language: alvo.language, channelSessionId },
   );
   if (linha === null) {
-    return { tipo: 'recusado', motivo: `O modelo "${alvo.name}" não existe no número desta conversa.` };
+    return { tipo: 'recusado', motivo: `The template "${alvo.name}" doesn't exist on this conversation's number.` };
   }
   if (!isStatusSendable(linha.status)) {
     return {
       tipo: 'recusado',
-      motivo: `O modelo "${alvo.name}" está ${linha.status} na plataforma — só modelo aprovado pode ser enviado.`,
+      motivo: `The template "${alvo.name}" is ${linha.status} on the platform — only an approved template can be sent.`,
     };
   }
   const meta = { name: alvo.name, language: alvo.language, parameterFormat: linha.parameter_format };
@@ -1310,7 +1310,7 @@ async function resolveModeloAprovado(
     if (!resolucao.ok) {
       return {
         tipo: 'recusado',
-        motivo: `O modelo "${alvo.name}" não pode sair: ${resolucao.problemas.join('; ')}.`,
+        motivo: `The template "${alvo.name}" can't go out: ${resolucao.problemas.join('; ')}.`,
       };
     }
     values = resolucao.values;
@@ -1485,7 +1485,7 @@ async function sendFixedOutbound(
     { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
   );
   if (!context.ok) {
-    throw new Error(`envio fixo do follow-up falhou em get_lead_context (${context.error.code})`);
+    throw new Error(`fixed follow-up sending failed in get_lead_context (${context.error.code})`);
   }
   const optedOutThisTurn = context.context.contact.is_blocked;
 
@@ -1621,16 +1621,16 @@ async function sendFixedOutbound(
       runLog.info('envio fixo concluído', { kind: outcome.kind });
       return { kind: "sent" };
     case 'queued':
-      throw new Error('envio fixo: mensagem aguardando o canal — não conclui o passo');
+      throw new Error('fixed sending: message waiting for the channel — doesn\'t complete the step');
     case 'blocked':
       await applySendOutcome(pool, outcome, { jobId: job.id, workerId: ctx.workerId, tenantId, leadId, jobClaim:claimOfJob(job) }, {
         queuedRetryDelayMs: deps.knobs.queuedRetryDelayMs,
       });
-      throw new JobSettledError('envio fixo vetado pelo sink (is_blocked) — job cancelado em definitivo');
+      throw new JobSettledError('fixed sending vetoed by the sink (is_blocked) — job canceled for good');
     case 'failed':
-      throw new Error('envio fixo: CRM marcou o envio como failed — run re-tentado pela fila');
+      throw new Error('fixed sending: the CRM marked the sending as failed — run retried by the queue');
     case 'unavailable':
-      throw new Error(`envio fixo: canal indisponível (${outcome.reason}) — run re-tentado pela fila`);
+      throw new Error(`fixed sending: channel unavailable (${outcome.reason}) — run retried by the queue`);
   }
 }
 

@@ -133,7 +133,7 @@ export const datasDosNegociosQuerySchema = z
       ctx.addIssue({
         code: "custom",
         path: ["ate"],
-        message: "O fim do período não pode ser anterior ao início.",
+        message: "The end of the period can't be before the start.",
       });
     }
   });

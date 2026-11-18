@@ -23,7 +23,7 @@ async function pedirToken(corpo: URLSearchParams, agora: Date): Promise<LeituraD
     });
   } catch (erro) {
     const motivo = erro instanceof Error ? erro.message : String(erro);
-    return { ok: false, motivo: "resposta_invalida", detalhe: `sem resposta do Google: ${motivo}` };
+    return { ok: false, motivo: "resposta_invalida", detalhe: `no response from Google: ${motivo}` };
   }
 
   let bruto: unknown;
@@ -33,7 +33,7 @@ async function pedirToken(corpo: URLSearchParams, agora: Date): Promise<LeituraD
     return {
       ok: false,
       motivo: "resposta_invalida",
-      detalhe: `HTTP ${resposta.status} com corpo ilegível`,
+      detalhe: `HTTP ${resposta.status} with unreadable body`,
     };
   }
 

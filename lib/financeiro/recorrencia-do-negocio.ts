@@ -242,8 +242,8 @@ export async function recorrenciaDoNegocio(
   const nomeDoFunil = (funil as { name?: unknown } | null)?.name;
   const descricao =
     typeof nomeDoFunil === "string" && nomeDoFunil.trim()
-      ? `Recorrência · ${nomeDoFunil.trim()}`
-      : "Recorrência do negócio";
+      ? `Recurrence · ${nomeDoFunil.trim()}`
+      : "Deal recurrence";
 
   const { data: criado, error: erroInsert } = await supabase
     .from("recurring_entries")
@@ -269,7 +269,7 @@ export async function recorrenciaDoNegocio(
     if (erroInsert.code === "23505") return { estado: "ja_existia", recorrenciaId: null };
     return { estado: "falhou", erro: `molde: ${erroInsert.message}` };
   }
-  if (!criado) return { estado: "falhou", erro: "molde: insert sem retorno" };
+  if (!criado) return { estado: "falhou", erro: "template: insert with no return" };
 
   return {
     estado: "criado",

@@ -68,7 +68,7 @@ export async function GET(): Promise<Response> {
       .order("created_at", { ascending: true })
       .limit(200),
   ]);
-  if (error || erroOrg) return fail("internal_error", "Não foi possível carregar a fila.", 500, { requestId });
+  if (error || erroOrg) return fail("internal_error", "Couldn't load the queue.", 500, { requestId });
 
   const fila = linhas ?? [];
   const [{ data: contatos }, { data: tipos }] = await Promise.all([
@@ -107,7 +107,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const parsed = configDaListaDeEsperaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", "Escolha os três prazos antes de ligar a lista de espera.", 422, {
+    return fail("validation_failed", "Choose the three deadlines before turning on the waiting list.", 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -147,12 +147,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   const org = authz.org.orgId;
   const admin = createAdminClient();
   if (!(await configDaEspera(admin, org))) {
-    return fail("conflict", "A lista de espera ainda não foi ligada nesta organização.", 409, { requestId });
+    return fail("conflict", "The waiting list hasn't been turned on for this organization yet.", 409, { requestId });
   }
 
   const parsed = inscreverSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", "Confira os dados da inscrição e o consentimento.", 422, {
+    return fail("validation_failed", "Check the sign-up details and the consent.", 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -169,9 +169,9 @@ export async function POST(req: NextRequest): Promise<Response> {
           .eq("user_id", pedido.owner_user_id).is("revoked_at", null).maybeSingle()
       : Promise.resolve({ data: { user_id: null } }),
   ]);
-  if (!contato) return fail("not_found", "Contato indisponível para a lista de espera.", 404, { requestId });
-  if (!tipo) return fail("not_found", "Tipo de atendimento indisponível.", 404, { requestId });
-  if (!profissional) return fail("not_found", "Profissional não encontrado.", 404, { requestId });
+  if (!contato) return fail("not_found", "Contact unavailable for the waiting list.", 404, { requestId });
+  if (!tipo) return fail("not_found", "Service type unavailable.", 404, { requestId });
+  if (!profissional) return fail("not_found", "Professional not found.", 404, { requestId });
 
   const resultado = await inscreverNaEspera(admin, {
     organizationId: org,
@@ -188,7 +188,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     createdByKind: "user",
     createdByUserId: authz.user.id,
   });
-  if (!resultado.inscrito) return fail("conflict", "Não foi possível inscrever.", 409, { requestId });
+  if (!resultado.inscrito) return fail("conflict", "Couldn't sign up.", 409, { requestId });
 
   if (!resultado.jaEstava) {
     void audit({

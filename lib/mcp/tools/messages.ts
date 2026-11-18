@@ -41,7 +41,7 @@ const inputShape = {
     .min(1)
     .max(200)
     .optional()
-    .describe("Chave para deduplicação (24h TTL). Recomendado run_id+step."),
+    .describe("Deduplication key (24h TTL). Recommended run_id+step."),
 };
 
 function hashRequest(input: Record<string, unknown>): string {
@@ -51,7 +51,7 @@ function hashRequest(input: Record<string, unknown>): string {
 export const crmSendWhatsappMessage: McpToolDefinition<typeof inputShape> = {
   name: "crm_send_whatsapp_message",
   description:
-    "Envia uma mensagem WhatsApp outbound para uma conversa existente. Forneça `idempotency_key` para evitar duplicação em retries (TTL 24h).",
+    "Sends an outbound WhatsApp message to an existing conversation. Provide `idempotency_key` to avoid duplication on retries (TTL 24h).",
   inputSchema: inputShape,
   category: "write",
   requiresRole: "agent",
@@ -143,19 +143,19 @@ const ENDPOINT_TAG_MATERIAL = "mcp:crm_send_material";
 
 const materialInputShape = {
   conversation_id: z.string().uuid(),
-  material_id: z.string().uuid().describe("id de um material ATIVO cadastrado pela empresa"),
+  material_id: z.string().uuid().describe("id of an ACTIVE material registered by the company"),
   body: z
     .string()
     .min(1)
     .max(4096)
     .optional()
-    .describe("legenda que acompanha o documento; sem ela o material sai sem legenda"),
+    .describe("caption that accompanies the document; without it the material goes out without a caption"),
   idempotency_key: z
     .string()
     .min(1)
     .max(200)
     .optional()
-    .describe("Chave para deduplicação (24h TTL). Recomendado run_id+step."),
+    .describe("Deduplication key (24h TTL). Recommended run_id+step."),
 };
 
 /**
@@ -172,10 +172,7 @@ const materialInputShape = {
 export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
   name: "crm_send_material",
   description:
-    "Envia um material da empresa (catálogo em PDF, tabela de preços, ficha) que já está " +
-    "cadastrado, como documento no WhatsApp, com `body` de legenda. O arquivo é copiado do " +
-    "material para a conversa e enviado pelo caminho de mídia do sistema. Não lê nem resume o " +
-    "conteúdo: o material é enviado, não consultado.",
+    "Sends company material (PDF catalog, price list, spec sheet) that's already registered, as a document on WhatsApp, with `body` as the caption. The file is copied from the material to the conversation and sent through the system's media path. It doesn't read or summarize the content: the material is sent, not looked up.",
   inputSchema: materialInputShape,
   category: "write",
   requiresRole: "agent",

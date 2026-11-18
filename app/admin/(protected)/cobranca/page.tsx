@@ -20,7 +20,7 @@ import { PlanosDaInstalacao, type PlanoDaTela } from "./_planos";
 import { ReguaDaCobranca } from "./_regua";
 import { FaixaDoModoDeTeste, VisaoGeral } from "./_visao-geral";
 
-export const metadata = { title: "Cobrança — Admin Plataforma" };
+export const metadata = { title: "Billing — Platform Admin" };
 export const dynamic = "force-dynamic";
 
 interface ClienteDaTela {
@@ -69,7 +69,7 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
     toleranciaDias(),
   ]);
   if (planos.error || clientes.error) {
-    throw new Error(`cobrança: leitura falhou (${planos.error?.code ?? clientes.error?.code})`);
+    throw new Error(`billing: read failed (${planos.error?.code ?? clientes.error?.code})`);
   }
   const lista = (planos.data ?? []) as PlanoDaTela[];
   const nomeDoPlano = new Map(lista.map((p) => [p.id, p.nome]));

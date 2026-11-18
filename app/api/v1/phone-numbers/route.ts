@@ -77,7 +77,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const trunkEndpoint = process.env.VOIP_TRUNK_ENDPOINT;
   if (!trunkEndpoint) {
-    return fail("voip_nao_configurado", "Troncal de voz não configurado no servidor.", 500, { requestId });
+    return fail("voip_nao_configurado", "Voice trunk not set up on the server.", 500, { requestId });
   }
 
   const supabase = await createClient();
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // uniq em `number` é GLOBAL (uma linha do trunk único, não por org) — 23505
     // aqui quase sempre é "esse DID já pertence a outra organização".
     if (error.code === "23505") {
-      return fail("numero_ja_cadastrado", "Esse número já está cadastrado.", 409, { requestId });
+      return fail("numero_ja_cadastrado", "That number is already registered.", 409, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }

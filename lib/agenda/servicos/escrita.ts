@@ -58,6 +58,6 @@ export async function rpcDoServico(db: SupabaseClient, ctx: HandlerCtx, name: st
     const reason = e.message ?? "";
     throw new ApiError(e.code === "42501" ? 403 : e.code === "P0002" ? 404 : e.code === "PT409" || e.code === "40001" ? 409 : 422,
       e.code === "42501" ? "forbidden" : e.code === "P0002" ? "not_found" : "validation_failed", undefined, ctx.requestId,
-      MOTIVOS_DO_SERVICO[reason] ?? "Não foi possível concluir a reserva. Confira o pedido e consulte os horários novamente.");
+      MOTIVOS_DO_SERVICO[reason] ?? "Couldn't complete the booking. Check the request and look up the times again.");
   }
 }

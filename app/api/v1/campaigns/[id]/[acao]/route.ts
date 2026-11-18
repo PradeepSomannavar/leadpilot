@@ -72,7 +72,7 @@ export async function POST(
   const { id, acao } = await ctx.params;
 
   if (!ehAcao(acao)) {
-    return fail("not_found", t("Ação de campanha desconhecida."), 404, { requestId });
+    return fail("not_found", t("Unknown campaign action."), 404, { requestId });
   }
 
   // Admin client porque duas ações ENVIAM (teste e, por tabela, a preparação
@@ -106,7 +106,7 @@ export async function POST(
     case "agendar": {
       const parsed = agendarSchema.safeParse(await req.json().catch(() => null));
       if (!parsed.success) {
-        return fail("validation_failed", t("Informe a data do agendamento."), 422, { requestId });
+        return fail("validation_failed", t("Enter the scheduled date."), 422, { requestId });
       }
       desfecho = await agendarAcao(admin, campanha, new Date(parsed.data.scheduled_at), agora);
       acaoAuditada = "campaign.scheduled";
@@ -139,7 +139,7 @@ export async function POST(
       }
       const parsed = testarSchema.safeParse(await req.json().catch(() => null));
       if (!parsed.success) {
-        return fail("validation_failed", t("Escolha um contato para o teste."), 422, { requestId });
+        return fail("validation_failed", t("Choose a contact for the test."), 422, { requestId });
       }
       // O fuso é o do NÚMERO (channel_knobs), que é o mesmo que a janela de
       // envio usa — a saudação do teste tem de ser a que o destinatário veria.

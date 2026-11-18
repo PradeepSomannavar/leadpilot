@@ -94,7 +94,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       consumer_key: KEY,
       status: "retry",
       retry_at: new Date(Date.now() + 300_000).toISOString(),
-      detail: "Não foi possível processar o evento de etapa da Meta. Nova tentativa agendada.",
+      detail: "Couldn't process Meta's stage event. A new attempt has been scheduled.",
     };
   }
 }

@@ -63,8 +63,7 @@ export class CatalogoSuspeitoError extends Error {
     readonly conhecidos: number,
   ) {
     super(
-      `origem devolveu ${recebidos} modelos contra ${conhecidos} já conhecidos — ` +
-        `abaixo do piso de ${Math.round(PISO_DE_SANIDADE * 100)}%; rodada abortada para não depreciar o catálogo em massa`,
+      `the source returned ${recebidos} models against ${conhecidos} already known — below the floor of ${Math.round(PISO_DE_SANIDADE * 100)}%; round aborted so as not to deprecate the catalog in bulk`,
     );
     this.name = "CatalogoSuspeitoError";
   }

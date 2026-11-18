@@ -30,12 +30,10 @@ import type pg from "pg";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 /** Título estável do episódio — dedupe e resolução dependem deste literal. */
-export const TITULO_DRAIN_PARADO = "As respostas automáticas da IA estão paradas";
+export const TITULO_DRAIN_PARADO = "The AI's automatic replies have stopped";
 
 const CORPO_DRAIN_PARADO =
-  "O processamento que transforma as mensagens recebidas em respostas da IA parou de avançar. " +
-  "As mensagens continuam chegando e ficando registradas, mas a IA não responde até o processamento voltar. " +
-  "Quem administra a instalação deve revisar o serviço do worker (log e /healthz) e reiniciá-lo se ele não voltar sozinho.";
+  "The processing that turns incoming messages into AI replies has stopped moving. Messages keep arriving and being recorded, but the AI doesn't reply until processing resumes. Whoever administers the installation should review the worker service (log and /healthz) and restart it if it doesn't come back on its own.";
 
 export type EstadoDoDrain = "parado" | "saudavel";
 

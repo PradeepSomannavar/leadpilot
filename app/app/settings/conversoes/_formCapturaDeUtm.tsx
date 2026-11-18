@@ -37,7 +37,7 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
-const TEXTO_PADRAO = "Olá! Vim pelo site. [ref:{token}]";
+const TEXTO_PADRAO = "Hi! I came from the website. [ref:{token}]";
 
 /**
  * As macros de URL da plataforma, no exemplo que a tela manda copiar.

@@ -45,7 +45,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
@@ -108,7 +108,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (!KINDS_COM_MOTOR.has(triggerKind)) {
     return fail(
       "trigger_kind_not_implemented",
-      `O gatilho «${triggerKind}» não está disponível — use Etapa do funil, Silêncio ou Manual.`,
+      `The «${triggerKind}» trigger isn't available — use Pipeline stage, Silence or Manual.`,
       422,
       { requestId },
     );
@@ -147,7 +147,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (stage.is_archived) {
       return fail(
         "trigger_stage_archived",
-        `A etapa «${stage.name}» está arquivada e nunca receberia um negócio — escolha uma etapa ativa.`,
+        `The «${stage.name}» stage is archived and would never receive a deal — choose an active stage.`,
         422,
         { requestId },
       );

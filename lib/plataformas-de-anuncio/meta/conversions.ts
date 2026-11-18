@@ -115,7 +115,7 @@ async function enviar(
   if (ehCompra ? conversao.valorCentavos === null : !nomeNoFio)
     return {
       tipo: "permanente",
-      detalhe: "Este transporte aceita compras com valor ou eventos de etapa com o nome da Meta.",
+      detalhe: "This transport accepts purchases with an amount or stage events with Meta's name.",
     };
   const idadeMs = Date.now() - conversao.ocorridoEm.getTime();
   if (idadeMs > IDADE_MAXIMA_MS) {
@@ -123,8 +123,7 @@ async function enviar(
     return {
       tipo: "permanente",
       detalhe:
-        `evento com ${dias} dias — a plataforma recusa acima de 7. ` +
-        `A venda fechou em ${conversao.ocorridoEm.toISOString()} e não pode mais ser reportada.`,
+        `event ${dias} days old — the platform refuses anything over 7. The sale closed on ${conversao.ocorridoEm.toISOString()} and can no longer be reported.`,
     };
   }
 
@@ -159,7 +158,7 @@ async function enviar(
     return {
       tipo: "permanente",
       detalhe:
-        "Sem o clique do anúncio e sem telefone no contato, a Meta não tem como reconhecer o cliente.",
+        "Without the ad click and without a phone on the contact, Meta has no way to recognize the customer.",
     };
   }
 
@@ -262,7 +261,7 @@ async function enviar(
     ) {
       return { tipo: "ok" };
     }
-    return { tipo: "transitorio", detalhe: "A plataforma não confirmou o recebimento do evento." };
+    return { tipo: "transitorio", detalhe: "The platform didn't confirm receipt of the event." };
   }
 
   const texto = await resposta.text().catch(() => "");

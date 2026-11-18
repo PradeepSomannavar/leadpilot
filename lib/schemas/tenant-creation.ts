@@ -23,5 +23,5 @@ export const createTenantSchema = z
   .object({ ...tenantCreationFields, plan: tenantCreationFields.plan.default("standard") })
   .refine(
     (v) => !v.owner_interface_settings || interfaceTemDestino(v.owner_interface_settings, "admin"),
-    { message: "Selecione ao menos uma área de trabalho.", path: ["owner_interface_settings"] },
+    { message: "Select at least one work area.", path: ["owner_interface_settings"] },
   );

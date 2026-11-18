@@ -252,13 +252,13 @@ function cicloDoEncadeamento(
     const outro = roteiro.encadeamentos.get(id);
     if (!outro) return null;
     for (const prox of outro.proximos) {
-      const achou = busca(prox, [...caminho, roteiro.encadeamentos.get(prox)?.nome ?? 'este roteiro']);
+      const achou = busca(prox, [...caminho, roteiro.encadeamentos.get(prox)?.nome ?? 'this script']);
       if (achou) return achou;
     }
     return null;
   };
   for (const prox of proximosDoGrafo(graph)) {
-    const achou = busca(prox, [roteiro.encadeamentos.get(prox)?.nome ?? 'este roteiro']);
+    const achou = busca(prox, [roteiro.encadeamentos.get(prox)?.nome ?? 'this script']);
     if (achou) return achou;
   }
   return null;
@@ -309,7 +309,7 @@ function validarSomenteInterno(
     errors.push({
       node_id: n.id,
       code: 'interno_com_envio',
-      message: `O fluxo é "somente interno" e a caixa "${n.label}" envia mensagem ao cliente — tire a marca "somente interno" ou troque a caixa por "Lembrete interno".`,
+      message: `The flow is "internal only" and the box "${n.label}" sends a message to the customer — remove the "internal only" mark or swap the box for "Internal reminder".`,
     });
   }
 }
@@ -329,8 +329,8 @@ function validarSuperficie(
         code: 'no_fora_da_superficie',
         message:
           surface === 'atendimento'
-            ? `A caixa "${n.label}" não é de roteiro de atendimento — use Pergunta, Skill e Fim.`
-            : `A caixa "${n.label}" é de roteiro de atendimento e não roda num follow-up.`,
+            ? `The box "${n.label}" doesn't belong to a support script — use Question, Skill and End.`
+            : `The box "${n.label}" belongs to a support script and doesn't run in a follow-up.`,
       });
     }
   }
@@ -343,7 +343,7 @@ function validarSuperficie(
       errors.push({
         node_id: e.source,
         code: 'roteiro_ramificado',
-        message: 'No roteiro de atendimento as caixas são ligadas direto, sem condição.',
+        message: 'In a support script the boxes are linked directly, without a condition.',
       });
     }
   }
@@ -352,7 +352,7 @@ function validarSuperficie(
       errors.push({
         node_id: origem,
         code: 'roteiro_ramificado',
-        message: 'O roteiro de atendimento segue uma linha só: cada caixa liga em uma próxima.',
+        message: 'A support script follows a single line: each box links to one next box.',
       });
     }
   }
@@ -364,7 +364,7 @@ function validarSuperficie(
       errors.push({
         node_id: n.id,
         code: 'campo_repetido',
-        message: `O campo "${n.config.key}" já é perguntado em outra caixa — cada pergunta grava um campo diferente.`,
+        message: `The field "${n.config.key}" is already asked in another box — each question saves a different field.`,
       });
     } else {
       chaves.set(n.config.key, n.id);
@@ -377,7 +377,7 @@ function validarSuperficie(
       errors.push({
         node_id: fim?.id ?? null,
         code: 'roteiro_em_ciclo',
-        message: `O "ao concluir" volta a este roteiro pela cadeia (${['este roteiro', ...ciclo].join(' → ')}) — o cliente responderia as mesmas perguntas sem fim. Escolha outro roteiro ou "Nada".`,
+        message: `The "on completion" comes back to this script through the chain (${['este roteiro', ...ciclo].join(' → ')}) — the customer would answer the same questions endlessly. Choose another script or "Nothing".`,
       });
     }
   }
@@ -812,7 +812,7 @@ function cobrirRamos(
         node_id: node.id,
         code: 'missing_always_fallback',
         branch_id: branch.id,
-        message: `Nó "${node.id}" não tem a saída de escape: um lead que não se encaixar em nenhuma saída fica parado aqui.`,
+        message: `Node "${node.id}" doesn't have the escape exit: a lead that doesn't fit any exit gets stuck here.`,
       });
       continue;
     }
@@ -820,7 +820,7 @@ function cobrirRamos(
       node_id: node.id,
       code: 'missing_branch_edge',
       branch_id: branch.id,
-      message: `Nó "${node.id}": a saída "${rotuloDoRamo(branch, nomes)}" não está ligada a nada.`,
+      message: `Node "${node.id}": the exit "${rotuloDoRamo(branch, nomes)}" isn't connected to anything.`,
     });
   }
 }
@@ -848,7 +848,7 @@ function conferirEtapaDestino(
     errors.push({
       ...ancora,
       code: 'etapa_destino_ausente',
-      message: `A caixa "${node.label}" não tem etapa de destino — escolha para onde o card vai.`,
+      message: `The box "${node.label}" has no destination stage — choose where the card goes.`,
     });
     return;
   }
@@ -858,7 +858,7 @@ function conferirEtapaDestino(
     errors.push({
       ...ancora,
       code: 'etapa_destino_ausente',
-      message: `A caixa "${node.label}" aponta para uma etapa que não existe mais — escolha a etapa na lista.`,
+      message: `The box "${node.label}" points to a stage that no longer exists — choose the stage from the list.`,
     });
     return;
   }
@@ -866,7 +866,7 @@ function conferirEtapaDestino(
     errors.push({
       ...ancora,
       code: 'etapa_destino_arquivada',
-      message: `A caixa "${node.label}" move para a etapa arquivada "${etapa.nome}" — escolha uma etapa ativa.`,
+      message: `The box "${node.label}" moves to the archived stage "${etapa.nome}" — choose an active stage.`,
     });
   }
   if (!etapa.isPerda) return;
@@ -875,7 +875,7 @@ function conferirEtapaDestino(
     errors.push({
       ...ancora,
       code: 'motivo_da_perda_ausente',
-      message: `A caixa "${node.label}" move para a etapa de perda "${etapa.nome}" — escolha o motivo da perda no bloco antes de publicar.`,
+      message: `The box "${node.label}" moves to the loss stage "${etapa.nome}" — choose the loss reason in the block before publishing.`,
     });
     return;
   }
@@ -887,7 +887,7 @@ function conferirEtapaDestino(
     errors.push({
       ...ancora,
       code: 'motivo_da_perda_invalido',
-      message: `A caixa "${node.label}" tem um motivo de perda que não está na lista deste funil — escolha um dos motivos configurados.`,
+      message: `The box "${node.label}" has a loss reason that isn't in this pipeline's list — choose one of the configured reasons.`,
     });
   }
 }
@@ -906,7 +906,7 @@ function conferirTags(
     errors.push({
       node_id: node.id,
       code: 'tag_ausente',
-      message: `A caixa "${node.label}" não tem tag para gravar — escreva ao menos uma tag.`,
+      message: `The box "${node.label}" has no tag to save — write at least one tag.`,
     });
   }
 }
@@ -945,7 +945,7 @@ function conferirRegras(
         errors.push({
           ...ancora,
           code: 'campo_de_data_ausente',
-          message: `${regra}: escolha o campo do negócio que guarda a data.`,
+          message: `${regra}: choose the deal field that holds the date.`,
         });
         return;
       }
@@ -956,14 +956,14 @@ function conferirRegras(
         errors.push({
           ...ancora,
           code: 'check_value_not_number',
-          message: `${regra}: o prazo em dias é um número de 0 para cima (0 inclui hoje).`,
+          message: `${regra}: the deadline in days is a number from 0 up (0 includes today).`,
         });
       }
       return;
     }
 
     if (valor === '') {
-      errors.push({ ...ancora, code: 'empty_check_value', message: `${regra} sem valor: preencha ou remova a regra.` });
+      errors.push({ ...ancora, code: 'empty_check_value', message: `${regra} without a value: fill it in or remove the rule.` });
       return;
     }
     // A pergunta é "o motor consegue comparar isto?", não "é inteiro?": ele
@@ -973,7 +973,7 @@ function conferirRegras(
       errors.push({
         ...ancora,
         code: 'check_value_not_number',
-        message: `${regra}: “${valor}” não é um número de passos.`,
+        message: `${regra}: “${valor}” isn't a number of steps.`,
       });
       return;
     }
@@ -987,8 +987,8 @@ function conferirRegras(
         // Id que não existe mais não vira texto de tela; o nome digitado à mão,
         // sim — é a única pista de qual regra a pessoa escreveu.
         message: UUID_RX.test(valor)
-          ? `${regra}: a etapa escolhida não existe mais — escolha a etapa na lista.`
-          : `${regra}: “${valor}” não é uma etapa do funil — escolha a etapa na lista.`,
+          ? `${regra}: the chosen stage no longer exists — choose the stage from the list.`
+          : `${regra}: “${valor}” isn't a pipeline stage — choose the stage from the list.`,
       });
       return;
     }
@@ -998,7 +998,7 @@ function conferirRegras(
         code: 'check_stage_archived',
         // "está arquivada" é o que o banco disse; "nenhum negócio fica nela" era
         // afirmação que o produto NÃO garante (mover um lead de volta não é barrado).
-        message: `${regra}: a etapa “${etapa.nome}” foi arquivada e não está mais no quadro — escolha uma etapa ativa.`,
+        message: `${regra}: the stage “${etapa.nome}” was archived and is no longer on the board — choose an active stage.`,
       });
     }
   });
@@ -1026,7 +1026,7 @@ export function validateFlowForPublish(
     errors.push({
       node_id: null,
       code: 'no_trigger',
-      message: 'O fluxo precisa de exatamente um nó trigger.',
+      message: 'The flow needs exactly one trigger node.',
     });
   }
   if (triggers.length > 1) {
@@ -1034,7 +1034,7 @@ export function validateFlowForPublish(
       errors.push({
         node_id: extra.id,
         code: 'multiple_triggers',
-        message: `Nó trigger duplicado: "${extra.id}".`,
+        message: `Duplicate trigger node: "${extra.id}".`,
       });
     }
   }
@@ -1047,7 +1047,7 @@ export function validateFlowForPublish(
         errors.push({
           node_id: node.id,
           code: 'unreachable_node',
-          message: `Nó "${node.id}" não é alcançável a partir do trigger.`,
+          message: `Node "${node.id}" isn't reachable from the trigger.`,
         });
       }
     }
@@ -1059,7 +1059,7 @@ export function validateFlowForPublish(
         errors.push({
           node_id: node.id,
           code: 'no_end_path',
-          message: `Nó "${node.id}" não tem caminho até um nó de fim.`,
+          message: `Node "${node.id}" has no path to an end node.`,
         });
       }
     }
@@ -1075,14 +1075,14 @@ export function validateFlowForPublish(
       errors.push({
         node_id: id,
         code: 'long_wait_needs_template',
-        message: `Nó "${id}" acumula ≥24h de espera e precisa de fallback_template_id.`,
+        message: `Node "${id}" piles up ≥24h of waiting and needs fallback_template_id.`,
       });
     }
     if (maxStepsExceeded) {
       errors.push({
         node_id: null,
         code: 'max_steps_exceeded',
-        message: `O caminho mais longo a partir do trigger passa de ${MAX_PATH_STEPS} passos que o cliente sente (mensagem, pergunta, skill e espera) — tire um toque da cadência.`,
+        message: `The longest path from the trigger goes over ${MAX_PATH_STEPS} steps the customer feels (message, question, skill and wait) — remove one touch from the cadence.`,
       });
     }
 
@@ -1114,11 +1114,9 @@ export function validateFlowForPublish(
         errors.push({
           node_id: null,
           code: 'max_engine_steps_exceeded',
-          message: `O caminho mais longo deste fluxo custa ${custoNoMotor} passos no motor (o relógio conta cada tick: gatilho, mensagem, espera e registro) e ele desiste da inscrição depois de ${TETO_DE_PASSOS_DO_MOTOR} — a retomada morreria no meio, sem chegar ao fim.${
-            repeatQuePesa
+          message: `This flow's longest path costs ${custoNoMotor} steps in the engine (the clock counts each tick: trigger, message, wait and record) and it gives up on the enrollment after ${TETO_DE_PASSOS_DO_MOTOR} — the re-engagement would die halfway, without reaching the end.${repeatQuePesa
               ? ` O trecho que a caixa "${rotuloDoRepeat}" repete custa ${repeatQuePesa.peso} passos por volta e ela permite até ${repeatQuePesa.voltas} voltas — reduza as voltas ou tire um toque de dentro do repetir.`
-              : ' Encurte a cadência.'
-          }`,
+              : ' Encurte a cadência.'}`,
         });
       }
     }
@@ -1136,7 +1134,7 @@ export function validateFlowForPublish(
       errors.push({
         node_id: node.id,
         code: 'immune_wait_too_short',
-        message: `Nó "${node.id}" é imune à resposta e precisa de pelo menos 24h de espera.`,
+        message: `Node "${node.id}" is immune to replies and needs at least 24h of waiting.`,
       });
     }
   }
@@ -1152,7 +1150,7 @@ export function validateFlowForPublish(
     errors.push({
       node_id: node.id,
       code: 'horario_da_espera_invalido',
-      message: `Nó "${node.id}": o horário da espera precisa de pelo menos um dia e de um início antes do fim.`,
+      message: `Node "${node.id}": the wait's hours need at least one day and a start before the end.`,
     });
   }
 
@@ -1201,7 +1199,7 @@ export function validateFlowForPublish(
         errors.push({
           node_id: node.id,
           code: 'grace_too_short',
-          message: `Nó "${node.id}" tem grace_timeout_ms abaixo do mínimo de 15min.`,
+          message: `Node "${node.id}" has grace_timeout_ms below the minimum of 15min.`,
         });
       }
       continue;
@@ -1215,7 +1213,7 @@ export function validateFlowForPublish(
         errors.push({
           node_id: node.id,
           code: 'missing_class_edge',
-          message: `Nó "${node.id}" não tem edge class_match para a classe "${cls}".`,
+          message: `Node "${node.id}" has no class_match edge for the class "${cls}".`,
         });
       }
     }
@@ -1227,7 +1225,7 @@ export function validateFlowForPublish(
       errors.push({
         node_id: node.id,
         code: 'missing_no_reply_edge',
-        message: `Nó "${node.id}" não tem edge class_match para "no_reply".`,
+        message: `Node "${node.id}" has no class_match edge for "no_reply".`,
       });
     }
 
@@ -1236,7 +1234,7 @@ export function validateFlowForPublish(
       errors.push({
         node_id: node.id,
         code: 'missing_always_fallback',
-        message: `Nó "${node.id}" não tem edge "always" de fallback.`,
+        message: `Node "${node.id}" has no fallback "always" edge.`,
       });
     }
 
@@ -1244,7 +1242,7 @@ export function validateFlowForPublish(
       errors.push({
         node_id: node.id,
         code: 'grace_too_short',
-        message: `Nó "${node.id}" tem grace_timeout_ms abaixo do mínimo de 15min.`,
+        message: `Node "${node.id}" has grace_timeout_ms below the minimum of 15min.`,
       });
     }
   }
@@ -1268,7 +1266,7 @@ export function validateFlowForPublish(
     errors.push({
       node_id: nodeId,
       code: 'cycle_without_wait',
-      message: `Ciclo sem espera mínima de 5min detectado (contém "${nodeId}").`,
+      message: `Cycle without a minimum wait of 5min detected (contains "${nodeId}").`,
     });
   }
 

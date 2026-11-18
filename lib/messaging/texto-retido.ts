@@ -43,7 +43,7 @@ export const CHAVE_DO_TEXTO_RETIDO = "texto_retido";
  * contato apaga a mensagem e o texto continua na lista e na busca, que é
  * justamente o caminho que a #4500 manda fechar.
  */
-export const PREVIA_DA_APAGADA_PELO_CONTATO = "Mensagem apagada pelo contato";
+export const PREVIA_DA_APAGADA_PELO_CONTATO = "Message deleted by the contact";
 
 /** O campo que o payload da thread usa para dizer "existe texto retido aqui". */
 export const CAMPO_TEXTO_RETIDO = "texto_retido";

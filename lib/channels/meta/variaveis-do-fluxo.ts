@@ -47,7 +47,7 @@ export const fonteDeVariavelSchema = z.discriminatedUnion("kind", [
       .string()
       .min(1)
       .max(60)
-      .regex(/^[a-z][a-z0-9_]*$/i, "Use letras, números e underscore"),
+      .regex(/^[a-z][a-z0-9_]*$/i, "Use letters, numbers and underscore"),
   }),
   /**
    * #3687 — um nome do CATÁLOGO, resolvido pelo MESMO resolvedor das telas
@@ -61,7 +61,7 @@ export const fonteDeVariavelSchema = z.discriminatedUnion("kind", [
       .string()
       .min(1)
       .max(60)
-      .regex(/^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*$/i, "Use letras, números, underscore e ponto"),
+      .regex(/^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*$/i, "Use letters, numbers, underscore and dot"),
   }),
 ]);
 export type FonteDeVariavel = z.infer<typeof fonteDeVariavelSchema>;
@@ -136,18 +136,18 @@ export function valorDaFonte(fonte: FonteDeVariavel, dados: DadosParaVariaveis):
 export function descreverFonte(fonte: FonteDeVariavel): string {
   switch (fonte.kind) {
     case "contact_name":
-      return "nome do contato";
+      return "contact name";
     case "contact_first_name":
-      return "primeiro nome do contato";
+      return "contact's first name";
     case "lead_custom":
-      return `campo "${fonte.key}" do negócio`;
+      return `deal field "${fonte.key}"`;
     case "variavel":
       return `variável \`{{${fonte.chave}}}\``;
   }
 }
 
 function rotuloDaVariavel(slot: ParamSlot): string {
-  return slot.address.kind === "header" ? `{{${slot.key}}} do cabeçalho` : `{{${slot.key}}}`;
+  return slot.address.kind === "header" ? `{{${slot.key}}} in the header` : `{{${slot.key}}}`;
 }
 
 export type ResolucaoDasVariaveis =
@@ -167,13 +167,13 @@ export function resolverVariaveisDoModelo(
   for (const slot of contrato.slots) {
     const rotulo = rotuloDaVariavel(slot);
     if (!variavelPreenchivelPeloFluxo(slot)) {
-      problemas.push(`${rotulo} não é texto, e o fluxo só preenche texto`);
+      problemas.push(`${rotulo} isn't text, and the flow only fills in text`);
       continue;
     }
     const chave = slotKey(slot.address, slot.key);
     const fonte = variaveis?.[chave];
     if (!fonte) {
-      problemas.push(`${rotulo} sem origem escolhida no passo`);
+      problemas.push(`${rotulo} without a source chosen in the step`);
       continue;
     }
     const bruto = valorDaFonte(fonte, dados);

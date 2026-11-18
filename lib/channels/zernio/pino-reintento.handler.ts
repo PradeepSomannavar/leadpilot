@@ -78,7 +78,7 @@ export async function tratarNovaBuscaDoPino(
     .eq("organization_id", row.organization_id)
     .eq("id", messageId)
     .maybeSingle();
-  if (error) return resultado("retry", `leitura da mensagem falhou: ${error.message}`, agora + INTERVALO_MS);
+  if (error) return resultado("retry", `reading the message failed: ${error.message}`, agora + INTERVALO_MS);
   const msg = m as { id: string; type: string; metadata: Record<string, unknown> | null } | null;
   if (!msg) return resultado("skipped", "mensagem_inexistente");
   if (msg.type === "location") return resultado("skipped", "ja_tem_coordenadas");
@@ -106,7 +106,7 @@ export async function tratarNovaBuscaDoPino(
     .eq("organization_id", row.organization_id)
     .eq("id", msg.id)
     .neq("type", "location");
-  if (ue) return resultado("retry", `gravação falhou: ${ue.message}`, agora + INTERVALO_MS);
+  if (ue) return resultado("retry", `write failed: ${ue.message}`, agora + INTERVALO_MS);
   logger.info("zernio: pino recuperado na nova busca", { organization_id: row.organization_id, message_id: msg.id });
   return resultado("ok", "pino_recuperado");
 }

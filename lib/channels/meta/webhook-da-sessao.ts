@@ -94,7 +94,7 @@ export async function registrarWebhookDaSessao(input: {
     const desfecho: DesfechoDoWebhookDaSessao = {
       registrado: false,
       url: null,
-      erro: "a credencial do canal não pôde ser decifrada nesta instalação (GUC de cifra)",
+      erro: "the channel's credential couldn't be decrypted on this installation (encryption GUC)",
       em,
     };
     await gravar(desfecho);
@@ -109,7 +109,7 @@ export async function registrarWebhookDaSessao(input: {
     const desfecho: DesfechoDoWebhookDaSessao = {
       registrado: false,
       url: null,
-      erro: "a instalação não tem o verify token (tela de canais oficiais ou META_WEBHOOK_VERIFY_TOKEN)",
+      erro: "the installation doesn't have the verify token (official channels screen or META_WEBHOOK_VERIFY_TOKEN)",
       em,
     };
     await gravar(desfecho);
@@ -132,8 +132,8 @@ export async function registrarWebhookDaSessao(input: {
         url: null,
         erro:
           resultado.etapa === "inscricao_na_waba"
-            ? `não consegui inscrever o app na WABA (${resultado.motivo})`
-            : `a Meta recusou o webhook do número (${resultado.motivo})`,
+            ? `couldn't subscribe the app to the WABA (${resultado.motivo})`
+            : `Meta refused the number's webhook (${resultado.motivo})`,
         em,
       };
   await gravar(desfecho);

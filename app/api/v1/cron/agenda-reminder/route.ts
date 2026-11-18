@@ -624,7 +624,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   if (error) {
     logger.error("[agenda-reminder] consulta falhou", { error: error.message, requestId });
-    return fail("internal_error", "Falha ao buscar compromissos.", 500, { requestId });
+    return fail("internal_error", "Failed to fetch appointments.", 500, { requestId });
   }
 
   // Organização parada (suspensa, redigida, arquivada) não recebe lembrete: é

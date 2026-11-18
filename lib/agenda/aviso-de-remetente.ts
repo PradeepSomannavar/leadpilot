@@ -4,18 +4,18 @@ import type { MotivoSemRemetente } from "./remetente-do-lembrete";
 
 export const REF_REMETENTE_LEMBRETE = "agenda_reminder_sender";
 const explicacoes: Record<MotivoSemRemetente, string> = {
-  remetente_ambiguo: "Há mais de um canal disponível e a reserva não indica qual usar.",
-  sem_canal: "Não há canal de mensagem disponível.",
+  remetente_ambiguo: "There's more than one channel available and the booking doesn't say which to use.",
+  sem_canal: "There's no messaging channel available.",
   canal_indicado_indisponivel:
-    "O canal indicado está desconectado, pausado, arquivado ou não pode enviar mensagens.",
+    "The indicated channel is disconnected, paused, archived or can't send messages.",
   conversa_do_compromisso_invalida:
-    "A conversa da reserva não corresponde a este contato e organização, ou está sem canal.",
+    "The booking's conversation doesn't match this contact and organization, or has no channel.",
   // O próximo passo mora na mesma tela do canal: o modelo aprovado do tipo, que é
   // o único envio que o número aceita fora da janela (`lembrete-por-modelo.ts`).
   canal_fora_da_janela_24h:
-    "O canal indicado não pode enviar texto livre fora da janela de atendimento, e o tipo não tem um modelo aprovado que sirva para o lembrete.",
+    "The indicated channel can't send free text outside the service window, and the type has no approved template that works for the reminder.",
   falha_ao_ler_remetente:
-    "Não foi possível consultar o canal da reserva. A próxima rodada tentará novamente.",
+    "Couldn't look up the booking's channel. The next round will try again.",
 };
 
 /** Um item por reserva, inclusive com dois crons concorrentes (índice parcial). */
@@ -47,8 +47,8 @@ export async function atualizarAvisoDeRemetente(
     }
     const { data, error: leitura } = await filtro().maybeSingle();
     if (leitura) throw leitura;
-    const body = `${explicacoes[motivo]} O lembrete não foi enviado nem marcado como enviado. Confira a reserva na Agenda e o canal em Configurações → Tipos de agendamento. Corrigido dentro do prazo, a próxima rodada tenta enviar; avisos vencidos não são reenviados.`;
-    const valores = { title: "Lembrete aguardando definição do canal", body };
+    const body = `${explicacoes[motivo]} The reminder wasn't sent or marked as sent. Check the booking in the Calendar and the channel in Settings → Appointment types. If it's fixed in time, the next round tries to send; overdue notifications aren't resent.`;
+    const valores = { title: "Reminder waiting for the channel to be set", body };
     const { error } = data
       ? await admin
           .from("agent_inbox_items")

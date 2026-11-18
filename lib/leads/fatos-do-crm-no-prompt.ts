@@ -48,7 +48,7 @@ export const MAX_CARACTERES_DOS_FATOS = 600;
  * o funil.
  */
 export const CABECALHO_DOS_FATOS_NO_PROMPT =
-  'Fatos do CRM deste contato (negócio ABERTO e etiquetas — contexto para decidir a intenção, NÃO é o que classificar):';
+  'This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):';
 
 /** Um funil em que o contato tem negócio aberto, com as etapas desses cards. */
 export interface FunilComNegocioAberto {
@@ -174,17 +174,17 @@ export function formatarFatosDoCrm(fatos: FatosDoCrm | null | undefined): string
   const linhas: string[] = [];
   for (const f of fatos.funis) {
     const etapas = f.etapas.length > 0 ? `, etapa ${f.etapas.map((e) => `"${e}"`).join(' / ')}` : '';
-    linhas.push(`- Funil "${f.funil}"${etapas}: negócio ABERTO`);
+    linhas.push(`- Pipeline "${f.funil}"${etapas}: OPEN deal`);
   }
   if (fatos.etiquetas.length > 0) {
-    linhas.push(`- Etiquetas do contato: ${fatos.etiquetas.join(', ')}`);
+    linhas.push(`- Contact's tags: ${fatos.etiquetas.join(', ')}`);
   }
 
   const omitidos: string[] = [];
   if (fatos.funisOmitidos > 0) omitidos.push(`${fatos.funisOmitidos} funil(is)`);
   if (fatos.etiquetasOmitidas > 0) omitidos.push(`${fatos.etiquetasOmitidas} etiqueta(s)`);
   if (omitidos.length > 0) {
-    linhas.push(`- (o contato tem mais ${omitidos.join(' e ')} — a lista acima não é completa)`);
+    linhas.push(`- (the contact has ${omitidos.join(' e ')} more — the list above isn't complete)`);
   }
 
   // Teto do bloco: corta por LINHA inteira, nunca no meio de um fato, e diz que
@@ -193,7 +193,7 @@ export function formatarFatosDoCrm(fatos: FatosDoCrm | null | undefined): string
   let total = 0;
   for (const linha of linhas) {
     if (total + linha.length + 1 > MAX_CARACTERES_DOS_FATOS && cabem.length > 0) {
-      cabem.push('- (mais fatos omitidos por limite de tamanho)');
+      cabem.push('- (more facts left out because of the size limit)');
       break;
     }
     cabem.push(linha);

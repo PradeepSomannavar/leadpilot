@@ -129,7 +129,7 @@ type CanalAlvo = { id: string; metadata: unknown };
  * cron escreve — se ele não sincronizasse, a pausa da madrugada ficaria
  * invisível para quem não agendou, e a retomada deixaria o aviso aberto.
  */
-const AUTOR_DA_JANELA = "a janela de manutenção agendada";
+const AUTOR_DA_JANELA = "the scheduled maintenance window";
 
 async function canaisDaAgenda(db: SupabaseClient, agenda: AgendaDaTabela): Promise<CanalAlvo[]> {
   let consulta = db
@@ -139,7 +139,7 @@ async function canaisDaAgenda(db: SupabaseClient, agenda: AgendaDaTabela): Promi
     .is("archived_at", null);
   if (agenda.channel_session_id) consulta = consulta.eq("id", agenda.channel_session_id);
   const { data, error } = await consulta.limit(LIMITE_CANAIS);
-  if (error) throw new Error(`leitura das conexões: ${error.message}`);
+  if (error) throw new Error(`reading the connections: ${error.message}`);
   return (data ?? []) as CanalAlvo[];
 }
 
@@ -162,7 +162,7 @@ async function marcar(
     .eq("id", agenda.id)
     .eq("status", statusEsperado)
     .select("id");
-  if (error) throw new Error(`escrita da agenda ${agenda.id}: ${error.message}`);
+  if (error) throw new Error(`writing the calendar ${agenda.id}: ${error.message}`);
   return ((data ?? []) as Array<{ id: string }>).length > 0;
 }
 
@@ -341,7 +341,7 @@ export async function aplicarAgendas(
     // Já começou (ou já está rodando): o que ainda espera o início não é lido.
     .lte("starts_at", agora.toISOString())
     .limit(LIMITE_AGENDAS);
-  if (error) throw new Error(`leitura da agenda: ${error.message}`);
+  if (error) throw new Error(`reading the calendar: ${error.message}`);
 
   const vivas = (data ?? []) as AgendaDaTabela[];
   for (const agenda of vivas) {

@@ -58,9 +58,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("id, status, number, attendant_user_id, calendar_appointments(owner_user_id)")
     .eq("id", id)
     .maybeSingle();
-  if (!comanda) return fail("not_found", "Comanda não encontrada.", 404, { requestId });
+  if (!comanda) return fail("not_found", "Tab not found.", 404, { requestId });
   if (comanda.status !== "open") {
-    return fail("conflict", "Só comanda aberta recebe item.", 409, { requestId });
+    return fail("conflict", "Only an open tab accepts items.", 409, { requestId });
   }
 
   // Sem atendente no corpo, vale o dono do agendamento da comanda e, sem ele, o

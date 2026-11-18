@@ -22,7 +22,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .safeParse((await params).id);
   const input = configuracaoAgenciaSchema.safeParse(await req.json().catch(() => null));
   if (!id.success || !input.success)
-    return fail("validation_error", "Configuração de agência inválida.", 422, { requestId });
+    return fail("validation_error", "Invalid agency settings.", 422, { requestId });
   const denied = await requireSupportWrite();
   if (denied) return denied;
   let ctx;
@@ -38,7 +38,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .eq("id", id.data)
     .maybeSingle();
   if (orgError)
-    return fail("internal_error", "Não foi possível consultar a organização.", 500, { requestId });
+    return fail("internal_error", "Couldn't look up the organization.", 500, { requestId });
   if (!org) return fail("not_found", "Organization not found.", 404, { requestId });
   const { error } = await db
     .from("agencia_configuracoes")
@@ -46,7 +46,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (error)
     return fail(
       "conflict",
-      "Não foi possível configurar a agência. Organizações clientes não podem administrar outras organizações.",
+      "Couldn't set up the agency. Client organizations can't manage other organizations.",
       409,
       { requestId },
     );

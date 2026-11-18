@@ -174,7 +174,7 @@ export const zernioAdapter: ChannelAdapter = {
 
   async send(envelope: OutboundEnvelope): Promise<{ externalId: string | null }> {
     if (envelope.kind === "contact") {
-      throw new Error("zernio_contact_not_supported: envio de cartão de contato não suportado neste canal.");
+      throw new Error("zernio_contact_not_supported: sending a contact card isn't supported on this channel.");
     }
     const admin = createAdminClient();
     const creds = await resolveZernioCreds(admin, {
@@ -186,7 +186,7 @@ export const zernioAdapter: ChannelAdapter = {
     // dizendo "enviado" para algo que nunca saiu.
     if (!creds) {
       throw new Error(
-        "zernio_not_configured: nenhuma credencial para esta conta (nem na sessão, nem no ambiente).",
+        "zernio_not_configured: no credential for this account (neither in the session nor in the environment).",
       );
     }
 
@@ -195,8 +195,7 @@ export const zernioAdapter: ChannelAdapter = {
     // 404 que ninguém consegue interpretar seis meses depois.
     if (!envelope.providerConversationId) {
       throw new Error(
-        "zernio_no_conversation: envio livre exige a thread do provider; " +
-          "abra a conversa com um template antes (a thread chega no webhook).",
+        "zernio_no_conversation: free-form sending requires the provider's thread; open the conversation with a template first (the thread arrives in the webhook).",
       );
     }
 
@@ -302,7 +301,7 @@ export const zernioAdapter: ChannelAdapter = {
     });
     if (!creds) {
       throw new Error(
-        "zernio_not_configured: nenhuma credencial para esta conta (nem na sessão, nem no ambiente).",
+        "zernio_not_configured: no credential for this account (neither in the session nor in the environment).",
       );
     }
 
@@ -373,7 +372,7 @@ export const zernioAdapter: ChannelAdapter = {
       organizationId: input.organizationId,
       accountId: input.sessionRef,
     });
-    if (!creds) throw new Error("zernio_not_configured: sem credencial para baixar a mídia.");
+    if (!creds) throw new Error("zernio_not_configured: no credential to download the media.");
 
     // A URL do anexo vem do PAYLOAD do webhook, e este fetch leva a API key do
     // tenant no Authorization. Sem guarda, um payload com

@@ -45,7 +45,7 @@ export async function moedaDaOrganizacao(
   // falhando grava cada produto novo em BRL sem que ninguém perceba até o
   // cliente reclamar do preço errado — o mesmo defeito que esta feature existe
   // para consertar, só que calado em vez de gritado.
-  const motivo = error?.message ?? "linha da organização não veio (RLS ou removida)";
+  const motivo = error?.message ?? "the organization's row didn't come (RLS or removed)";
   console.error("[moeda-da-org] caiu no padrão", { orgId, motivo });
   void import("@sentry/nextjs")
     .then((Sentry) => {

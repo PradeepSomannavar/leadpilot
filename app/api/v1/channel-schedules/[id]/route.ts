@@ -64,13 +64,13 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   if (!auth.ok) return auth.response;
 
   const { id } = await params;
-  if (!z.uuid().safeParse(id).success) return fail("not_found", "Janela não encontrada.", 404, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("not_found", "Window not found.", 404, { requestId });
 
   const parsed = editarSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail(
       "validation_failed",
-      "Informe os horários da janela: starts_at e ends_at, com timezone.",
+      "Enter the window's times: starts_at and ends_at, with timezone.",
       422,
       { requestId },
     );
@@ -88,14 +88,14 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     .eq("organization_id", auth.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (error) return fail("internal_error", "Não foi possível carregar a janela.", 500, { requestId });
-  if (!atual) return fail("not_found", "Janela não encontrada.", 404, { requestId });
+  if (error) return fail("internal_error", "Couldn't load the window.", 500, { requestId });
+  if (!atual) return fail("not_found", "Window not found.", 404, { requestId });
 
   const statusAtual = (atual as { status: string }).status;
   if (statusAtual !== "scheduled") {
     return fail(
       "conflict",
-      "Só dá para editar uma janela que ainda não começou — uma janela em andamento já pausou conexões, e uma encerrada é passado.",
+      "You can only edit a window that hasn't started yet — a window in progress has already paused connections, and a finished one is in the past.",
       409,
       { requestId },
     );
@@ -115,13 +115,13 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     .eq("id", id)
     .eq("status", "scheduled")
     .select("id, starts_at, ends_at, status");
-  if (erroUpdate) return fail("internal_error", "Não foi possível salvar a janela.", 500, { requestId });
+  if (erroUpdate) return fail("internal_error", "Couldn't save the window.", 500, { requestId });
 
   const mudou = ((data ?? []) as Array<{ id: string }>).length > 0;
   if (!mudou) {
     return fail(
       "conflict",
-      "A janela mudou de estado enquanto você editava — recarregue para ver o estado atual.",
+      "The window changed status while you were editing — reload to see the current status.",
       409,
       { requestId },
     );
@@ -154,7 +154,7 @@ export async function DELETE(req: NextRequest, { params }: Context): Promise<Res
   const { id } = await params;
   // Depois do papel: sem ele, 403; com ele, id que não é uuid é janela que não
   // existe (404), e não o 500 do Postgres (22P02).
-  if (!z.uuid().safeParse(id).success) return fail("not_found", "Janela não encontrada.", 404, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("not_found", "Window not found.", 404, { requestId });
   const db = createAdminClient();
 
   const { data: agenda, error } = await db
@@ -163,15 +163,15 @@ export async function DELETE(req: NextRequest, { params }: Context): Promise<Res
     .eq("organization_id", auth.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (error) return fail("internal_error", "Não foi possível carregar a janela.", 500, { requestId });
-  if (!agenda) return fail("not_found", "Janela não encontrada.", 404, { requestId });
+  if (error) return fail("internal_error", "Couldn't load the window.", 500, { requestId });
+  if (!agenda) return fail("not_found", "Window not found.", 404, { requestId });
 
   const statusAtual = (agenda as { status: string }).status;
   if (statusAtual === "cancelled") {
     return ok({ id, status: "cancelled", mudou: false }, { requestId });
   }
   if (statusAtual === "done") {
-    return fail("conflict", "Esta janela já terminou — cancelar não desfaz o que ela fez.", 409, { requestId });
+    return fail("conflict", "This window has already ended — canceling doesn't undo what it did.", 409, { requestId });
   }
 
   // O filtro de status é a trava de duas mãos: uma corrida com outra corrida

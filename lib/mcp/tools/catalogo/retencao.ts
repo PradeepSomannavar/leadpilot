@@ -48,7 +48,7 @@ export const TOOLS_RETENCAO = declararTools([
     category: "write",
     rotulo: "Iniciar um acompanhamento configurado",
     explicacao:
-      "Coloca o cliente num acompanhamento já montado na tela, que decide quando falar, o que dizer e quando parar.",
+      "Puts the customer into a follow-up already built on the screen, which decides when to talk, what to say and when to stop.",
     oQueToca: "Follow-ups",
     // Mesmo nível de `crm_schedule_followup`, e pelo mesmo motivo: inscrever não
     // fala com ninguém agora. Cada envio do fluxo passa pelos portões de sempre,

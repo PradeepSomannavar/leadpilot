@@ -151,7 +151,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .eq("organization_id", org.orgId)
     .in("id", ids);
   if (error) {
-    return fail("internal_error", "Não foi possível ler as fichas.", 500, { requestId });
+    return fail("internal_error", "Couldn't read the profiles.", 500, { requestId });
   }
 
   // Lápide e anonimizada não se comparam: a primeira já virou outra ficha, a segunda
@@ -162,7 +162,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const porId = new Map(lidas.map((c) => [c.id, c] as const));
   const fichas = ids.map((id) => porId.get(id)).filter((c): c is LinhaDaFicha => c !== undefined);
   if (fichas.length < 2) {
-    return fail("not_found", "Uma das fichas não está disponível para comparação.", 404, { requestId });
+    return fail("not_found", "One of the profiles isn't available for comparison.", 404, { requestId });
   }
 
   // Conversas e negócios: contagem exata, filtrada pela organização da sessão.
@@ -181,7 +181,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         .eq("contact_id", ficha.id),
     ]);
     if (conversas.error || negocios.error) {
-      return fail("internal_error", "Não foi possível contar conversas e negócios.", 500, { requestId });
+      return fail("internal_error", "Couldn't count conversations and deals.", 500, { requestId });
     }
     contagens.set(ficha.id, { conversas: conversas.count ?? 0, negocios: negocios.count ?? 0 });
   }
@@ -195,7 +195,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .eq("organization_id", org.orgId)
     .in("contact_id", idsLidos);
   if (erroDaProspeccao) {
-    return fail("internal_error", "Não foi possível ler os dados da prospecção.", 500, { requestId });
+    return fail("internal_error", "Couldn't read the prospecting data.", 500, { requestId });
   }
   const achadosDaProspeccao = (candidatos ?? []) as Array<{ contact_id: string; data: unknown }>;
 

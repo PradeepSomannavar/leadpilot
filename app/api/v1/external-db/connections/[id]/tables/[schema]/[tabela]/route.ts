@@ -57,7 +57,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     colunas: sp.get("colunas") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Parâmetros de leitura inválidos."), 422, {
+    return fail("validation_failed", t("Invalid read parameters."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const permitidas = await acesso.dialeto.colunasDaTabela(schema, tabela);
   if (!permitidas) {
-    return fail("not_found", t("Tabela ou view não encontrada."), 404, { requestId });
+    return fail("not_found", t("Table or view not found."), 404, { requestId });
   }
 
   const colunas = (query.colunas ?? "")
@@ -112,15 +112,15 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     return ok(resultado, { requestId });
   } catch (err) {
     if (err instanceof FonteNaoLiberadaError) {
-      return fail("not_found", t("Tabela ou view não encontrada."), 404, { requestId });
+      return fail("not_found", t("Table or view not found."), 404, { requestId });
     }
     if (err instanceof LeituraInvalidaError) {
-      return fail("validation_failed", t("Pedido de leitura inválido."), 422, {
+      return fail("validation_failed", t("Invalid read request."), 422, {
         requestId,
         details: { motivo: err.message },
       });
     }
-    return fail("upstream_unavailable", t("Não foi possível consultar o banco externo agora."), 502, {
+    return fail("upstream_unavailable", t("Couldn't query the external database right now."), 502, {
       requestId,
     });
   }

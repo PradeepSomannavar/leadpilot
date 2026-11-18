@@ -30,7 +30,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .select("relida_em")
     .eq("organization_id", row.organization_id)
     .maybeSingle();
-  if (error) return resultado("error", `leitura da assinatura falhou: ${error.code ?? "sem_codigo"}`);
+  if (error) return resultado("error", `reading the subscription failed: ${error.code ?? "sem_codigo"}`);
   if (!data) return resultado("skipped", "org_isenta");
   const relida = (data as { relida_em: string | null }).relida_em;
   const desde = relida === null ? null : Date.parse(relida);
@@ -44,7 +44,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   // mostra ao dono, e a reconciliação de 6 h relê quando ele consertar.
   if (r.tipo === "falhou") {
     return r.transitorio
-      ? resultado("error", `leitura do provedor falhou: ${r.erro}`)
+      ? resultado("error", `reading the provider failed: ${r.erro}`)
       : resultado("skipped", `leitura_nao_transitoria:${r.erro}`);
   }
   return resultado("ok", r.tipo);

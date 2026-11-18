@@ -37,7 +37,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       size="icon"
       className={cn(className)}
       onClick={cycle}
-      aria-label={t(`Tema: ${theme}. Cmd+Shift+L para alternar.`)}
+      aria-label={t(`Theme: ${theme}. Cmd+Shift+L to toggle.`)}
       // O servidor não sabe a preferência salva no navegador do usuário --
       // renderiza um valor default e o cliente corrige pro valor real assim
       // que hidrata. É o mismatch ESPERADO de todo seletor de tema; React

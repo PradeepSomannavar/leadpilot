@@ -50,7 +50,7 @@ function tooLarge(): never {
 function validateLimits(limits: StrictJsonLimits) {
   for (const value of Object.values(limits)) {
     if (!Number.isSafeInteger(value) || value < 1) {
-      throw new TypeError("Os limites do parser JSON devem ser inteiros positivos.");
+      throw new TypeError("The JSON parser limits must be positive integers.");
     }
   }
 }

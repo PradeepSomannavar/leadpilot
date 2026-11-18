@@ -123,7 +123,7 @@ async function handle(req: NextRequest): Promise<Response> {
         organization_id: c.organization_id,
         kind: "snooze_expired",
         severity: "warn",
-        title: "Lead não respondeu no prazo",
+        title: "Lead didn't reply in time",
         ref_kind: "conversation",
         ref_id: c.id,
       });

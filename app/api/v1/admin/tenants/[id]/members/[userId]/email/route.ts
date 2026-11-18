@@ -78,7 +78,7 @@ type AvisoAoEnderecoAntigo = "enviado" | "sem_envio_configurado" | "sem_endereco
 /** O nome que vai para a Central. Nunca um endereço — nem quando o nome é um. */
 function nomeParaOAviso(metadata: Record<string, unknown> | undefined): string {
   const nome = typeof metadata?.full_name === "string" ? metadata.full_name.trim() : "";
-  return nome && !nome.includes("@") ? nome : "uma pessoa da equipe";
+  return nome && !nome.includes("@") ? nome : "a team member";
 }
 
 function dataNoFuso(idioma: string, fuso: string | null | undefined): string {
@@ -93,7 +93,7 @@ export async function PATCH(
   const requestId = randomUUID();
   const { id, userId } = await params;
   if (!z.string().uuid().safeParse(id).success || !z.string().uuid().safeParse(userId).success) {
-    return fail("not_found", "Membro não encontrado", 404, { requestId });
+    return fail("not_found", "Member not found", 404, { requestId });
   }
 
   const supportDenied = await requireSupportWrite(id);
@@ -110,7 +110,7 @@ export async function PATCH(
   try {
     email = bodySchema.parse(await req.json()).email;
   } catch {
-    return fail("validation_failed", "Informe um e-mail válido.", 400, { requestId });
+    return fail("validation_failed", "Enter a valid email.", 400, { requestId });
   }
 
   const admin = createAdminClient();
@@ -140,17 +140,17 @@ export async function PATCH(
       organization_id: id,
       erro: erroDeLeitura.message,
     });
-    return fail("internal_error", "Não foi possível trocar o e-mail agora.", 500, { requestId });
+    return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
   const orgIds: string[] = (lidoVinculos.data ?? []).map((v: { organization_id: string }) => v.organization_id);
   const ehAdmin = lidoAdmin.data;
   if (!orgIds.includes(id)) {
-    return fail("not_found", "Membro sem acesso ativo neste tenant.", 404, { requestId });
+    return fail("not_found", "Member has no active access in this tenant.", 404, { requestId });
   }
   if (ehAdmin) {
     return fail(
       "forbidden",
-      "O e-mail de um administrador da plataforma não se troca por aqui: só o próprio dono da conta pode mudá-lo.",
+      "A platform administrator's email can't be changed here: only the account owner can change it.",
       403,
       { requestId },
     );
@@ -158,7 +158,7 @@ export async function PATCH(
 
   const { data: atual, error: leituraErr } = await admin.auth.admin.getUserById(userId);
   if (leituraErr || !atual?.user) {
-    return fail("not_found", "Login não encontrado.", 404, { requestId });
+    return fail("not_found", "Login not found.", 404, { requestId });
   }
   const anterior = (atual.user.email ?? "").toLowerCase();
   if (anterior === email) {
@@ -176,7 +176,7 @@ export async function PATCH(
       organization_id: id,
       erro: fusosErr.message,
     });
-    return fail("internal_error", "Não foi possível trocar o e-mail agora.", 500, { requestId });
+    return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
   const fusoDe = new Map<string, string | null>(
     (fusos ?? []).map((o: { id: string; timezone: string | null }) => [o.id, o.timezone]),
@@ -193,8 +193,8 @@ export async function PATCH(
         organization_id: v.orgId,
         kind: "email_de_login_trocado",
         severity: "warn",
-        title: "E-mail de login trocado pelo administrador da plataforma",
-        body: `O e-mail de login de ${nome} foi trocado pelo administrador da plataforma em ${dataNoFuso("pt-BR", v.fuso)}.`,
+        title: "Login email changed by the platform administrator",
+        body: `The login email for ${nome} was changed by the platform administrator on ${dataNoFuso("pt-BR", v.fuso)}.`,
       })),
     )
     .select("id");
@@ -204,7 +204,7 @@ export async function PATCH(
       organization_id: id,
       erro: centralErr?.message,
     });
-    return fail("internal_error", "Não foi possível trocar o e-mail agora.", 500, { requestId });
+    return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
   const avisosNaCentral = (itens as Array<{ id: string }>).map((i) => i.id);
 
@@ -235,7 +235,7 @@ export async function PATCH(
     ) {
       return fail(
         "state_conflict",
-        "Este e-mail já é usado por outro login nesta instalação.",
+        "This email is already used by another login on this installation.",
         409,
         {
           requestId,
@@ -243,11 +243,11 @@ export async function PATCH(
       );
     }
     if (code === "validation_failed" || code === "email_address_invalid") {
-      return fail("validation_failed", "O provedor de autenticação recusou este e-mail.", 400, {
+      return fail("validation_failed", "The authentication provider refused this email.", 400, {
         requestId,
       });
     }
-    return fail("internal_error", "Não foi possível trocar o e-mail agora.", 500, { requestId });
+    return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
 
   // (b) O endereço antigo, depois da troca. Falha aberta: informar não pode

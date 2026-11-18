@@ -29,7 +29,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const { id, vid } = await ctx.params;
   if (!UUID_RX.test(id) || !UUID_RX.test(vid)) {
-    return fail("invalid_request", "ids inválidos.", 400, { requestId });
+    return fail("invalid_request", "invalid ids.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -63,7 +63,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const { id, vid } = await ctx.params;
   if (!UUID_RX.test(id) || !UUID_RX.test(vid)) {
-    return fail("invalid_request", "ids inválidos.", 400, { requestId });
+    return fail("invalid_request", "invalid ids.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {

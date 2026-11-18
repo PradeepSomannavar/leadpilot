@@ -149,7 +149,7 @@ export async function POST(
     if (!podeRenomearSessaoDoWaha(session)) {
       return fail(
         "connection_session_name_too_long",
-        t("O identificador desta conexão passou do limite que o WhatsApp aceita e não pode ser trocado sem desligar o número. Fale com o suporte antes de reconectar."),
+        t("This connection's identifier exceeds the limit WhatsApp accepts and can't be changed without disconnecting the number. Contact support before reconnecting."),
         409,
         { requestId },
       );
@@ -161,7 +161,7 @@ export async function POST(
     } catch {
       return fail(
         "connection_session_name_too_long",
-        t("O identificador desta conexão passou do limite que o WhatsApp aceita e não pôde ser corrigido agora. Tente novamente em instantes."),
+        t("This connection's identifier exceeds the limit WhatsApp accepts and couldn't be fixed right now. Try again in a moment."),
         409,
         { requestId },
       );
@@ -218,7 +218,7 @@ export async function POST(
 
     return ok({ id, status: nextStatus, force }, { requestId });
   } catch (err) {
-    if (err instanceof ChannelConnectionError) return fail(err.code, "Uma conexão está em andamento. Aguarde e tente novamente.", err.status, { requestId });
+    if (err instanceof ChannelConnectionError) return fail(err.code, "A connection is in progress. Wait and try again.", err.status, { requestId });
     await supabase.from("channel_sessions").update({ status: "FAILED", status_reason: "connection_repair_required", last_status_change_at: new Date().toISOString() })
       .eq("organization_id", activeOrg.orgId).eq("id", id);
     return fail("waha_error", wahaFriendlyError(err), 502, { requestId });

@@ -518,7 +518,7 @@ export async function aplicaAvisoDeCaso(
     if (!reivindicada && desdeOToque >= 0 && desdeOToque < JANELA_DE_REIVINDICACAO_MS) {
       return retry(
         new Date(agora.getTime() + JANELA_DE_REIVINDICACAO_MS),
-        "outra rodada está enviando este aviso",
+        "another round is sending this notification",
       );
     }
   }
@@ -569,7 +569,7 @@ export async function aplicaAvisoDeCaso(
           return await condena(deps, orgId, caso, entrega, "indeterminado", null, agora);
         }
         await deps.db.atualizaEntrega(orgId, entrega.id, { tentativas, erro_codigo: "indeterminado" });
-        return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "modelo do aviso não conferido");
+        return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "notification template not checked");
       }
       modelo = avaliacao.ok ? avaliacao.modelo : null;
     }
@@ -596,7 +596,7 @@ export async function aplicaAvisoDeCaso(
       return await condena(deps, orgId, caso, entrega, "transporte_ausente", null, agora);
     }
     await deps.db.atualizaEntrega(orgId, entrega.id, { tentativas, erro_codigo: "transporte_ausente" });
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "transporte fora do ar");
+    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
   }
 
   // ── 11. Espaçamento e teto diário — SEM a janela de horário ──────────────

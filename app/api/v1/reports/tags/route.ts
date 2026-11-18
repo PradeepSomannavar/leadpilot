@@ -106,8 +106,8 @@ const MAXIMO_DE_TAGS_PEDIDAS = 100;
 const querySchema = z.object({
   // `iso.date` confere o CALENDÁRIO, não só o formato: `2026-99-99` passava no
   // regex, dava `NaN` dias, furava o teto de 90 e virava janela até 2034.
-  de: z.iso.date({ message: "Data inicial inválida." }).optional(),
-  ate: z.iso.date({ message: "Data final inválida." }).optional(),
+  de: z.iso.date({ message: "Invalid start date." }).optional(),
+  ate: z.iso.date({ message: "Invalid end date." }).optional(),
   /**
    * Fuso de quem lê. A janela é DIÁRIA no fuso do leitor, e sem o fuso ela é
    * diária em UTC: `?de=2026-09-01&tz=America/Sao_Paulo` começa à meia-noite de
@@ -115,7 +115,7 @@ const querySchema = z.object({
    * nascem ou desaparecem conforme o país de quem olha.
    */
   tz: z.string().min(1).max(64).default("UTC").refine(fusoValido, {
-    message: "Fuso horário desconhecido.",
+    message: "Unknown time zone.",
   }),
   tags: z.string().max(4000).optional(),
 });
@@ -177,13 +177,13 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (deTexto > ateTexto) {
     // Invertido devolveria lista vazia, e lista vazia lê como "não houve
     // atendimento" — a resposta errada mais convincente que este relatório dá.
-    return fail("validation_failed", "A data inicial é depois da final.", 422, { requestId });
+    return fail("validation_failed", "The start date is after the end date.", 422, { requestId });
   }
   const dias = diasDeJanela(deTexto, ateTexto);
   if (dias > DIAS_MAXIMOS) {
     return fail(
       "validation_failed",
-      `Janela de ${dias} dias: o relatório por etiqueta cobre no máximo ${DIAS_MAXIMOS}.`,
+      `${dias}-day window: the per-tag report covers at most ${DIAS_MAXIMOS}.`,
       422,
       { requestId },
     );
@@ -193,7 +193,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (pedidas.length > MAXIMO_DE_TAGS_PEDIDAS) {
     return fail(
       "validation_failed",
-      `Muitas etiquetas pedidas (${pedidas.length}): o teto é ${MAXIMO_DE_TAGS_PEDIDAS}.`,
+      `Too many tags requested (${pedidas.length}): the cap is ${MAXIMO_DE_TAGS_PEDIDAS}.`,
       422,
       { requestId },
     );

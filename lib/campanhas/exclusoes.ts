@@ -69,7 +69,7 @@ export async function hashesExcluidos(
     .from("campaign_suppressions")
     .select("recipient_address_hash")
     .eq("organization_id", organizationId);
-  if (error) throw new Error(`exclusões: leitura — ${error.message}`);
+  if (error) throw new Error(`exclusions: read — ${error.message}`);
   return new Set(
     (data ?? []).map((l) => (l as { recipient_address_hash: string }).recipient_address_hash),
   );

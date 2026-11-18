@@ -59,7 +59,7 @@ async function readPresentation(
 }
 
 function conflict(t: (text: string) => string, requestId: string) {
-  return fail("conflict", t("A apresentação mudou. Recarregue e tente novamente."), 409, {
+  return fail("conflict", t("The presentation changed. Reload and try again."), 409, {
     requestId,
   });
 }
@@ -87,7 +87,7 @@ export async function POST(
   }
   const parsedParams = paramsSchema.safeParse(await params);
   if (!parsedParams.success) {
-    return fail("validation_failed", t("Produto inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid product."), 422, { requestId });
   }
   const productId = parsedParams.data.id;
   const organizationId = authz.org.orgId;
@@ -107,14 +107,14 @@ export async function POST(
     expected_updated_at: expectedFromForm(form?.get("expected_updated_at") ?? null),
   });
   if (!(file instanceof File) || !mutation.success) {
-    return fail("validation_failed", t("Arquivo e versão da apresentação são obrigatórios."), 422, {
+    return fail("validation_failed", t("The presentation's file and version are required."), 422, {
       requestId,
     });
   }
   if (file.size <= 0 || file.size > TAMANHO_MAXIMO_DO_AUDIO) {
     return fail(
       file.size > TAMANHO_MAXIMO_DO_AUDIO ? "payload_too_large" : "validation_failed",
-      t(file.size > TAMANHO_MAXIMO_DO_AUDIO ? "The audio must be up to 16 MB." : "O arquivo está vazio."),
+      t(file.size > TAMANHO_MAXIMO_DO_AUDIO ? "The audio must be up to 16 MB." : "The file is empty."),
       file.size > TAMANHO_MAXIMO_DO_AUDIO ? 413 : 422,
       { requestId },
     );
@@ -124,7 +124,7 @@ export async function POST(
   try {
     current = await readPresentation(organizationId, productId);
   } catch {
-    return fail("internal_error", t("Erro ao salvar o áudio."), 500, { requestId });
+    return fail("internal_error", t("Error saving the audio."), 500, { requestId });
   }
   if ((current?.updated_at ?? null) !== mutation.data.expected_updated_at) return conflict(t, requestId);
 
@@ -162,7 +162,7 @@ export async function POST(
       detail: uploadError.message,
       requestId,
     });
-    return fail("internal_error", t("Erro ao subir o áudio."), 500, { requestId });
+    return fail("internal_error", t("Error uploading the audio."), 500, { requestId });
   }
 
   const values = {
@@ -194,7 +194,7 @@ export async function POST(
   if (result.error || !result.data) {
     await removeCatalogPresentationAudio(organizationId, productId, path, requestId);
     if (result.error?.code === "23505" || !result.data) return conflict(t, requestId);
-    return fail("internal_error", t("Erro ao salvar o áudio."), 500, { requestId });
+    return fail("internal_error", t("Error saving the audio."), 500, { requestId });
   }
   if (current?.audio_storage_path) {
     await removeCatalogPresentationAudio(
@@ -256,7 +256,7 @@ export async function DELETE(
   try {
     current = await readPresentation(organizationId, productId);
   } catch {
-    return fail("internal_error", t("Erro ao remover o áudio."), 500, { requestId });
+    return fail("internal_error", t("Error removing the audio."), 500, { requestId });
   }
   if ((current?.updated_at ?? null) !== parsedBody.data.expected_updated_at) return conflict(t, requestId);
   if (!current?.audio_storage_path) {
@@ -278,7 +278,7 @@ export async function DELETE(
     .select(PRESENTATION_COLUMNS)
     .maybeSingle();
   if (!error && !data) return conflict(t, requestId);
-  if (error) return fail("internal_error", t("Erro ao remover o áudio."), 500, { requestId });
+  if (error) return fail("internal_error", t("Error removing the audio."), 500, { requestId });
 
   await removeCatalogPresentationAudio(
     organizationId,

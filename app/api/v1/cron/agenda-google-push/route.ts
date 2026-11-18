@@ -40,7 +40,7 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function executar(req: NextRequest) {
   if (!autorizaCron(req))
     return comIdDaRequisicao(NextResponse.json(
-      { error: { code: "unauthenticated", message: "cron secret inválido" } },
+      { error: { code: "unauthenticated", message: "invalid cron secret" } },
       { status: 401 },
     ), req);
   // O PISO OCIOSO (#3731): sem compromisso que `googlePushCandidates` pegaria
@@ -53,7 +53,7 @@ async function executar(req: NextRequest) {
   const { data, error } = await googlePushCandidates(db);
   if (error)
     return comIdDaRequisicao(NextResponse.json(
-      { error: { code: "internal_error", message: "Não foi possível ler a pendência Google." } },
+      { error: { code: "internal_error", message: "Couldn't read the pending Google item." } },
       { status: 500 },
     ), req);
   const effects = new Map<string, { processados: number; falhas: number }>();

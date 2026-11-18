@@ -52,8 +52,8 @@ const PostSchema = z.object({
 });
 
 const DeleteSchema = z.object({
-  field_key: z.string().trim().min(1, "field_key é obrigatório."),
-  attachment_id: z.string().uuid("attachment_id inválido."),
+  field_key: z.string().trim().min(1, "field_key is required."),
+  attachment_id: z.string().uuid("invalid attachment_id."),
 });
 
 function sanitizeFileName(name: string): string {
@@ -271,7 +271,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     sourceModule: "leads/attachments",
     sourceId: attachmentId,
     actor: { type: "user", id: authz.user.id },
-    reason: `Documento anexado ao campo ${campo.label ?? fieldKey}`,
+    reason: `Document attached to the ${campo.label ?? fieldKey} field`,
     payload: { field_key: fieldKey, file_name: file.name, mime_type: file.type },
   }).catch(() => null);
 

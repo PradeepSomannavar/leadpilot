@@ -50,7 +50,7 @@ const COLUNAS: Record<string, readonly string[]> = {
     "nombre", "oportunidad", "asunto",
   ],
   contato: [
-    "nome do contato", "contato", "responsavel", "responsável", "pessoa",
+    "contact name", "contato", "responsavel", "responsável", "pessoa",
     "nombre del contacto", "contacto", "responsable", "persona",
   ],
   telefone: ["telefone", "celular", "whatsapp", "fone", "phone", "telefono", "movil"],

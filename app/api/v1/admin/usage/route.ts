@@ -181,7 +181,7 @@ export async function GET(req: NextRequest) {
         ),
       ]);
     } catch {
-      return fail("db_error", "Não foi possível ler o período completo de uso.", 500, {
+      return fail("db_error", "Couldn't read the full usage period.", 500, {
         requestId,
       });
     }

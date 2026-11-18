@@ -139,8 +139,7 @@ export function validarArquivamento(
     return {
       ok: false,
       erro:
-        `«${funil.name}» é o único funil ativo. Sem nenhum funil não há quadro para abrir nem para onde ` +
-        `mandar negócio novo — crie outro funil antes de arquivar este.`,
+        `«${funil.name}» is the only active pipeline. Without any pipeline there's no board to open and nowhere to send new deals — create another pipeline before archiving this one.`,
     };
   }
 
@@ -148,8 +147,7 @@ export function validarArquivamento(
     return {
       ok: false,
       erro:
-        `«${funil.name}» é o funil padrão: é para ele que vai o negócio criado sem funil escolhido. ` +
-        `Marque OUTRO funil como padrão antes de arquivar este.`,
+        `«${funil.name}» is the default pipeline: it's where a deal created without a chosen pipeline goes. Mark ANOTHER pipeline as default before archiving this one.`,
     };
   }
 
@@ -185,9 +183,7 @@ export function validarArquivamento(
     return {
       ok: false,
       erro:
-        `«${funil.name}» é o destino ${plural ? "dos formulários" : "do formulário"} ${lista(deps.fontesDeWebhook)}. ` +
-        `Aponte ${plural ? "os formulários" : "o formulário"} para outro funil antes de arquivar este — senão o lead ` +
-        `que chegar por ${plural ? "eles" : "ele"} fica sem quadro.`,
+        `«${funil.name}» is the destination ${plural ? "dos formulários" : "do formulário"} ${lista(deps.fontesDeWebhook)}. Point ${plural ? "os formulários" : "o formulário"} to another pipeline before archiving this one — otherwise the lead arriving through ${plural ? "eles" : "ele"} has no board.`,
     };
   }
 
@@ -196,8 +192,7 @@ export function validarArquivamento(
     return {
       ok: false,
       erro:
-        `${plural ? "As automações" : "A automação"} ${lista(deps.regrasAtivas)} ${plural ? "mandam" : "manda"} card para ` +
-        `«${funil.name}». Ajuste ${plural ? "essas automações" : "essa automação"} antes de arquivar o funil.`,
+        `${plural ? "As automações" : "A automação"} ${lista(deps.regrasAtivas)} ${plural ? "mandam" : "manda"} card to «${funil.name}». Adjust ${plural ? "essas automações" : "essa automação"} before archiving the pipeline.`,
     };
   }
 
@@ -239,15 +234,13 @@ export function podeExcluirDeVez(
      * dali — tirar do arquivo e resolver os negócios antes de excluir.
      */
     const conselho = funil.is_archived
-      ? `Ele já está no arquivo, então arquivar de novo não resolve: tire-o do arquivo e ` +
-        `resolva ${um ? "o negócio" : "os negócios"} antes de excluir.`
-      : `Arquive em vez de excluir — o funil sai da lista e nada se perde.`;
+      ? `It's already archived, so archiving again doesn't solve it: unarchive it and resolve ${um ? "o negócio" : "os negócios"} before deleting.`
+      : `Archive instead of deleting — the pipeline leaves the list and nothing is lost.`;
 
     return {
       ok: false,
       erro:
-        `«${funil.name}» tem ${n} ${negocio}, e o histórico ${historico} ` +
-        `aponta para este funil. ${conselho}`,
+        `«${funil.name}» has ${n} ${negocio}, and the history ${historico} points to this pipeline. ${conselho}`,
     };
   }
 

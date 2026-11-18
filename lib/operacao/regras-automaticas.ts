@@ -99,7 +99,7 @@ async function regraDaOrg(
     .maybeSingle();
   if (error) throw new ApiError(500, "internal_error", undefined, deps.requestId, error.message);
   if (!data) {
-    throw new ApiError(404, "not_found", undefined, deps.requestId, "Essa regra não existe aqui.");
+    throw new ApiError(404, "not_found", undefined, deps.requestId, "That rule doesn't exist here.");
   }
   return data as unknown as {
     id: string;
@@ -222,7 +222,7 @@ export async function execucoesDasRegras(
         .filter((a) => a?.status === "failed")
         .map((a) => ({
           acao: String(a?.type ?? "desconhecida"),
-          erro: String(a?.error ?? r.error ?? "sem detalhe"),
+          erro: String(a?.error ?? r.error ?? "no detail"),
         })),
     };
   });

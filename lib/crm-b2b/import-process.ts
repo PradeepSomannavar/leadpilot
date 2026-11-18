@@ -205,7 +205,7 @@ async function processOneRow(
 
   // Linha sem nada útil
   if (!trade && !legal && !normalizedCnpj && !personName && !phoneE164) {
-    return { status: "failed", error: "Linha vazia — sem empresa, pessoa ou telefone." };
+    return { status: "failed", error: "Empty row — no company, person or phone." };
   }
 
   // Telefone inválido quando informado
@@ -249,7 +249,7 @@ async function processOneRow(
         if (error || !created) {
           return {
             status: "failed",
-            error: error?.message ?? "falha ao criar empresa",
+            error: error?.message ?? "failed to create the company",
             normalizedCnpj,
           };
         }
@@ -271,7 +271,7 @@ async function processOneRow(
         .select("id")
         .single();
       if (error || !created) {
-        return { status: "failed", error: error?.message ?? "falha ao criar empresa" };
+        return { status: "failed", error: error?.message ?? "failed to create the company" };
       }
       companyId = created.id as string;
       ctx.companyByKey.set(cacheKey, companyId);
@@ -299,7 +299,7 @@ async function processOneRow(
       if (error || !created) {
         return {
           status: "failed",
-          error: error?.message ?? "falha ao criar pessoa",
+          error: error?.message ?? "failed to create the person",
           companyId,
           normalizedCnpj,
         };
@@ -331,7 +331,7 @@ async function processOneRow(
         });
         return {
           status: "failed",
-          error: "Falha ao vincular a pessoa à empresa.",
+          error: "Failed to link the person to the company.",
           companyId,
           personId,
           phoneE164,
@@ -383,7 +383,7 @@ async function processOneRow(
       if (existing.person_id && personId && existing.person_id !== personId) {
         return {
           status: "conflict",
-          error: "Telefone já vinculado a outra pessoa.",
+          error: "Phone already linked to another person.",
           companyId,
           personId,
           contactId: existing.id,
@@ -401,7 +401,7 @@ async function processOneRow(
       }
     } else {
       if (!phoneE164) {
-        return { status: "failed", error: "Telefone obrigatório para criar contact." };
+        return { status: "failed", error: "Phone required to create a contact." };
       }
       const { data: created, error } = await supabase
         .from("contacts")
@@ -423,7 +423,7 @@ async function processOneRow(
         if (error?.code === "23505") {
           return {
             status: "conflict",
-            error: "Telefone já cadastrado (outro envio chegou antes).",
+            error: "Phone already registered (another submission arrived first).",
             companyId,
             personId,
             phoneE164,
@@ -432,7 +432,7 @@ async function processOneRow(
         }
         return {
           status: "failed",
-          error: error?.message ?? "falha ao criar contact",
+          error: error?.message ?? "failed to create the contact",
           companyId,
           personId,
           phoneE164,
@@ -445,7 +445,7 @@ async function processOneRow(
 
   // Sucesso parcial: só empresa/pessoa sem telefone também conta
   if (!companyId && !personId && !contactId) {
-    return { status: "failed", error: "Nada a importar na linha.", phoneE164, normalizedCnpj };
+    return { status: "failed", error: "Nothing to import in the row.", phoneE164, normalizedCnpj };
   }
 
   return {

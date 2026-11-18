@@ -59,13 +59,13 @@ export type TabelaOperacional =
  * `contacts` precisa sair antes dele.
  */
 export const RAIZES_DO_APAGAMENTO: readonly Raiz[] = [
-  { tabela: "messages", porque: "FK RESTRICT para contacts" },
-  { tabela: "conversations", porque: "FK RESTRICT para contacts" },
-  { tabela: "calendar_appointments", porque: "FK RESTRICT para contacts" },
-  { tabela: "orders", porque: "FK SET NULL para contacts; ninguém a referencia" },
-  { tabela: "crm_proposals", porque: "FK SET NULL para contacts e crm_leads (D10) — raiz própria" },
-  { tabela: "crm_leads", porque: "FK SET NULL para contacts" },
-  { tabela: "contacts", porque: "a raiz do grafo — sempre por último" },
+  { tabela: "messages", porque: "FK RESTRICT to contacts" },
+  { tabela: "conversations", porque: "FK RESTRICT to contacts" },
+  { tabela: "calendar_appointments", porque: "FK RESTRICT to contacts" },
+  { tabela: "orders", porque: "FK SET NULL to contacts; nobody references it" },
+  { tabela: "crm_proposals", porque: "FK SET NULL to contacts and crm_leads (D10) — its own root" },
+  { tabela: "crm_leads", porque: "FK SET NULL to contacts" },
+  { tabela: "contacts", porque: "the root of the graph — always last" },
 ] as const;
 
 export type ContagensApagadas = Record<TabelaOperacional, number>;

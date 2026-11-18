@@ -110,7 +110,7 @@ async function convidadosDaEquipeConferidos(
       "convidado_fora_da_organizacao",
       undefined,
       ctx.requestId,
-      `Estas pessoas não fazem parte da equipe desta organização: ${recusados.join(", ")}. Tire-as da lista de convidados para salvar o compromisso.`,
+      `These people aren't part of this organization's team: ${recusados.join(", ")}. Remove them from the guest list to save the appointment.`,
     );
   }
   return aceitos;
@@ -294,8 +294,7 @@ async function colegasPodemMexerNaAgenda(supabase: SB, ctx: HandlerCtx): Promise
 
 /** A recusa de mexer na agenda alheia com a opção desligada — uma frase só. */
 const RECUSA_DO_COLEGA =
-  "Esta empresa está com “Atendentes podem mexer na agenda dos colegas” desligado: " +
-  "você mexe só nos compromissos de que é responsável. Peça a um gerente ou administrador.";
+  "This company has “Agents can change their colleagues' calendars” turned off: you can only change the appointments you're responsible for. Ask a manager or administrator.";
 
 /**
  * A PERGUNTA QUE VEM ANTES DA LEITURA — e ela é o que evita ler a opção à toa.
@@ -440,7 +439,7 @@ async function executarCriacaoDeAgendamento(
       "agenda_duracao_invalida",
       undefined,
       ctx.requestId,
-      `A duração precisa ser um número inteiro de minutos entre ${DURACAO_MINIMA_MIN} e ${DURACAO_MAXIMA_MIN}.`,
+      `The duration must be a whole number of minutes between ${DURACAO_MINIMA_MIN} and ${DURACAO_MAXIMA_MIN}.`,
     );
   }
 
@@ -457,7 +456,7 @@ async function executarCriacaoDeAgendamento(
     throw new ApiError(404, "not_found", undefined, ctx.requestId, "Appointment type not found.");
   }
   if (!tipo.is_active) {
-    throw new ApiError(422, "agenda_tipo_desativado", undefined, ctx.requestId, `"${tipo.name}" está desativado.`);
+    throw new ApiError(422, "agenda_tipo_desativado", undefined, ctx.requestId, `"${tipo.name}" is turned off.`);
   }
 
   if (tipo.service_enabled) {
@@ -472,7 +471,7 @@ async function executarCriacaoDeAgendamento(
         "agenda_duracao_do_servico",
         undefined,
         ctx.requestId,
-        "Neste serviço a duração é definida na agenda do serviço e não pode ser trocada na marcação.",
+        "For this service the duration is set in the service's calendar and can't be changed when booking.",
       );
     }
     // A reserva de serviço não grava `team_guest_user_ids` (`fn_calendar_service_book`
@@ -484,7 +483,7 @@ async function executarCriacaoDeAgendamento(
         "agenda_equipe_no_servico",
         undefined,
         ctx.requestId,
-        "Neste serviço não dá para convidar a equipe na marcação.",
+        "For this service you can't invite the team when booking.",
       );
     }
     // Refresh de servidor explícito. A mutação humana abaixo continua pela sessão e pelo escritor nativo.
@@ -521,7 +520,7 @@ async function executarCriacaoDeAgendamento(
       "agenda_sem_responsavel",
       undefined,
       ctx.requestId,
-      `"${tipo.name}" não tem responsável definido, e sem responsável não há agenda.`,
+      `"${tipo.name}" has no one responsible set, and without someone responsible there's no calendar.`,
     );
   }
 
@@ -727,7 +726,7 @@ export async function alterarAgendamentoHandler(
 
   const mudanca: Record<string, unknown> = {};
   if (input.status === "completed" || input.status === "no_show") {
-    if (ctx.actor.type !== "user") throw new ApiError(403,"forbidden",undefined,ctx.requestId,"Peça à equipe para confirmar a presença no compromisso. Uma interpretação de texto não registra o fato.");
+    if (ctx.actor.type !== "user") throw new ApiError(403,"forbidden",undefined,ctx.requestId,"Ask the team to confirm attendance at the appointment. Interpreting text doesn't record the fact.");
     if (input.outcome_message_id) mudanca.outcome_message_id=input.outcome_message_id;
   }
   if(input.confirmation_next_at) mudanca.confirmation_next_at=input.confirmation_next_at;
@@ -749,7 +748,7 @@ export async function alterarAgendamentoHandler(
         "agenda_titulo_vazio",
         undefined,
         ctx.requestId,
-        "O título do compromisso não pode ficar vazio. Escreva um nome ou desmarque e marque de novo com o título do tipo.",
+        "The appointment title can't be empty. Write a name or unmark and mark it again with the type's title.",
       );
     }
     mudanca.title = titulo;
@@ -784,7 +783,7 @@ export async function alterarAgendamentoHandler(
       "agenda_duracao_invalida",
       undefined,
       ctx.requestId,
-      `A duração precisa ser um número inteiro de minutos entre ${DURACAO_MINIMA_MIN} e ${DURACAO_MAXIMA_MIN}.`,
+      `The duration must be a whole number of minutes between ${DURACAO_MINIMA_MIN} and ${DURACAO_MAXIMA_MIN}.`,
     );
   }
 
@@ -819,7 +818,7 @@ export async function alterarAgendamentoHandler(
         "agenda_duracao_do_servico",
         undefined,
         ctx.requestId,
-        "Neste serviço a duração é definida na agenda do serviço e não muda pelo compromisso.",
+        "For this service the duration is set in the service's calendar and doesn't change through the appointment.",
       );
     }
 
@@ -1079,7 +1078,7 @@ async function exigeAgendamento(
     throw new ApiError(404, "not_found", undefined, ctx.requestId, "Appointment not found.");
   }
   const row = data as unknown as Record<string, unknown>;
-  if (row.service_block) throw new ApiError(403, "forbidden", undefined, ctx.requestId, "Gerencie este bloqueio em Configurações da Agenda, com seu alcance explícito.");
+  if (row.service_block) throw new ApiError(403, "forbidden", undefined, ctx.requestId, "Manage this block in Calendar Settings, with its scope stated explicitly.");
   return row;
 }
 
@@ -1285,7 +1284,7 @@ async function exigeSemSobreposicao(
     ignorarAgendamentoId: args.ignorarAgendamentoId,
   });
   if (!oQueOcupa.ok) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, "Não foi possível conferir a agenda.");
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, "Couldn't check the calendar.");
   }
   const pedido = { inicio: args.inicio.getTime(), fim: args.fim.getTime() };
   const cruza = oQueOcupa.ocupados.some((o) => colide(o.inicio.getTime(), o.fim.getTime(), pedido));
@@ -1455,7 +1454,7 @@ async function fecharOLaco(
         // do id para o alerta não sair mudo sobre QUEM ficou sem rastro.
         leadId: args.contactId,
         tipo: args.atividade,
-        origem: "agenda (sem negócio aberto para ancorar)",
+        origem: "calendar (no open deal to anchor it)",
         erro: undefined,
       });
     }
@@ -1606,7 +1605,7 @@ async function alteraComRevisao(supabase:SB,ctx:HandlerCtx,id:string,revision:nu
   const conflito=error?.code === "PT409" || error?.code === "40001";
   if(error) throw new ApiError(conflito ? 409 : error.code === "42501" ? 403 : error.code === "P0002" ? 404 : 422,
     conflito ? "conflict" : error.code === "42501" ? "forbidden" : error.code === "P0002" ? "not_found" : "validation_failed",undefined,ctx.requestId,
-    conflito ? "Este compromisso mudou. Atualize os dados antes de confirmar novamente." : error.message.includes("service_human_confirmation_required") ? "Confirmation of this service depends on the team. The booking keeps waiting." : "Não foi possível alterar este compromisso. Confira a presença, o horário e a mensagem vinculada.");
+    conflito ? "This appointment changed. Refresh the details before confirming again." : error.message.includes("service_human_confirmation_required") ? "Confirmation of this service depends on the team. The booking keeps waiting." : "Couldn't change this appointment. Check the attendance, the time and the linked message.");
   const row = data as Record<string,unknown>;
   return row.service_occurrence_id ? reciboDoServico(row) : row;
 }

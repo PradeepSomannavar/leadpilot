@@ -141,20 +141,20 @@ export async function desistirDoAjuste(
     try {
       const pagamento = await ad.lerPagamentoProporcional(atual.troca_pagamento_ref);
       if (pagamento === "pago") {
-        return recusa(409, "troca_pendente", "O ajuste proporcional já foi pago e o plano novo está sendo aplicado. Tente de novo em alguns minutos.");
+        return recusa(409, "troca_pendente", "The prorated adjustment has already been paid and the new plan is being applied. Try again in a few minutes.");
       }
       if (pagamento === "pendente") await ad.expirarSessao(atual.troca_pagamento_ref);
     } catch (e) {
       if (!(e instanceof ErroDoProvedor)) throw e;
       return e.transitorio
-        ? recusa(503, "provedor_indisponivel", "O provedor de pagamento não respondeu. A troca não foi feita; tente de novo.")
+        ? recusa(503, "provedor_indisponivel", "The payment provider didn't respond. The change wasn't made; try again.")
         : recusa(409, "troca_pendente", "Complete or wait for the prorated charge before requesting another plan change.");
     }
   }
   const { data, error } = await admin.from("cobranca_assinaturas").update({ ...SEM_TROCA, updated_at: agora.toISOString() })
     .eq("organization_id", orgId).eq("troca_id", atual.troca_id).select("organization_id").maybeSingle();
-  if (error) return recusa(500, "internal_error", "Não foi possível trocar o plano.");
-  if (!data) return recusa(409, "state_conflict", "A assinatura mudou enquanto você trocava o plano. Recarregue e tente de novo.");
+  if (error) return recusa(500, "internal_error", "Couldn't change the plan.");
+  if (!data) return recusa(409, "state_conflict", "The subscription changed while you were changing the plan. Reload and try again.");
   Object.assign(atual, SEM_TROCA);
   return null;
 }
@@ -173,7 +173,7 @@ export async function trocarPlanoDaOrg(
     .maybeSingle();
   if (error) return recusa(500, "internal_error", "We couldn't read the subscription.");
   const atual = lida as Atual | null;
-  if (!atual) return recusa(404, "not_found", "Esta empresa não tem assinatura (é isenta).");
+  if (!atual) return recusa(404, "not_found", "This company has no subscription (it's exempt).");
 
   const nada = (quando: "nenhum" | "agendado"): ResultadoDaTroca => ({
     ok: true, changed: false, quando, planoId: atual.plano_id, planoAgendadoId: atual.plano_agendado_id,
@@ -186,20 +186,20 @@ export async function trocarPlanoDaOrg(
   if (EM_DIVIDA.includes(atual.estado)) return recusa(409, "pagamento_pendente", "Settle the payment before changing plans.");
   const emTeste = atual.estado === "trial" && atual.trial_ate !== null && Date.parse(atual.trial_ate) > agora.getTime();
   if (!emTeste && !atual.provedor) {
-    return recusa(409, "pagamento_pendente", "O teste grátis acabou e não há pagamento. A troca de plano vale depois da assinatura.");
+    return recusa(409, "pagamento_pendente", "The free trial ended and there's no payment. The plan change applies after subscribing.");
   }
 
   const [novo, antigo] = await Promise.all([lerPlanoCompleto(admin, planoId), lerPlanoCompleto(admin, atual.plano_id)]);
-  if (novo === "erro" || antigo === "erro") return recusa(500, "internal_error", "Não foi possível ler o plano.");
+  if (novo === "erro" || antigo === "erro") return recusa(500, "internal_error", "Couldn't read the plan.");
   const desfazendo = novo !== null && novo.id === atual.plano_id;
   if (!novo || !antigo || (!desfazendo && (novo.arquivado_em !== null || novo.intervalo !== antigo.intervalo))) {
-    return recusa(422, "plano_invalido", "Escolha um plano ativo com o mesmo intervalo de cobrança.");
+    return recusa(422, "plano_invalido", "Choose an active plan with the same billing interval.");
   }
   // Migration 9332: a Stripe não muda a moeda de quem já assinou (o cliente fica
   // preso à moeda da primeira assinatura), e a diferença proporcional entre real
   // e dólar não tem conta honesta. Trocar de moeda é cancelar e assinar de novo.
   if (!desfazendo && novo.moeda !== antigo.moeda) {
-    return recusa(422, "plano_invalido", "Escolha um plano na mesma moeda da assinatura atual.");
+    return recusa(422, "plano_invalido", "Choose a plan in the same currency as the current subscription.");
   }
   // Enquanto houver link de pagamento em aberto, o plano não muda — a menos que
   // dê para expirá-lo no provedor (#2609): aí a troca vale na hora e o link
@@ -218,13 +218,13 @@ export async function trocarPlanoDaOrg(
   if (!desfazendo) {
     // Plano negociado: só o dono atribui (a tela da empresa nem o lista).
     if (origem === "empresa" && !novo.oferecido_ao_cliente) {
-      return recusa(422, "plano_invalido", "Este plano não está disponível para troca. Fale com quem administra o sistema.");
+      return recusa(422, "plano_invalido", "This plan isn't available for switching. Talk to whoever administers the system.");
     }
     const uso = await lerUsoDaOrganizacao(admin, orgId);
-    if (!uso) return recusa(500, "internal_error", "Não foi possível medir o uso da empresa.");
+    if (!uso) return recusa(500, "internal_error", "Couldn't measure the company's usage.");
     const excedente = excedenteDoPlano(uso, novo);
     if (Object.keys(excedente).length > 0) {
-      return recusa(409, "plan_limit_reached", "O uso atual não cabe no plano escolhido.", { excedente });
+      return recusa(409, "plan_limit_reached", "The current usage doesn't fit in the chosen plan.", { excedente });
     }
   }
 
@@ -256,7 +256,7 @@ export async function trocarPlanoDaOrg(
     if (!p || p === "erro") return false;
     try { await aoProvedor(p); return true; } catch { return false; }
   };
-  const divergiu = "O preço no provedor de pagamento pode estar diferente do plano registrado; confira com quem administra o sistema.";
+  const divergiu = "The price at the payment provider may differ from the recorded plan; check with whoever administers the system.";
 
   // #2609 — a sessão de pagamento aberta expira NO PROVEDOR antes da escrita,
   // como todo chamado ao provedor (fora de transação, §7). Se ele não confirmar,
@@ -269,7 +269,7 @@ export async function trocarPlanoDaOrg(
     } catch (e) {
       if (!(e instanceof ErroDoProvedor)) throw e;
       if (e.transitorio) {
-        return recusa(503, "provedor_indisponivel", "O provedor de pagamento não respondeu. A troca não foi feita; tente de novo.");
+        return recusa(503, "provedor_indisponivel", "The payment provider didn't respond. The change wasn't made; try again.");
       }
       return recusa(409, "checkout_em_aberto", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
     }
@@ -304,7 +304,7 @@ export async function trocarPlanoDaOrg(
     if (atual.troca_status === "criando" && atual.troca_id) {
       await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", atual.troca_id);
     }
-    if (!atual.provedor_cliente_id) return recusa(409, "periodo_indisponivel", "Não foi possível identificar o cliente no provedor. Atualize a assinatura e tente novamente.");
+    if (!atual.provedor_cliente_id) return recusa(409, "periodo_indisponivel", "Couldn't identify the customer at the provider. Refresh the subscription and try again.");
     const valorCents = calcularAjusteProporcional({
       precoAtualCents: antigo.preco_cents,
       precoNovoCents: novo.preco_cents,
@@ -320,7 +320,7 @@ export async function trocarPlanoDaOrg(
         troca_status: "criando", troca_pagamento_ref: null, troca_pagamento_url: null,
         troca_reserva_ate: new Date(agora.getTime() + 120_000).toISOString(), updated_at: agora.toISOString(),
       }).eq("organization_id", orgId).eq("plano_id", atual.plano_id).is("troca_id", null).select("organization_id").maybeSingle();
-      if (erroReserva || !reserva) return recusa(409, "troca_em_preparo", "A assinatura mudou enquanto você solicitava a troca. Atualize a página e tente novamente.");
+      if (erroReserva || !reserva) return recusa(409, "troca_em_preparo", "The subscription changed while you were requesting the change. Refresh the page and try again.");
       try {
         const pagamento = await adaptadorDe(provedorDaTroca.provedor).iniciarAjusteProporcional({
           clienteRef: atual.provedor_cliente_id, orgId, plano: { id: novo.id, nome: novo.nome, precoCents: novo.preco_cents, moeda: novo.moeda, intervalo: novo.intervalo },
@@ -345,7 +345,7 @@ export async function trocarPlanoDaOrg(
         return { ok: true, changed: false, quando: "pagamento_pendente", planoId: atual.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: atual.plano_id, urlPagamento: pagamento.url };
       } catch (e) {
         await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", id);
-        if (e instanceof ErroDoProvedor) return recusa(e.transitorio ? 503 : 502, e.transitorio ? "provedor_indisponivel" : "provedor_recusou", "Não foi possível gerar a cobrança proporcional. Tente novamente.");
+        if (e instanceof ErroDoProvedor) return recusa(e.transitorio ? 503 : 502, e.transitorio ? "provedor_indisponivel" : "provedor_recusou", "Couldn't generate the prorated charge. Try again.");
         throw e;
       }
     }
@@ -367,13 +367,13 @@ export async function trocarPlanoDaOrg(
         // A resposta pode ter se perdido com o preço já mudado: não afirme "nada mudou".
         const ok = await reconciliar();
         return recusa(503, "provedor_indisponivel", ok
-          ? "O provedor de pagamento não respondeu. A troca não foi feita; tente de novo."
-          : `O provedor de pagamento não respondeu e não foi possível confirmar a troca. ${divergiu}`);
+          ? "The payment provider didn't respond. The change wasn't made; try again."
+          : `The payment provider didn't respond and the change couldn't be confirmed. ${divergiu}`);
       }
       return recusa(502, "provedor_recusou", "O provedor de pagamento recusou a troca.");
     }
   } else if (!emTeste) {
-    return recusa(409, "state_conflict", "A assinatura ainda não foi criada no provedor. Conclua o pagamento antes de trocar.");
+    return recusa(409, "state_conflict", "The subscription hasn't been created at the provider yet. Complete the payment before changing.");
   }
 
   const campos = emTeste
@@ -406,8 +406,8 @@ export async function trocarPlanoDaOrg(
     const desfeito = !provedorDaTroca || (await reconciliar());
     const aviso = desfeito ? "" : ` ${divergiu}`;
     return erroDaGravacao
-      ? recusa(500, "internal_error", `Não foi possível trocar o plano.${aviso}`)
-      : recusa(409, "state_conflict", `A assinatura mudou enquanto você trocava o plano. Recarregue e tente de novo.${aviso}`);
+      ? recusa(500, "internal_error", `Couldn't change the plan.${aviso}`)
+      : recusa(409, "state_conflict", `The subscription changed while you were changing the plan. Reload and try again.${aviso}`);
   }
 
   return emTeste

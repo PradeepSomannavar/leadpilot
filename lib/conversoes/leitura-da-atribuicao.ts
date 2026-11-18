@@ -60,7 +60,7 @@ export async function lerAtribuicao(
     .eq("organization_id", organizationId)
     .maybeSingle();
 
-  if (error) throw new Error("Não foi possível ler a origem do contato.");
+  if (error) throw new Error("Couldn't read the contact's origin.");
   if (!data) return { temAtribuicao: false, motivo: "sem_contato" };
 
   const linha = data as { phone_number: string | null; source_metadata: unknown };

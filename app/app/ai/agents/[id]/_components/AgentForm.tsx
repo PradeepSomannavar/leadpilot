@@ -349,7 +349,7 @@ export function buildState(args: {
     history_message_window: version?.history_message_window ?? 20,
     history_token_window: version?.history_token_window ?? 8_000,
     handoff_keywords: version?.handoff_keywords ?? [
-      "falar com humano",
+      "talk to a human",
       "atendente",
       "pessoa real",
     ],

@@ -99,7 +99,7 @@ export function memoriaEscritaPorPessoas(mem: LoadedOrgMemory): LoadedOrgMemory 
 /** Bloco do prefixo estável — '' quando a org não tem memória (zero custo). */
 export function renderOrgMemory(mem: LoadedOrgMemory): string {
   if (mem.content === null && mem.entries.length === 0) return '';
-  const parts: string[] = ['=== memória da organização (regras e aprendizados — valem para TODO atendimento) ==='];
+  const parts: string[] = ['=== organization memory (rules and learnings — they apply to EVERY conversation) ==='];
   if (mem.content !== null) parts.push(mem.content.trim());
   if (mem.entries.length > 0) {
     parts.push('--- aprendizados ---');
@@ -118,7 +118,8 @@ export function composeSystemPrompt(input: {
   if (input.orgMemoryBlock !== '') blocks.push(input.orgMemoryBlock);
   if (input.skillIndex !== '') {
     blocks.push(
-      `=== skills (índice — o corpo carrega no turno quando a situação dispara) ===\n${input.skillIndex}`,
+      `=== skills (index — the body loads in the turn when the situation triggers it) ===
+${input.skillIndex}`,
     );
   }
   return blocks.join('\n\n');

@@ -149,8 +149,8 @@ export function toolPartsAsText(messages: ModelMessage[], maxResultTokens?: numb
       if (part.type === 'tool-call') {
         const raw = resultById.get(part.toolCallId);
         const args = part.input === undefined ? '—' : truncateOneLine(JSON.stringify(part.input), STUB_ARGS_MAX_CHARS);
-        const result = raw === undefined ? 'sem resultado' : capChars === undefined ? raw : truncateOneLine(raw, capChars);
-        return [{ type: 'text' as const, text: `[ferramenta ${part.toolName} chamada com ${args} → ${result}]` }];
+        const result = raw === undefined ? 'no result' : capChars === undefined ? raw : truncateOneLine(raw, capChars);
+        return [{ type: 'text' as const, text: `[tool ${part.toolName} called with ${args} → ${result}]` }];
       }
       // Raciocínio sai: o bloco é assinado contra a conversa em que nasceu (system + tools + prefixo), e
       // reenviá-lo numa chamada sem `tools` faz a API recusar o pedido.

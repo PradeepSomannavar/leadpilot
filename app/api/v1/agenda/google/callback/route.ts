@@ -112,14 +112,7 @@ function voltar(parametro: string, req: NextRequest): NextResponse {
     .replace(/"/g, "&quot;");
   const resposta = comIdDaRequisicao(
     new NextResponse(
-      `<!doctype html><html lang="pt-br"><head><meta charset="utf-8">` +
-      `<meta name="robots" content="noindex">` +
-      `<noscript><meta http-equiv="refresh" content="0;url=${seguro}"></noscript>` +
-      `<title>Voltando…</title></head><body>` +
-      `<p>Voltando para a sua agenda…</p>` +
-      `<script>location.replace(${JSON.stringify(destino)})</script>` +
-      `<noscript><p><a href="${seguro}">Continuar</a></p></noscript>` +
-      `</body></html>`,
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><noscript><meta http-equiv="refresh" content="0;url=${seguro}"></noscript><title>Going back…</title></head><body><p>Going back to your calendar…</p><script>location.replace(${JSON.stringify(destino)})</script><noscript><p><a href="${seguro}">Continue</a></p></noscript></body></html>`,
       { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
     ),
     req,

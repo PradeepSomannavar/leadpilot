@@ -198,9 +198,9 @@ export const TOOLS_AGENDAMENTO = declararTools([
   {
     name: "crm_find_and_book_appointment",
     category: "write",
-    rotulo: "Ver se o horário está livre e já marcar",
+    rotulo: "Check whether the time is free and book it right away",
     explicacao:
-      "Confere o horário que o cliente pediu e, se estiver livre, já reserva na mesma conversa — em vez de só consultar e depender de uma segunda decisão para marcar.",
+      "Checks the time the customer asked for and, if it's free, reserves it right in the same conversation — instead of only looking it up and depending on a second decision to book.",
     oQueToca: "Team calendar",
     // `atencao`, igual a `crm_book_appointment`: o que ela faz a mais é a
     // consulta, e o efeito que persiste é o mesmo marcar — que se desfaz.

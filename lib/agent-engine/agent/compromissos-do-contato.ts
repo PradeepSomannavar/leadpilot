@@ -97,15 +97,14 @@ export function renderCompromissos(linhas: readonly CompromissoDoContato[]): str
     // O driver pg devolve Date; interpolá-la mostrava a hora do PROCESSO (UTC).
     // A hora de parede e o ISO com offset representam o mesmo instante, no fuso
     // da reserva. Nunca aplicar um deslocamento fixo de três horas.
-    return `- ${rotuloLocal(inicio, fuso)} (${fuso}; início: ${isoLocalComOffset(inicio, fuso)})${fim} — ${titulo} (${c.status})${local ? ` — ${local}` : ""}${c.meeting_state === "ready" && c.meeting_url ? ` — link da reunião: ${c.meeting_url}` : c.meeting_state === "pending" ? " — link ainda sendo criado" : c.meeting_state === "failed" ? " — link indisponível; a equipe precisa verificar" : ""}`;
+    return `- ${rotuloLocal(inicio, fuso)} (${fuso}; início: ${isoLocalComOffset(inicio, fuso)})${fim} — ${titulo} (${c.status})${local ? ` — ${local}` : ""}${c.meeting_state === "ready" && c.meeting_url ? ` — meeting link: ${c.meeting_url}` : c.meeting_state === "pending" ? " — link still being created" : c.meeting_state === "failed" ? " — link unavailable; the team needs to check" : ""}`;
   });
 
   // Truncar em silêncio faria o modelo afirmar que o cliente só tem estes — a
   // mesma classe de erro que a busca do catálogo cometia (#480).
   if (truncou) {
     itens.push(
-      `- (há mais compromissos além destes ${MAXIMO_DE_COMPROMISSOS_NO_BLOCO}. ` +
-        "NÃO diga que esta é a lista completa — consulte com crm_list_appointments se precisar.)",
+      `- (there are more appointments besides these ${MAXIMO_DE_COMPROMISSOS_NO_BLOCO}. DON'T say this is the complete list — check with crm_list_appointments if you need to.)`,
     );
   }
   return itens.join("\n");

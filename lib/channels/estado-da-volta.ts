@@ -34,7 +34,7 @@ function segredoValido(segredo: string): string {
   const s = segredo?.trim() ?? "";
   if (s.length < 16)
     throw new Error(
-      "INTERNAL_SECRET ausente ou curto demais: a volta da conexão não teria como ser verificada",
+      "INTERNAL_SECRET missing or too short: the connection's return couldn't be verified",
     );
   return s;
 }
@@ -51,7 +51,7 @@ export function emitirEstadoDaVolta(
   const campos = [dados.organizationId, dados.userId, dados.profileId].map((c) => c?.trim() ?? "");
   // O ponto separa a carga: um campo com ponto partiria em dois na volta.
   if (campos.some((c) => !c || c.includes(".")))
-    throw new Error("estado da volta com campo vazio ou com ponto");
+    throw new Error("return state with an empty field or a dot");
   const nonce = randomBytes(8).toString("hex");
   const expira = opcoes.agora.getTime() + (opcoes.validadeMs ?? VALIDADE_DO_ESTADO_MS);
   const carga = [...campos, nonce, String(expira)].join(".");

@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id, enrollmentId } = await ctx.params;
   if (!UUID_RX.test(id) || !UUID_RX.test(enrollmentId)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await requireRole("manager", { requestId, resource: "contacts" });
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   const leadId = corpo.lead_id;
   if (typeof leadId !== "string" || !UUID_RX.test(leadId)) {
-    return fail("invalid_request", t("Escolha o negócio."), 400, { requestId });
+    return fail("invalid_request", t("Choose the deal."), 400, { requestId });
   }
 
   const supabase = await createClient();
@@ -79,10 +79,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("contact_id", id)
     .maybeSingle();
   if (enrollmentErr) return fail("internal_error", enrollmentErr.message, 500, { requestId });
-  if (!enrollment) return fail("not_found", t("Roteiro não encontrado."), 404, { requestId });
+  if (!enrollment) return fail("not_found", t("Script not found."), 404, { requestId });
   if (enrollment.status !== "coletando") {
     // Execução encerrada não escolhe nada: a próxima resolve de novo.
-    return fail("not_live", t("Este roteiro já terminou."), 409, { requestId });
+    return fail("not_live", t("This script has already finished."), 409, { requestId });
   }
 
   // 2. O card escolhido precisa ser um negócio ABERTO do mesmo contato.
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
   if (leadErr) return fail("internal_error", leadErr.message, 500, { requestId });
   if (!lead || lead.contact_id !== id || lead.status !== "open") {
-    return fail("invalid_lead", t("Negócio inválido para este contato."), 422, { requestId });
+    return fail("invalid_lead", t("Invalid deal for this contact."), 422, { requestId });
   }
 
   // 3. PRIMEIRO VENCE: se já há vínculo, ele é o que vale — a rota devolve o

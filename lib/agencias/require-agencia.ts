@@ -20,7 +20,7 @@ export async function requireAgencia(requestId: string) {
       ok: false as const,
       response: fail(
         "upstream_unavailable",
-        "Não foi possível confirmar a autorização da agência.",
+        "Couldn't confirm the agency's authorization.",
         503,
         { requestId },
       ),
@@ -30,7 +30,7 @@ export async function requireAgencia(requestId: string) {
       ok: false as const,
       response: fail(
         "forbidden",
-        "Esta organização não está autorizada a administrar clientes.",
+        "This organization isn't authorized to manage clients.",
         403,
         { requestId },
       ),

@@ -100,5 +100,5 @@ export function validateOutboundMedia(mime: string, sizeBytes: number): Ok | Fai
   }
   const kind = kindFromMime(mime);
   if (kind) return { ok: true, kind };
-  return { ok: false, code: "unsupported_media_type", message: "Tipo de arquivo não suportado." };
+  return { ok: false, code: "unsupported_media_type", message: "File type not supported." };
 }

@@ -54,51 +54,51 @@ export interface AvaliacaoDaRespostaDeTeste {
  * alguns deles com dados simulados; isso não equivale a liberar envio real.
  */
 const NAO_AVALIAVEIS_SEM_TURNO: ReadonlyArray<{ gate: string; porque: string }> = [
-  { gate: "stop", porque: "depende de o contato ter pedido para sair — não há contato real no teste" },
-  { gate: "lgpd", porque: "depende da base legal registrada para o contato" },
-  { gate: "pacing", porque: "depende de quantas mensagens o número já enviou hoje e do horário do envio" },
-  { gate: "messaging_window", porque: "depende de quando o contato falou com você pela última vez" },
+  { gate: "stop", porque: "depends on whether the contact asked to opt out — there's no real contact in the test" },
+  { gate: "lgpd", porque: "depends on the legal basis recorded for the contact" },
+  { gate: "pacing", porque: "depends on how many messages the number has already sent today and the time of sending" },
+  { gate: "messaging_window", porque: "depends on when the contact last talked to you" },
   {
     gate: "teto_de_respostas",
     porque:
-      "depende de quantas respostas esta conversa já recebeu na janela — e o teste do agente não conta como resposta enviada",
+      "depends on how many replies this conversation has already received in the window — and the agent test doesn't count as a sent reply",
   },
-  { gate: "spinning", porque: "depende das últimas mensagens enviadas por este número" },
-  { gate: "promise", porque: "depende da tabela de preços e condições da organização" },
+  { gate: "spinning", porque: "depends on the latest messages sent by this number" },
+  { gate: "promise", porque: "depends on the organization's price and terms table" },
   {
     gate: "concessao_sem_lastro",
-    porque: "depende do que o cliente e a empresa já escreveram na conversa — não há conversa real no teste",
+    porque: "depends on what the customer and the company have already written in the conversation — there's no real conversation in the test",
   },
-  { gate: "semantic_promise", porque: "esta checagem textual não chama modelo; a prévia do motor pode chamar um modelo adicional" },
+  { gate: "semantic_promise", porque: "this text check doesn't call a model; the engine preview may call an additional model" },
   {
     gate: "factual_claim",
-    porque: "depende do material que o assistente consultou numa conversa real e de o Jev estar ligado; esta checagem textual não chama o Jev",
+    porque: "depends on the material the assistant looked up in a real conversation and on Jev being on; this text check doesn't call Jev",
   },
-  { gate: "case_promise", porque: "depende de haver um chamado aberto para este contato" },
+  { gate: "case_promise", porque: "depends on there being an open ticket for this contact" },
   {
     gate: "agenda_stall",
-    porque: "depende de a ferramenta de agenda ter sido chamada neste turno — não há turno real no teste",
+    porque: "depends on the calendar tool having been called this turn — there's no real turn in the test",
   },
   {
     gate: "horario_da_agenda",
     porque:
-      "depende do que as ferramentas de agenda devolveram neste turno — não há turno real no teste",
+      "depends on what the calendar tools returned this turn — there's no real turn in the test",
   },
   {
     gate: "registro_sem_efeito",
     porque:
-      "depende de a escrita de registro ter produzido efeito neste turno — não há turno real no teste",
+      "depends on the record write having had an effect this turn — there's no real turn in the test",
   },
-  { gate: "disclosure", porque: "depende de esta ser a primeira mensagem ao contato" },
+  { gate: "disclosure", porque: "depends on this being the first message to the contact" },
   {
     gate: "clinical_claim",
     porque:
-      "depende de a organização ter ligado \"Não fazer afirmação clínica\" em Segurança; quando ligada, a prévia do motor aplica",
+      "depends on the organization having turned on \"Don't make clinical claims\" in Security; when on, the engine preview applies it",
   },
   {
     gate: "commercial_restriction",
     porque:
-      "depende de a organização ter ligado \"Deixar valores e negociação com a equipe\" em Segurança; quando ligada, a prévia do motor aplica",
+      "depends on the organization having turned on \"Leave amounts and negotiation to the team\" in Security; when on, the engine preview applies it",
   },
 ];
 

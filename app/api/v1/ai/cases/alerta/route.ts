@@ -222,12 +222,12 @@ const RECUSAS_DO_RPC = {
   aviso_de_caso_forbidden: {
     code: "forbidden_role",
     status: 403 as const,
-    frase: "Só quem administra a conta pode configurar o aviso no WhatsApp.",
+    frase: "Only account administrators can set up the WhatsApp notification.",
   },
   aviso_de_caso_mfa_required: {
     code: "mfa_required",
     status: 403 as const,
-    frase: "Confirme sua identidade para mudar o aviso no WhatsApp.",
+    frase: "Confirm your identity to change the WhatsApp notification.",
   },
   aviso_de_caso_telefone_invalido: {
     code: "validation_failed",
@@ -248,12 +248,12 @@ const RECUSAS_DO_RPC = {
   aviso_de_caso_destino_invalido: {
     code: "validation_failed",
     status: 422 as const,
-    frase: "Escolha uma forma de destino válida: o número da empresa ou o responsável pelo atendimento.",
+    frase: "Choose a valid destination: the company's number or the person handling the conversation.",
   },
   aviso_de_caso_whatsapp_invalido: {
     code: "validation_failed",
     status: 422 as const,
-    frase: "Um dos números de WhatsApp da equipe não é válido. Use o código do país, por exemplo +55 31 99999-8888.",
+    frase: "One of the team's WhatsApp numbers isn't valid. Use the country code, e.g. +1 415 555 0100.",
   },
   aviso_de_caso_numero_de_cliente: {
     code: "aviso_numero_de_cliente",

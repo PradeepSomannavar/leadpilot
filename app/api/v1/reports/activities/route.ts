@@ -65,7 +65,7 @@ const querySchema = z.object({
    * dia em que ninguém trabalhou.
    */
   tz: z.string().min(1).max(64).default("UTC").refine(fusoValido, {
-    message: "Fuso horário desconhecido.",
+    message: "Unknown time zone.",
   }),
 });
 

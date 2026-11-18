@@ -43,7 +43,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!data) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (!data) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
   // `numero`/`ano` NÃO vêm da montagem: quem chama decide o que entra no
   // cabeçalho. O envio passa o número que acabou de alocar; a prévia passa o da

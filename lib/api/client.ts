@@ -308,7 +308,7 @@ async function request<T>(
     // também reconhece este.
     const timer = setTimeout(() => {
       timeoutController.abort(
-        new DOMException(`A requisição não respondeu em ${timeoutMs}ms.`, "TimeoutError"),
+        new DOMException(`The request didn't respond within ${timeoutMs}ms.`, "TimeoutError"),
       );
     }, timeoutMs);
     const signal = combineSignals([timeoutController.signal, opts.signal]);

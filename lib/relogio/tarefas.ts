@@ -9,17 +9,17 @@ export const TAREFAS_DO_RELOGIO = [
   {
     id: "event-log-drain",
     rotulo: "Ler a fila de eventos",
-    porque: "Acorda automações e o follow-up quando chega mensagem.",
+    porque: "Wakes up automations and the follow-up when a message arrives.",
   },
   {
     id: "followup-flow-worker",
     rotulo: "Andar os follow-ups",
-    porque: "É o passo que manda a próxima pergunta depois do SIM.",
+    porque: "It's the step that sends the next question after the YES.",
   },
   {
     id: "routing-worker",
     rotulo: "Distribuir conversas",
-    porque: "Conversa nova sem dono entra na fila do atendente certo.",
+    porque: "A new conversation without an owner goes into the right agent's queue.",
   },
   {
     id: "recover-stuck-messages",

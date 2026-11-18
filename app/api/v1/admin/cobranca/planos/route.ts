@@ -43,13 +43,13 @@ export async function POST(req: NextRequest) {
 
   const corpo = novoPlanoSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) {
-    return fail("validation_failed", "Plano inválido", 400, { requestId, details: corpo.error.flatten() });
+    return fail("validation_failed", "Invalid plan", 400, { requestId, details: corpo.error.flatten() });
   }
   // Migration 9332: o Asaas não tem moeda e cobraria o número como real. Com ele
   // conectado, plano fora de BRL nasce recusado aqui, com nome, e não no checkout.
   const moeda = corpo.data.moeda ?? "BRL";
   if (!MOEDAS_DO_ASAAS.includes(moeda) && (await provedorDaInstalacao()) === "asaas") {
-    return fail("validation_failed", "O Asaas cobra só em real. Para dólar ou euro, conecte a Stripe.", 422, { requestId });
+    return fail("validation_failed", "Asaas only charges in reais. For dollars or euros, connect Stripe.", 422, { requestId });
   }
 
   const { data: plano, error } = await admin
@@ -58,9 +58,9 @@ export async function POST(req: NextRequest) {
     .select(COLUNAS_DO_PLANO)
     .single();
   if (error?.code === "23505") {
-    return fail("state_conflict", "Já existe um plano do cadastro. Desmarque o outro antes.", 409, { requestId });
+    return fail("state_conflict", "There's already a sign-up plan. Unmark the other one first.", 409, { requestId });
   }
-  if (error || !plano) return fail("internal_error", "Não foi possível salvar o plano", 500, { requestId });
+  if (error || !plano) return fail("internal_error", "Couldn't save the plan", 500, { requestId });
 
   void audit({
     action: "cobranca.plano_salvo",

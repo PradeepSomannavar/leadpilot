@@ -87,7 +87,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   if (error) {
     logger.error("[agenda-expira-pendentes] consulta falhou", { error: error.message, requestId });
-    return fail("internal_error", "Falha ao buscar pendentes.", 500, { requestId });
+    return fail("internal_error", "Failed to fetch pending items.", 500, { requestId });
   }
 
   const linhas = data ?? [];
@@ -152,7 +152,7 @@ async function handle(req: NextRequest): Promise<Response> {
       tentados: expirados.length,
       requestId,
     });
-    return fail("internal_error", "Falha ao expirar pendentes.", 500, { requestId });
+    return fail("internal_error", "Failed to expire pending items.", 500, { requestId });
   }
 
   const quantos = efetivados?.length ?? 0;

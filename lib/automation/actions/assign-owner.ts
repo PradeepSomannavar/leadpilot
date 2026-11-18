@@ -134,7 +134,7 @@ async function executarRodizio(ctx: ActionCtx, leadId: string): Promise<ActionRe
         user_id: desfecho.user_id,
         posicao: desfecho.posicao,
         nome,
-        explicacao: `Vez de ${nome}, posição ${desfecho.posicao} da fila do rodízio.`,
+        explicacao: `${nome}'s turn, position ${desfecho.posicao} in the round-robin queue.`,
       },
     };
   }
@@ -375,13 +375,13 @@ function comDestino(resultado: ActionResultDetail, destino: DestinoResolvido): A
 function explicacaoDoDestino(motivo: DestinoResolvido["motivo"], nome: string): string {
   switch (motivo) {
     case "responsavel_do_negocio":
-      return `Ficou com ${nome}, o responsável do negócio.`;
+      return `Went to ${nome}, the deal's owner.`;
     case "dono_da_carteira":
-      return `Ficou com ${nome}, o dono da carteira do cliente.`;
+      return `Went to ${nome}, the owner of the customer's account.`;
     case "fallback_fixo":
-      return `Nenhum destino do negócio serviu: ficou com ${nome}, a pessoa fixa do fallback.`;
+      return `None of the deal's destinations worked: went to ${nome}, the fixed fallback person.`;
     default:
-      return `Ficou com ${nome}.`;
+      return `Went to ${nome}.`;
   }
 }
 

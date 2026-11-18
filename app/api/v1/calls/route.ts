@@ -211,7 +211,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!trunkEndpoint) {
     return fail(
       "trunk_not_configured",
-      "Nenhum trunk SIP configurado para esta organização (Configurações > Trunk SIP).",
+      "No SIP trunk set up for this organization (Settings > SIP Trunk).",
       422,
       { requestId },
     );

@@ -26,8 +26,8 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 const periodoSchema = z.object({
-  de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inicial inválida."),
-  ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data final inválida."),
+  de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid start date."),
+  ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid end date."),
 });
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -44,21 +44,21 @@ export async function GET(req: NextRequest): Promise<Response> {
     ate: url.searchParams.get("ate") ?? hoje,
   });
   if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "período inválido", 422, {
+    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid period", 422, {
       requestId,
     });
   }
   if (lido.data.de > lido.data.ate) {
     // Invertido devolveria zero em tudo, e zero lê como "não faturamos nada" —
     // a resposta errada mais convincente que este relatório pode dar.
-    return fail("validation_failed", "A data inicial é depois da final.", 422, { requestId });
+    return fail("validation_failed", "The start date is after the end date.", 422, { requestId });
   }
 
   // O teto e a conta são compartilhados com `/reports/comercial`: a tela de
   // Faturamento chama as duas com o mesmo período, e uma não pode recusar o que a
   // outra aceita (`JANELA_MAXIMA_DIAS`, em lib/relatorios/janela.ts).
   if (periodoPassaDoTeto(lido.data.de, lido.data.ate)) {
-    return fail("validation_failed", "O período não pode passar de 400 dias.", 422, { requestId });
+    return fail("validation_failed", "The period can't be longer than 400 days.", 422, { requestId });
   }
 
   const supabase = await createClient();

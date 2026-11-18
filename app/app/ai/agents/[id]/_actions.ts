@@ -285,7 +285,7 @@ export async function saveAgentDraftAction(
         return {
           ok: false,
           error: "internal_error",
-          message: `O rascunho foi salvo, mas o cadastro do agente não: ${r.erro}`,
+          message: `The draft was saved, but the agent's profile wasn't: ${r.erro}`,
         };
       }
       if (r.mudou.length > 0) revalidatePath("/app/ai/agents");
@@ -387,7 +387,7 @@ export async function saveAgentDraftAction(
           return {
             ok: false,
             error: "internal_error",
-            message: `O rascunho foi salvo, mas o cadastro do agente não: ${r.erro}`,
+            message: `The draft was saved, but the agent's profile wasn't: ${r.erro}`,
           };
         }
         if (r.mudou.length > 0) revalidatePath("/app/ai/agents");

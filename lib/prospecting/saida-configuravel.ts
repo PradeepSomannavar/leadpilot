@@ -252,7 +252,7 @@ export async function enviarComSaidaConfiguravel(
         if (r?.levaASaida) corpo = comSaida(corpo, r.locale, r.textoDaSaida);
       }
     } catch (erroContagem) {
-      opcoes.avisar("contagem de saída automática falhou; segue sem a saída", {
+      opcoes.avisar("automatic opt-out count failed; continuing without the opt-out", {
         error: erroContagem instanceof Error ? erroContagem.message.slice(0, 200) : String(erroContagem),
       });
     }
@@ -309,7 +309,7 @@ export async function enviarComSaidaConfiguravel(
         .catch((erroAmarrar: unknown) => {
           // Reserva sem ponteiro ninguém desfaz se a mensagem falhar: o contato
           // ficaria sem saída. Desfazer erra para o lado seguro (oferecer de novo).
-          opcoes.avisar("não foi possível amarrar a saída à mensagem; a reserva é desfeita", {
+          opcoes.avisar("couldn't tie the opt-out to the message; the reservation is undone", {
             error: erroAmarrar instanceof Error ? erroAmarrar.message.slice(0, 200) : String(erroAmarrar),
           });
           return { rows: [] };

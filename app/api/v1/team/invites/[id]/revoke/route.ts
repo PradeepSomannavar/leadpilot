@@ -36,7 +36,7 @@ export async function POST(
   const { user: authUser, org: activeOrg } = authz;
 
   if (!z.string().uuid().safeParse(id).success) {
-    return fail("invalid_request", t("Convite inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid invite."), 400, { requestId });
   }
 
   const supabase = await createClient();
@@ -47,9 +47,9 @@ export async function POST(
     .eq("id", id)
     .maybeSingle();
   if (readErr) return fail("internal_error", readErr.message, 500, { requestId });
-  if (!row) return fail("not_found", t("Convite não encontrado."), 404, { requestId });
+  if (!row) return fail("not_found", t("Invite not found."), 404, { requestId });
   if (row.accepted_at) {
-    return fail("state_conflict", t("Este convite já foi aceito."), 409, { requestId });
+    return fail("state_conflict", t("This invite has already been accepted."), 409, { requestId });
   }
   if (row.revoked_at) {
     return ok({ id, already_revoked: true }, { requestId });

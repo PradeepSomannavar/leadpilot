@@ -258,10 +258,7 @@ export const tetoDeRespostasGate: Gate = {
       // que só nega faz o modelo reescrever a mesma frase — e o veredito não muda,
       // porque o problema é a contagem, não o texto.
       reason:
-        `esta conversa já recebeu ${estado.naJanela} resposta(s) automática(s) em ` +
-        `${estado.janelaMinutos} min (teto: ${estado.porConversa}). ` +
-        'Não reescreva a mensagem — o limite é de quantidade, não de conteúdo. ' +
-        'Encerre o turno e deixe a conversa para uma pessoa.',
+        `this conversation has already received ${estado.naJanela} automatic reply(ies) in ${estado.janelaMinutos} min (cap: ${estado.porConversa}). Don't rewrite the message — the limit is on quantity, not content. End the turn and leave the conversation to a person.`,
       detail: {
         na_janela: estado.naJanela,
         teto: estado.porConversa,
@@ -274,7 +271,7 @@ export const tetoDeRespostasGate: Gate = {
 
 /** Título FIXO: é parte da chave do dedupe (`kind_ref_e_titulo`) — mudar o texto reabre avisos. */
 export const TITULO_DO_AVISO_DO_TETO_DE_RESPOSTAS =
-  'A IA parou de responder esta conversa: muitas respostas em pouco tempo';
+  'The AI stopped replying to this conversation: too many replies in a short time';
 
 /**
  * Avisa a equipe na Central que o teto vetou uma resposta nesta conversa.
@@ -310,9 +307,7 @@ export async function avisarEquipeDoTetoDeRespostas(
         severity: 'warn',
         title: TITULO_DO_AVISO_DO_TETO_DE_RESPOSTAS,
         body:
-          `A IA já mandou ${input.porConversa} respostas nesta conversa em ${input.janelaMinutos} min ` +
-          'e parou de responder. Confira se do outro lado é um robô (atendimento automático) ' +
-          'ou um cliente. Se for cliente, assuma a conversa.',
+          `The AI has already sent ${input.porConversa} replies in this conversation in ${input.janelaMinutos} min and stopped replying. Check whether the other side is a bot (automated support) or a customer. If it's a customer, take over the conversation.`,
         refKind: 'conversation',
         refId: input.conversationId,
       },

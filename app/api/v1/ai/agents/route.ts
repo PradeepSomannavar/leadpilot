@@ -248,7 +248,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       // diagnóstico e varia com a instalação, vai concatenado.
       return fail(
         "validation_failed",
-        `${t("We couldn't set this agent's provider and model.")} ${par.motivo}. Nada foi criado.`,
+        `${t("We couldn't set this agent's provider and model.")} ${par.motivo}. Nothing was created.`,
         422,
         { requestId },
       );

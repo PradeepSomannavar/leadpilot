@@ -133,7 +133,7 @@ export async function listarRegrasGoogle(
     .from("google_ads_conversion_rules")
     .select(COLUNAS)
     .eq("organization_id", organizationId);
-  if (error) throw new Error("Não foi possível ler as regras de conversão do Google.");
+  if (error) throw new Error("Couldn't read the Google conversion rules.");
   return ((data ?? []) as LinhaDaRegra[]).map(paraRegra);
 }
 
@@ -149,7 +149,7 @@ export async function lerRegraDaEtapa(
     .eq("organization_id", organizationId)
     .eq("stage_id", stageId)
     .maybeSingle();
-  if (error) throw new Error("Não foi possível ler a regra de conversão da etapa.");
+  if (error) throw new Error("Couldn't read the stage's conversion rule.");
   return data ? paraRegra(data as LinhaDaRegra) : null;
 }
 
@@ -170,7 +170,7 @@ export async function canalDoLead(
     .eq("lead_id", leadId)
     .eq("target_kind", "conversation")
     .limit(1);
-  if (error) throw new Error("Não foi possível ler o canal de entrada do negócio.");
+  if (error) throw new Error("Couldn't read the deal's entry channel.");
   return (data ?? []).length > 0 ? "whatsapp" : "outros";
 }
 

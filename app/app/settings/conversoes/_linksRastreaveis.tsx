@@ -24,7 +24,7 @@ const subscribe = () => () => {};
 const initial: LinkInput = {
   name: "",
   whatsapp_e164: "",
-  message_template: "Olá! Gostaria de saber mais.",
+  message_template: "Hi! I'd like to know more.",
   use_case: "site",
   utm: {},
   enabled: true,

@@ -217,7 +217,7 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
     return {
       status: "skipped",
       reason: "ai_gateway_key_missing",
-      detail: `nenhuma chave configurada atende o modelo "${ctx.agent.model}"`,
+      detail: `no configured key serves the model "${ctx.agent.model}"`,
     };
   }
 

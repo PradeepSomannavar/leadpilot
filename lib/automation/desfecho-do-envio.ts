@@ -89,7 +89,7 @@ export function desfechoDoEnvio(
     error:
       fraseDaFalhaDeCanal(mensagem.error_code) ??
       mensagem.error_message ??
-      `A mensagem não saiu (${codigo}).`,
+      `The message didn't go out (${codigo}).`,
     detail: { ...base, error_code: mensagem.error_code ?? null, status: mensagem.status },
   };
 }
@@ -117,7 +117,7 @@ export async function reportarEnvio(
       organizationId: ctx.organizationId,
       ruleName: ctx.ruleName,
       conversationId,
-      motivo: desfecho.error ?? "A mensagem não saiu.",
+      motivo: desfecho.error ?? "The message didn't go out.",
     });
   }
   return desfecho;
@@ -202,10 +202,9 @@ export async function avisarEnvioQueFalhou(
     organization_id: entrada.organizationId,
     kind: "message_send_stuck",
     severity: "critical",
-    title: "Uma automação não conseguiu falar com o cliente",
+    title: "An automation couldn't reach the customer",
     body:
-      `A automação "${entrada.ruleName}" disparou e a mensagem não chegou. ${entrada.motivo} ` +
-      `Nada foi reenviado automaticamente — reenviar sem saber a causa arrisca mandar a mesma mensagem duas vezes.`,
+      `The automation "${entrada.ruleName}" triggered and the message didn't arrive. ${entrada.motivo} Nothing was resent automatically — resending without knowing the cause risks sending the same message twice.`,
     ref_kind: entrada.conversationId ? "conversation" : null,
     ref_id: entrada.conversationId ?? null,
   });

@@ -72,7 +72,7 @@ export async function enrollFollowupFlow(
     return {
       ok: false,
       code: "flow_not_enrollable",
-      message: "Roteiro de atendimento começa na conversa, não por inscrição.",
+      message: "A support script starts in the conversation, not by enrollment.",
       status: 422,
     };
   }
@@ -81,7 +81,7 @@ export async function enrollFollowupFlow(
     return {
       ok: false,
       code: "flow_not_active",
-      message: "Fluxo não está ativo (precisa estar publicado).",
+      message: "Flow isn't active (it needs to be published).",
       status: 422,
     };
   }
@@ -103,13 +103,13 @@ export async function enrollFollowupFlow(
     .maybeSingle();
   if (versionErr) return { ok: false, code: "internal_error", message: versionErr.message, status: 500 };
   if (!version) {
-    return { ok: false, code: "internal_error", message: "Version ativa do fluxo não encontrada.", status: 500 };
+    return { ok: false, code: "internal_error", message: "Active version of the flow not found.", status: 500 };
   }
 
   const graph = flowGraphSchema.parse(version.graph);
   const triggerNode = graph.nodes.find((n) => n.type === "trigger");
   if (!triggerNode) {
-    return { ok: false, code: "internal_error", message: "Grafo publicado sem nó trigger.", status: 500 };
+    return { ok: false, code: "internal_error", message: "Published graph without a trigger node.", status: 500 };
   }
 
   // Task 8.6: fixa qual agente arma este enrollment. Se o caller passou agentId,
@@ -184,7 +184,7 @@ export async function enrollFollowupFlow(
       return {
         ok: false,
         code: "conflict",
-        message: "Este contato já está em um follow-up ativo (1 por lead na organização).",
+        message: "This contact is already in an active follow-up (1 per lead in the organization).",
         status: 409,
       };
     }

@@ -191,18 +191,18 @@ export function perguntasDoCampo(nome: string, valor: unknown, ids: { dito: stri
   return {
     [ids.dito]: {
       tipo: "noul",
-      instrucao: `O cliente informou, nas mensagens dele ainda sem resposta neste turno, que ${nome} é ${alvo} — em qualquer redação ou formato?`,
+      instrucao: `Did the customer state, in their messages still unanswered this turn, that ${nome} is ${alvo} — in any wording or format?`,
       criterios: {
-        true: "O cliente mesmo escreveu esse valor (número, data, e-mail, dinheiro ou palavra), em qualquer formato ou paráfrase.",
-        false: "O valor não está no que ele escreveu, ou só a IA deduziu a partir de outra coisa.",
+        true: "The customer themselves wrote this value (number, date, email, money or word), in any format or paraphrase.",
+        false: "The value isn't in what they wrote, or only the AI inferred it from something else.",
       },
     },
     [ids.contrario]: {
       tipo: "noul",
-      instrucao: `Nas mesmas mensagens, o cliente disse que NÃO quer ou NÃO é ${alvo} para ${nome}?`,
+      instrucao: `In the same messages, did the customer say they DON'T want or AREN'T ${alvo} for ${nome}?`,
       criterios: {
-        true: "Ele diz que não quer, quer mudar, quer sair disso, ou que o valor não é esse.",
-        false: "Nada ali recusa ou contradiz esse valor.",
+        true: "They say they don't want it, want to change it, want out of it, or that the value isn't that.",
+        false: "Nothing there refuses or contradicts this value.",
       },
     },
   };
@@ -222,9 +222,9 @@ export function gravaPeloJev(dito: number, contrario: number): boolean {
 /** O erro de ensino que o modelo recebe no lugar do campo. */
 function ensino(nome: string, valor: unknown, motivo: MotivoDaRecusa): string {
   if (motivo === "cliente_disse_o_contrario") {
-    return `As mensagens deste turno dizem o contrário de ${nome} = ${textoDoValor(valor)}: não grave — pergunte ao cliente qual é o valor certo.`;
+    return `This turn's messages say the opposite of ${nome} = ${textoDoValor(valor)}: don't save it — ask the customer what the right value is.`;
   }
-  return `O cliente não disse ${nome} = ${textoDoValor(valor)} nas mensagens deste turno; não grave por conta própria — se precisar deste dado, pergunte a ele.`;
+  return `The customer didn't say ${nome} = ${textoDoValor(valor)} in this turn's messages; don't save it on your own — if you need this data, ask them.`;
 }
 
 // ── A chamada ───────────────────────────────────────────────────────────────

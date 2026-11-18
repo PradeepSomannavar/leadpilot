@@ -177,9 +177,7 @@ export type ReacaoAposDerivacao =
  */
 export function motivoResolvido(quando: Date): string {
   return (
-    "a transcrição do áudio que faltava chegou em " +
-    quando.toISOString() +
-    " — o motivo do handoff (sem transcrição de texto disponível) já não vale mais"
+    `the missing audio transcription arrived at ${quando.toISOString()} — the handoff reason (no text transcription available) no longer applies`
   );
 }
 

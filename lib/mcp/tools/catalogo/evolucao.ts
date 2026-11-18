@@ -56,7 +56,7 @@ export const TOOLS_EVOLUCAO = declararTools([
     category: "read",
     rotulo: "Check the company's rules",
     explicacao:
-      "Lê as políticas e combinados que valem para todo atendimento, para o assistente seguir a regra da casa em vez de inventar uma. Anotação vencida não volta — o assistente não repete a programação da semana passada.",
+      "Reads the policies and agreements that apply to every conversation, so the assistant follows the house rule instead of making one up. An expired note doesn't come back — the assistant doesn't repeat last week's schedule.",
     oQueToca: "Company rules",
     risco: "seguro",
     pacotes: ["evoluir", "atender"],
@@ -66,7 +66,7 @@ export const TOOLS_EVOLUCAO = declararTools([
     category: "write",
     rotulo: "Write down a learned rule",
     explicacao:
-      "Guarda um aprendizado que vale para todos os atendimentos, marcado como escrito pelo assistente para você distinguir do que anotou. Pode ter prazo: a anotação com data de validade deixa de ser lida sozinha depois dela.",
+      "Stores a learning that applies to all conversations, marked as written by the assistant so you can tell it apart from what you noted. It can have a deadline: a note with an expiry date stops being read on its own after it.",
     oQueToca: "Company rules",
     risco: "atencao",
     pacotes: ["evoluir"],

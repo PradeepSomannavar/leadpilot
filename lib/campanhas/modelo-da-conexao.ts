@@ -71,7 +71,7 @@ export async function listarModelosDaConexao(
   chave: { organizationId: string; channelSessionId: string },
 ): Promise<DefinicaoDoModelo[]> {
   const { data, error } = await modelosDaConexao<LinhaDoEspelho>(db, COLUNAS, chave);
-  if (error) throw new Error(`modelos da conexão: ${error.message}`);
+  if (error) throw new Error(`connection templates: ${error.message}`);
   return data.map(paraDefinicao);
 }
 
@@ -80,7 +80,7 @@ export async function definicaoDaCampanha(
   chave: { organizationId: string; channelSessionId: string; name: string; language: string },
 ): Promise<DefinicaoDoModelo | null> {
   const { data, error } = await linhaDoEspelho<LinhaDoEspelho>(db, COLUNAS, chave);
-  if (error) throw new Error(`modelo da campanha: ${error.message}`);
+  if (error) throw new Error(`campaign template: ${error.message}`);
   return data ? paraDefinicao(data) : null;
 }
 
@@ -103,14 +103,14 @@ export async function conferirModeloDaCampanha(
     return {
       ok: false,
       codigo: "campanha_modelo_inexistente",
-      mensagem: `O modelo "${chave.name}" (${chave.language}) não existe neste número. Atualize a lista de modelos em Conexões.`,
+      mensagem: `The template "${chave.name}" (${chave.language}) doesn't exist on this number. Refresh the template list in Connections.`,
     };
   }
   if (!isStatusSendable(definicao.status)) {
     return {
       ok: false,
       codigo: "campanha_modelo_nao_aprovado",
-      mensagem: `O modelo "${chave.name}" está ${definicao.status} na plataforma — só modelo aprovado pode ser enviado.`,
+      mensagem: `The template "${chave.name}" is ${definicao.status} on the platform — only an approved template can be sent.`,
     };
   }
   const contrato = contratoDe(definicao);

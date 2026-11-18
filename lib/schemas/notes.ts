@@ -33,7 +33,7 @@ export const createNoteSchema = z
   .superRefine((valor, ctx) => {
     if (valor.anexo) return; // anexo sem legenda é nota válida
     if (valor.body.length === 0) {
-      ctx.addIssue({ code: "custom", path: ["body"], message: "Nota sem texto e sem anexo." });
+      ctx.addIssue({ code: "custom", path: ["body"], message: "Note without text and without an attachment." });
     }
   });
 

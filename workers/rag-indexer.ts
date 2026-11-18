@@ -224,7 +224,7 @@ async function pedacosDeDocumento(fonte: FonteRow): Promise<Pedaco[]> {
     ext?: string;
   };
   const blobPath = meta.blob_path;
-  if (!blobPath) throw new ErroDeExtracao("a fonte não aponta para nenhum arquivo");
+  if (!blobPath) throw new ErroDeExtracao("the source doesn't point to any file");
 
   const { texto, extensao } = await extrairTextoDoArquivo(blobPath, meta.ext);
   return chunkText(texto, { maxChars: 1600, overlapChars: 200 }).map((c) => ({
@@ -331,9 +331,7 @@ async function listarCatalogoDaLoja(organizationId: string): Promise<NuvemshopPr
       // Deixando subir, o drain reagenda com backoff e, no limite, abre aviso
       // crítico. Barulho é o desfecho certo aqui.
       throw new Error(
-        `catálogo incompleto: página ${pagina} falhou (${
-          err instanceof Error ? err.message : String(err)
-        })`,
+        `incomplete catalog: page ${pagina} failed (${err instanceof Error ? err.message : String(err)})`,
       );
     }
     if (!Array.isArray(lote) || lote.length === 0) return todos;
@@ -345,8 +343,7 @@ async function listarCatalogoDaLoja(organizationId: string): Promise<NuvemshopPr
   // inteira, e o `content_hash` do truncado faria a carga seguinte ser pulada
   // por "sem_mudanca" — o erro que se conserta sozinho nunca, porque ninguém vê.
   throw new Error(
-    `catálogo maior que o teto desta carga: ${todos.length} produtos em ${TETO_DE_PAGINAS} páginas. ` +
-      "Loja desse tamanho precisa de carga com cursor entre execuções.",
+    `catalog larger than this load's cap: ${todos.length} products in ${TETO_DE_PAGINAS} pages. A store this size needs a load with a cursor between runs.`,
   );
 }
 
@@ -566,7 +563,7 @@ export async function indexarFonte(
   }
 
   if (gravados === 0) {
-    await markVersionFailed(versionId, fonte.organization_id, "nenhum trecho gravado");
+    await markVersionFailed(versionId, fonte.organization_id, "no excerpt saved");
     return { tipo: "erro", detalhe: "nenhum_trecho_gravado" };
   }
 
@@ -575,7 +572,7 @@ export async function indexarFonte(
     await markVersionFailed(
       versionId,
       fonte.organization_id,
-      `${quantos} de ${pedacos.length} trechos não gravaram: ${falhas
+      `${quantos} of ${pedacos.length} excerpts weren't saved: ${falhas
         .map((f) => `posições ${f.de}-${f.ate} (${f.mensagem})`)
         .join("; ")}`,
     );
@@ -721,15 +718,13 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
       await marcarFonte(row.organization_id, fonte.id, {
         last_index_status: "sem_credencial",
         last_index_error:
-          "Falta uma chave de embedding para indexar. Cadastre uma chave OpenAI ou OpenRouter " +
-          "em IA › Credenciais e este material entra sozinho.",
+          "An embedding key is missing for indexing. Add an OpenAI or OpenRouter key in AI › Credentials and this material goes in on its own.",
       });
       await avisarNaCentral(
         row.organization_id,
         fonte,
-        `"${fonte.name}" ainda não entrou na base de conhecimento`,
-        "Falta uma chave de embedding para preparar o material. Cadastre uma em IA › Credenciais " +
-          "e a indexação recomeça sozinha — nada do que você enviou foi perdido.",
+        `"${fonte.name}" hasn't entered the knowledge base yet`,
+        "An embedding key is missing to prepare the material. Add one in AI › Credentials and indexing restarts on its own — nothing you sent was lost.",
       );
       // `retry` e não `skipped`: o drain conta `skipped` como sucesso e marca o
       // evento consumido para sempre. Quem cadastrasse a chave amanhã não teria
@@ -782,8 +777,8 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
     await avisarNaCentral(
       row.organization_id,
       fonte,
-      `"${fonte.name}" não entrou na base de conhecimento`,
-      `O agente ainda não sabe o que está neste material. Motivo: ${resultado.detalhe}`,
+      `"${fonte.name}" didn't enter the knowledge base`,
+      `The agent doesn't know what's in this material yet. Reason: ${resultado.detalhe}`,
     );
     return { consumer_key: consumerKey, status: "error", detail: resultado.detalhe };
   } catch (err) {

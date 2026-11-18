@@ -51,9 +51,9 @@ export function regraEmBranco(): RegraDeCondicao {
  */
 export function configPadraoDaAcao(triggerKind?: string): FlowNode["config"] {
   if (triggerKind === "inbound_after_silence") {
-    return { mode: "text", body: "Configure esta mensagem." };
+    return { mode: "text", body: "Set up this message." };
   }
-  return { mode: "ai_message", prompt_hint: "Configure esta etapa." };
+  return { mode: "ai_message", prompt_hint: "Set up this step." };
 }
 
 export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
@@ -98,7 +98,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
       // pedia ao dono da loja que adivinhasse o critério — e ao modelo também.
       // Fora do dicionário de propósito: são DADO do usuário, e uma chave faria
       // o card traduzir o que o motor compara ao pé da letra.
-      classes: ["Interessado", "Sem interesse"],
+      classes: ["Interessado", "Not interested"],
       grace_timeout_ms: 900_000,
       target: "last_reply",
     }),
@@ -159,7 +159,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
     borderClassName: "border-l-warning",
     defaultLabel: "Create task (internal only)",
     defaultConfig: () => ({
-      titulo: "Ligar para {{contact.name}}",
+      titulo: "Call {{contact.name}}",
       vence_em_dias: 1,
       atribuir_a: "dono_do_lead",
       prioridade: "medium",

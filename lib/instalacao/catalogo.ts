@@ -133,9 +133,9 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   ...DE_CANAL,
   {
     chave: "RESEND_API_KEY",
-    rotulo: "Chave do serviço de e-mail",
+    rotulo: "Email service key",
     explicacao:
-      "Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha.",
+      "Without it the system can't send any email — no team invites, no password recovery.",
     grupo: "email",
     natureza: "segredo",
     controle: "edita",
@@ -144,9 +144,9 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   },
   {
     chave: "RESEND_FROM_EMAIL",
-    rotulo: "Endereço que aparece como remetente",
+    rotulo: "Address that appears as the sender",
     explicacao:
-      "O e-mail que seus clientes veem como remetente. Precisa ser de um domínio verificado no serviço de e-mail.",
+      "The email your customers see as the sender. It must be from a domain verified in the email service.",
     grupo: "email",
     natureza: "texto",
     controle: "edita",
@@ -156,16 +156,16 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   {
     chave: "SUPPORT_EMAIL",
     rotulo: "E-mail de suporte",
-    explicacao: "O endereço que o sistema mostra a quem usa, quando alguém precisa de ajuda.",
+    explicacao: "The address the system shows to users when someone needs help.",
     grupo: "email",
     natureza: "texto",
     controle: "edita",
   },
   {
     chave: "LGPD_DPO_EMAIL",
-    rotulo: "E-mail do encarregado de dados (DPO)",
+    rotulo: "Data protection officer (DPO) email",
     explicacao:
-      "O contato obrigatório pela LGPD para pedidos de privacidade. Aparece nos documentos legais.",
+      "The contact required by LGPD for privacy requests. It appears in the legal documents.",
     grupo: "seguranca",
     natureza: "texto",
     controle: "edita",
@@ -240,87 +240,87 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   // ── DIAGNÓSTICO: de partida ───────────────────────────────────────────────
   {
     chave: "NEXT_PUBLIC_SUPABASE_URL",
-    rotulo: "Endereço do banco de dados",
-    explicacao: "Onde ficam todos os seus dados.",
+    rotulo: "Database address",
+    explicacao: "Where all your data lives.",
     grupo: "banco",
     natureza: "texto",
     controle: "diagnostico",
     motivo: "de_partida",
     comoTrocar:
-      "Esta é a porta de entrada do banco: o sistema precisa dela para ler qualquer coisa, inclusive esta tela. Guardá-la no banco seria como trancar a chave dentro do cofre. Troca-se no arquivo de instalação do servidor.",
+      "This is the database's front door: the system needs it to read anything, including this screen. Storing it in the database would be like locking the key inside the safe. It's changed in the server's installation file.",
   },
   {
     chave: "SUPABASE_SERVICE_ROLE_KEY",
-    rotulo: "Senha administrativa do banco",
-    explicacao: "A credencial que dá ao sistema acesso total aos dados.",
+    rotulo: "Database admin password",
+    explicacao: "The credential that gives the system full access to the data.",
     grupo: "banco",
     natureza: "segredo",
     controle: "diagnostico",
     motivo: "de_partida",
     comoTrocar:
-      "Sem ela o sistema não lê o banco — nem esta tela. Troca-se no arquivo de instalação do servidor.",
+      "Without it the system can't read the database — not even this screen. It's changed in the server's installation file.",
   },
 
   // ── DIAGNÓSTICO: pareada com outro contêiner ──────────────────────────────
   {
     chave: "UPSTASH_REDIS_REST_TOKEN",
-    rotulo: "Senha da fila de tarefas",
-    explicacao: "Protege a fila que controla o ritmo dos envios e evita bloqueio do seu número.",
+    rotulo: "Task queue password",
+    explicacao: "Protects the queue that controls the pace of sending and prevents your number from being blocked.",
     grupo: "fila",
     natureza: "segredo",
     controle: "diagnostico",
     motivo: "pareada_com_conteiner",
-    comoTrocar: "O par dela vive no programa da fila. Trocam-se juntas, no arquivo de instalação.",
+    comoTrocar: "Its pair lives in the queue program. They're changed together, in the installation file.",
   },
   {
     chave: "INTERNAL_SECRET",
-    rotulo: "Senha das tarefas automáticas",
+    rotulo: "Automatic tasks password",
     explicacao:
-      "Protege as rotinas que rodam sozinhas — cobrança de follow-up, limpeza, verificações.",
+      "Protects the routines that run on their own — follow-up chasing, cleanup, checks.",
     grupo: "seguranca",
     natureza: "segredo",
     controle: "diagnostico",
     motivo: "pareada_com_conteiner",
     comoTrocar:
-      "O agendador é um programa separado que recebe esta senha ao ligar e não consulta o banco. Trocar aqui não mudaria o agendador. A troca é no arquivo de instalação.",
+      "The scheduler is a separate program that receives this password when it starts and doesn't query the database. Changing it here wouldn't change the scheduler. The change is made in the installation file.",
   },
 
   // ── DIAGNÓSTICO: chave-mestra ─────────────────────────────────────────────
   {
     chave: "AI_CRED_AES_KEY",
-    rotulo: "Chave que tranca as credenciais",
+    rotulo: "Key that locks the credentials",
     explicacao:
-      "É com ela que o sistema embaralha as senhas guardadas — inclusive as que você digita nesta tela.",
+      "It's what the system uses to scramble stored passwords — including the ones you type on this screen.",
     grupo: "seguranca",
     natureza: "segredo",
     controle: "diagnostico",
     motivo: "chave_mestra",
     comoTrocar:
-      "Esta é a chave do cofre. Guardá-la dentro do próprio cofre não protegeria nada — e é por isso que ela fica no arquivo do servidor, fora do banco: assim, uma cópia de segurança do banco que vaze não abre nada. Se você perdê-la, as senhas guardadas não voltam.",
+      "This is the key to the safe. Storing it inside the safe itself wouldn't protect anything — which is why it stays in the server's file, outside the database: that way, a leaked database backup doesn't open anything. If you lose it, the stored passwords don't come back.",
   },
   {
     chave: "LGPD_SIGNING_KEY",
-    rotulo: "Chave que assina os documentos de privacidade",
-    explicacao: "Assina digitalmente os relatórios de dados que a LGPD obriga a entregar.",
+    rotulo: "Key that signs the privacy documents",
+    explicacao: "Digitally signs the data reports that LGPD requires to be delivered.",
     grupo: "seguranca",
     natureza: "segredo",
     controle: "diagnostico",
     motivo: "chave_mestra",
     comoTrocar:
-      "É uma chave de assinatura, não uma configuração: trocá-la invalida a conferência dos documentos já assinados. Fica no arquivo de instalação.",
+      "It's a signing key, not a setting: changing it invalidates verification of documents already signed. It stays in the installation file.",
   },
 
   // ── DIAGNÓSTICO: lida no boot de outro processo ───────────────────────────
   {
     chave: "AGENT_DISPATCH_CONSUMER",
-    rotulo: "Modo de distribuição das conversas da IA",
-    explicacao: "Decide como o programa de segundo plano pega as conversas para responder.",
+    rotulo: "AI conversation distribution mode",
+    explicacao: "Decides how the background program picks up conversations to reply to.",
     grupo: "ia",
     natureza: "texto",
     controle: "diagnostico",
     motivo: "lida_no_boot_de_outro_processo",
     comoTrocar:
-      "Quem lê esta opção é o programa de segundo plano, uma única vez, quando liga — e ele não pergunta ao banco. Mostrar um campo aqui daria a impressão de que mudou, sem mudar nada. A troca é no arquivo de instalação, seguida de reinício.",
+      "Whoever reads this option is the background program, only once, when it starts — and it doesn't ask the database. Showing a field here would give the impression it changed, without changing anything. The change is made in the installation file, followed by a restart.",
   },
 ] as const;
 

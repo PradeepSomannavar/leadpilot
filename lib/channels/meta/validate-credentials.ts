@@ -78,7 +78,7 @@ export async function validateMetaCredentials(input: {
   } catch (err) {
     // Rede caída não é credencial ruim — o motivo precisa dizer isso, senão o
     // operador troca um token que estava certo.
-    return { ok: false, motivo: `rede indisponível: ${err instanceof Error ? err.message : "erro"}` };
+    return { ok: false, motivo: `network unavailable: ${err instanceof Error ? err.message : "erro"}` };
   }
 }
 
@@ -111,7 +111,7 @@ async function numeroPertenceAWaba(input: {
       return {
         ok: false,
         motivo:
-          body.error?.error_data?.details ?? body.error?.message ?? `a Meta respondeu http_${res.status} ao listar os números da WABA`,
+          body.error?.error_data?.details ?? body.error?.message ?? `Meta responded http_${res.status} when listing the WABA's numbers`,
       };
     }
 
@@ -119,17 +119,17 @@ async function numeroPertenceAWaba(input: {
     if (ids.length === 0) {
       return {
         ok: false,
-        motivo: `a WABA ${input.wabaId} não devolveu nenhum número — confira se a credencial tem acesso a esta conta no painel da Meta`,
+        motivo: `the WABA ${input.wabaId} didn't return any number — check in Meta's dashboard that the credential has access to this account`,
       };
     }
     if (!ids.includes(input.phoneNumberId)) {
       return {
         ok: false,
-        motivo: `o número ${input.phoneNumberId} não pertence à WABA ${input.wabaId} — confira no painel da Meta a qual conta o número está ligado`,
+        motivo: `the number ${input.phoneNumberId} doesn't belong to the WABA ${input.wabaId} — check in Meta's dashboard which account the number is linked to`,
       };
     }
     return { ok: true };
   } catch (err) {
-    return { ok: false, motivo: `rede indisponível: ${err instanceof Error ? err.message : "erro"}` };
+    return { ok: false, motivo: `network unavailable: ${err instanceof Error ? err.message : "erro"}` };
   }
 }

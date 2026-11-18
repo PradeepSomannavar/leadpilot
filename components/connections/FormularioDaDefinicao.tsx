@@ -464,7 +464,7 @@ export function FormularioDaDefinicao({
                       proximo[i] = e.target.value;
                       setExemplos(proximo);
                     }}
-                    placeholder={t("e.g.: María")}
+                    placeholder={t("e.g.: Maria")}
                     aria-label={`${t("Value example")} ${i + 1}`}
                     className={cn(
                       "h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm",

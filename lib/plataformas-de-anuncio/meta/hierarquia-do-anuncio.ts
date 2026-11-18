@@ -121,7 +121,7 @@ export async function lerHierarquiaDoAnuncio(
   try {
     json = JSON.parse(corpo) as AnuncioCru;
   } catch {
-    return { ok: false, falha: "transitorio", detalhe: "resposta ilegível da plataforma" };
+    return { ok: false, falha: "transitorio", detalhe: "unreadable response from the platform" };
   }
 
   return {

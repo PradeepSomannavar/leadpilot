@@ -45,7 +45,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const lido = alterarSchema.safeParse(await req.json().catch(() => ({})));
   if (!lido.success) {
-    return fail("validation_failed", "Só é possível marcar como pago.", 422, { requestId });
+    return fail("validation_failed", "It can only be marked as paid.", 422, { requestId });
   }
 
   const { id } = await ctx.params;
@@ -56,7 +56,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("id, status, origin, amount_cents, direction")
     .eq("id", id)
     .maybeSingle();
-  if (!atual) return fail("not_found", "Lançamento não encontrado.", 404, { requestId });
+  if (!atual) return fail("not_found", "Entry not found.", 404, { requestId });
 
   if (atual.status === "paid") {
     // Não é erro do usuário: ele clicou duas vezes. Devolver o mesmo desfecho é
@@ -97,12 +97,12 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("id, status, origin, amount_cents")
     .eq("id", id)
     .maybeSingle();
-  if (!atual) return fail("not_found", "Lançamento não encontrado.", 404, { requestId });
+  if (!atual) return fail("not_found", "Entry not found.", 404, { requestId });
 
   if (atual.status === "paid") {
     return fail(
       "conflict",
-      "Lançamento pago não se apaga. Para desfazer, registre um lançamento contrário.",
+      "A paid entry isn't deleted. To undo it, record an opposite entry.",
       409,
       { requestId },
     );
@@ -110,7 +110,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (atual.origin !== "manual") {
     return fail(
       "conflict",
-      "Este lançamento veio de uma comanda. Para desfazer, estorne a comanda.",
+      "This entry came from a tab. To undo it, reverse the tab.",
       409,
       { requestId },
     );

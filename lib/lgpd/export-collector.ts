@@ -2767,11 +2767,11 @@ async function descreveDecisoesAutomatizadas(
       request_id: requestId,
       error: error.message,
     });
-    return "Não foi possível determinar neste relatório: a leitura dos agentes de IA do controlador falhou.";
+    return "It wasn't possible to determine in this report: reading the controller's AI agents failed.";
   }
   const noAr = (data ?? []).filter((a) => agenteAtende(a));
   if (noAr.length === 0) {
-    return "Não há assistente de IA a responder às suas mensagens nesta organização.";
+    return "There's no AI assistant replying to your messages in this organization.";
   }
   const nomes = (modo: string) =>
     noAr.filter((a) => a.operation_mode === modo).map((a) => a.name);
@@ -2780,20 +2780,17 @@ async function descreveDecisoesAutomatizadas(
   const frases: string[] = [];
   if (automaticos.length > 0) {
     frases.push(
-      `Responde(m) automaticamente às suas mensagens ${automaticos.length} assistente(s) de IA: ${automaticos.join(", ")}.`,
+      `${automaticos.length} AI assistant(s) automatically reply to your messages: ${automaticos.join(", ")}.`,
     );
   }
   if (assistidos.length > 0) {
     frases.push(
-      `Sugere(m) respostas que uma pessoa revê e decide enviar ${assistidos.length} assistente(s) de IA: ${assistidos.join(", ")}.`,
+      `${assistidos.length} AI assistant(s) suggest replies that a person reviews and decides to send: ${assistidos.join(", ")}.`,
     );
   }
   frases.push(
-    "Lógica: modelo de linguagem sobre as suas mensagens, a base de conhecimento da organização e, conforme a " +
-      "configuração de cada assistente, dados do CRM.",
-    "Se deste tratamento resulta alguma decisão tomada exclusivamente por meios automatizados que produza efeitos " +
-      "na sua esfera jurídica ou que o afete significativamente de forma similar (art. 22.º), quem o informa é o " +
-      "controlador.",
+    "Logic: a language model over your messages, the organization's knowledge base and, depending on each assistant's settings, CRM data.",
+    "If this processing results in any decision based solely on automated processing that produces legal effects concerning you or similarly significantly affects you (Art. 22), it's the controller who informs you.",
   );
   return frases.join(" ");
 }
@@ -2861,7 +2858,7 @@ function emptyPayload(
     ...blocoArt15(
       perfilDoPais(controlador.country),
       controlador,
-      "Nenhum dado pessoal seu foi localizado nos sistemas internos, pelo que este relatório não tem tratamento automatizado de dados seus a descrever.",
+      "None of your personal data was found in the internal systems, so this report has no automated processing of your data to describe.",
     ),
     documento_rotulo: perfilDoPais(controlador.country).documento.rotulo,
     generated_at: new Date().toISOString(),

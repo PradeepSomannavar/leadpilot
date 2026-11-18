@@ -130,19 +130,19 @@ export function validarProposta(p: PropostaDeFunil): ResultadoDaProposta {
 
   if (p.etapas.length < MIN_ETAPAS) {
     erros.push(
-      `Um quadro com ${p.etapas.length} ${p.etapas.length === 1 ? "coluna" : "colunas"} não conta a história de uma venda — o mínimo é ${MIN_ETAPAS}.`,
+      `A board with ${p.etapas.length} ${p.etapas.length === 1 ? "coluna" : "colunas"} doesn't tell the story of a sale — the minimum is ${MIN_ETAPAS}.`,
     );
   }
 
   // Sem etapa de ganho, `/leads/[id]/win` responde 422 `pipeline_no_won_stage` e
   // nenhum negócio deste tenant consegue ser fechado.
   if (!p.etapas.some((e) => e.passo === "won")) {
-    erros.push("Falta a coluna onde o negócio é fechado.");
+    erros.push("The column where the deal is closed is missing.");
   }
   // Sem etapa de perda, o funcionário não tem para onde mandar quem desistiu — e
   // o card fica para sempre numa coluna do meio, inflando o quadro.
   if (!p.etapas.some((e) => e.passo === "lost")) {
-    erros.push("Falta a coluna de quem não fechou.");
+    erros.push("The column for those who didn't close is missing.");
   }
 
   return erros.length === 0 ? { ok: true, proposta: p } : { ok: false, erros };

@@ -66,7 +66,7 @@ const MAX_TENTATIVAS_PADRAO = 3;
 export function mapearChecklist(graph: FlowGraph): ResultadoDoChecklist {
   const gatilhos = graph.nodes.filter((n) => n.type === "trigger");
   if (gatilhos.length !== 1) {
-    return { ok: false, erro: "o fluxo precisa de exatamente um nó de início" };
+    return { ok: false, erro: "the flow needs exactly one start node" };
   }
 
   const porId = new Map(graph.nodes.map((n) => [n.id, n]));
@@ -82,9 +82,9 @@ export function mapearChecklist(graph: FlowGraph): ResultadoDoChecklist {
   let atual: FlowNode | undefined = gatilhos[0];
 
   while (atual !== undefined) {
-    if (visitados.has(atual.id)) return { ok: false, erro: "o fluxo tem um ciclo" };
+    if (visitados.has(atual.id)) return { ok: false, erro: "the flow has a cycle" };
     visitados.add(atual.id);
-    if (visitados.size > MAX_PASSOS) return { ok: false, erro: "o fluxo é longo demais" };
+    if (visitados.size > MAX_PASSOS) return { ok: false, erro: "the flow is too long" };
 
     if (atual.type === "collect") {
       passos.push({ kind: "collect", node: atual });
@@ -95,23 +95,23 @@ export function mapearChecklist(graph: FlowGraph): ResultadoDoChecklist {
     } else if (atual.type !== "trigger") {
       return {
         ok: false,
-        erro: `o nó "${atual.label}" (${atual.type}) não é do atendimento — use perguntas, skills e o fim`,
+        erro: `the node "${atual.label}" (${atual.type}) isn't part of the support script — use questions, skills and the end`,
       };
     }
 
     const arestas = saidas.get(atual.id) ?? [];
-    if (arestas.length === 0) return { ok: false, erro: `o nó "${atual.label}" não tem saída` };
+    if (arestas.length === 0) return { ok: false, erro: `the node "${atual.label}" has no exit` };
     if (arestas.length > 1) {
-      return { ok: false, erro: "ramificação não é suportada no fluxo de atendimento nesta versão" };
+      return { ok: false, erro: "branching isn't supported in the support flow in this version" };
     }
     const aresta = arestas[0]!;
     if (aresta.condition.type !== "always") {
-      return { ok: false, erro: "no atendimento, as etapas são ligadas direto (sem condição)" };
+      return { ok: false, erro: "in the support script, steps are linked directly (without a condition)" };
     }
     atual = porId.get(aresta.target);
   }
 
-  return { ok: false, erro: "o fluxo não termina em um nó Fim" };
+  return { ok: false, erro: "the flow doesn't end at an End node" };
 }
 
 export interface SituacaoDoChecklist {
@@ -302,21 +302,21 @@ export interface PayloadDoEvento {
 function linhasDoNegocio(negocio: VinculoDoNegocio | undefined): string[] {
   if (negocio === undefined) return [];
   if (negocio.tipo === "fixado") {
-    const nome = negocio.titulo === null ? "desta execução" : `"${negocio.titulo}"`;
+    const nome = negocio.titulo === null ? "of this run" : `"${negocio.titulo}"`;
     return [
-      `As respostas das perguntas de negócio vão para o card ${nome} — o vínculo desta execução. Não grave em outro negócio nem peça ao cliente para confirmar qual é.`,
+      `The answers to the deal questions go to the ${nome} card — the link for this run. Don't save them to another deal or ask the customer to confirm which one it is.`,
     ];
   }
   if (negocio.tipo === "ambiguo") {
     const titulos = negocio.candidatos
-      .map((c) => (c.titulo === null || c.titulo.trim() === "" ? "sem título" : c.titulo))
+      .map((c) => (c.titulo === null || c.titulo.trim() === "" ? "untitled" : c.titulo))
       .join(", ");
     return [
-      `Este contato tem ${negocio.candidatos.length} negócios abertos (${titulos}) e esta execução ainda não está ligada a um: não pergunte nem registre as respostas de negócio — uma pessoa da equipe escolhe o negócio na ficha do contato.`,
+      `This contact has ${negocio.candidatos.length} open deals (${titulos}) and this run isn't linked to one yet: don't ask or record the deal answers — a person from the team chooses the deal on the contact's profile.`,
     ];
   }
   return [
-    "Este contato não tem negócio aberto: as perguntas de negócio não têm onde ser gravadas. Não grave esses dados no cadastro do contato e não invente um negócio — a pergunta fica pendente até abrir um.",
+    "This contact has no open deal: the deal questions have nowhere to be saved. Don't save this data on the contact's profile and don't make up a deal — the question stays pending until one is opened.",
   ];
 }
 
@@ -332,14 +332,16 @@ export function renderBlocoDeAtendimento(
   // foi respondido não se repergunta, e o próximo passo da venda começa daqui.
   const contexto =
     estado.notaAnterior !== undefined && estado.notaAnterior.length > 0
-      ? `Contexto do atendimento anterior: ${estado.notaAnterior}\n\n`
+      ? `Context from the previous conversation: ${estado.notaAnterior}
+
+`
       : "";
 
   if (estado.situacao.pendentes.length === 0) {
     const nota =
       finalizacao?.tipo === "skill"
-        ? `O roteiro foi concluído. Puxe agora a skill ${finalizacao.skill_name}.`
-        : "O roteiro foi concluído — siga o atendimento normalmente.";
+        ? `The script is complete. Now pull the skill ${finalizacao.skill_name}.`
+        : "The script is complete — carry on the conversation normally.";
     return `${contexto}## Roteiro de atendimento — ${estado.nomeDoFluxo}\n${nota}`;
   }
 
@@ -348,7 +350,7 @@ export function renderBlocoDeAtendimento(
     const obrig = cfg.required ? "obrigatória" : "opcional";
     const opcoes =
       cfg.type === "select" && (cfg.options?.length ?? 0) > 0
-        ? ` Opções: ${cfg.options!.join(", ")}.`
+        ? ` Options: ${cfg.options!.join(", ")}.`
         : "";
     const sugerida = cfg.question ? ` Pergunta sugerida: "${cfg.question}".` : "";
     return `- ${cfg.label} (${obrig}).${opcoes}${sugerida}`;
@@ -356,9 +358,9 @@ export function renderBlocoDeAtendimento(
 
   return [
     `${contexto}## Roteiro de atendimento ativo — ${estado.nomeDoFluxo}`,
-    "Este roteiro foi acionado e precisa ser concluído. Atenda o cliente PRIMEIRO; encaixe no máximo UMA pergunta por resposta, quando houver abertura.",
-    "O sistema registra sozinho o que o cliente responde. Não repergunte o que ele já disse e não peça para ele confirmar.",
-    `Pergunta sem resposta pode ser repetida no máximo ${estado.maxTentativas} vez(es); depois disso, pare de perguntá-la.`,
+    "This script was triggered and needs to be completed. Serve the customer FIRST; fit in at most ONE question per reply, when there's an opening.",
+    "The system records what the customer answers on its own. Don't ask again what they already said and don't ask them to confirm.",
+    `An unanswered question can be repeated at most ${estado.maxTentativas} time(s); after that, stop asking it.`,
     ...linhasDoNegocio(estado.negocio),
     "Perguntas pendentes, na ordem:",
     ...linhas,
@@ -1158,7 +1160,7 @@ export function montarResumoDoRoteiro(estado: {
 }): string {
   const linhas = estado.checklist.passos
     .filter((p): p is Extract<PassoDeAtendimento, { kind: "collect" }> => p.kind === "collect")
-    .map((p) => `${p.node.config.label}: ${estado.valores[p.node.config.key] ?? "(não respondido)"}`);
+    .map((p) => `${p.node.config.label}: ${estado.valores[p.node.config.key] ?? "(not answered)"}`);
   return `Roteiro "${estado.nomeDoFluxo}" — ${linhas.join("; ")}`.slice(0, 2000);
 }
 

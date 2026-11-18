@@ -191,13 +191,13 @@ export function separarValoresDoPeriodo(entrada: {
   const negociosNoPeriodo = porMoeda.reduce((soma, balde) => soma + balde.negocios, 0);
 
   const nota = truncado
-    ? "A leitura parou no teto de páginas desta rota: as parcelas somam o que foi lido e são um piso, não o total do período."
+    ? "The reading stopped at this route's page cap: the parts add up what was read and are a floor, not the period's total."
     : moedaMista
-      ? "A janela tem mais de uma moeda: as parcelas do topo ficam nulas de propósito e o número honesto é o de `por_moeda`."
+      ? "The window has more than one currency: the top parts are null on purpose and the honest number is the one in `por_moeda`."
       : null;
 
   return {
-    base: "Negócios GANHOS com `closed_at` dentro da janela; valor único é `value_cents` e recorrência nova é `recurring_value_cents` mensal. As duas parcelas nunca são somadas.",
+    base: "WON deals with `closed_at` within the window; the one-time value is `value_cents` and the new recurrence is the monthly `recurring_value_cents`. The two parts are never added together.",
     moeda: moedaMista ? null : (unico?.moeda ?? null),
     moeda_mista: moedaMista,
     unico: {

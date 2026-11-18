@@ -58,7 +58,7 @@ export function validarBinding(entrada: {
     return {
       ok: false,
       codigo: "ponto_desconhecido",
-      mensagem: `"${entrada.pontoId}" não é um ponto configurável do sistema.`,
+      mensagem: `"${entrada.pontoId}" isn't a configurable system point.`,
     };
   }
 
@@ -74,8 +74,7 @@ export function validarBinding(entrada: {
           ok: false,
           codigo: "opcao_fora_do_menu",
           mensagem:
-            `${ponto.rotulo} só aceita um dos serviços oferecidos para este ponto: ` +
-            `${ponto.fixo.opcoes.map((o) => o.rotulo).join(", ")}.`,
+            `${ponto.rotulo} only accepts one of the services offered for this point: ${ponto.fixo.opcoes.map((o) => o.rotulo).join(", ")}.`,
         };
       }
       return { ok: true, avisos: [] };
@@ -83,7 +82,7 @@ export function validarBinding(entrada: {
     return {
       ok: false,
       codigo: "ponto_fixo",
-      mensagem: `${ponto.rotulo} não aceita troca de modelo. ${ponto.fixo.razao}`,
+      mensagem: `${ponto.rotulo} doesn't accept a model change. ${ponto.fixo.razao}`,
     };
   }
 
@@ -91,8 +90,7 @@ export function validarBinding(entrada: {
     return {
       ok: true,
       avisos: [
-        `Não conseguimos verificar o que "${entrada.modelo.model_id}" sabe fazer — ele não está no catálogo. ` +
-          `Se for um modelo seu ou de um endpoint próprio, isso é esperado. Vale testar a conexão antes de confiar nele.`,
+        `We couldn't check what "${entrada.modelo.model_id}" can do — it isn't in the catalog. If it's your own model or from your own endpoint, that's expected. It's worth testing the connection before relying on it.`,
       ],
     };
   }
@@ -105,9 +103,7 @@ export function validarBinding(entrada: {
       // suporta function calling" não diz nada a quem não é engenheiro — e é
       // exatamente essa pessoa que está na tela escolhendo.
       mensagem:
-        `"${entrada.modelo.model_id}" não sabe usar as ferramentas do CRM. Em "${ponto.rotulo}" isso significa que ` +
-        `o agente conversaria normalmente com o cliente, mas não criaria o lead nem moveria o funil — e sem nenhum ` +
-        `erro aparecer na tela. Escolha um modelo com suporte a ferramentas.`,
+        `"${entrada.modelo.model_id}" doesn't know how to use the CRM tools. In "${ponto.rotulo}" this means the agent would talk to the customer normally, but wouldn't create the lead or move the pipeline — and without any error showing on screen. Choose a model that supports tools.`,
     };
   }
 
@@ -117,8 +113,7 @@ export function validarBinding(entrada: {
     // cliente manda, mas um agente que só lê texto ainda atende — mal, e o
     // operador precisa saber disso, não ser impedido.
     avisos.push(
-      `"${entrada.modelo.model_id}" não enxerga imagens. Em "${ponto.rotulo}", fotos e comprovantes que o cliente ` +
-        `enviar vão ser ignorados pelo agente.`,
+      `"${entrada.modelo.model_id}" doesn't see images. In "${ponto.rotulo}", photos and receipts the customer sends will be ignored by the agent.`,
     );
   }
 

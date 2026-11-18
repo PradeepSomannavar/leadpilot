@@ -101,7 +101,7 @@ function decodificar(id: string): BuscaCodificada {
     }
   }
   throw new ProspectingError(
-    "Esta busca não foi iniciada pela Scavio. Se o provedor da organização mudou, inicie uma nova busca.",
+    "This search wasn't started by Scavio. If the organization's provider changed, start a new search.",
   );
 }
 
@@ -115,7 +115,7 @@ function conferirFormato(chave: string): string {
   const limpa = chave.trim();
   if (!limpa.startsWith("sk_"))
     throw new ProspectingError(
-      "A chave salva não é uma chave da Scavio. Salve a chave da Scavio na tela de prospecção.",
+      "The saved key isn't a Scavio key. Save the Scavio key on the prospecting screen.",
     );
   return limpa;
 }
@@ -134,21 +134,21 @@ async function pedir(chave: string, caminho: string, corpo?: unknown): Promise<u
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
-    throw new ProspectingError("A Scavio não respondeu. A próxima rodada tentará novamente.", 502);
+    throw new ProspectingError("Scavio didn't respond. The next round will try again.", 502);
   }
   if (!resposta.ok)
     throw new ProspectingError(
       resposta.status === 401
-        ? "Chave de busca inválida."
+        ? "Invalid search key."
         : resposta.status === 402
           ? "Saldo ou limite de uso insuficiente no provedor de busca."
-          : `Busca indisponível (HTTP ${resposta.status}).`,
+          : `Search unavailable (HTTP ${resposta.status}).`,
       502,
     );
   try {
     return await resposta.json();
   } catch {
-    throw new ProspectingError("A Scavio respondeu com um corpo ilegível.", 502);
+    throw new ProspectingError("Scavio responded with an unreadable body.", 502);
   }
 }
 

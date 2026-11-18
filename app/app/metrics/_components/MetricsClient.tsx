@@ -119,8 +119,8 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
     return (
       <EmptyState
         icon={WarningOctagon}
-        headline="Não consegui carregar o desempenho"
-        subcopy="Pode ser uma falha de rede, ou este painel pode não estar incluído no plano da sua empresa."
+        headline="Couldn't load the performance"
+        subcopy="It may be a network failure, or this dashboard may not be included in your company's plan."
         primary={{ label: t("Try again"), onClick: () => void refetch() }}
       />
     );

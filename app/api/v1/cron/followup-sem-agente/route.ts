@@ -66,12 +66,12 @@ const KIND = "followup_sem_agente";
 
 /** O gatilho em português — o aviso não mostra `stage_change` a ninguém. */
 const COMO_DISPARA: Record<string, string> = {
-  silence: "depois de um tempo sem o contato responder",
-  stage_change: "quando um negócio entra numa etapa do funil",
-  case_opened: "quando um atendimento é aberto",
-  appointment_no_show: "quando alguém confirma que o contato não compareceu",
-  inbound_after_silence: "quando o contato volta a escrever depois de um tempo sem falar",
-  lead_created: "quando um negócio nasce",
+  silence: "after a while without the contact replying",
+  stage_change: "when a deal enters a pipeline stage",
+  case_opened: "when a conversation is opened",
+  appointment_no_show: "when someone confirms the contact didn't show up",
+  inbound_after_silence: "when the contact writes again after a while without talking",
+  lead_created: "when a deal is created",
 };
 
 interface PonteiroDesarmado {
@@ -83,12 +83,9 @@ interface PonteiroDesarmado {
 }
 
 export function corpoDoAviso(nome: string, kind: string): string {
-  const quando = COMO_DISPARA[kind] ?? "pelo gatilho configurado";
+  const quando = COMO_DISPARA[kind] ?? "by the configured trigger";
   return (
-    `O fluxo «${nome}» está publicado e dispararia ${quando} — mas nenhum agente publicado ` +
-    `arma ele, e por isso nenhum contato entra. Abra IA › Agentes, escolha o agente que ` +
-    `atende esse número, marque «${nome}» em "follow-ups que arma" e publique a versão. ` +
-    `Este aviso se resolve sozinho quando o vínculo existir.`
+    `The «${nome}» flow is published and would trigger ${quando} — but no published agent arms it, so no contact enters. Open AI › Agents, choose the agent that serves this number, check «${nome}» under "follow-ups it arms" and publish the version. This warning resolves itself once the link exists.`
   );
 }
 
@@ -117,7 +114,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   if (error) {
     logger.error("[followup-sem-agente] consulta falhou", { error: error.message, requestId });
-    return fail("internal_error", "Falha ao buscar fluxos publicados.", 500, { requestId });
+    return fail("internal_error", "Failed to fetch published flows.", 500, { requestId });
   }
 
   // O recorte por kind acontece AQUI, e não no PostgREST, para o vocabulário
@@ -229,7 +226,7 @@ async function handle(req: NextRequest): Promise<Response> {
       // está. Mas também não é `info` — há gente que devia estar sendo
       // reengajada e não está, e isso pede uma ação de alguém.
       severity: "warn",
-      title: `O follow-up «${ponteiro.name}» não está disparando`,
+      title: `The «${ponteiro.name}» follow-up isn't triggering`,
       body: corpoDoAviso(ponteiro.name, ponteiro.kind),
       ref_kind: "followup_flow",
       ref_id: ponteiro.id,

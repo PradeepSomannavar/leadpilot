@@ -17,7 +17,7 @@
  * pior que a informação estranha.
  */
 const MOTIVOS: Record<string, string> = {
-  user_ended: 'Quem ligou desligou antes de alguém atender.',
+  user_ended: 'The caller hung up before anyone answered.',
   declined: 'A chamada foi recusada.',
   rejected: 'A chamada foi recusada.',
   timeout: 'The phone rang and nobody answered.',
@@ -25,8 +25,8 @@ const MOTIVOS: Record<string, string> = {
   cancelled: 'A chamada foi cancelada.',
   canceled: 'A chamada foi cancelada.',
   failed: 'A chamada falhou antes de completar.',
-  do_not_disturb: 'O aparelho estava no modo "não perturbe".',
-  unknown: 'A chamada terminou sem que o WhatsApp informasse o motivo.',
+  do_not_disturb: 'The device was in "do not disturb" mode.',
+  unknown: 'The call ended without WhatsApp reporting the reason.',
 };
 
 /** Frase em português para o `end_reason` cru do upstream. */
@@ -35,5 +35,5 @@ export function motivoDaChamadaEmPortugues(motivo: string | null | undefined): s
   if (!cru) return MOTIVOS['unknown']!;
   const conhecido = MOTIVOS[cru.toLowerCase()];
   if (conhecido) return conhecido;
-  return `A chamada terminou por um motivo que ainda não sabemos traduzir (${cru}).`;
+  return `The call ended for a reason we don't know how to translate yet (${cru}).`;
 }

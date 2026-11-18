@@ -75,7 +75,7 @@ export async function loadCredential(
     throw new CredentialUnavailableError("not_found", `query_error: ${error.message}`);
   }
   if (!data) {
-    throw new CredentialUnavailableError("not_found", "credential não encontrada");
+    throw new CredentialUnavailableError("not_found", "credential not found");
   }
   if (data.organization_id !== organizationId) {
     throw new CredentialUnavailableError("wrong_org", "credential pertence a outra org");
@@ -92,13 +92,13 @@ export async function loadCredential(
   if (data.provider === PROVEDOR_POR_ASSINATURA) {
     throw new CredentialUnavailableError(
       "not_found",
-      "credencial de login por assinatura: fora do caminho genérico de chave",
+      "subscription login credential: outside the generic key path",
     );
   }
   if (!data.validated_at) {
     throw new CredentialUnavailableError(
       "not_validated",
-      "credential ainda não validada com o provedor",
+      "credential not yet validated with the provider",
     );
   }
 

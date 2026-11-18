@@ -19,5 +19,5 @@ export function recusaDoProvedor(e: unknown): { status: 503 | 502; code: "proved
   if (!(e instanceof ErroDoProvedor)) throw e;
   return e.transitorio
     ? { status: 503, code: "provedor_indisponivel", message: "The payment provider didn't respond. Nothing changed; try again in a few minutes." }
-    : { status: 502, code: "provedor_recusou", message: "O provedor de pagamento recusou o pedido. Tente de novo ou fale com quem administra o sistema." };
+    : { status: 502, code: "provedor_recusou", message: "The payment provider refused the request. Try again or talk to whoever administers the system." };
 }

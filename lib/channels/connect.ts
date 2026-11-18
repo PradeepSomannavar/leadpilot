@@ -105,11 +105,11 @@ export async function validatePartnerCredentials(
   } catch {
     // Rede caída não é credencial errada, e dizer "chave inválida" mandaria o
     // operador trocar uma chave que estava certa.
-    return { ok: false, reason: "Não foi possível falar com o provedor. Tente de novo." };
+    return { ok: false, reason: "Couldn't reach the provider. Try again." };
   }
 
   if (res.status === 401 || res.status === 403) {
-    return { ok: false, reason: "Chave recusada pelo provedor." };
+    return { ok: false, reason: "Key refused by the provider." };
   }
   if (!res.ok) {
     return { ok: false, reason: `Provedor respondeu ${res.status}.` };
@@ -126,14 +126,14 @@ export async function validatePartnerCredentials(
     // em outro endpoint): sem distinguir, o par certo vira "não encontrada".
     // Best-effort de propósito — se a consulta falhar, cai na mensagem do caso.
     if (await pareceIdDePerfil(apiKey, accountId)) {
-      return { ok: false, reason: "Este id é de um PERFIL. Aqui vai o id da CONTA." };
+      return { ok: false, reason: "This id is a PROFILE's. The ACCOUNT's id goes here." };
     }
     if (contas.length === 0) {
       // Medido contra o provedor com chave válida: sem perfil a lista vem
       // `{"accounts":[]}` — a chave presta, mas não lista nada sozinha.
       return {
         ok: false,
-        reason: "A chave não lista nenhuma conta. Confira o perfil e a conta no painel do provedor.",
+        reason: "The key doesn't list any account. Check the profile and the account in the provider's dashboard.",
       };
     }
     // A chave presta, mas não alcança esta conta. É diferente de chave inválida,
@@ -141,14 +141,14 @@ export async function validatePartnerCredentials(
     // corrigir.
     return {
       ok: false,
-      reason: "Conta fora do alcance desta chave. Confira se a conta pertence ao perfil desta chave.",
+      reason: "Account out of this key's reach. Check that the account belongs to this key's profile.",
     };
   }
 
   if (conta.platform !== "whatsapp") {
     return {
       ok: false,
-      reason: `Esta conta é de ${String(conta.platform ?? "outra rede")}, não de WhatsApp.`,
+      reason: `This account is for ${String(conta.platform ?? "outra rede")}, not WhatsApp.`,
     };
   }
 
@@ -422,7 +422,7 @@ export async function registrarNoWebhookDaInstalacao(
       url: `${input.publicBase}${CAMINHO_DA_ENTRADA_DA_INSTALACAO}`,
       nome: input.nome,
     });
-    if (!webhookId) throw new Error("o webhook da instalação ficou sem a conexão");
+    if (!webhookId) throw new Error("the installation's webhook was left without the connection");
     if (input.legado && input.legado !== webhookId) {
       await apagarWebhook(input.apiKey, input.legado).catch((erro: unknown) =>
         logger.warn("[channels.connect] assinatura antiga do número não apagada", {
@@ -476,7 +476,7 @@ export async function desfazerNoProvedor(
     .eq("organization_id", organizationId)
     .eq("id", sessionId)
     .maybeSingle();
-  if (error) throw new Error(`sessão não lida: ${error.message}`);
+  if (error) throw new Error(`session not read: ${error.message}`);
   const linha = data as {
     zernio_account_id: string | null;
     zernio_token_encrypted: string | null;

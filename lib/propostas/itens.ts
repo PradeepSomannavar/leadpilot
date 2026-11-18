@@ -42,7 +42,7 @@ export async function resolverItensDaProposta(
       if (!doCatalogo) {
         return {
           ok: false,
-          motivo: `Produto do item "${it.descricao}" não encontrado no catálogo desta organização.`,
+          motivo: `Product for item "${it.descricao}" not found in this organization's catalog.`,
         };
       }
       // D11 — nunca converte, recusa. Uma conversão silenciosa mudaria o
@@ -50,7 +50,7 @@ export async function resolverItensDaProposta(
       if (doCatalogo.moeda !== moedaDaProposta) {
         return {
           ok: false,
-          motivo: `Produto do item "${it.descricao}" está com moeda ${doCatalogo.moeda}, mas esta proposta é em ${moedaDaProposta}.`,
+          motivo: `Product for item "${it.descricao}" is in currency ${doCatalogo.moeda}, but this proposal is in ${moedaDaProposta}.`,
         };
       }
       resolvidos.push({

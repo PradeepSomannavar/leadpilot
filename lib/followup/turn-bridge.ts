@@ -223,7 +223,7 @@ export async function completeTurnForEnrollment(
     // passo — `${nó}:${passo}` ocupada aqui faria o motor ler a espera como
     // "o turno já concluiu". Uma linha por job: o retry do mesmo job é no-op.
     if (node.type !== "ai_classify") {
-      throw new Error(`completeTurnForEnrollment: resultado 'awaiting_reply' mas o nó "${node.id}" não é 'ai_classify'`);
+      throw new Error(`completeTurnForEnrollment: result 'awaiting_reply' but node "${node.id}" isn't 'ai_classify'`);
     }
     await db.insertEnrollmentEvent({
       organization_id: orgId,
@@ -242,10 +242,10 @@ export async function completeTurnForEnrollment(
     // Lançar aqui devolvia o job pra pending e o pipeline mandava a pergunta de novo.
     if (node.type === "match_reply") return;
     if (node.type !== "action") {
-      throw new Error(`completeTurnForEnrollment: resultado 'sent' mas o nó "${node.id}" não é 'action'`);
+      throw new Error(`completeTurnForEnrollment: result 'sent' but node "${node.id}" isn't 'action'`);
     }
     const edge = selectEdge(graph.edges, node.id, { type: "always" });
-    if (!edge) throw new Error(`action node "${node.id}" sem aresta 'always' de saída`);
+    if (!edge) throw new Error(`action node "${node.id}" without an outgoing 'always' edge`);
     await applyStep(
       "action_sent",
       {},
@@ -256,11 +256,11 @@ export async function completeTurnForEnrollment(
 
   if (result.kind === "classified") {
     if (node.type !== "ai_classify") {
-      throw new Error(`completeTurnForEnrollment: resultado 'classified' mas o nó "${node.id}" não é 'ai_classify'`);
+      throw new Error(`completeTurnForEnrollment: result 'classified' but node "${node.id}" isn't 'ai_classify'`);
     }
     const edge = selectEdge(graph.edges, node.id, classEdgeMatch(node, result.class));
     if (!edge) {
-      throw new Error(`ai_classify node "${node.id}" sem aresta pra classe "${result.class}" (fallback 'always' também ausente)`);
+      throw new Error(`ai_classify node "${node.id}" without an edge for class "${result.class}" (fallback 'always' also missing)`);
     }
     await applyStep(
       "ai_classified",
@@ -272,7 +272,7 @@ export async function completeTurnForEnrollment(
 
   // 'planned' — o acionamento decidiu os instantes de TODAS as esperas adaptativas.
   if (node.type !== "trigger") {
-    throw new Error(`completeTurnForEnrollment: resultado 'planned' mas o nó "${node.id}" não é 'trigger'`);
+    throw new Error(`completeTurnForEnrollment: result 'planned' but node "${node.id}" isn't 'trigger'`);
   }
   // Clampa contra o GRAFO PINADO, nunca contra o que o payload do modelo afirma
   // que o intervalo era: quem propõe é a IA, quem decide o intervalo é o nó.
@@ -283,7 +283,7 @@ export async function completeTurnForEnrollment(
     agora: now,
   });
   const edge = selectEdge(graph.edges, node.id, { type: "always" });
-  if (!edge) throw new Error(`trigger node "${node.id}" sem aresta 'always' de saída`);
+  if (!edge) throw new Error(`trigger node "${node.id}" without an outgoing 'always' edge`);
   await applyStep(
     "timing_plan_decidido",
     // O plano inteiro no evento (não só um ponteiro pra coluna): a timeline do

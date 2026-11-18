@@ -286,11 +286,9 @@ async function abrirAviso(
     status: "open",
     ref_kind: REF_DO_AVISO,
     ref_id: fonte.id,
-    title: "O catálogo por feed não está sincronizando",
+    title: "The feed catalog isn't syncing",
     body:
-      `As últimas ${LIMITE_DE_FALHAS} tentativas de ler o feed da revenda falharam, então preços e produtos ` +
-      `podem estar desatualizados. Último motivo: ${motivo}. Confira o endereço em Produtos; nada foi ` +
-      "desativado por causa da falha, e o aviso some sozinho na primeira leitura que der certo.",
+      `The last ${LIMITE_DE_FALHAS} attempts to read the reseller's feed failed, so prices and products may be out of date. Last reason: ${motivo}. Check the address in Products; nothing was deactivated because of the failure, and the warning goes away on its own on the first successful read.`,
   });
   if (error) {
     logger.error("[catalog-feed-sync] aviso de falha repetida não abriu", {

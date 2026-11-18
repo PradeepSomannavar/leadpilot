@@ -58,7 +58,7 @@ export async function parseImportFile(
 ): Promise<Leitura> {
   const maxLinhas = opcoes.maxLinhas ?? IMPORT_MAX_DATA_ROWS;
   if (bytes.byteLength > IMPORT_MAX_BYTES) {
-    return { ok: false, error: `Arquivo maior que ${IMPORT_MAX_BYTES} bytes.` };
+    return { ok: false, error: `File larger than ${IMPORT_MAX_BYTES} bytes.` };
   }
   if (isXlsxFilename(filename)) return parseXlsx(bytes, maxLinhas);
   if (isCsvFilename(filename)) return parseCsvBytes(bytes, maxLinhas);
@@ -68,12 +68,12 @@ export async function parseImportFile(
 /** Cabeçalho + linhas, cada linha aparada ou completada até a largura do cabeçalho. */
 function matrizParaPlanilha(matrix: LinhaLida[], maxLinhas: number): Leitura {
   if (matrix.length < 2) {
-    return { ok: false, error: "Preciso de cabeçalho e ao menos uma linha de dados." };
+    return { ok: false, error: "I need a header and at least one data row." };
   }
   const headers = matrix[0]!.cells.map((h) => h.trim());
   const rows = matrix.slice(1);
   if (rows.length > maxLinhas) {
-    return { ok: false, error: `Máximo de ${maxLinhas} linhas de dados.` };
+    return { ok: false, error: `At most ${maxLinhas} data rows.` };
   }
   const width = headers.length;
   const normalized = rows.map(({ cells }) => {
@@ -149,16 +149,16 @@ function parseXlsx(bytes: ArrayBuffer, maxLinhas: number): Leitura {
       },
     });
   } catch {
-    return { ok: false, error: "Não consegui ler o arquivo XLSX." };
+    return { ok: false, error: "Couldn't read the XLSX file." };
   }
-  if (grandeDemais) return { ok: false, error: "Planilha grande demais para importar de uma vez." };
+  if (grandeDemais) return { ok: false, error: "Spreadsheet too large to import at once." };
 
   const texto = (nome: string) => {
     const a = arquivos[nome];
     return a ? strFromU8(a) : null;
   };
   const workbook = texto("xl/workbook.xml");
-  if (workbook === null) return { ok: false, error: "Não consegui ler o arquivo XLSX." };
+  if (workbook === null) return { ok: false, error: "Couldn't read the XLSX file." };
 
   // A PRIMEIRA aba na ordem das abas, que não é necessariamente `sheet1.xml`.
   const rid = /<sheet\b[^>]*\br:id="([^"]+)"/.exec(workbook)?.[1];

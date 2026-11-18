@@ -44,7 +44,7 @@ export function embedConfigFromEnv(env: {
 }): EmbedConfig {
   if (!env.RAG_EMBEDDING_API_KEY) {
     throw new Error(
-      'RAG não configurado — defina RAG_EMBEDDING_API_KEY no .env (chave OpenAI do embedding, edge-contract §3/§4)',
+      'RAG not set up — set RAG_EMBEDDING_API_KEY in .env (OpenAI embedding key, edge-contract §3/§4)',
     );
   }
   return {
@@ -99,11 +99,11 @@ export async function embedQuery(cfg: EmbedConfig, query: string): Promise<numbe
   const parsed = (await res.json()) as { data?: Array<{ embedding?: number[] }> };
   const embedding = parsed.data?.[0]?.embedding;
   if (!Array.isArray(embedding)) {
-    throw new EmbedError('resposta de embedding sem vetor — shape da API mudou, re-validar');
+    throw new EmbedError('embedding response without a vector — the API shape changed, revalidate');
   }
   if (embedding.length !== RAG_EMBEDDING_DIMENSIONS) {
     throw new EmbedError(
-      `embedding com ${embedding.length} dims, esperado ${RAG_EMBEDDING_DIMENSIONS} (pin de contrato ${cfg.model}) — recall quebraria em silêncio`,
+      `embedding with ${embedding.length} dims, expected ${RAG_EMBEDDING_DIMENSIONS} (contract pin ${cfg.model}) — recall would break silently`,
     );
   }
   return embedding;

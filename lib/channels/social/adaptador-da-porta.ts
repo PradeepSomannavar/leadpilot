@@ -45,7 +45,7 @@ import {
  */
 const FRASES_DA_EXIGENCIA: Record<ExigenciaDaPorta, string> = {
   conta_autorizada: "a conta autorizada na plataforma",
-  credencial_da_conta: "a credencial da conta (token de acesso)",
+  credencial_da_conta: "the account's credential (access token)",
 };
 
 /** `a` · `a e b` · `a, b e c` — a lista sempre fecha com "e", nunca com vírgula solta. */
@@ -80,9 +80,8 @@ export class PortaSemTransporteError extends Error {
   ) {
     super(
       motivo === "sem_provider_no_banco"
-        ? `${rotuloDaRede(plataforma)}: a ${porta.rotulo} ainda não tem valor em ` +
-            `channel_sessions.provider, então não há adapter a montar nesta porta.`
-        : `${rotuloDaRede(plataforma)}: a ${porta.rotulo} não tem transporte ligado neste ponto do código.`,
+        ? `${rotuloDaRede(plataforma)}: the ${porta.rotulo} doesn't have a value in channel_sessions.provider yet, so there's no adapter to build on this port.`
+        : `${rotuloDaRede(plataforma)}: the ${porta.rotulo} has no transport connected at this point in the code.`,
     );
     this.name = "PortaSemTransporteError";
     this.plataforma = plataforma;
@@ -106,8 +105,7 @@ export class PortaSemCredencialError extends Error {
   constructor(plataforma: string, porta: PortaSocial, falta: readonly ExigenciaDaPorta[]) {
     const oQue = emLista(falta.map((exigencia) => FRASES_DA_EXIGENCIA[exigencia]));
     super(
-      `${rotuloDaRede(plataforma)}: falta ${oQue} para enviar pela ${porta.rotulo}. ` +
-        `Reconecte a conta em Redes sociais.`,
+      `${rotuloDaRede(plataforma)}: ${oQue} is missing to send through ${porta.rotulo}. Reconnect the account in Social networks.`,
     );
     this.name = "PortaSemCredencialError";
     this.plataforma = plataforma;

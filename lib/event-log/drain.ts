@@ -275,7 +275,7 @@ export async function drainEventLog(
     // `preso.attempts === 0` é a PRIMEIRA volta deste evento — ninguém o
     // reclamou antes. Ele volta pronto para o mesmo tique (ver acima).
     const primeiraVolta = preso.attempts === 0;
-    const motivo = `tentativa não voltou em ${PROCESSING_STALE_MS / 60_000} min (processo derrubado?)`;
+    const motivo = `attempt didn't come back within ${PROCESSING_STALE_MS / 60_000} min (process killed?)`;
     const { data: tocado } = await admin
       .from("event_log")
       .update({

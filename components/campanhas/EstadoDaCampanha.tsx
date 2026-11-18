@@ -21,7 +21,7 @@ const APARENCIA: Record<
 > = {
   draft: { rotulo: "Draft", variante: "neutral", Icone: Clock },
   preparing: { rotulo: "Montando a lista", variante: "info", Icone: Clock },
-  ready: { rotulo: "Pronta para iniciar", variante: "info", Icone: CheckCircle },
+  ready: { rotulo: "Ready to start", variante: "info", Icone: CheckCircle },
   scheduled: { rotulo: "Scheduled", variante: "info", Icone: Clock },
   running: { rotulo: "Sending", variante: "success", Icone: PaperPlaneTilt },
   paused: { rotulo: "Paused", variante: "warning", Icone: Pause },

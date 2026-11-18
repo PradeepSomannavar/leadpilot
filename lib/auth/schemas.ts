@@ -16,8 +16,8 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export const organizationNameSchema = z
   .string()
   .trim()
-  .min(2, "Nome da empresa deve ter pelo menos 2 caracteres")
-  .max(120, "Nome da empresa deve ter no máximo 120 caracteres");
+  .min(2, "Company name must have at least 2 characters")
+  .max(120, "Company name must have at most 120 characters");
 
 export const signupSchema = z
   .object({

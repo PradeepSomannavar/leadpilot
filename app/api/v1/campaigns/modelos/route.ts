@@ -52,7 +52,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!canal.existe) {
     return fail(
       "campanha_canal_indisponivel",
-      t("Escolha uma conexão de WhatsApp desta organização."),
+      t("Choose a WhatsApp connection from this organization."),
       409,
       { requestId },
     );

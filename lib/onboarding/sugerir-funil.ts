@@ -80,32 +80,28 @@ export function pedidoDeSugestao(
   exemplo: PacoteDeFunil,
 ): { system: string; prompt: string } {
   const passos = [
-    '"new" — acabou de chamar, ninguém respondeu ainda',
-    '"contacted" — já foi respondido',
-    '"qualifying" — está entendendo o que a pessoa precisa',
-    '"qualified" — já sabe o que oferecer',
-    '"negotiating" — está fechando preço, horário ou condições',
-    '"won" — fechou (exatamente UMA coluna)',
-    '"lost" — não fechou (exatamente UMA coluna)',
-    "null — coluna que só uma pessoa move, sem equivalente no atendimento",
+    '"new" — just reached out, nobody has replied yet',
+    '"contacted" — has already been replied to',
+    '"qualifying" — is understanding what the person needs',
+    '"qualified" — already knows what to offer',
+    '"negotiating" — is settling price, time or terms',
+    '"won" — closed (exactly ONE column)',
+    '"lost" — didn\'t close (exactly ONE column)',
+    "null — a column only a person moves, with no equivalent in the conversation",
   ].join("\n- ");
 
   return {
     system:
-      "Você monta o quadro de clientes de um negócio brasileiro que atende por WhatsApp. " +
-      "Escreva do jeito que o DONO fala, não como um manual de vendas: nada de " +
-      '"prospecção", "MQL", "nutrição" ou "fundo de funil". ' +
-      "Cada coluna é um momento concreto do atendimento dele. " +
-      "Responda APENAS com o JSON, sem comentário e sem crases.",
+      "You build the customer board for a business that serves people over WhatsApp. Write the way the OWNER talks, not like a sales manual: no \"prospecting\", \"MQL\", \"nurturing\" or \"bottom of the funnel\". Each column is a concrete moment in their conversations. Reply ONLY with the JSON, without comments and without backticks.",
     prompt: [
-      `Negócio: ${ctx.nome}`,
-      `O que faz: ${ctx.oQueFaz}`,
+      `Business: ${ctx.nome}`,
+      `What it does: ${ctx.oQueFaz}`,
       "",
-      "Monte de 5 a 7 colunas, na ordem em que o cliente passa por elas.",
-      'Cada coluna tem "nome" (o que aparece no topo) e "passo", que diz quando o atendente move o cliente para lá:',
+      "Build 5 to 7 columns, in the order the customer goes through them.",
+      'Each column has "nome" (what appears at the top) and "passo", which says when the agent moves the customer there:',
       `- ${passos}`,
       "",
-      `Exemplo do formato (é de outro negócio — não copie os nomes, adapte ao "${ctx.nome}"):`,
+      `Format example (it's from another business — don't copy the names, adapt them to "${ctx.nome}"):`,
       JSON.stringify({ nome: exemplo.proposta.nome, etapas: exemplo.proposta.etapas }, null, 2),
     ].join("\n"),
   };

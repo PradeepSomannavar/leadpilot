@@ -907,7 +907,7 @@ async function insertMessage(
   // recebe 200, e tratar isto como falha faria a rota devolver 500 e ele
   // reenviar de novo, para sempre.
   if (error?.code === "23505") return "duplicate";
-  if (error || !data) throw new Error(`zernio_ingest_insert_failed: ${error?.message ?? "sem id"}`);
+  if (error || !data) throw new Error(`zernio_ingest_insert_failed: ${error?.message ?? "no id"}`);
 
   return (data as { id: string }).id;
 }

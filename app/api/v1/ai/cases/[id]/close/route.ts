@@ -84,7 +84,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     // 400 e não 422 (que é o que `.../reply` devolve para body fora do schema):
     // aqui o campo é UM, e o único motivo de recusa é a nota faltando. O issue
     // #3810 pede 400, e a diferença visível para quem integra é nenhuma.
-    return fail("invalid_request", t("Escreva a nota do encerramento."), 400, {
+    return fail("invalid_request", t("Write the closing note."), 400, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   try {
     pool = getRequestPool();
   } catch {
-    return fail("unavailable", t("Encerramento de caso indisponível (config)."), 503, {
+    return fail("unavailable", t("Closing cases is unavailable (config)."), 503, {
       requestId,
     });
   }

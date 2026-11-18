@@ -39,9 +39,9 @@ export async function agendaNoFechamento(input: {
     input.agora,
   );
   return [
-    "## Agenda verificada depois das ações deste turno",
-    "Esta leitura é o estado atual das reservas deste contato. Para data, hora e situação de reserva, ela prevalece sobre o resumo anterior e o bloco da abertura. Corrija os registros que divergirem; preserve pedidos e preferências como pedidos, sem tratá-los como reservas.",
+    "## Calendar checked after this turn's actions",
+    "This reading is the current state of this contact's bookings. For date, time and booking status, it takes precedence over the previous summary and the opening block. Correct the records that disagree; keep requests and preferences as requests, without treating them as bookings.",
     atual ||
-      "Nenhum compromisso ativo e futuro foi encontrado para este contato. Isso não informa horários livres nem apaga compromissos passados.",
+      "No active future appointment was found for this contact. This doesn't tell you free times or erase past appointments.",
   ].join("\n");
 }

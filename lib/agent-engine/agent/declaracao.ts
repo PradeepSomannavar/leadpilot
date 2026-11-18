@@ -44,8 +44,8 @@ import { falaDoMotor, type Idioma } from './idioma-do-turno';
  * ("nunca invente avanço sem evidência na conversa").
  */
 export const intencaoSchema = z.object({
-  o_que: z.string().min(1).describe('em linguagem de negócio: "quer remarcar", "desistiu por preço"'),
-  evidencia: z.string().min(1).describe('o trecho da conversa que sustenta'),
+  o_que: z.string().min(1).describe('in business language: "wants to reschedule", "gave up because of price"'),
+  evidencia: z.string().min(1).describe('the excerpt of the conversation that supports it'),
 });
 
 /**
@@ -57,8 +57,8 @@ export const intencaoSchema = z.object({
  * sem data, e forçar uma data faria o modelo inventar uma.
  */
 export const promessaSchema = z.object({
-  o_que: z.string().min(1).describe('o que foi prometido, como o lead entendeu'),
-  prazo: z.string().nullable().default(null).describe('data/hora ISO 8601 quando houver, senão null'),
+  o_que: z.string().min(1).describe('what was promised, as the lead understood it'),
+  prazo: z.string().nullable().default(null).describe('ISO 8601 date/time when there is one, otherwise null'),
 });
 
 /**
@@ -73,7 +73,7 @@ export const declaracaoDoTurnoSchema = z
     nada_a_declarar: z
       .boolean()
       .default(false)
-      .describe('true = avaliei o turno e não havia intenção nem promessa'),
+      .describe('true = I evaluated the turn and there was no intention or promise'),
   })
   .strict();
 
@@ -121,7 +121,7 @@ export function renderDeclaracaoParaHumano(declaracao: DeclaracaoDoTurno | null)
   if (declaracao === null) return '';
   const linhas: string[] = [];
   if (declaracao.intencoes.length > 0) {
-    linhas.push(`O que a pessoa quer: ${declaracao.intencoes.map((i) => i.o_que).join('; ')}`);
+    linhas.push(`What the person wants: ${declaracao.intencoes.map((i) => i.o_que).join('; ')}`);
   }
   if (declaracao.promessas.length > 0) {
     // O prazo entra colado na promessa, não numa lista à parte: quem assume

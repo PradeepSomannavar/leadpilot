@@ -234,7 +234,7 @@ export async function PATCH(
   const gravado = await gravarDadosCadastrais(admin, id, parsed.data);
   if (!gravado.ok) {
     if (gravado.erro === "cnpj_em_uso") {
-      return fail("state_conflict", "Este CNPJ já pertence a outra organização.", 409, { requestId });
+      return fail("state_conflict", "This company registration number already belongs to another organization.", 409, { requestId });
     }
     return fail("validation_failed", gravado.erro, 400, { requestId });
   }

@@ -173,7 +173,7 @@ export async function preencherModeloDeMensagem(
       "not_found",
       undefined,
       deps.requestId,
-      "Essa resposta pronta não existe aqui.",
+      "That quick reply doesn't exist here.",
     );
   }
 
@@ -217,34 +217,34 @@ function valoresDoIntegrador(
   const problemas: string[] = [];
 
   if (chaves.length > VALORES_MAX) {
-    problemas.push(`vieram ${chaves.length} variáveis e o teto é ${VALORES_MAX}`);
+    problemas.push(`${chaves.length} variables came in and the cap is ${VALORES_MAX}`);
   }
 
   for (const chave of chaves) {
     const valor = valores?.[chave];
     if (!CHAVE_DE_VALOR.test(chave) || chave.length > CHAVE_DE_VALOR_MAX) {
       problemas.push(
-        `"${chave}" não serve como nome de variável (use letras minúsculas e _, até ${CHAVE_DE_VALOR_MAX} caracteres)`,
+        `"${chave}" doesn't work as a variable name (use lowercase letters and _, up to ${CHAVE_DE_VALOR_MAX} characters)`,
       );
       continue;
     }
     if (typeof valor !== "string" || valor.length > VALOR_DE_VARIAVEL_MAX) {
       problemas.push(
-        `o valor de "${chave}" precisa ser texto de até ${VALOR_DE_VARIAVEL_MAX} caracteres`,
+        `the value of "${chave}" must be text of up to ${VALOR_DE_VARIAVEL_MAX} characters`,
       );
       continue;
     }
     if (marcacaoDoCrm(chave)) {
       problemas.push(
-        `"${chave}" sai do contato ou do negócio — mande contact_id (ou lead_id) em vez de preenchê-la`,
+        `"${chave}" comes from the contact or the deal — send contact_id (or lead_id) instead of filling it in`,
       );
       continue;
     }
     if (!aceitas.has(chave)) {
       problemas.push(
         aceitas.size === 0
-          ? `este modelo não usa nenhuma variável, então "${chave}" não tem onde entrar`
-          : `"${chave}" não é variável deste modelo (ele usa: ${[...aceitas].join(", ")})`,
+          ? `this template doesn't use any variable, so "${chave}" has nowhere to go`
+          : `"${chave}" isn't a variable of this template (it uses: ${[...aceitas].join(", ")})`,
       );
       continue;
     }
@@ -256,7 +256,7 @@ function valoresDoIntegrador(
       "unprocessable_entity",
       undefined,
       deps.requestId,
-      `Não deu para preencher com o que veio em valores: ${problemas.join("; ")}.`,
+      `Couldn't fill it in with what came in valores: ${problemas.join("; ")}.`,
     );
   }
   return { ...valores };

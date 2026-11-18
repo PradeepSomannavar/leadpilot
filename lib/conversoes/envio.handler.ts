@@ -117,7 +117,7 @@ export async function processarConversao(
       consumer_key: CONSUMER_KEY,
       status: "retry",
       retry_at: new Date(Date.now() + ESPERA_PADRAO_MS).toISOString(),
-      detail: `leitura do lead falhou: ${error.message}`,
+      detail: `reading the lead failed: ${error.message}`,
     };
   }
   if (!data) return ok("skipped", "lead_inexistente");
@@ -256,8 +256,8 @@ export async function processarConversao(
       // Meta: é texto livre do modelo, ao lado do telefone em hash — numa
       // clínica, é dado de saúde.
       detalheDoValor = lido.produto
-        ? `Valor lido da conversa (${lido.produto}): "${lido.trecho}"`
-        : `Valor lido da conversa: "${lido.trecho}"`;
+        ? `Value read from the conversation (${lido.produto}): "${lido.trecho}"`
+        : `Value read from the conversation: "${lido.trecho}"`;
     } else {
       detalheDoValor = lido.motivo;
     }
@@ -273,7 +273,7 @@ export async function processarConversao(
   });
   if (!credencial.ok) {
     if (credencial.motivo === "leitura_indisponivel")
-      throw new Error("Leitura da conexão indisponível.");
+      throw new Error("Connection reading unavailable.");
 
     // ─── SEM CONEXÃO DIRETA: O CANAL DA CONVERSA ────────────────────────────
     //
@@ -319,7 +319,7 @@ export async function processarConversao(
           consumer_key: CONSUMER_KEY,
           status: "retry",
           retry_at: new Date(Date.now() + ESPERA_PADRAO_MS).toISOString(),
-          detail: `leitura do canal falhou: ${err instanceof Error ? err.message : String(err)}`,
+          detail: `reading the channel failed: ${err instanceof Error ? err.message : String(err)}`,
         };
       }
       if (canal && valorPodeVirDaConversa) await lerOValorNaConversa();
@@ -403,11 +403,11 @@ export async function processarConversao(
     const salvo = await lerRegistro(admin, row.organization_id, lead.id, EVENTO);
     if (qualificacao.eventoMeta) {
       if (!salvo?.event_occurred_at || !salvo.meta_event_name)
-        throw new Error("Snapshot do evento de etapa ausente.");
+        throw new Error("Stage event snapshot missing.");
       qualificacao = { ocorridoEm: salvo.event_occurred_at, eventoMeta: salvo.meta_event_name };
     } else {
       if (!salvo?.event_occurred_at || !salvo.google_action_id)
-        throw new Error("Snapshot da qualificação ausente.");
+        throw new Error("Qualification snapshot missing.");
       qualificacao = {
         ocorridoEm: salvo.event_occurred_at,
         googleActionId: salvo.google_action_id,
@@ -494,7 +494,7 @@ export async function processarConversao(
         return ok("skipped", "evento_de_teste");
       }
       await registra("sent", null, resultado.detalhe);
-      return ok("ok", `conversão reportada (${plataforma})`);
+      return ok("ok", `conversion reported (${plataforma})`);
     }
 
     if (resultado.tipo === "transitorio") {
@@ -569,7 +569,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       consumer_key: CONSUMER_KEY,
       status: "retry",
       retry_at: new Date(Date.now() + ESPERA_PADRAO_MS).toISOString(),
-      detail: "Falha ao ler ou registrar a conversão. Nova tentativa agendada.",
+      detail: "Failed to read or record the conversion. A new attempt has been scheduled.",
     };
   }
 }

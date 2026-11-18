@@ -893,7 +893,7 @@ export async function createLeadHandler(
       sourceModule: "crm",
       sourceId: leadId,
       actor: ctx.actor,
-      reason: "Nasceu sem responsável: quem cuidava do negócio de origem não atende mais nesta empresa",
+      reason: "Created with no owner: whoever handled the original deal no longer works at this company",
       payload: { fields: ["owner_user_id", "owner_agent_id"], motivo: "dono_da_origem_inativo" },
     });
     if (!atividade.ok) {

@@ -24,14 +24,14 @@ export function validarModelo(m: ModeloEditavel): ErroDeModelo[] {
   if (nome.length < 2 || nome.length > 80) erros.push({ campo: "nome", mensagem: "The name must be 2 to 80 characters long." });
   if ((m.descricao ?? "").length > 300) erros.push({ campo: "descricao", mensagem: "The description is over 300 characters." });
   if (m.sections.length === 0) erros.push({ campo: "sections", mensagem: "The template needs at least one section." });
-  if (m.sections.length > MAXIMO_DE_SECOES) erros.push({ campo: "sections", mensagem: `O modelo passa de ${MAXIMO_DE_SECOES} seções.` });
+  if (m.sections.length > MAXIMO_DE_SECOES) erros.push({ campo: "sections", mensagem: `The template goes over ${MAXIMO_DE_SECOES} sections.` });
 
   const vistos = new Set<string>();
   m.sections.forEach((s, i) => {
     if (!ID_DE_SECAO.test(s.id)) {
       erros.push({ campo: `sections.${i}.id`, mensagem: "Section identifier: lowercase letters, numbers and _ (must start with a letter)." });
     } else if (vistos.has(s.id)) {
-      erros.push({ campo: `sections.${i}.id`, mensagem: `Identificador de seção repetido: ${s.id}.` });
+      erros.push({ campo: `sections.${i}.id`, mensagem: `Repeated section identifier: ${s.id}.` });
     }
     vistos.add(s.id);
     if (s.title.trim().length === 0 || s.title.length > 120) {

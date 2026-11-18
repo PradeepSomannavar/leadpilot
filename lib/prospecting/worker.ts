@@ -132,11 +132,11 @@ export async function sendNextCandidate(
   const canal = canalDaCampanha(c);
   if (!canal)
     throw new ProspectingError(
-      "A campanha não tem conexão de WhatsApp definida. Pause e inicie de novo escolhendo uma conexão.",
+      "The campaign doesn't have a WhatsApp connection set. Pause it and start again choosing a connection.",
     );
   if (c.channel_session_id && c.channel_session_id !== cfg.channel_session_id)
     throw new ProspectingError(
-      "A conexão gravada na campanha diverge da configuração dela. Pause e inicie de novo escolhendo uma conexão.",
+      "The connection saved in the campaign differs from its settings. Pause it and start again choosing a connection.",
     );
   await validateConfig(db, c.organization_id, cfg);
   // O CANAL ESTÁ `WORKING` — a validação passou, e a espera da reconexão acabou.
@@ -177,7 +177,7 @@ export async function sendNextCandidate(
       [c.organization_id, canal],
     )
   ).rows[0];
-  if (!channel) throw new ProspectingError("Conexão de saída indisponível.");
+  if (!channel) throw new ProspectingError("Outgoing connection unavailable.");
   const pacing = decidePacing({
     now,
     knobs,
@@ -298,7 +298,7 @@ export async function sendNextCandidate(
   if (!boundary || !p.contact_id || !p.conversation_id)
     // DO CANDIDATO: este não tem contato/conversa resolvidos. O próximo pode ter.
     throw new ProspectingError(
-      "Destino da abordagem incompleto para este candidato.",
+      "Outreach destination incomplete for this candidate.",
       422,
       "candidato",
     );
@@ -372,7 +372,7 @@ export async function sendNextCandidate(
       )
     ).rows[0];
     if (!agent?.published_version_id)
-      throw new ProspectingError("Agente pausado ou sem versão publicada.");
+      throw new ProspectingError("Agent paused or without a published version.");
     // A MESMA estratégia e a MESMA prévia da tela (B1). O veredito sai de
     // `siteEfetivo` — a leitura única que `prever_abordagem` também usa — para o
     // par tela×envio não divergir (quem não tem site já é `sem-site` derivado,
@@ -420,7 +420,7 @@ export async function sendNextCandidate(
     if (!generated.ok)
       // DO CANDIDATO: o modelo não produziu texto para ESTES dados.
       throw new ProspectingError(
-        `A IA não produziu uma abordagem: ${generated.reason}.`,
+        `The AI didn't produce an approach: ${generated.reason}.`,
         422,
         "candidato",
       );
@@ -431,7 +431,7 @@ export async function sendNextCandidate(
       reason: `campanha:${c.id}`,
     });
     if (!authorization.ok)
-      throw new ProspectingError("Não foi possível preparar o atendimento da resposta.");
+      throw new ProspectingError("Couldn't prepare the handling of the reply.");
     // `ok` é "o banco respondeu"; `autorizou` é "a IA pode assumir". Com
     // `ai_opt_out` ("sempre atendimento humano") o update casa 0 linhas e volta
     // `{ok:true, autorizou:false}` — e só olhar `ok` mandava a abordagem a quem a
@@ -653,7 +653,7 @@ export async function sendNextCandidate(
         // banco), e deixar isso subir pausaria a campanha, marcaria `failed`
         // quem foi abordado e perderia a trilha. Para só este candidato.
         if (i === 0) throw error;
-        lancouEm = "Uma mensagem depois da primeira não pôde ser enviada.";
+        lancouEm = "A message after the first one couldn't be sent.";
         logger.warn("[prospecting] bolha seguinte lançou no envio; a abordagem parou aqui", {
           organization_id: c.organization_id,
           campaign_id: c.id,
@@ -710,7 +710,7 @@ export async function sendNextCandidate(
         c.organization_id,
         p.id,
         abordou ? "sent" : "failed",
-        abordou ? null : "Envio não confirmado. Consulte a conversa antes de reenviar.",
+        abordou ? null : "Sending not confirmed. Check the conversation before resending.",
       ],
     );
 
@@ -787,7 +787,7 @@ export async function sendNextCandidate(
         p.id,
         error instanceof ProspectingError
           ? error.message
-          : "A abordagem foi interrompida. Verifique o agente, a conexão e o histórico.",
+          : "The outreach was interrupted. Check the agent, the connection and the history.",
       ],
     );
     throw error;
@@ -900,7 +900,7 @@ export async function tickProspecting(pool: pg.Pool, admin: SupabaseClient, requ
                 c.id,
                 error instanceof ProspectingError
                   ? error.message
-                  : "Falha ao consultar os resultados. A próxima rodada tentará novamente.",
+                  : "Failed to look up the results. The next round will try again.",
               ],
             );
           }
@@ -964,7 +964,7 @@ export async function tickProspecting(pool: pg.Pool, admin: SupabaseClient, requ
             const motivo =
               error instanceof ProspectingError
                 ? error.message
-                : "Falha inesperada no envio. Confira o histórico antes de retomar.";
+                : "Unexpected failure while sending. Check the history before resuming.";
 
             // TERCEIRO CASO, e o único dos três que NÃO é falha: a conexão saiu
             // de `WORKING` por instantes (reconexão). Antes ele caía no MESMO

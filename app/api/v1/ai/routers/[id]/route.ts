@@ -73,7 +73,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -126,7 +126,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -235,13 +235,13 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (mergedConfig.sender_routes !== undefined) {
     const routes = senderRoutesSchema.safeParse(mergedConfig.sender_routes);
     if (!routes.success)
-      return fail("validation_failed", "Regras por remetente inválidas.", 422, { requestId });
+      return fail("validation_failed", "Invalid sender rules.", 422, { requestId });
     const fallback =
       patch.fallback_agent_id !== undefined ? patch.fallback_agent_id : existing.fallback_agent_id;
     if (routes.data.length && (!fallback || routes.data.some((r) => r.agent_id === fallback))) {
       return fail(
         "validation_failed",
-        "Escolha um fallback público diferente dos agentes reservados.",
+        "Choose a public fallback that's different from the reserved agents.",
         422,
         { requestId },
       );
@@ -260,7 +260,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
         .is("archived_at", null)
         .in("id", ids);
       if (found.error)
-        return fail("internal_error", "Erro ao validar agentes.", 500, { requestId });
+        return fail("internal_error", "Error validating agents.", 500, { requestId });
       if (found.data?.length !== ids.length)
         return fail("validation_failed", "Agent not found in this organization.", 422, {
           requestId,
@@ -315,7 +315,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {

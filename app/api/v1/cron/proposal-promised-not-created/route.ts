@@ -84,8 +84,8 @@ async function rodar(admin: ReturnType<typeof createAdminClient>, requestId: str
     if (!existente) {
       const { error: inboxErr } = await admin.from("agent_inbox_items").insert({
         organization_id: t.organization_id, kind: "proposal_promised_not_created", severity: "warn",
-        title: "Uma proposta prometida não foi criada",
-        body: "Um compromisso de enviar proposta venceu e nenhuma proposta foi criada para este negócio.",
+        title: "A promised proposal wasn't created",
+        body: "A commitment to send a proposal expired and no proposal was created for this deal.",
         ref_kind: "lead", ref_id: t.lead_id,
       });
       if (inboxErr) {

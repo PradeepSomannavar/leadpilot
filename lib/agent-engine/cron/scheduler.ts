@@ -112,7 +112,7 @@ export async function scheduleCronJob(
     ],
   );
   const row = rows[0];
-  if (row === undefined) throw new Error('cron_jobs insert não devolveu linha');
+  if (row === undefined) throw new Error('cron_jobs insert didn\'t return a row');
   return row;
 }
 
@@ -288,7 +288,7 @@ async function fireOneDue(
     try {
       await client.query('rollback');
     } catch (rollbackErr) {
-      throw new AggregateError([err, rollbackErr], 'rollback falhou no disparo do cron');
+      throw new AggregateError([err, rollbackErr], 'rollback failed while triggering the cron');
     }
     throw err;
   } finally {

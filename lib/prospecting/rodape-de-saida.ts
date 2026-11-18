@@ -47,8 +47,8 @@ const PALAVRA_POR_IDIOMA: Record<string, string> = {
 };
 
 const TEXTO_POR_IDIOMA: Record<string, (palavra: string) => string> = {
-  pt: (p) => `Se não quiser mais receber mensagens, responda ${p}.`,
-  es: (p) => `Si no quieres recibir más mensajes, responde ${p}.`,
+  pt: (p) => `If you don't want to receive any more messages, reply ${p}.`,
+  es: (p) => `If you don't want to receive any more messages, reply ${p}.`,
   en: (p) => `If you'd rather not receive these messages, reply ${p}.`,
 };
 
@@ -71,8 +71,7 @@ export function palavraDeSaida(locale?: string | null): string {
   const palavra = PALAVRA_POR_IDIOMA[idioma] ?? "PARAR";
   if (!PALAVRAS_DE_OPT_OUT.has(palavra.toLowerCase())) {
     throw new Error(
-      `A palavra de saída "${palavra}" não é reconhecida por lib/opt-out/deteccao.ts. ` +
-        "Oferecer uma saída que o detector não entende faz a pessoa pedir para sair e continuar recebendo.",
+      `The opt-out word "${palavra}" isn't recognized by lib/opt-out/deteccao.ts. Offering an opt-out the detector doesn't understand makes the person ask to leave and keep receiving messages.`,
     );
   }
   return palavra;

@@ -21,7 +21,7 @@ export async function lerHistoricoDeCliques(
     .eq("organization_id", organizationId)
     .order("captured_at", { ascending: false })
     .limit(20);
-  if (error) throw new Error("Não foi possível ler o histórico de cliques.");
+  if (error) throw new Error("Couldn't read the click history.");
   return (data ?? []).map((row) => ({
     id: row.id,
     firstMessageId: row.first_message_id,

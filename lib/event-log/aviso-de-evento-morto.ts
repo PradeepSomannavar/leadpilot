@@ -65,7 +65,7 @@
  * O rótulo que separa o que a pessoa lê do que o suporte precisa. Um só, para
  * todo aviso que carrega detalhe técnico dizer isso do mesmo jeito.
  */
-export const DETALHE_TECNICO = "Detalhe técnico, para quem der suporte:";
+export const DETALHE_TECNICO = "Technical detail, for whoever provides support:";
 
 export interface EventoMorto {
   eventType: string;
@@ -87,13 +87,11 @@ export type EfeitoDoEvento = NonNullable<EventoMorto["efeito"]>;
  * por ele, e o de handlers o exclui do seu.
  */
 export const IA_QUE_NAO_RESPONDEU = {
-  titulo: "A IA deixou de responder uma mensagem de cliente",
+  titulo: "The AI stopped replying to a customer message",
   consequencia:
-    "Um cliente escreveu e a IA não respondeu; se ele não escrever de novo, a conversa fica sem resposta. " +
-    "Abra o Inbox e responda as conversas que estão esperando.",
+    "A customer wrote and the AI didn't reply; if they don't write again, the conversation goes unanswered. Open the Inbox and reply to the conversations that are waiting.",
   rearme:
-    "Enquanto este aviso estiver aberto, outras respostas da IA que pararem de tentar não abrem aviso novo: " +
-    "depois de corrigida a causa, marque-o como resolvido para voltar a ser avisado.",
+    "While this warning is open, other AI replies that stop trying don't open a new warning: once the cause is fixed, mark it as resolved to be notified again.",
 } as const;
 
 /**
@@ -105,13 +103,11 @@ export const IA_QUE_NAO_RESPONDEU = {
  * exclui do seu dedupe, como exclui o da IA.
  */
 export const MENSAGEM_QUE_NAO_ENTROU = {
-  titulo: "Uma mensagem de WhatsApp não entrou no CRM",
+  titulo: "A WhatsApp message didn't make it into the CRM",
   consequencia:
-    "Um cliente mandou mensagem, mas o banco de dados estava indisponível e ela não pôde ser gravada, mesmo depois de várias tentativas. " +
-    "Ela não aparece no Inbox e a IA não a respondeu: confira no celular do número as conversas recebidas nesse horário e responda por lá.",
+    "A customer sent a message, but the database was unavailable and it couldn't be saved, even after several attempts. It doesn't appear in the Inbox and the AI didn't reply to it: check the conversations received at that time on the number's phone and reply there.",
   rearme:
-    "Enquanto este aviso estiver aberto, outras mensagens que também não entrarem não abrem aviso novo: " +
-    "depois de conferir, marque-o como resolvido para voltar a ser avisado.",
+    "While this warning is open, other messages that also don't come in don't open a new warning: after checking, mark it as resolved to be notified again.",
 } as const;
 
 /**
@@ -130,13 +126,11 @@ export const MENSAGEM_QUE_NAO_ENTROU = {
  * de tentar.
  */
 export const MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU = {
-  titulo: "Uma mensagem do número oficial não entrou no CRM",
+  titulo: "A message to the official number didn't make it into the CRM",
   consequencia:
-    "Um cliente escreveu para o número oficial, mas a mensagem não pôde ser gravada, mesmo depois de várias tentativas. " +
-    "Ela não aparece no Inbox e a IA não a respondeu: confira no painel do provedor do número as conversas desse horário e responda por lá.",
+    "A customer wrote to the official number, but the message couldn't be saved, even after several attempts. It doesn't appear in the Inbox and the AI didn't reply to it: check the conversations from that time in the number's provider dashboard and reply there.",
   rearme:
-    "Enquanto este aviso estiver aberto, outras mensagens do número oficial que também não entrarem não abrem aviso novo: " +
-    "depois de conferir, marque-o como resolvido para voltar a ser avisado.",
+    "While this warning is open, other messages to the official number that also don't come in don't open a new warning: after checking, mark it as resolved to be notified again.",
 } as const;
 
 /**
@@ -146,13 +140,11 @@ export const MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU = {
  * pela mesma razão das outras: o dreno de handlers o exclui do seu dedupe.
  */
 export const MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO = {
-  titulo: "Uma mensagem do número oficial ficou sem atendimento",
+  titulo: "A message to the official number was left unhandled",
   consequencia:
-    "Um cliente escreveu para o número oficial e a mensagem está no Inbox, mas o processamento dela parou no meio e o prazo para retomá-lo passou. " +
-    "A IA não vai responder essa mensagem e nenhum negócio nasce dela: confira as conversas desse horário e responda por lá.",
+    "A customer wrote to the official number and the message is in the Inbox, but its processing stopped halfway and the deadline to resume it passed. The AI won't reply to this message and no deal comes from it: check the conversations from that time and reply there.",
   rearme:
-    "Enquanto este aviso estiver aberto, outras mensagens na mesma situação não abrem aviso novo: " +
-    "depois de conferir, marque-o como resolvido para voltar a ser avisado.",
+    "While this warning is open, other messages in the same situation don't open a new warning: after checking, mark it as resolved to be notified again.",
 } as const;
 
 /** O aviso da quarta ou da quinta família: o que aconteceu e o que fazer primeiro, o técnico no fim. */
@@ -163,19 +155,16 @@ export function avisoDaMensagemDoNumeroOficial(
   return avisoDeEventoMorto({ ...evento, efeito });
 }
 
-export const TITULO_GENERICO = "Uma tarefa automática parou de tentar";
+export const TITULO_GENERICO = "An automatic task stopped trying";
 
 const CONSEQUENCIA_GENERICA =
-  "Uma tarefa automática do sistema falhou e parou de tentar: o que ela ia fazer não aconteceu, " +
-  "e não será tentado de novo.";
+  "An automatic system task failed and stopped trying: what it was going to do didn't happen, and won't be tried again.";
 
 const REARME_GENERICO =
-  "Enquanto este aviso estiver aberto, outras tarefas automáticas que pararem de tentar não abrem aviso novo " +
-  "(a IA que deixa de responder um cliente abre o seu próprio): " +
-  "depois de corrigida a causa, marque-o como resolvido para voltar a ser avisado.";
+  "While this warning is open, other automatic tasks that stop trying don't open a new warning (an AI that stops replying to a customer opens its own): once the cause is fixed, mark it as resolved to be notified again.";
 
 function contagemDeTentativas(n: number): string {
-  if (n === 0) return "nenhuma tentativa";
+  if (n === 0) return "no attempt";
   return n === 1 ? "1 tentativa" : `${n} tentativas`;
 }
 

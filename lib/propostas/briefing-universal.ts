@@ -23,51 +23,43 @@ export const CATEGORIAS_DO_BRIEFING: readonly CategoriaDoBriefing[] = [
     chave: "objetivo",
     rotulo: "Objetivo",
     orientacao:
-      "O que o cliente quer resolver com este projeto. Num site, para que servem as páginas; " +
-      "numa automação, que trabalho manual deixa de existir; num projeto especial, qual problema acaba.",
+      "What the customer wants to solve with this project. For a website, what the pages are for; for an automation, which manual work goes away; for a special project, which problem ends.",
   },
   {
     chave: "entregas",
     rotulo: "Entregas",
     orientacao:
-      "O que será entregue no fim. Num site, as páginas e funcionalidades; numa automação, " +
-      "os fluxos e integrações; num projeto especial, cada etapa combinada.",
+      "What will be delivered at the end. For a website, the pages and features; for an automation, the flows and integrations; for a special project, each agreed stage.",
   },
   {
     chave: "o_que_o_cliente_tem",
-    rotulo: "O que o cliente já tem",
+    rotulo: "What the customer already has",
     orientacao:
-      "O que já existe e os acessos necessários. Num site, domínio, hospedagem e logo; " +
-      "numa automação, acesso às contas e APIs; num projeto especial, materiais e credenciais.",
+      "What already exists and the access needed. For a website, domain, hosting and logo; for an automation, access to accounts and APIs; for a special project, materials and credentials.",
   },
   {
     chave: "responsabilidades",
     rotulo: "Responsabilidades",
     orientacao:
-      "O que fica com o cliente e o que fica com a empresa. Quem escreve os textos, " +
-      "quem fornece fotos e materiais, quem testa e aprova cada parte — vale para site, " +
-      "automação e projeto especial do mesmo jeito.",
+      "What stays with the customer and what stays with the company. Who writes the copy, who provides photos and materials, who tests and approves each part — it applies to website, automation and special project alike.",
   },
   {
     chave: "prazo",
     rotulo: "Deadline",
     orientacao:
-      "Quando o cliente precisa disto pronto, e se há data que não pode furar — " +
-      "lançamento, evento, campanha. Vale para site, automação e projeto especial.",
+      "When the customer needs this ready, and whether there's a date that can't slip — launch, event, campaign. It applies to website, automation and special project.",
   },
   {
     chave: "decisao_e_orcamento",
-    rotulo: "Decisão e orçamento",
+    rotulo: "Decision and budget",
     orientacao:
-      "Quem decide a contratação e quanto pretende investir. Vale faixa de valor, não " +
-      "precisa de número exato — seja um site, uma automação ou um projeto especial.",
+      "Who decides on hiring and how much they intend to invest. A value range works, it doesn't need an exact number — whether it's a website, an automation or a special project.",
   },
   {
     chave: "referencia",
-    rotulo: "Referência",
+    rotulo: "Reference",
     orientacao:
-      "Um exemplo do que o cliente gosta — um site, uma automação que ele usa, um projeto " +
-      "parecido — ou o que ele não quer de jeito nenhum.",
+      "An example of what the customer likes — a website, an automation they use, a similar project — or what they absolutely don't want.",
   },
 ] as const;
 

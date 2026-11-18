@@ -31,7 +31,7 @@ export function respostaDeFalha(
     case "token_invalido":
       return fail(
         "ads_token_invalido",
-        "A plataforma recusou o token de acesso. Gere um novo em Configurações › Meta Ads.",
+        "The platform refused the access token. Generate a new one in Settings › Meta Ads.",
         422,
         { requestId, details: detalhe },
       );
@@ -41,7 +41,7 @@ export function respostaDeFalha(
       // com o mesmo escopo volta ao mesmo erro. A frase precisa citar `ads_read`.
       return fail(
         "ads_permissao_insuficiente",
-        "O token não tem permissão de leitura de anúncios (ads_read) ou não alcança esta conta.",
+        "The token doesn't have permission to read ads (ads_read) or doesn't reach this account.",
         422,
         { requestId, details: detalhe },
       );
@@ -105,7 +105,7 @@ export function respostaSemConexao(
   }
   return fail(
     "ads_sem_conexao",
-    "Nenhuma conta de anúncios conectada. Conecte em Configurações › Meta Ads.",
+    "No ad account connected. Connect one in Settings › Meta Ads.",
     422,
     { requestId },
   );

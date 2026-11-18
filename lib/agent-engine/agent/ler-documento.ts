@@ -93,7 +93,7 @@ export async function lerDocumentoDoMaterial(
       error: {
         code: "documento_nao_encontrado",
         message:
-          "não há material com esse id na base de conhecimento — confira o id no índice de documentos (entre colchetes).",
+          "there's no material with that id in the knowledge base — check the id in the document index (in brackets).",
       },
     };
   }
@@ -111,7 +111,7 @@ export async function lerDocumentoDoMaterial(
         error: {
           code: "documento_nao_encontrado",
           message:
-            "não há material com esse id na base de conhecimento desta empresa — confira o id no índice de documentos (entre colchetes).",
+            "there's no material with that id in this company's knowledge base — check the id in the document index (in brackets).",
         },
       };
     }
@@ -121,7 +121,7 @@ export async function lerDocumentoDoMaterial(
       error: {
         code: "internal_error",
         message:
-          "não consegui ler este material agora — siga com o que você já sabe e não invente fatos.",
+          "couldn't read this material right now — carry on with what you already know and don't make up facts.",
       },
     };
   }
@@ -138,8 +138,7 @@ export async function lerDocumentoDoMaterial(
       error: {
         code: "documento_vazio",
         message:
-          (material.motivo ?? "este material não tem texto legível.") +
-          " Responda com o que você já sabe e não invente o conteúdo dele.",
+          `${(material.motivo ?? "este material não tem texto legível.")} Reply with what you already know and don't make up its content.`,
       },
     };
   }
@@ -151,12 +150,10 @@ export async function lerDocumentoDoMaterial(
     conteudo = bruto.slice(0, TETO_DE_CARACTERES_DO_DOCUMENTO);
     truncado = true;
     motivo =
-      `o material tem ${bruto.length} caracteres e a leitura entregou os primeiros ` +
-      `${TETO_DE_CARACTERES_DO_DOCUMENTO}; o restante não foi lido — não afirme o que só estaria lá.`;
+      `the material has ${bruto.length} characters and the reading delivered the first ${TETO_DE_CARACTERES_DO_DOCUMENTO}; the rest wasn't read — don't claim what would only be there.`;
   } else if (truncado && motivo === null) {
     motivo =
-      `o material tem ${material.total} itens e a leitura entregou os primeiros ` +
-      `${material.itens?.length ?? material.total}; o restante não foi lido.`;
+      `the material has ${material.total} items and the reading delivered the first ${material.itens?.length ?? material.total}; the rest wasn't read.`;
   }
 
   return {

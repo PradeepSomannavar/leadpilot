@@ -285,9 +285,9 @@ export function avisoDaConexao(
       return {
         kind: "channel_number_alert",
         severity: "critical",
-        title: `Conexão "${apelido}": o servidor de WhatsApp recusou a chave de acesso`,
+        title: `Connection "${apelido}": the WhatsApp server refused the access key`,
         body:
-          "Escanear o QR não resolve: a chave que o CRM usa para falar com o servidor de WhatsApp não confere com a que o servidor espera. Enquanto isso durar, nenhuma mensagem entra nem sai por NENHUMA conexão. Quem cuida do servidor precisa conferir a WAHA_API_KEY do .env e recriar o contêiner do WhatsApp.",
+          "Scanning the QR won't fix it: the key the CRM uses to talk to the WhatsApp server doesn't match the one the server expects. While this lasts, no message comes in or goes out through ANY connection. Whoever looks after the server needs to check WAHA_API_KEY in the .env and recreate the WhatsApp container.",
         episodio: "CREDENCIAL_RECUSADA",
       };
     }
@@ -299,7 +299,7 @@ export function avisoDaConexao(
     return {
       kind: "channel_number_alert",
       severity: "warn",
-      title: `Não foi possível verificar a conexão "${apelido}"`,
+      title: `Couldn't check the connection "${apelido}"`,
       body: saude.detail,
       episodio: "UNREACHABLE",
     };
@@ -319,7 +319,7 @@ export function avisoDaConexao(
       kind: "qr_rescan",
       severity: "critical",
       title: `WhatsApp "${apelido}" desconectado — precisa escanear o QR de novo`,
-      body: "Enquanto isso não acontecer, nenhuma mensagem entra nem sai por esta conexão.",
+      body: "Until that happens, no message comes in or goes out through this connection.",
       episodio: status,
     };
   }
@@ -327,8 +327,8 @@ export function avisoDaConexao(
   return {
     kind: "channel_number_alert",
     severity: "critical",
-    title: `WhatsApp "${apelido}" fora do ar (${status})`,
-    body: "Nenhuma mensagem entra nem sai por esta conexão até ela voltar.",
+    title: `WhatsApp "${apelido}" down (${status})`,
+    body: "No message comes in or goes out through this connection until it comes back.",
     episodio: status,
   };
 }
@@ -618,7 +618,7 @@ export async function resolverSaudeDaConexaoRemovida(
     .eq("organization_id", sessao.organization_id)
     .eq("channel_session_id", sessao.id)
     .maybeSingle();
-  if (erroSaude) throw falhaNaEtapa("ler o episódio de saúde", erroSaude);
+  if (erroSaude) throw falhaNaEtapa("read the health episode", erroSaude);
 
   if (((linha?.escalated_status as string | null) ?? null) !== null) {
     const { error } = await admin
@@ -626,7 +626,7 @@ export async function resolverSaudeDaConexaoRemovida(
       .update({ escalated_status: null, updated_at: new Date().toISOString() })
       .eq("organization_id", sessao.organization_id)
       .eq("channel_session_id", sessao.id);
-    if (error) throw falhaNaEtapa("limpar o episódio de saúde", error);
+    if (error) throw falhaNaEtapa("clear the health episode", error);
     fechou = true;
   }
 
@@ -634,7 +634,7 @@ export async function resolverSaudeDaConexaoRemovida(
 }
 
 function falhaNaEtapa(etapa: string, erro: { code?: string }): Error {
-  return new Error(`Falha ao ${etapa} da conexão removida (código ${erro.code ?? "desconhecido"})`);
+  return new Error(`Failed to ${etapa} of the removed connection (code ${erro.code ?? "desconhecido"})`);
 }
 
 /**

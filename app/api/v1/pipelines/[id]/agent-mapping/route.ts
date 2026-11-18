@@ -289,12 +289,12 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // camada pura existe para evitar, e devolvê-la no 500 a traria de volta.
     const nome = funil.etapas.find((e) => e.id === u.stageId)?.name ?? "escolhida";
     const conflito: Record<string, string> = {
-      "23505": `A etapa «${nome}» já está representando esse passo do atendimento.`,
-      "23514": `A etapa «${nome}» mudou de papel neste funil (ganho ou perda) enquanto você editava.`,
+      "23505": `The «${nome}» stage already represents that step of the conversation.`,
+      "23514": `The «${nome}» stage changed role in this pipeline (won or lost) while you were editing.`,
     };
     const motivo = conflito[(error as { code?: string }).code ?? ""];
     if (motivo) {
-      return fail("state_conflict", `${motivo} Recarregue a página e tente de novo.`, 409, {
+      return fail("state_conflict", `${motivo} Reload the page and try again.`, 409, {
         requestId,
       });
     }

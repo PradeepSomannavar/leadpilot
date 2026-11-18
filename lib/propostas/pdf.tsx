@@ -69,14 +69,14 @@ function PropostaPdfDoc({ d }: { d: PropostaPdfInput }): React.ReactElement {
 
         <Text style={[styles.total, accent ? { color: accent } : undefined]}>Total: {formatarMoeda(d.totalCents, d.moeda)}</Text>
 
-        {d.validUntil && <Text style={{ marginTop: 8 }}>Válida até {d.validUntil}</Text>}
+        {d.validUntil && <Text style={{ marginTop: 8 }}>Valid until {d.validUntil}</Text>}
         {d.condicoes && <Text style={{ marginTop: 8 }}>{d.condicoes}</Text>}
 
         <Text
           style={styles.footer}
           fixed
           render={({ pageNumber, totalPages }) =>
-            `${d.marca.app_name ?? "Proposta comercial"} — página ${pageNumber} de ${totalPages}`
+            `${d.marca.app_name ?? "Proposta comercial"} — page ${pageNumber} of ${totalPages}`
           }
         />
       </Page>

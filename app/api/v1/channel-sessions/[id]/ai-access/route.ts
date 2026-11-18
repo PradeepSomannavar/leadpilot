@@ -20,7 +20,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: "leitura" });
   if (!auth.ok) return auth.response;
   const { id } = await params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Invalid channel.", 422, { requestId });
   const { data, error } = await createAdminClient().from("channel_sessions")
     .select("metadata").eq("organization_id", auth.org.orgId).eq("id", id)
     .is("archived_at", null).maybeSingle();
@@ -36,15 +36,15 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: true });
   if (!auth.ok) return auth.response;
   const { id } = await params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Invalid channel.", 422, { requestId });
   const parsed = aiAccessUpdateSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", "Use telefones com DDI, por exemplo +5511999998888.", 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", "Use phone numbers with the country code, e.g. +14155550100.", 422, { requestId });
   const { mode, test_phone_numbers } = parsed.data;
   // RPC atômica: não sobrescreve as demais configurações de metadata.
   const { data, error } = await createAdminClient().rpc("fn_configurar_pre_go_live_canal", {
     p_org: auth.org.orgId, p_canal: id, p_modo: mode, p_numeros: test_phone_numbers,
   });
-  if (error) return fail("internal_error", "Não foi possível salvar o acesso da IA. Verifique se o banco está atualizado.", 500, { requestId });
+  if (error) return fail("internal_error", "Couldn't save the AI's access. Check that the database is up to date.", 500, { requestId });
   if (data !== 1) return fail("not_found", "Channel not found.", 404, { requestId });
   void audit({
     action: "channel.ai_access_updated", actorUserId: auth.user.id,

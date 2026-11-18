@@ -59,6 +59,6 @@ export const MOTIVO_DA_PAUSA_EM_TEXTO: Readonly<Record<string, string>> = {
  */
 export function mensagemDaRecusaDoCanal(motivo: string): string {
   return (
-    MOTIVO_DA_PAUSA_EM_TEXTO[motivo] ?? `O canal ainda não permite esta abordagem: ${motivo}.`
+    MOTIVO_DA_PAUSA_EM_TEXTO[motivo] ?? `The channel doesn't allow this outreach yet: ${motivo}.`
   );
 }

@@ -152,7 +152,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
       if (plano.data) {
         const { error: erroDoPlano } = await supabase.auth.updateUser({ data: comPlano });
         invalidarUsuario(authUser.id); // #3696: o metadata da sessão vai para o cache curto
-        if (erroDoPlano) throw new Error(`plano do pedido não gravado: ${erroDoPlano.message}`);
+        if (erroDoPlano) throw new Error(`order plan not saved: ${erroDoPlano.message}`);
       }
       const pedido = await createRegistrationRequest(authUser.id, parsed.data);
       if (pedido.created) {

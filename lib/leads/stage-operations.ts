@@ -177,8 +177,8 @@ export function conflitoDoBanco(
   requestId: string,
 ): ApiError | null {
   const motivo: Record<string, string> = {
-    "23505": `Outra etapa deste funil já ocupa esse lugar — «${nomeDaEtapa}» não pôde ser gravada.`,
-    "23514": `«${nomeDaEtapa}» mudou de papel neste funil (ganho ou perda) enquanto você editava.`,
+    "23505": `Another stage in this pipeline already takes that spot — «${nomeDaEtapa}» couldn't be saved.`,
+    "23514": `«${nomeDaEtapa}» changed role in this pipeline (won or lost) while you were editing.`,
   };
   const texto = motivo[erro?.code ?? ""];
   if (!texto) return null;
@@ -187,7 +187,7 @@ export function conflitoDoBanco(
     "state_conflict",
     undefined,
     requestId,
-    `${texto} Recarregue a página e tente de novo.`,
+    `${texto} Reload the page and try again.`,
   );
 }
 
@@ -375,7 +375,7 @@ export async function atualizarEtapa(
       "state_conflict",
       undefined,
       deps.requestId,
-      `A etapa «${alvo.name}» foi arquivada e não está mais no quadro. Recarregue a página.`,
+      `The stage «${alvo.name}» was archived and is no longer on the board. Reload the page.`,
     );
   }
 
@@ -395,7 +395,7 @@ export async function atualizarEtapa(
         "unprocessable_entity",
         undefined,
         deps.requestId,
-        "A probabilidade de ganho de uma etapa vai de 0 a 100.",
+        "A stage's win probability goes from 0 to 100.",
       );
     }
   }
@@ -445,7 +445,7 @@ export async function atualizarEtapa(
         "unprocessable_entity",
         undefined,
         deps.requestId,
-        "A etapa que você escolheu como vizinha não está mais no funil. Recarregue a página.",
+        "The stage you chose as a neighbor is no longer in the pipeline. Reload the page.",
       );
     }
     const posicao = posicaoEntre(ativas[i]?.position ?? null, ativas[i + 1]?.position ?? null);
@@ -459,7 +459,7 @@ export async function atualizarEtapa(
         "state_conflict",
         undefined,
         deps.requestId,
-        "As colunas deste funil estão empatadas na ordenação. Recarregue a página e mova a etapa para outro lugar.",
+        "This pipeline's columns are tied in the ordering. Reload the page and move the stage somewhere else.",
       );
     }
     patchDoAlvo.position = posicao;
@@ -613,7 +613,7 @@ export async function arquivarEtapa(
         "internal_error",
         { erro: error.message },
         deps.requestId,
-        `Não consegui mover os negócios de «${alvo.name}». A etapa continua no quadro — tente de novo.`,
+        `Couldn't move the deals from «${alvo.name}». The stage is still on the board — try again.`,
       );
     }
   }
@@ -665,7 +665,7 @@ export async function arquivarEtapa(
         organizationId: deps.organizationId,
         leadId: (movidos[0] as Record<string, unknown>).id as string,
         tipo: "stage_changed",
-        origem: `pipelines/${pipelineId}/stages/${stageId} arquivar (${movidos.length} negócios)`,
+        origem: `pipelines/${pipelineId}/stages/${stageId} archive (${movidos.length} deals)`,
         erro: ativErr.message,
         requestId: deps.requestId,
       });

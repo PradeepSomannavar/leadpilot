@@ -129,7 +129,7 @@ export class FamiliaDaBaseIlegivelError extends Error {
     readonly organizationId: string,
     motivo: string,
   ) {
-    super(`Não consegui ler com que provedor a base de conhecimento é preparada: ${motivo}`);
+    super(`Couldn't read which provider the knowledge base is prepared with: ${motivo}`);
     this.name = "FamiliaDaBaseIlegivelError";
   }
 }
@@ -231,16 +231,14 @@ export async function resolverChaveDeEmbedding(
     const credencial = await decifrarCredencial(binding.credential_id, organizationId);
     if (credencial && familia !== null && provedorDaBase(credencial) !== familia) {
       avisos.push(
-        `O painel de Provedores aponta para este ponto uma chave que a base de conhecimento não usa: ` +
-          `a base é preparada com ${NOME_DA_FAMILIA[familia]}. Para mudar, troque o provedor na tela de Conhecimento.`,
+        `The Providers panel points a key at this point that the knowledge base doesn't use: the base is prepared with ${NOME_DA_FAMILIA[familia]}. To change it, switch the provider on the Knowledge screen.`,
       );
     } else if (credencial) {
       if (binding.model_id && !/embed/i.test(binding.model_id)) {
         // Falha ABERTA na informação: a chamada segue com o modelo do contrato,
         // e quem configurou fica sabendo que o campo dele não é obedecido.
         avisos.push(
-          `O painel aponta "${binding.model_id}" para este ponto, mas o modelo de embedding é fixo ` +
-            `(${modeloDeEmbedding(credencial.provedor)}) — trocá-lo exigiria reindexar todo o material de uma vez.`,
+          `The panel points "${binding.model_id}" at this point, but the embedding model is fixed (${modeloDeEmbedding(credencial.provedor)}) — changing it would require reindexing all the material at once.`,
         );
       }
       return {
@@ -268,8 +266,7 @@ export async function resolverChaveDeEmbedding(
   ): ChaveDeEmbedding => {
     if (credencial.quantas > 1) {
       avisos.push(
-        `Esta organização tem ${credencial.quantas} chaves ${credencial.provedor} cadastradas e nenhuma escolhida para ` +
-          `a base de conhecimento. Usando "${credencial.rotulo}" — desative as excedentes em Credenciais para não depender da ordem.`,
+        `This organization has ${credencial.quantas} ${credencial.provedor} keys saved and none chosen for the knowledge base. Using "${credencial.rotulo}" — deactivate the extra ones in Credentials so you don't depend on the order.`,
       );
     }
     return {

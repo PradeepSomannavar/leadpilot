@@ -47,7 +47,7 @@ const OPERACAO_POR_METODO: Record<PendingWrite["method"], OperacaoNoGoogle> = {
 
 /** A frase de versão vencida — a ÚNICA em que repetir é o conserto certo. */
 const MENSAGEM_DA_VERSAO_ATUAL =
-  "O compromisso mudou. A sincronização vai reler a versão atual.";
+  "The appointment changed. Sync will reread the current version.";
 
 /**
  * A agenda de destino que o CRM marcou `available=false` (#4448). É a MESMA
@@ -55,11 +55,11 @@ const MENSAGEM_DA_VERSAO_ATUAL =
  * — duas camadas, um vocabulário só.
  */
 const MENSAGEM_DA_AGENDA_INDISPONIVEL =
-  'A agenda de destino não aparece mais na conta Google. A sincronização volta sozinha se ela reaparecer; para adiantar, use "Atualizar lista e sincronização" nas configurações da agenda.';
+  'The destination calendar no longer appears in the Google account. Sync resumes on its own if it reappears; to speed it up, use "Refresh list and sync" in the calendar settings.';
 
 /** Guarda que não é de versão: repetir não muda o resultado. */
 const MENSAGEM_DO_ERRO_PERMANENTE =
-  "A sincronização parou e não volta sozinha. Revise o compromisso e a conexão nas configurações.";
+  "Sync stopped and won't resume on its own. Review the appointment and the connection in the settings.";
 
 /**
  * O SQLSTATE de um erro de banco, quando há um. `PT409` é versão vencida (o
@@ -110,7 +110,7 @@ export function mensagemDaRecusaDePublicacao(
   }
   const codigo = codigoDoBanco(erro);
   if (codigo === null)
-    return "Não foi possível sincronizar. Confira a conexão e tente novamente.";
+    return "Couldn't sync. Check the connection and try again.";
   const texto = erro instanceof Error ? erro.message : "";
   if (codigo === "PT409" || /google_stale|appointment_stale/.test(texto))
     return MENSAGEM_DA_VERSAO_ATUAL;
@@ -162,7 +162,7 @@ export async function tokenForConnection(db: SupabaseClient, org: string, connec
     .eq("id", connectionId)
     .single();
   if (error || data?.status !== "healthy")
-    throw new Error("A conexão Google precisa de atenção nas configurações.");
+    throw new Error("The Google connection needs attention in the settings.");
   const { data: member, error: membershipError } = await db
     .from("user_organizations")
     .select("user_id")
@@ -170,9 +170,9 @@ export async function tokenForConnection(db: SupabaseClient, org: string, connec
     .eq("user_id", data.user_id)
     .is("revoked_at", null)
     .maybeSingle();
-  if (membershipError || !member) throw new Error("O responsável não possui vínculo ativo.");
+  if (membershipError || !member) throw new Error("The person responsible has no active membership.");
   const token = await decryptWebhookSecret(db, data.oauth_access_token_encrypted);
-  if (!token) throw new Error("Reconecte a conta Google para continuar.");
+  if (!token) throw new Error("Reconnect the Google account to continue.");
   return token;
 }
 
@@ -287,7 +287,7 @@ export async function reconcileAppointment(
       contexto_do_negocio: blocoDoNegocio,
     });
     if (!a.google_connection_id || !a.google_calendar_id || !a.google_event_id)
-      throw new Error("Publicação antiga sem identidade completa. Revise a conexão.");
+      throw new Error("Old publication without a complete identity. Review the connection.");
     const api = googleTransport(
       options.token ?? (await tokenForConnection(db, org, a.google_connection_id)),
       options.transport,
@@ -633,7 +633,7 @@ export async function reconcileAppointment(
         return "processed";
       }
     }
-    if (!remote) throw new Error("Evento sem projeção válida.");
+    if (!remote) throw new Error("Event without a valid projection.");
     // O e-mail da ficha vai junto de uma alteração, nunca sozinho — ver
     // `comConviteDaFicha` (decisão do dono, doc 36: sem convite em massa na
     // 1ª sincronização depois da atualização).

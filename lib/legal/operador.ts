@@ -173,7 +173,7 @@ export async function resolverOperador(): Promise<Operador> {
 
 /** Como o documento se refere ao operador quando não dá para saber quem é. */
 export function nomeDoOperador(op: Operador): string {
-  return op.razaoSocial ?? op.nome ?? "o operador desta instalação";
+  return op.razaoSocial ?? op.nome ?? "the operator of this installation";
 }
 
 // ── TRANSFERÊNCIA INTERNACIONAL — A CLÁUSULA SAI DO CATÁLOGO (#4520) ─────────
@@ -273,7 +273,7 @@ function nomeCurtoDoProvedor(id: string, rotulo: string): string {
 const SEDE_POR_EXTENSO: Record<PaisDaSede, string> = {
   US: "nos Estados Unidos",
   CN: "na China",
-  UE: "na União Europeia",
+  UE: "in the European Union",
 };
 
 /**
@@ -283,11 +283,11 @@ const SEDE_POR_EXTENSO: Record<PaisDaSede, string> = {
  * o contrato não afirma sobre terceiro o que o sistema não conferiu.
  */
 const REGIAO_NA_LINHA_DA_SEDE: Readonly<Record<string, string>> = {
-  openai: "declara residência de dados por projeto, e a região depende da conta do operador",
-  google: "não declara a região de processamento",
-  openrouter: "a região de processamento varia a cada chamada, conforme o modelo",
+  openai: "declares data residency per project, and the region depends on the operator's account",
+  google: "doesn't declare the processing region",
+  openrouter: "the processing region varies with each call, depending on the model",
 };
-const SEM_REGISTRO_DA_REGIAO = "não há declaração da região de processamento registrada no sistema";
+const SEM_REGISTRO_DA_REGIAO = "there's no declaration of the processing region recorded in the system";
 
 /** Como uma linha da lista nomeia o provedor e o destino do dado. */
 function linhaDoProvedor(id: string): string | null {
@@ -303,19 +303,18 @@ function linhaDoProvedor(id: string): string | null {
     const pais = NOME_DO_PAIS[provedor.paisDeclarado];
     const fonte = provedor.fonteDoPais;
     return fonte
-      ? `${nome} (${pais} — declaração do provedor, consultada em ${dataDaConsulta(fonte.consultadoEm)})`
-      : `${nome} (${pais} — declaração do provedor)`;
+      ? `${nome} (${pais} — provider's declaration, consulted on ${dataDaConsulta(fonte.consultadoEm)})`
+      : `${nome} (${pais} — provider's declaration)`;
   }
   if (provedor.sede !== null) {
     return (
-      `${nome} (sede ${SEDE_POR_EXTENSO[provedor.sede]} — de quem recebe o conteúdo; ` +
-      `${REGIAO_NA_LINHA_DA_SEDE[provedor.id] ?? SEM_REGISTRO_DA_REGIAO}, consulte a política do provedor)`
+      `${nome} (headquarters ${SEDE_POR_EXTENSO[provedor.sede]} — of whoever receives the content; ${REGIAO_NA_LINHA_DA_SEDE[provedor.id] ?? SEM_REGISTRO_DA_REGIAO}, see the provider's policy)`
     );
   }
   if (provedor.pais === "operador") {
-    return `${nome} (no servidor do operador)`;
+    return `${nome} (on the operator's server)`;
   }
-  return `${nome} (não declara o país; consulte a política do provedor)`;
+  return `${nome} (doesn't declare the country; see the provider's policy)`;
 }
 
 /**
@@ -335,10 +334,7 @@ export function clausulaDeTransferenciaInternacional(
 ): string {
   if (idsAtivos === null) {
     return (
-      "Não foi possível confirmar agora, pelo banco desta instalação, quais provedores de " +
-      "inteligência artificial estão ativos; a lista corrente está em Agente de IA › Credenciais. " +
-      "O CRM e o banco ficam no servidor do operador, no Brasil. Você, como controlador, deve " +
-      "indicar na sua política o mecanismo de transferência que adota (Resolução CD/ANPD nº 19/2024)."
+      "It wasn't possible to confirm right now, from this installation's database, which AI providers are active; the current list is in AI Agent › Credentials. The CRM and the database are on the operator's server, in Brazil. As the controller, you must state in your policy the transfer mechanism you adopt (ANPD Resolution CD/ANPD No. 19/2024)."
     );
   }
 
@@ -353,9 +349,7 @@ export function clausulaDeTransferenciaInternacional(
       // "provedor de inteligência artificial", e não "nada sai do servidor": a
       // chave de Mapas manda coordenadas ao Google sem IA nenhuma ligada, e a
       // Política de Privacidade declara isso.
-      "Com a IA desligada, nenhum dado de conversa é enviado a provedor de inteligência " +
-      "artificial. O CRM e o banco ficam no servidor do operador, no Brasil. Se a IA for " +
-      "ligada, esta cláusula passa a listar os provedores usados e os países deles."
+      "With the AI turned off, no conversation data is sent to an AI provider. The CRM and the database are on the operator's server, in Brazil. If the AI is turned on, this clause will list the providers used and their countries."
     );
   }
 
@@ -367,17 +361,7 @@ export function clausulaDeTransferenciaInternacional(
 
   return (
     // "conteúdo", e não "texto": o serviço de voz recebe o áudio do cliente.
-    `Com a IA ligada, o conteúdo das conversas é processado por: ${linhas.join(", ")}. ` +
-    // A frase que o #4588 corrigiu: era "conforme a declaração de cada provedor,
-    // consultada em X" para TODOS, e só a DeepSeek tinha país declarado com
-    // fonte. Agora a data mora na linha de quem declarou, e o que é sede se
-    // apresenta como sede.
-    "A data acompanha a linha do provedor que declarou o país de processamento; onde a " +
-    "linha diz sede, o país é o da empresa que recebe o conteúdo e a região de processamento " +
-    "deve ser conferida na política do provedor. " +
-    (temSede ? `As sedes foram conferidas no catálogo em ${dataDaConsulta(CONSULTA_DOS_PAISES_EM)}. ` : "") +
-    "O CRM e o banco ficam no servidor do operador, no Brasil. Você, como controlador, deve " +
-    "indicar na sua política o mecanismo de transferência que adota (Resolução CD/ANPD nº 19/2024)."
+    `With the AI turned on, the content of conversations is processed by: ${linhas.join(", ")}. The date accompanies the line of the provider that declared the processing country; where the line says headquarters, the country is that of the company receiving the content and the processing region should be checked in the provider's policy. ${(temSede ? `As sedes foram conferidas no catálogo em ${dataDaConsulta(CONSULTA_DOS_PAISES_EM)}. ` : "")}The CRM and the database are on the operator's server, in Brazil. As the controller, you must state in your policy the transfer mechanism you adopt (ANPD Resolution CD/ANPD No. 19/2024).`
   );
 }
 

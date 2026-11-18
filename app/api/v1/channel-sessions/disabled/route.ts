@@ -101,7 +101,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (!parsed.success) {
     return fail(
       "validation_failed",
-      `Informe disabled e uma lista de 1 a ${MAX_LOTE} ids de canal.`,
+      `Provide disabled and a list of 1 to ${MAX_LOTE} channel ids.`,
       422,
       { requestId },
     );
@@ -121,7 +121,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (error) {
     return fail(
       "internal_error",
-      "Não foi possível ler o estado dos canais. Verifique se o banco está atualizado.",
+      "Couldn't read the channels' status. Check that the database is up to date.",
       500,
       { requestId },
     );

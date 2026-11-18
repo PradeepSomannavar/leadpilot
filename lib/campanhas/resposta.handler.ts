@@ -26,7 +26,7 @@ export const campanhaRespostaHandler: EventHandler = {
       return {
         consumer_key: CAMPANHA_RESPOSTA_HANDLER_KEY,
         status: "skipped",
-        detail: "evento sem contact_id",
+        detail: "event without contact_id",
       };
     }
 

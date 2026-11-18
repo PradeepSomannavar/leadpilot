@@ -114,7 +114,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       consumer_key: KEY,
       status: "retry",
       retry_at: new Date(Date.now() + 300_000).toISOString(),
-      detail: "Não foi possível processar a conversão da etapa. Nova tentativa agendada.",
+      detail: "Couldn't process the stage's conversion. A new attempt has been scheduled.",
     };
   }
 }

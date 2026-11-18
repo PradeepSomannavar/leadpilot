@@ -65,8 +65,7 @@ export class SemChaveDeEmbeddingError extends Error {
   readonly code = "embedding_sem_chave";
   constructor(readonly organizationId: string) {
     super(
-      "Esta organização não tem chave de embedding para indexar nem consultar o material. " +
-        "Cadastre uma chave OpenAI ou OpenRouter em Credenciais.",
+      "This organization has no embedding key to index or query the material. Add an OpenAI or OpenRouter key in Credentials.",
     );
     this.name = "SemChaveDeEmbeddingError";
   }
@@ -158,8 +157,7 @@ async function prepararEmbedding(opts: EmbedOptions) {
 function conferirDimensao(embedding: number[], modelId: string): void {
   if (embedding.length !== DIMENSOES_DO_EMBEDDING) {
     throw new Error(
-      `embedding com ${embedding.length} dimensões, esperado ${DIMENSOES_DO_EMBEDDING} ` +
-        `(pin de contrato ${modelId}) — recall quebraria em silêncio`,
+      `embedding with ${embedding.length} dimensions, expected ${DIMENSOES_DO_EMBEDDING} (contract pin ${modelId}) — recall would break silently`,
     );
   }
 }
@@ -225,8 +223,7 @@ export async function embedTexts(
   // nota alta, que é o pior modo de falhar que este arquivo tem.
   if (result.embeddings.length !== contents.length) {
     throw new Error(
-      `embedding em lote devolveu ${result.embeddings.length} vetores para ${contents.length} textos ` +
-        `(modelo ${modelId}) — a ordem deixaria de casar com os trechos`,
+      `batch embedding returned ${result.embeddings.length} vectors for ${contents.length} texts (model ${modelId}) — the order would no longer match the excerpts`,
     );
   }
   for (const embedding of result.embeddings) {

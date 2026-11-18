@@ -25,7 +25,7 @@ export function RepeatForm({
     setMaxCount(raw);
     const parsed = repeatConfigSchema.safeParse({ max_count: Number(raw) });
     if (!parsed.success) {
-      setError("Informe um número de 1 a 20.");
+      setError("Enter a number from 1 to 20.");
       return;
     }
     setError(null);

@@ -138,7 +138,7 @@ export function criarEvidenciasComerciaisDoTurno(fontesHabilitadas: readonly str
       guardar({
         origem: "conhecimento",
         referencia: `${fonte}:${id}`,
-        titulo: texto(t.source_name) ?? "Material habilitado para o agente",
+        titulo: texto(t.source_name) ?? "Material enabled for the agent",
         conteudo,
       });
     }
@@ -189,7 +189,7 @@ export function criarEvidenciasComerciaisDoTurno(fontesHabilitadas: readonly str
       const evidencia: EvidenciaComercial = {
         origem: "servidor_externo",
         referencia: `${nome}:${consultasRemotas}${partes.length > 1 ? `.${i + 1}` : ""}`,
-        titulo: `Consulta ao sistema externo: ${nome}`,
+        titulo: `Lookup in the external system: ${nome}`,
         conteudo: anonymize(bruto).anonymized,
       };
       if (!guardar(evidencia)) descartadas.push(JSON.stringify(evidencia).length);

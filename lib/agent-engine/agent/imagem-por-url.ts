@@ -56,7 +56,7 @@ export function descreverSemQuery(bruta: string): string {
     const url = new URL(bruta);
     return `${url.host}${url.pathname}`;
   } catch {
-    return '(url inválida)';
+    return '(invalid url)';
   }
 }
 

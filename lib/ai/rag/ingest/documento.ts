@@ -100,7 +100,7 @@ export async function extrairTextoDoArquivo(
       // aceitar CSV. A extensão recusada sai da frase e vai para o `detalhe`,
       // que é quem leva a causa ao log e à linha da fonte.
       "I can't read this type of file. Send a PDF, Markdown (.md), CSV (.csv), or text (.txt) file.",
-      extBruta || extensaoDeclarada || blobPath.split(".").pop() || "extensão desconhecida",
+      extBruta || extensaoDeclarada || blobPath.split(".").pop() || "unknown extension",
     );
   }
 
@@ -110,7 +110,7 @@ export async function extrairTextoDoArquivo(
   if (error || !blob) {
     throw new ErroDeExtracao(
       "The file is no longer stored. Send it again.",
-      error?.message ?? "arquivo não encontrado no Storage",
+      error?.message ?? "file not found in Storage",
     );
   }
 

@@ -185,7 +185,7 @@ export class VozLedgerTerminalError extends Error {
     public readonly key: string,
     public readonly crmMessageId: string | null,
   ) {
-    super(`síntese de voz recusada: a linha do ledger já está '${kind}'`);
+    super(`voice synthesis refused: the ledger row is already '${kind}'`);
     this.name = "VozLedgerTerminalError";
   }
 }

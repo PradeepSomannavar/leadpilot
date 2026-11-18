@@ -29,11 +29,11 @@ import { audit } from "@/lib/audit";
 const bodySchema = z.object({
   reason: z
     .string()
-    .min(10, "Motivo deve ter ao menos 10 caracteres")
-    .max(500, "Motivo deve ter no máximo 500 caracteres"),
+    .min(10, "The reason must have at least 10 characters")
+    .max(500, "The reason must have at most 500 characters"),
 });
 const resultadoSchema = z.object({ changed: z.boolean(), motivo: z.string().optional() });
-const MENSAGEM_DE_RETENTAR = "Outra operação está em andamento para esta empresa. Tente de novo em instantes.";
+const MENSAGEM_DE_RETENTAR = "Another operation is in progress for this company. Try again in a moment.";
 const KIND: TipoDeSuspensao = "administrativa";
 
 export async function POST(

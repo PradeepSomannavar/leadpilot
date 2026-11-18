@@ -33,7 +33,7 @@ export type EntidadeDoCatalogo = keyof typeof ENTIDADES_DO_CATALOGO;
 export const TIPOS_DE_CONTA = ["cash", "bank", "other"] as const;
 export const DIRECOES = ["in", "out"] as const;
 
-const nome = z.string().trim().min(2, "O nome precisa de pelo menos 2 caracteres").max(80);
+const nome = z.string().trim().min(2, "The name needs at least 2 characters").max(80);
 
 /**
  * A conta do catálogo.

@@ -260,6 +260,6 @@ async function insertMessage(
     .maybeSingle();
 
   if (error?.code === "23505") return "duplicate";
-  if (error || !data) throw new Error(`telegram_ingest_insert_failed: ${error?.message ?? "sem id"}`);
+  if (error || !data) throw new Error(`telegram_ingest_insert_failed: ${error?.message ?? "no id"}`);
   return (data as { id: string }).id;
 }

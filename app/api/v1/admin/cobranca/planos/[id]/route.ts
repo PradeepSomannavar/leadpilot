@@ -50,12 +50,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params;
   // O id entra no filtro `.or()` abaixo como TEXTO: só uuid passa daqui.
   if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(id).success) {
-    return fail("not_found", "Plano não encontrado", 404, { requestId });
+    return fail("not_found", "Plan not found", 404, { requestId });
   }
 
   const corpo = edicaoDoPlanoSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) {
-    return fail("validation_failed", "Edição de plano inválida", 400, { requestId, details: corpo.error.flatten() });
+    return fail("validation_failed", "Invalid plan edit", 400, { requestId, details: corpo.error.flatten() });
   }
 
   const { data: lido, error: erroDeLeitura } = await admin
@@ -63,9 +63,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .select("id, preco_cents, intervalo, arquivado_em")
     .eq("id", id)
     .maybeSingle();
-  if (erroDeLeitura) return fail("internal_error", "Não foi possível ler o plano", 500, { requestId });
+  if (erroDeLeitura) return fail("internal_error", "Couldn't read the plan", 500, { requestId });
   const atual = lido as PlanoAtual | null;
-  if (!atual) return fail("not_found", "Plano não encontrado", 404, { requestId });
+  if (!atual) return fail("not_found", "Plan not found", 404, { requestId });
 
   const { arquivado, ...campos } = corpo.data;
   const mudaACobranca =
@@ -78,11 +78,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       .from("cobranca_assinaturas")
       .select("organization_id", { count: "exact", head: true })
       .or(`plano_id.eq.${id},plano_agendado_id.eq.${id}`);
-    if (error) return fail("internal_error", "Não foi possível conferir os assinantes", 500, { requestId });
+    if (error) return fail("internal_error", "Couldn't check the subscribers", 500, { requestId });
     if ((count ?? 0) > 0) {
       return fail(
         "plano_com_assinantes",
-        "Este plano tem assinantes: o preço e o intervalo não mudam mais. Arquive-o e crie outro.",
+        "This plan has subscribers: its price and interval can no longer change. Archive it and create another.",
         409,
         { requestId, details: { assinantes: count } },
       );
@@ -99,9 +99,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .select(COLUNAS_DO_PLANO)
     .single();
   if (error?.code === "23505") {
-    return fail("state_conflict", "Já existe um plano do cadastro. Desmarque o outro antes.", 409, { requestId });
+    return fail("state_conflict", "There's already a sign-up plan. Unmark the other one first.", 409, { requestId });
   }
-  if (error || !plano) return fail("internal_error", "Não foi possível salvar o plano", 500, { requestId });
+  if (error || !plano) return fail("internal_error", "Couldn't save the plan", 500, { requestId });
 
   const arquivou = arquivado === true && atual.arquivado_em === null;
   void audit({

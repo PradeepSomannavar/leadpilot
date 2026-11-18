@@ -121,12 +121,12 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   },
   {
     nome: "teto_de_respostas",
-    rotulo: "Parar a conversa que virou pingue-pongue",
+    rotulo: "Stop the conversation that turned into ping-pong",
     oQueProtege:
-      "Se a mesma conversa já recebeu muitas respostas automáticas numa janela (padrão: 20 em 1 h), a próxima é barrada e a equipe é avisada na Central. É o que impede dois robôs de conversarem sozinhos — caso real de 216 respostas em uma hora para o mesmo contato.",
+      "If the same conversation has already received many automatic replies in a window (default: 20 in 1 h), the next one is blocked and the team is notified in the Hub. It's what stops two bots from talking to each other on their own — a real case of 216 replies in one hour to the same contact.",
     escolha: null,
     porQueNaoSeDesliga:
-      "Não é escolha de estilo: conversa entre robôs queima cota do modelo e é risco de bloqueio do seu número. O número de respostas e a janela se ajustam na configuração da instalação, não no desligamento.",
+      "It's not a style choice: a conversation between bots burns model quota and risks getting your number blocked. The number of replies and the window are adjusted in the installation's settings, not by turning it off.",
      camada: null,
   },
   {
@@ -150,15 +150,12 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   },
   {
     nome: "concessao_sem_lastro",
-    rotulo: "Não confirmar condição que só o cliente citou",
+    rotulo: "Don't confirm a condition only the customer mentioned",
     oQueProtege:
-      "Barra a resposta que confirma preço, parcela, percentual ou concessão (aprovação, gratuidade, " +
-      "cortesia…) que só aparece no que o cliente escreveu, e em nada que a empresa enviou ou cadastrou. " +
-      "O assistente refaz sem repeti-la.",
+      "Blocks a reply that confirms a price, installment, percentage or concession (approval, free item, courtesy…) that only appears in what the customer wrote, and in nothing the company sent or registered. The assistant redoes it without repeating it.",
     escolha: null,
     porQueNaoSeDesliga:
-      "O que o cliente escreve não é registro da sua empresa: confirmar uma condição que só ele trouxe " +
-      "obriga o negócio a algo que ninguém da equipe deu. Regra fixa, sem custo.",
+      "What the customer writes isn't your company's record: confirming a condition only they brought up binds the business to something nobody on the team gave. Fixed rule, no cost.",
     camada: null,
   },
   {
@@ -239,27 +236,22 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   },
   {
     nome: "horario_da_agenda",
-    rotulo: "Só oferecer horário que a agenda devolveu",
+    rotulo: "Only offer times the calendar returned",
     oQueProtege:
-      "Barra a resposta que cita dia e horário que a busca da agenda não devolveu nesta " +
-      'resposta, e o "está agendado" quando a marcação não foi gravada. O assistente refaz ' +
-      "com a agenda; se insistir, passa a conversa para a equipe.",
+      "Blocks a reply that mentions a day and time the calendar search didn't return in this reply, and the \"it's booked\" when the booking wasn't saved. The assistant redoes it with the calendar; if it insists, it hands the conversation to the team.",
     escolha: null,
     porQueNaoSeDesliga:
-      "Horário inventado vira consulta marcada em cima de outra, e confirmação sem marcação " +
-      "vira paciente esperando uma consulta que não existe. Regra fixa, sem custo.",
+      "A made-up time becomes an appointment booked on top of another, and a confirmation without a booking becomes a patient waiting for an appointment that doesn't exist. Fixed rule, no cost.",
     camada: null,
   },
   {
     nome: "registro_sem_efeito",
     rotulo: "Conferir a escrita antes de afirmar registro",
     oQueProtege:
-      "Recusa a confirmação de registro quando a ferramenta não confirmou nenhuma escrita " +
-      "neste turno. O controle ainda não identifica a qual item cada escrita se refere.",
+      "Refuses a recording confirmation when the tool didn't confirm any write this turn. The control doesn't yet identify which item each write refers to.",
     escolha: null,
     porQueNaoSeDesliga:
-      "É a mesma promessa vazia do 'vou pedir pro responsável': o cliente fica esperando um " +
-      "contato que nunca acontece. Regra fixa, sem custo.",
+      "It's the same empty promise as 'I'll ask the person in charge': the customer is left waiting for a contact that never happens. Fixed rule, no cost.",
     camada: null,
   },
   {

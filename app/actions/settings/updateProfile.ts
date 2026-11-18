@@ -50,7 +50,7 @@ export async function updateProfile(input: ProfileInput): Promise<UpdateProfileR
     // #3747: `auth.updateUser` devolve erro SEM `code` — o mapeador reconhece a
     // sessão vencida pelo texto e o resto cai na genérica. O cru vai para o log.
     return respostaParaOperador(error, {
-      contexto: "[perfil] falha ao gravar os dados do usuário",
+      contexto: "[perfil] failed to save the user's details",
       idioma: authUser.idioma,
     });
   }

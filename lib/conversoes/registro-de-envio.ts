@@ -62,7 +62,7 @@ export async function lerRegistro(
     .eq("lead_id", leadId)
     .eq("event_name", evento)
     .maybeSingle();
-  if (error) throw new Error("Não foi possível consultar o registro de conversão.");
+  if (error) throw new Error("Couldn't look up the conversion record.");
   return data as {
     status: string;
     platform: string;
@@ -124,6 +124,6 @@ export async function registraEnvio(
       status: registro.status,
       error: error.message,
     });
-    throw new Error("Não foi possível persistir o resultado da conversão.");
+    throw new Error("Couldn't persist the conversion result.");
   }
 }

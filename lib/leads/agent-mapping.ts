@@ -114,7 +114,7 @@ export function validarMapeamento(
     if (stageId === undefined) continue;
 
     if (!ehPasso(passo)) {
-      erros.push(`«${passo}» não é um passo do atendimento do assistente.`);
+      erros.push(`«${passo}» isn't a step in the assistant's conversation.`);
       continue;
     }
     const rotulo = ROTULO_DO_PASSO[passo];
@@ -125,7 +125,7 @@ export function validarMapeamento(
     const etapa = etapas.find((e) => e.id === stageId);
     if (!etapa) {
       erros.push(
-        `A etapa escolhida para «${rotulo}» não faz parte deste funil. Recarregue a página e escolha de novo.`,
+        `The stage chosen for «${rotulo}» isn't part of this pipeline. Reload the page and choose again.`,
       );
       continue;
     }
@@ -134,8 +134,7 @@ export function validarMapeamento(
     const donoAnterior = etapaJaUsadaPor.get(etapa.id);
     if (donoAnterior) {
       erros.push(
-        `A etapa «${etapa.name}» já representa «${ROTULO_DO_PASSO[donoAnterior]}» e não pode representar «${rotulo}` +
-          `» também. Cada etapa vale por um passo só.`,
+        `The stage «${etapa.name}» already represents «${ROTULO_DO_PASSO[donoAnterior]}» and can't represent «${rotulo}» too. Each stage counts for one step only.`,
       );
       continue;
     }
@@ -146,19 +145,19 @@ export function validarMapeamento(
     // mesmo lugar do funil.
     if (passo === "won" && !etapa.is_won) {
       erros.push(
-        `A etapa «${etapa.name}» não é a etapa de fechamento (ganho) deste funil, então não pode representar «${rotulo}».`,
+        `The stage «${etapa.name}» isn't this pipeline's closing (won) stage, so it can't represent «${rotulo}».`,
       );
     } else if (passo === "lost" && !etapa.is_lost) {
       erros.push(
-        `A etapa «${etapa.name}» não é a etapa de perda deste funil, então não pode representar «${rotulo}».`,
+        `The stage «${etapa.name}» isn't this pipeline's loss stage, so it can't represent «${rotulo}».`,
       );
     } else if (etapa.is_won && passo !== "won") {
       erros.push(
-        `A etapa «${etapa.name}» é a etapa de ganho deste funil, então só pode representar «${ROTULO_DO_PASSO.won}».`,
+        `The stage «${etapa.name}» is this pipeline's won stage, so it can only represent «${ROTULO_DO_PASSO.won}».`,
       );
     } else if (etapa.is_lost && passo !== "lost") {
       erros.push(
-        `A etapa «${etapa.name}» é a etapa de perda deste funil, então só pode representar «${ROTULO_DO_PASSO.lost}».`,
+        `The stage «${etapa.name}» is this pipeline's loss stage, so it can only represent «${ROTULO_DO_PASSO.lost}».`,
       );
     }
 
@@ -177,7 +176,7 @@ export function validarMapeamento(
     const hintAtual = etapa.agent_stage_hint;
     if (erros.length === errosAntes && hintAtual && hintAtual !== passo && !mencionados.has(hintAtual)) {
       erros.push(
-        `A etapa «${etapa.name}» já representa «${rotuloDoPasso(hintAtual)}». Libere-a antes de usá-la para «${rotulo}».`,
+        `The stage «${etapa.name}» already represents «${rotuloDoPasso(hintAtual)}». Free it up before using it for «${rotulo}».`,
       );
     }
   }

@@ -36,7 +36,7 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function handle(req: NextRequest) {
   const requestId = randomUUID();
   if (!autorizaCron(req))
-    return fail("forbidden", "Credencial de execução inválida.", 403, { requestId });
+    return fail("forbidden", "Invalid execution credential.", 403, { requestId });
   // O PISO OCIOSO (#3731). Sem campanha de prospecção na instalação — o caso
   // comum de quem nunca ligou o recurso —, a rodada saía do banco com a mesma
   // resposta a cada minuto. A saída fica ANTES de qualquer consulta da rodada;

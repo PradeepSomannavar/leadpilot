@@ -733,7 +733,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
             ))}
           </div>
         ) : isError ? (
-          <p className="p-4 text-sm text-destructive">Erro ao carregar atendentes.</p>
+          <p className="p-4 text-sm text-destructive">Error loading agents.</p>
         ) : attendants.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
             {t("No agents in the organization. Invite members with the agent role or higher.")}
@@ -830,7 +830,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                             variant="ghost"
                             size="icon"
                             className="md:h-7 md:w-7"
-                            aria-label={`Editar horário de ${a.name}`}
+                            aria-label={`Edit ${a.name}'s hours`}
                             onClick={() => setScheduleFor(a)}
                           >
                             {/* Rótulo visível (item opcional da #2312): achar o

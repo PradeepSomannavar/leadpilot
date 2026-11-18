@@ -452,7 +452,7 @@ export async function POST(
       sourceModule: "crm",
       sourceId: leadId,
       actor: handlerCtx.actor,
-      reason: nomeDoFunilDeOrigem ? `Veio do funil ${nomeDoFunilDeOrigem}` : "Came from another pipeline",
+      reason: nomeDoFunilDeOrigem ? `Came from the ${nomeDoFunilDeOrigem} pipeline` : "Came from another pipeline",
       payload: {
         from_pipeline_id: (origem as OrigemParaClonar).pipeline_id,
         from_lead_id: leadId,
@@ -489,7 +489,7 @@ export async function POST(
         desfecho: "lost",
         motivo,
         razaoNaTimeline: nomeDoFunilDeDestino
-          ? `Levado para o funil ${nomeDoFunilDeDestino}`
+          ? `Moved to the ${nomeDoFunilDeDestino} pipeline`
           : "Moved to another pipeline",
         payloadNaTimeline: {
           to_pipeline_id: input.pipeline_id,

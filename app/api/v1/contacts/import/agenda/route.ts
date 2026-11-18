@@ -114,7 +114,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) {
-    return fail("validation_failed", "Informe o número conectado (channel_session_id).", 422, { requestId });
+    return fail("validation_failed", "Enter the connected number (channel_session_id).", 422, { requestId });
   }
 
   const admin = createAdminClient();
@@ -128,11 +128,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   // desfecho visível aqui — não vazar que o id existe em outra organização.
   if (error) {
     logger.warn("sync-agenda: não consegui ler o número", { requestId, detail: error.message });
-    return fail("internal_error", "Não foi possível ler o número conectado.", 500, { requestId });
+    return fail("internal_error", "Couldn't read the connected number.", 500, { requestId });
   }
   const canal = sessao as (ChannelSessionRef & { status: string | null }) | null;
   if (!canal) {
-    return fail("session_not_found", "Número não encontrado nesta organização.", 404, { requestId });
+    return fail("session_not_found", "Number not found in this organization.", 404, { requestId });
   }
 
   // Só quem implementa `listPhonebook` tem uma agenda do aparelho para ler —
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!listar) {
     return fail(
       "channel_without_phonebook",
-      "A agenda do celular só existe para números pareados com o aplicativo do WhatsApp.",
+      "The phone's address book only exists for numbers paired with the WhatsApp app.",
       409,
       { requestId },
     );
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (canal.status !== "WORKING") {
     return fail(
       "channel_not_working",
-      "Este número não está conectado. Reconecte-o em Conexões e tente de novo.",
+      "This number isn't connected. Reconnect it in Connections and try again.",
       409,
       { requestId },
     );

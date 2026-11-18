@@ -46,12 +46,12 @@ export async function POST(req: Request): Promise<Response> {
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", "contactId é obrigatório (uuid).", 400, { requestId });
+    return fail("invalid_body", "contactId is required (uuid).", 400, { requestId });
   }
 
   const wacalls = getWacallsClient();
   if (!wacalls) {
-    return fail("wacalls_not_configured", "Chamada de voz não está configurada.", 503, { requestId });
+    return fail("wacalls_not_configured", "Voice calls aren't set up.", 503, { requestId });
   }
 
   const supabase = await createClient();
@@ -73,7 +73,7 @@ export async function POST(req: Request): Promise<Response> {
   if (!session) {
     return fail(
       "wacalls_not_paired",
-      "Chamada de voz ainda não foi pareada para esta organização. Configure em Configurações › Canais.",
+      "Voice calls haven't been paired for this organization yet. Set them up in Settings › Channels.",
       409,
       { requestId },
     );
@@ -119,7 +119,7 @@ export async function POST(req: Request): Promise<Response> {
     });
   }
   if (!contact.phone_number) {
-    return fail("contact_without_phone", "Este contato não tem telefone cadastrado.", 422, { requestId });
+    return fail("contact_without_phone", "This contact has no phone number saved.", 422, { requestId });
   }
 
   try {

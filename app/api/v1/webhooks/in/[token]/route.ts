@@ -216,7 +216,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   const fonteDaCaptacao = {
     organizationId: source.organization_id as string,
     webhookSourceId: source.id as string,
-    sourceName: (source.name as string) ?? "Fonte sem nome",
+    sourceName: (source.name as string) ?? "Unnamed source",
   };
 
   const sigHeader = req.headers.get(HEADER_ASSINATURA_DE_ENTRADA);
@@ -472,7 +472,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       outcome: "recusado",
       rejectReason: "campo_numerico_invalido",
     });
-    return fail("invalid_request", "A resposta de um campo numérico tem formato inválido.", 422, {
+    return fail("invalid_request", "The answer to a numeric field has an invalid format.", 422, {
       requestId,
       details: { fields: tipagem.invalidKeys },
     });
@@ -1251,7 +1251,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     stage_id: source.default_stage_id,
     title: respondiMapped
       ? respondiLeadTitle(respondiMapped)
-      : (mapped.name ?? mapped.phone ?? mapped.email ?? "Lead sem nome"),
+      : (mapped.name ?? mapped.phone ?? mapped.email ?? "Unnamed lead"),
     contact_id: contactId,
     tags: [],
     source: "webhook",
@@ -1341,7 +1341,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       sourceModule: "webhook",
       sourceId: source.id,
       actor: { type: "webhook_source", id: source.id },
-      reason: "Respondente não concedeu consentimento de contato no formulário Respondi.",
+      reason: "The respondent didn't give contact consent in the Respondi form.",
       payload: {
         webhook_source_id: source.id,
         detected_via: respondiMapped.consent.detectedVia,
@@ -1376,7 +1376,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       reason:
         classificacaoInicial.status === "desqualificado"
           ? `Desqualificado na triagem inicial: ${classificacaoInicial.motivo}.`
-          : `Revisão humana pedida na triagem inicial: ${classificacaoInicial.motivo}.`,
+          : `Human review requested in the initial screening: ${classificacaoInicial.motivo}.`,
       payload: { webhook_source_id: source.id, motivo: classificacaoInicial.motivo },
     });
     if (!atividadeClassificacao.ok) {

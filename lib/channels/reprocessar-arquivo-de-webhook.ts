@@ -97,7 +97,7 @@ async function avisarMensagemPerdida(admin: Admin, linha: LinhaArquivada, tentat
     const { title, body } = avisoDeEventoMorto({
       eventType: "waha.webhook",
       tentativas,
-      motivo: linha.error_message ?? "falha transitória do banco",
+      motivo: linha.error_message ?? "transient database failure",
       efeito: MENSAGEM_QUE_NAO_ENTROU,
     });
     const { error } = await admin.from("agent_inbox_items").insert({
@@ -154,7 +154,7 @@ export async function reprocessarArquivoDeWebhooks(
       // Sem corpo (a retenção já o limpou) ou fora do contrato: tentar de novo
       // não muda nada. Morre, com aviso — a mensagem, se era uma, se perdeu.
       await desistir(admin, linha, r, {
-        motivo: "replay: arquivo sem corpo legível",
+        motivo: "replay: file without a readable body",
         tentativas: linha.attempts,
         avisar: true,
       });

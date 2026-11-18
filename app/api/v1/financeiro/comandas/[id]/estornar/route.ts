@@ -38,17 +38,17 @@ function traduzirErro(mensagem: string): { code: string; status: number; texto: 
     return {
       code: "forbidden",
       status: 403,
-      texto: "Estornar uma comanda exige perfil de gerente.",
+      texto: "Reversing a tab requires the manager role.",
     };
   }
   if (mensagem.includes("comanda_nao_encontrada")) {
-    return { code: "not_found", status: 404, texto: "Comanda não encontrada." };
+    return { code: "not_found", status: 404, texto: "Tab not found." };
   }
   if (mensagem.includes("comanda_nao_finalizada")) {
     return {
       code: "conflict",
       status: 409,
-      texto: "Só comanda finalizada pode ser estornada. Comanda aberta se cancela.",
+      texto: "Only a closed tab can be reversed. An open tab is canceled.",
     };
   }
   return null;
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       "validation_failed",
       // O motivo é obrigatório porque um estorno sem motivo é um buraco no caixa
       // que ninguém consegue explicar três meses depois.
-      lido.error.issues[0]?.message ?? "Informe o motivo do estorno.",
+      lido.error.issues[0]?.message ?? "Enter the reason for the reversal.",
       422,
       { requestId },
     );

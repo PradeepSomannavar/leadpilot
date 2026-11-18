@@ -54,12 +54,12 @@ export function montarUrlDeConsentimento(
   const redirectUri = app.redirectUri?.trim();
   if (!clientId)
     throw new Error(
-      "GOOGLE_ADS_OAUTH_CLIENT_ID ausente: não há app OAuth para pedir consentimento",
+      "GOOGLE_ADS_OAUTH_CLIENT_ID missing: there's no OAuth app to ask for consent",
     );
   if (!redirectUri)
-    throw new Error("redirect_uri ausente: o Google exige o endereço de retorno registrado");
+    throw new Error("redirect_uri missing: Google requires the registered return address");
   if (!opcoes.state?.trim())
-    throw new Error("state ausente: sem ele o retorno do Google não é verificável");
+    throw new Error("state missing: without it the return from Google can't be verified");
 
   const parametros = new URLSearchParams({
     client_id: clientId,
@@ -106,7 +106,7 @@ export function lerRespostaDeToken(bruto: unknown, opcoes: { agora: Date }): Lei
     return {
       ok: false,
       motivo: "resposta_invalida",
-      detalhe: `resposta não é objeto: ${typeof bruto}`,
+      detalhe: `response isn't an object: ${typeof bruto}`,
     };
   }
   const r = bruto as Record<string, unknown>;
@@ -123,7 +123,7 @@ export function lerRespostaDeToken(bruto: unknown, opcoes: { agora: Date }): Lei
 
   const accessToken = texto(r.access_token);
   if (!accessToken) {
-    return { ok: false, motivo: "sem_access_token", detalhe: "resposta sem `access_token`" };
+    return { ok: false, motivo: "sem_access_token", detalhe: "response without `access_token`" };
   }
 
   const expiresInBruto =

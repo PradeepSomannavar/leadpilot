@@ -524,9 +524,7 @@ async function avisarEsperaVencida(
     severity: "warn",
     title: TITULO_DA_ESPERA_VENCIDA,
     body:
-      `A IA atendeu esta conversa por ${minutos} minutos, o prazo definido para este número, ` +
-      `e não a passou para a equipe. A conversa entrou na distribuição. ` +
-      `Se isso se repetir, confira o agente de IA deste número e o prazo em Configurações → Atendimento.`,
+      `The AI handled this conversation for ${minutos} minutes, the time limit set for this number, and didn't pass it to the team. The conversation went into distribution. If this keeps happening, check this number's AI agent and the time limit in Settings → Service.`,
     ref_kind: "conversation",
     ref_id: conversationId,
   });

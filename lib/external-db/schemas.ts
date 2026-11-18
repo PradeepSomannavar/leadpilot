@@ -70,7 +70,7 @@ function chaveDoClienteCompleta(v: {
 
 const CHAVE_INCOMPLETA = {
   path: ["customer_key_column"],
-  message: "customer_key_column e customer_key_kind vêm juntos, ou nenhum dos dois",
+  message: "customer_key_column and customer_key_kind come together, or neither",
 };
 
 /** Criação: exige os campos essenciais; porta, TLS e `enabled` têm default. */

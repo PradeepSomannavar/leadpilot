@@ -380,7 +380,7 @@ const TUDO_EM_USO = Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, true])) a
 
 function comTeto<T>(promessa: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const relogio = setTimeout(() => reject(new Error(`leitura do retrato passou de ${ms} ms`)), ms);
+    const relogio = setTimeout(() => reject(new Error(`reading the snapshot exceeded ${ms} ms`)), ms);
     promessa.then(
       (valor) => {
         clearTimeout(relogio);

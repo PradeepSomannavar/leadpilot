@@ -282,7 +282,7 @@ function doBinding(
 ): DecisaoDeBinding {
   if (modeloDeAmbiente !== undefined) {
     avisos.push(
-      `A variável de ambiente deste ponto está definida como "${modeloDeAmbiente}", mas a escolha do painel tem prioridade.`,
+      `This point's environment variable is set to "${modeloDeAmbiente}", but the panel's choice takes priority.`,
     );
   }
   avisos.push(...avisosDeCapacidade(ponto, binding.model_id));
@@ -540,7 +540,7 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
       // o operador ler "usando X" na tela e o sistema chamar Y — avisar é o
       // que mantém a leitura e o comportamento no mesmo lugar.
       avisos.push(
-        `A escolha salva para "${ponto.rotulo}" não é mais uma das opções oferecidas; usando o padrão do produto.`,
+        `The choice saved for "${ponto.rotulo}" is no longer one of the offered options; using the product default.`,
       );
     }
     return {
@@ -654,6 +654,6 @@ function avisosDeCapacidade(ponto: PontoDeIa | undefined, modelId: string): stri
   if (ponto.exige.embeddingDims === undefined) return [];
   if (/embed/i.test(modelId)) return [];
   return [
-    `Este ponto precisa de um modelo de embedding, e "${modelId}" não parece ser um. A busca no seu material pode parar de encontrar o conteúdo certo.`,
+    `This point needs an embedding model, and "${modelId}" doesn't look like one. Searching your material may stop finding the right content.`,
   ];
 }

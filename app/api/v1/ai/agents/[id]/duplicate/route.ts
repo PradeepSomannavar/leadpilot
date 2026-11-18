@@ -33,7 +33,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "invalid id.", 400, { requestId });
 
   const authz = await requireRole("admin", { requestId, resource: "ai_agents" });
   if (!authz.ok) return authz.response;
@@ -63,7 +63,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     }
     return fail(
       "internal_error",
-      result.error === "version_insert_failed" ? t("Error duplicating version.") : "Erro ao duplicar agent.",
+      result.error === "version_insert_failed" ? t("Error duplicating version.") : "Error duplicating the agent.",
       500,
       { requestId },
     );

@@ -99,7 +99,7 @@ export type LeituraDoMaterial =
 
 /** Sem nada guardado e sem nada indexado, a tela precisa dizer POR QUE está vazia. */
 const SEM_CONTEUDO =
-  "Este material ainda não foi preparado — não há texto guardado dele e nada foi indexado ainda.";
+  "This material hasn't been prepared yet — there's no stored text for it and nothing has been indexed yet.";
 
 export interface FonteDoMaterial {
   id: string;
@@ -218,7 +218,7 @@ export async function lerMaterial(
       motivoDaFalha =
         err instanceof ErroDeExtracao
           ? err.message
-          : "Não consegui ler o arquivo guardado deste material.";
+          : "Couldn't read this material's stored file.";
       console.error(
         "[conhecimento-conteudo] extração do arquivo falhou:",
         err instanceof Error ? err.message : String(err),

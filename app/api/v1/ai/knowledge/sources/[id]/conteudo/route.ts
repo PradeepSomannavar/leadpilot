@@ -51,7 +51,7 @@ export async function GET(
     if (leitura.falha === "nao_encontrado") {
       return fail("not_found", t("Material not found."), 404, { requestId });
     }
-    return fail("internal_error", "Erro ao ler o material.", 500, { requestId });
+    return fail("internal_error", "Error reading the material.", 500, { requestId });
   }
 
   return ok(leitura.material, { requestId });

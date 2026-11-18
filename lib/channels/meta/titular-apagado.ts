@@ -68,7 +68,7 @@ export async function perguntarTitularesApagadosNoLote(
   if (error) return { apagados: new Set(), erro: error.message };
   // Resposta que não é lista não é "ninguém apagado": é a pergunta sem resposta,
   // e tratar como "ninguém" recriaria justamente quem pediu para sair.
-  if (!Array.isArray(data)) return { apagados: new Set(), erro: "resposta sem lista" };
+  if (!Array.isArray(data)) return { apagados: new Set(), erro: "response without a list" };
 
   const apagados = data.filter((t): t is string => typeof t === "string").map((t) => canonicalPhoneBR(t));
   return { apagados: new Set(apagados) };

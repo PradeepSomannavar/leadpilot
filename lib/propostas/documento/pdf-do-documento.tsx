@@ -97,7 +97,7 @@ function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
           <View>
             <Text style={[styles.titulo, accent ? { color: accent } : {}]}>{d.titulo}</Text>
             {d.previa ? (
-              <Text>Prévia — sem número</Text>
+              <Text>Preview — no number</Text>
             ) : d.numero !== null && d.ano !== null ? (
               <Text>
                 Proposta {String(d.numero).padStart(4, "0")}/{d.ano}
@@ -125,14 +125,14 @@ function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
           ),
         )}
 
-        {d.validUntil ? <Text style={{ marginTop: 12 }}>Válida até {d.validUntil}</Text> : null}
+        {d.validUntil ? <Text style={{ marginTop: 12 }}>Valid until {d.validUntil}</Text> : null}
         {d.condicoes ? <Text style={{ marginTop: 8 }}>{d.condicoes}</Text> : null}
 
         <Text
           style={styles.footer}
           fixed
           render={({ pageNumber, totalPages }) =>
-            `${d.marca.app_name ?? "Proposta comercial"} — página ${pageNumber} de ${totalPages}`
+            `${d.marca.app_name ?? "Proposta comercial"} — page ${pageNumber} of ${totalPages}`
           }
         />
       </Page>

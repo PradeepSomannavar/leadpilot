@@ -120,7 +120,7 @@ export async function abreAvisoDeDestinoRecusado(
       ref_kind: "lead",
       ref_id: entrada.leadId,
     });
-    if (erroDoInsert) throw new Error(`aviso não entrou na Central: ${erroDoInsert.message}`);
+    if (erroDoInsert) throw new Error(`notification didn't reach the Hub: ${erroDoInsert.message}`);
   } catch (err) {
     logger.warn("[destino-da-intencao] não abri o aviso da recusa na Central", {
       organizationId: entrada.organizationId,

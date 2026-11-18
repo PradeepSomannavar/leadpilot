@@ -264,7 +264,7 @@ export async function ingestMetaInbound(
     } as never,
   );
   if (erroContato || !contactId) {
-    return { status: "failed", reason: `contato: ${erroContato?.message ?? "sem id"}` };
+    return { status: "failed", reason: `contato: ${erroContato?.message ?? "no id"}` };
   }
 
   // Clique em anúncio: o `referral` vem na própria mensagem e só nela. Estampar
@@ -278,7 +278,7 @@ export async function ingestMetaInbound(
     { p_org: orgId, p_contact: contactId as string, p_session: sessao.id } as never,
   );
   if (erroConversa || !conversationId) {
-    return { status: "failed", reason: `conversa: ${erroConversa?.message ?? "sem id"}` };
+    return { status: "failed", reason: `conversa: ${erroConversa?.message ?? "no id"}` };
   }
 
   const nomeDoArquivo = nomeDeArquivoLimpo(e.media?.filename);
@@ -450,7 +450,7 @@ export async function ingestMetaEcho(
     } as never,
   );
   if (erroContato || !contactId) {
-    return { status: "failed", reason: `contato: ${erroContato?.message ?? "sem id"}` };
+    return { status: "failed", reason: `contato: ${erroContato?.message ?? "no id"}` };
   }
 
   const { data: conversationId, error: erroConversa } = await admin.rpc(
@@ -458,7 +458,7 @@ export async function ingestMetaEcho(
     { p_org: orgId, p_contact: contactId as string, p_session: sessao.id } as never,
   );
   if (erroConversa || !conversationId) {
-    return { status: "failed", reason: `conversa: ${erroConversa?.message ?? "sem id"}` };
+    return { status: "failed", reason: `conversa: ${erroConversa?.message ?? "no id"}` };
   }
 
   const nomeDoArquivo = nomeDeArquivoLimpo(e.media?.filename);
@@ -668,7 +668,7 @@ export async function ingestMetaAppContactSync(
     if (erroApagado || typeof apagado !== "boolean") {
       return {
         status: "failed",
-        reason: `titular_apagado: ${erroApagado?.message ?? "resposta sem booleano"}`,
+        reason: `titular_apagado: ${erroApagado?.message ?? "response without a boolean"}`,
       };
     }
     if (apagado) return { status: "ignored", reason: MOTIVO_TITULAR_APAGADO };
@@ -699,7 +699,7 @@ export async function ingestMetaAppContactSync(
     } as never,
   );
   if (erroContato || !contactId) {
-    return { status: "failed", reason: `contato: ${erroContato?.message ?? "sem id"}` };
+    return { status: "failed", reason: `contato: ${erroContato?.message ?? "no id"}` };
   }
 
   const { error: erroNome } = await admin

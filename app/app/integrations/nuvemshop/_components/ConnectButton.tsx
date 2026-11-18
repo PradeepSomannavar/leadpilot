@@ -9,18 +9,18 @@ import { useT } from "@/hooks/i18n/useT";
 import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 const CONNECT_ERRORS: Record<string, string> = {
-  auth_required: "Faça login para conectar.",
+  auth_required: "Log in to connect.",
   no_active_org: "No active organization.",
-  forbidden: "Apenas admins podem conectar integrações.",
-  not_configured: "Integração não configurada — configure as credenciais em .env.local.",
+  forbidden: "Only admins can connect integrations.",
+  not_configured: "Integration not set up — set the credentials in .env.local.",
 };
 
 const DISCONNECT_ERRORS: Record<string, string> = {
-  auth_required: "Faça login para desconectar.",
+  auth_required: "Log in to disconnect.",
   no_active_org: "No active organization.",
   forbidden: "Apenas admins podem desconectar.",
-  not_connected: "Integração não está conectada.",
-  db_error: "Falha de banco ao desconectar.",
+  not_connected: "Integration isn't connected.",
+  db_error: "Database failure while disconnecting.",
 };
 
 export function ConnectButton({ disabled }: { disabled?: boolean }) {

@@ -72,7 +72,7 @@ async function garantirSegredo(): Promise<{ segredo: string; novo: boolean }> {
   const gerado = randomBytes(32).toString("hex");
   const ficou = await gravarSeAusente(CHAVE_DO_SEGREDO, gerado, { ehSegredo: true });
   if (!ficou)
-    throw new Error("o segredo do webhook da instalação não foi gravado (cifra indisponível?)");
+    throw new Error("the installation's webhook secret wasn't saved (encryption unavailable?)");
   return { segredo: ficou, novo: true };
 }
 
@@ -94,7 +94,7 @@ export async function perfisDaInstalacao(
     .not("zernio_profile_id", "is", null);
   if (excluirSessao) consulta = consulta.neq("id", excluirSessao);
   const { data, error } = await consulta;
-  if (error) throw new Error(`conexões da instalação não lidas: ${error.message}`);
+  if (error) throw new Error(`installation connections not read: ${error.message}`);
   const perfis = ((data ?? []) as { zernio_profile_id: string }[]).map((l) => l.zernio_profile_id);
   return [...new Set(perfis)].sort();
 }

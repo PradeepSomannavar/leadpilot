@@ -76,7 +76,7 @@ export function WebhookFormFieldsEditor({ fields, onChange }: Props) {
                 onValueChange={(value) =>
                   atualizar(index, {
                     type: value as WebhookFormField["type"],
-                    options: value === "select" ? field.options?.length ? field.options : ["Opção 1"] : undefined,
+                    options: value === "select" ? field.options?.length ? field.options : ["Option 1"] : undefined,
                   })
                 }
               >

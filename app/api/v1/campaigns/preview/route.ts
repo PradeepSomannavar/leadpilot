@@ -39,7 +39,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = previaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Escolha pelo menos um critério de público."), 422, {
+    return fail("validation_failed", t("Choose at least one audience criterion."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });

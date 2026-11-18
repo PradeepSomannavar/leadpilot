@@ -285,7 +285,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
           organizationId: ctx.organizationId,
           reason: "restricao_comercial",
           origem: "runtime_nativo",
-          motivoTexto: "Resposta comercial barrada; valores e negociação são exclusivos da equipe.",
+          motivoTexto: "Commercial reply blocked; amounts and negotiation are exclusive to the team.",
           leadId: lead?.id ?? null,
           metadata: { source: "automation_rule", acao: TIPO, rule_id: ctx.ruleId },
         });

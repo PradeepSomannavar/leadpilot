@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if (!auth.ok) return auth.response;
   const parsed = agentChatInputSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
-    return fail("validation_failed", "Confira a mensagem e o tamanho da conversa.", 422, {
+    return fail("validation_failed", "Check the message and the length of the conversation.", 422, {
       requestId,
     });
   try {
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
       "prospecting_agent_chat_failed",
       error instanceof AgentSetupError
         ? error.message
-        : "Não consegui conversar com a IA agora. Confira a credencial e o orçamento de IA; sua conversa foi mantida.",
+        : "Couldn't talk to the AI right now. Check the credential and the AI budget; your conversation was kept.",
       error instanceof AgentSetupError ? error.status : req.signal.aborted ? 499 : 503,
       { requestId, headers: { "Cache-Control": "no-store" } },
     );

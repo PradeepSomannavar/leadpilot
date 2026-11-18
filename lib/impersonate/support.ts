@@ -23,7 +23,7 @@ export async function readSupportContext(
   db: Awaited<ReturnType<typeof createClient>>,
 ): Promise<SupportContext | null> {
   const { data, error } = await db.rpc("fn_support_context");
-  if (error) throw new Error("Não foi possível confirmar o acompanhamento administrativo.");
+  if (error) throw new Error("Couldn't confirm the administrative support session.");
   return data === null ? null : supportSchema.parse(data);
 }
 
@@ -33,8 +33,8 @@ export function supportWriteError(
 ): string | null {
   if (!support || (organizationId && organizationId !== support.organization_id)) return null;
   if (support.status !== "active")
-    return "O acompanhamento terminou. Saia do acompanhamento para continuar.";
-  if (support.access_mode !== "full") return "Este acompanhamento permite somente leitura.";
+    return "The support session ended. Leave the support session to continue.";
+  if (support.access_mode !== "full") return "This support session is read-only.";
   return null;
 }
 
@@ -46,7 +46,7 @@ export function supportWriteError(
  * `tests/unit/acoes-nao-criam-acesso-permanente-em-acompanhamento.test.ts`.
  */
 export const PERMANENT_ACCESS_MESSAGE =
-  "A gestão de acessos permanentes exige um administrador direto da organização.";
+  "Managing permanent access requires a direct administrator of the organization.";
 export function permanentAccessError(support: SupportContext | null | undefined): string | null {
   return support ? PERMANENT_ACCESS_MESSAGE : null;
 }
@@ -82,7 +82,7 @@ export async function requireSupportWrite(targetOrganizationId?: string) {
   } catch {
     return fail(
       "upstream_unavailable",
-      "Não foi possível confirmar a permissão de acompanhamento.",
+      "Couldn't confirm the support session permission.",
       503,
     );
   }
@@ -107,7 +107,7 @@ export async function authenticatedSessionId(): Promise<string> {
   const {
     data: { user },
   } = await db.auth.getUser();
-  if (!user) throw new Error("Sessão ausente.");
+  if (!user) throw new Error("Session missing.");
   const { data } = await db.auth.getClaims();
   return z.string().uuid().parse(data?.claims.session_id);
 }

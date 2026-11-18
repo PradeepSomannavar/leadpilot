@@ -52,7 +52,7 @@ const COLUNAS = "id, user_id, exception_date, is_unavailable, start_minute, end_
 
 const criarSchema = z
   .object({
-    exception_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use uma data em AAAA-MM-DD"),
+    exception_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in YYYY-MM-DD"),
     /** Ausente = a própria pessoa. Manager+ pode informar outra (a RLS decide). */
     user_id: z.string().uuid().optional(),
     is_unavailable: z.boolean().default(true),
@@ -61,7 +61,7 @@ const criarSchema = z
     reason: z.string().trim().max(200).optional(),
   })
   .refine((v) => v.end_minute > v.start_minute, {
-    message: "O fim precisa ser depois do começo.",
+    message: "The end must be after the start.",
     path: ["end_minute"],
   });
 
@@ -184,12 +184,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     // não erro de sistema. 42501 é a RLS dizendo que esta pessoa não escreve na
     // agenda daquela outra.
     if (error.code === "23505") {
-      return fail("conflict", t("Já existe um bloqueio para este dia e horário."), 409, {
+      return fail("conflict", t("There's already a block for this day and time."), 409, {
         requestId,
       });
     }
     if (error.code === "42501") {
-      return fail("forbidden", t("Você só pode alterar a sua própria agenda."), 403, { requestId });
+      return fail("forbidden", t("You can only change your own calendar."), 403, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -223,7 +223,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
 
   const lido = apagarSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) return fail("validation_failed", t("id inválido."), 422, { requestId });
+  if (!lido.success) return fail("validation_failed", t("invalid id."), 422, { requestId });
 
   // ⚠️ DELETE de verdade, e é a exceção consciente à regra "nada é apagado" do
   // CLAUDE.md. Um bloqueio não é fato histórico: é uma regra que vale enquanto
@@ -241,7 +241,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
   // Sem linha: ou não existe, ou a RLS não deixou ver. Os dois viram 404 — dizer
   // "existe, mas não é sua" já é contar algo sobre a agenda alheia.
-  if (!data) return fail("not_found", t("Bloqueio não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Block not found."), 404, { requestId });
 
   void audit({
     action: "agenda.bloqueio_removido",

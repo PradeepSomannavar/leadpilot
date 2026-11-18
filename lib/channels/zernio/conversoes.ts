@@ -49,7 +49,7 @@ function motivoDaFalha(falhas: unknown[] | undefined): string {
     const msg = f.message ?? f.error ?? f.reason;
     if (typeof msg === "string" && msg) return msg;
   }
-  return "evento recusado pela plataforma";
+  return "event refused by the platform";
 }
 
 function esperaDe(res: Response): number {
@@ -68,7 +68,7 @@ export async function zernioReportConversion(
     });
   } catch (err) {
     // Consulta ao banco que falhou é instabilidade, não configuração errada.
-    return { outcome: "retry", detail: resumo(`credencial ilegível: ${String(err)}`) };
+    return { outcome: "retry", detail: resumo(`unreadable credential: ${String(err)}`) };
   }
   if (!creds) return { outcome: "rejected", detail: "zernio_not_configured" };
 

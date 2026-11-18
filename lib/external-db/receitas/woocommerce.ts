@@ -31,7 +31,7 @@ const prefixoSchema = z
   .string()
   .min(1)
   .max(20)
-  .regex(PREFIXO_REGEX, "Use apenas letras, números e underline no prefixo.")
+  .regex(PREFIXO_REGEX, "Use only letters, numbers and underscore in the prefix.")
   .default(PREFIXO_PADRAO);
 
 /** O que o admin preenche na tela: o prefixo das tabelas do WordPress. */
@@ -74,14 +74,7 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
   rotulo: "WooCommerce store products",
   resumo: "The store's published products: title, price, SKU and stock.",
   descricao:
-    "Lê os produtos publicados do WordPress/WooCommerce: título, preço, SKU e estoque. " +
-    "O prefixo é o que aparece antes de _posts no banco do WordPress (padrão wp_). " +
-    "Para trazer os mais novos primeiro (por exemplo, 'os últimos produtos'), use ordem: \"recentes\"; sem ordem, vêm os mais antigos. " +
-    "O cliente pede vários itens? Separe cada um em um termo, no singular ou plural, sem \"e\" nem vírgula dentro do termo " +
-    '(ex.: "camisetas e sorvetes" vira termos: ["camiseta", "sorvete"]). ' +
-    "Cada termo casa com as palavras dele (em qualquer forma aceita) em título, SKU ou resumo (post_excerpt). " +
-    "O teto é o limite vezes o número de termos (até 20). Sem foto e sem funil nesta fatia (R4/R5 ficam para depois). " +
-    "Se um termo não trouxer nada, tente um sinônimo numa nova chamada.",
+    "Reads the published WordPress/WooCommerce products: title, price, SKU and stock. The prefix is what appears before _posts in the WordPress database (default wp_). To bring the newest first (for example, 'the latest products'), use ordem: \"recentes\"; without an order, the oldest come first. Does the customer ask for several items? Split each one into a term, singular or plural, without \"and\" or a comma inside the term (e.g.: \"t-shirts and ice creams\" becomes termos: [\"t-shirt\", \"ice cream\"]). Each term matches its words (in any accepted form) in title, SKU or excerpt (post_excerpt). The cap is the limit times the number of terms (up to 20). No photo and no pipeline in this slice (R4/R5 come later). If a term brings nothing, try a synonym in a new call.",
   parametrosFixos: PARAMETROS_FIXOS_WOOCOMMERCE,
   parametrosDaBusca: PARAMETROS_DA_BUSCA_WOOCOMMERCE,
   tabelas: (fixos) => {

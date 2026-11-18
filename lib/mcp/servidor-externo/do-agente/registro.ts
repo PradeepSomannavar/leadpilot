@@ -206,7 +206,7 @@ export function nomeDaFerramentaDeAcesso(slug: string): string {
 
 // ─── Entrada da tela ─────────────────────────────────────────────────────────
 
-const escopo = z.string().trim().regex(/^[\x21\x23-\x5B\x5D-\x7E]{1,128}$/, "escopo inválido");
+const escopo = z.string().trim().regex(/^[\x21\x23-\x5B\x5D-\x7E]{1,128}$/, "invalid scope");
 
 /** O que a action de cadastro recebe. `chave`/`clientSecret` vazios = manter o atual. */
 export const EntradaDoServidorSchema = z

@@ -11,10 +11,10 @@ export const TOOLS_HONORARIOS = declararTools([
   {
     name: "crm_get_honorarios_contrato",
     category: "read",
-    rotulo: "Ver o contrato de honorários do caso",
+    rotulo: "See the case's fee contract",
     explicacao:
-      "Mostra o modelo de cobrança do caso (fixo, êxito ou misto) e o valor ou percentual combinado, para o assistente responder sobre honorários sem inventar um número.",
-    oQueToca: "Contrato de honorários",
+      "Shows the case's billing model (fixed, success-based or mixed) and the agreed amount or percentage, so the assistant answers about fees without making up a number.",
+    oQueToca: "Fee contract",
     risco: "seguro",
     // Só `atender`, nunca `vender` (o pacote padrão do onboarding — CLAUDE.md /
     // `pacote-reserva-vaga-da-critica.test.ts`): `vender` já consome a folga do
@@ -27,10 +27,10 @@ export const TOOLS_HONORARIOS = declararTools([
   {
     name: "crm_list_honorarios_parcelas",
     category: "read",
-    rotulo: "Ver as parcelas de honorários",
+    rotulo: "See the fee installments",
     explicacao:
-      "Mostra as parcelas de um contrato de honorários com vencimento, valor e se já foi paga, para o assistente confirmar cobrança em vez de estimar.",
-    oQueToca: "Parcelas de honorários",
+      "Shows the installments of a fee contract with due date, amount and whether it's already paid, so the assistant confirms charges instead of estimating.",
+    oQueToca: "Fee installments",
     risco: "seguro",
     pacotes: ["atender"],
     modulo: "honorarios",

@@ -105,6 +105,6 @@ function recusa(qual: string): McpAuthError {
   return new McpAuthError(
     MCP_RATE_LIMITED,
     429,
-    `Teto de chamadas do MCP excedido (${qual}). Tente de novo em ${JANELA_SEGUNDOS}s.`,
+    `MCP call cap exceeded (${qual}). Try again in ${JANELA_SEGUNDOS}s.`,
   );
 }

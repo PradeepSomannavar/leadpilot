@@ -24,7 +24,7 @@ import { ehProvedorSuportado, IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from ".
 
 /** A recusa de toda escrita que tenta gravar um provedor desligado (422 `provedor_desligado`). */
 export const MENSAGEM_PROVEDOR_DESLIGADO =
-  "a assinatura do ChatGPT está desligada nesta instalação — quem administra o servidor liga em Recursos opcionais";
+  "the ChatGPT subscription is turned off on this installation — whoever administers the server turns it on in Optional features";
 
 export async function provedorOferecido(db: SupabaseClient): Promise<(id: string) => boolean> {
   const assinaturaLigada = await moduloLigado(db, "login_codex");

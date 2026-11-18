@@ -117,8 +117,8 @@ export async function segurarEnvioPorToken(
     { motivo: decisao.motivo, libera_em: liberaEm, retry_after_seconds: retryAfterSeconds },
     entrada.requestId,
     decisao.motivo === "teto_diario"
-      ? `Este número atingiu o limite de envios de hoje. Tente de novo depois de ${liberaEm} (em ${retryAfterSeconds}s).`
-      : `Envios rápidos demais para este número. Tente de novo em ${retryAfterSeconds}s.`,
+      ? `This number has reached today's sending limit. Try again after ${liberaEm} (in ${retryAfterSeconds}s).`
+      : `Sending too fast for this number. Try again in ${retryAfterSeconds}s.`,
   );
 }
 

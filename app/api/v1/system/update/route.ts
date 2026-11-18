@@ -45,7 +45,7 @@ export const dynamic = "force-dynamic";
 
 const RUN_IN_PROGRESS_MESSAGE = "An update is already in progress.";
 const SEM_FALHA_PARA_DESFAZER = "There's no failed update to undo right now.";
-const SEM_FALHA_PARA_FORCAR = "Não há nenhuma atualização com falha para forçar agora.";
+const SEM_FALHA_PARA_FORCAR = "There's no failed update to force right now.";
 
 /**
  * O corpo é lido com folga de propósito: o clique antigo da própria tela manda
@@ -228,7 +228,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       logger.error("[system/update] leitura do run da força falhou", {
         error: leituraFalha.message,
       });
-      return fail("internal_error", "Não consegui montar o pedido de força.", 500);
+      return fail("internal_error", "Couldn't build the force request.", 500);
     }
 
     const falhou =
@@ -284,7 +284,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         status: "failed",
         finished_at: new Date().toISOString(),
         log_tail:
-          "Run abandonado: o agente do host não reportou o desfecho a tempo (agente parado ou travado).",
+          "Run abandoned: the host agent didn't report the outcome in time (agent stopped or stuck).",
       })
       .eq("id", running.id)
       .eq("status", "dispatched");

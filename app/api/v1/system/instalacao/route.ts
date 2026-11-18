@@ -79,10 +79,10 @@ export async function GET(req: NextRequest) {
         feita: false,
         ...(aindaVerificando ? { aindaVerificando: true } : {}),
         motivo: aindaVerificando
-          ? "A chave acabou de ser cadastrada e ainda está sendo conferida."
+          ? "The key was just added and is still being checked."
           : origemDaChave === "nenhuma"
-            ? "Não há chave para testar."
-            : "Não há modelo desta empresa de IA nesta instalação ainda.",
+            ? "There's no key to test."
+            : "There's no model from this AI company on this installation yet.",
       },
     });
   }
@@ -112,8 +112,8 @@ export async function GET(req: NextRequest) {
         ...retrato,
         prova:
           reason === "not_validated"
-            ? { feita: false, aindaVerificando: true, motivo: "A chave acabou de ser cadastrada e ainda está sendo conferida." }
-            : { feita: false, motivo: "Não consegui abrir a chave cadastrada para testá-la." },
+            ? { feita: false, aindaVerificando: true, motivo: "The key was just added and is still being checked." }
+            : { feita: false, motivo: "Couldn't open the saved key to test it." },
       });
     }
   } else {
@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
   if (!apiKey) {
     return ok({
       ...retrato,
-      prova: { feita: false, motivo: "Não há chave para testar." },
+      prova: { feita: false, motivo: "There's no key to test." },
     });
   }
 

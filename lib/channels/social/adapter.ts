@@ -61,7 +61,7 @@ export const socialAdapter: ChannelAdapter = {
       organizationId: input.organizationId,
       accountId: input.sessionRef,
     });
-    if (!creds) throw new Error("Credencial indisponível para baixar a mídia.");
+    if (!creds) throw new Error("Credential unavailable to download the media.");
     // Only the provider's own media endpoint receives its API key, never a CDN or redirect.
     const providerMedia =
       url.origin === new URL(zernioBaseUrl()).origin && url.pathname.startsWith("/api/v1/");
@@ -70,7 +70,7 @@ export const socialAdapter: ChannelAdapter = {
       signal: AbortSignal.timeout(15_000),
       headers: providerMedia ? { Authorization: `Bearer ${creds.apiKey}` } : {},
     });
-    if (!response.ok) throw new Error(`Falha ao baixar mídia (HTTP ${response.status}).`);
+    if (!response.ok) throw new Error(`Failed to download media (HTTP ${response.status}).`);
     if (Number(response.headers.get("content-length") ?? 0) > MAX_MEDIA_BYTES) {
       await response.body?.cancel();
       throw new MediaTooLargeError();
@@ -78,7 +78,7 @@ export const socialAdapter: ChannelAdapter = {
     const chunks: Uint8Array[] = [];
     let size = 0;
     const reader = response.body?.getReader();
-    if (!reader) throw new Error("A mídia retornou um corpo vazio.");
+    if (!reader) throw new Error("The media returned an empty body.");
     try {
       while (true) {
         const { done, value } = await reader.read();
@@ -103,18 +103,18 @@ export const socialAdapter: ChannelAdapter = {
     };
   },
   async sendTemplate() {
-    throw new Error("Esta rede não usa modelos de WhatsApp.");
+    throw new Error("This network doesn't use WhatsApp templates.");
   },
   async send(envelope) {
     if (!envelope.providerConversationId)
-      throw new Error("Aguarde uma mensagem do cliente para responder nesta rede.");
+      throw new Error("Wait for a message from the customer to reply on this network.");
     if (!["text", "image", "video", "audio"].includes(envelope.kind))
-      throw new Error("Este tipo de mensagem ainda não é suportado nesta rede.");
+      throw new Error("This type of message isn't supported on this network yet.");
     const creds = await zernioCredsForAccountId(createAdminClient(), {
       organizationId: envelope.organizationId,
       accountId: envelope.sessionRef,
     });
-    if (!creds) throw new Error("Reconecte esta conta em Redes sociais.");
+    if (!creds) throw new Error("Reconnect this account in Social networks.");
     await envelope.beforeSend?.();
     const result = await socialRequest(
       creds.apiKey,
@@ -133,7 +133,7 @@ export const socialAdapter: ChannelAdapter = {
     const parsed = z.object({ data: z.object({ messageId: z.string().min(1) }) }).safeParse(result);
     if (!parsed.success)
       throw new Error(
-        "Envio sem confirmação do provedor. Confira a conversa antes de tentar novamente.",
+        "Sent without confirmation from the provider. Check the conversation before trying again.",
       );
     return { externalId: socialMessageId(creds.accountId, parsed.data.data.messageId) };
   },

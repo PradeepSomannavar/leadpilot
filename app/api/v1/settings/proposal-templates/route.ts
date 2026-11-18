@@ -32,9 +32,9 @@ const postSchema = z.union([
 
 const SECAO_INICIAL = {
   id: "summary",
-  title: "Resumo da proposta",
+  title: "Proposal summary",
   titleEs: null,
-  body: "Esta proposta apresenta {{project.name}} para {{client.company_or_name}}.",
+  body: "This proposal presents {{project.name}} to {{client.company_or_name}}.",
   bodyEs: null,
   required: true,
   conditional: false,

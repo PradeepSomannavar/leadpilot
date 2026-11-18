@@ -72,11 +72,11 @@ function actorAudit(ctx: McpContext): {
 /** Texto de ENSINO para os alvos que não existem — o modelo corrige e segue. */
 const ENSINO_DE_ALVO: Record<string, string> = {
   negocio_nao_encontrado:
-    "não existe oportunidade com esse identificador nesta organização — confira com a capacidade de listar oportunidades antes de tentar de novo.",
+    "there's no opportunity with that identifier in this organization — check with the list-opportunities capability before trying again.",
   negocio_sem_contato:
-    "esta oportunidade não tem cliente vinculado, então não há para quem voltar a falar. Vincule um cliente antes de marcar um retorno.",
+    "this opportunity has no linked customer, so there's nobody to talk to again. Link a customer before scheduling a follow-up.",
   cliente_nao_encontrado:
-    "informe o identificador da oportunidade (lead_id) ou do cliente (contact_id) — um dos dois é obrigatório e precisa existir nesta organização.",
+    "provide the opportunity's identifier (lead_id) or the customer's (contact_id) — one of the two is required and must exist in this organization.",
 };
 
 // ---------------------------------------------------------------------------
@@ -112,16 +112,7 @@ const agendarShape = {
 export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
   name: "crm_schedule_followup",
   description:
-    "Agenda o retorno ao cliente num momento futuro. Informe lead_id OU contact_id. " +
-    "QUANDO: informe `in_hours` (prazo a partir de agora — ex.: 72 para 'daqui a três dias') " +
-    "OU `promised_at` (instante ISO 8601 absoluto). SE VOCÊ NÃO SABE QUE DIA É HOJE, USE " +
-    "`in_hours` — é o caminho certo e não exige adivinhar a data. " +
-    "Um retorno vivo por cliente: se já houver, a chamada devolve agendado=false com o motivo, " +
-    "e não é erro — é para você seguir sem duplicar. " +
-    "ISTO NÃO É COMPROMISSO COM HORA MARCADA: é decisão interna nossa de voltar a falar. O cliente " +
-    "não fica sabendo, e nada é reservado na agenda de ninguém. Se ele ESCOLHEU um horário para ser " +
-    "atendido, é outra coisa — use a ferramenta de marcar compromisso, se você tiver uma; se não " +
-    "tiver, diga que alguém da equipe confirma o horário e NÃO registre isso como retorno.",
+    "Schedules a follow-up with the customer at a future time. Provide lead_id OR contact_id. WHEN: provide `in_hours` (time frame from now — e.g.: 72 for 'in three days') OR `promised_at` (absolute ISO 8601 instant). IF YOU DON'T KNOW WHAT DAY IT IS TODAY, USE `in_hours` — it's the right path and doesn't require guessing the date. One live follow-up per customer: if there's already one, the call returns agendado=false with the reason, and it's not an error — it's so you carry on without duplicating. THIS ISN'T AN APPOINTMENT AT A SET TIME: it's our internal decision to talk again. The customer doesn't find out, and nothing is reserved on anyone's calendar. If they CHOSE a time to be served, that's something else — use the booking tool, if you have one; if you don't, say someone from the team will confirm the time and DON'T record it as a follow-up.",
   inputSchema: agendarShape,
   category: "write",
   requiresRole: "ai_operator",
@@ -153,8 +144,7 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
         agendado: false,
         motivo: "quando_ausente",
         mensagem:
-          "diga QUANDO: `in_hours` (prazo a partir de agora, ex.: 72 para daqui a três dias) " +
-          "ou `promised_at` (instante ISO 8601 absoluto). Se você não sabe que dia é hoje, use `in_hours`.",
+          "say WHEN: `in_hours` (time frame from now, e.g.: 72 for in three days) or `promised_at` (absolute ISO 8601 instant). If you don't know what day it is today, use `in_hours`.",
       };
     }
 
@@ -183,22 +173,18 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
         const tardeDemais = new Date(agora.getTime() + maxAheadMs).toISOString();
         const ensino: Record<string, string> = {
           instante_invalido:
-            `promised_at não é uma data ISO 8601 válida. AGORA é ${agoraIso} — some o prazo pedido ` +
-            `a este instante e mande o resultado absoluto (ex.: '${cedoDemais}').`,
+            `promised_at isn't a valid ISO 8601 date. NOW is ${agoraIso} — add the requested time frame to this instant and send the absolute result (e.g.: '${cedoDemais}').`,
           instante_no_passado:
-            `a data informada já passou: AGORA é ${agoraIso}. Some o prazo combinado a este ` +
-            `instante e mande a data absoluta resultante — não repita a mesma data.`,
+            `the given date has already passed: NOW is ${agoraIso}. Add the agreed time frame to this instant and send the resulting absolute date — don't repeat the same date.`,
           instante_fora_da_janela:
-            `horário fora da janela aceitável. AGORA é ${agoraIso}; o retorno tem de cair entre ` +
-            `${cedoDemais} e ${tardeDemais} (${duracaoLegivel(minAheadMs)} a ${duracaoLegivel(maxAheadMs)} a partir de agora).`,
+            `time outside the acceptable window. NOW is ${agoraIso}; the follow-up has to fall between ${cedoDemais} and ${tardeDemais} (${duracaoLegivel(minAheadMs)} to ${duracaoLegivel(maxAheadMs)} from now).`,
           ja_existe_retorno:
-            "este cliente JÁ tem um retorno marcado — não marque outro (evita insistir com a mesma pessoa " +
-            "várias vezes). Se precisa mudar o horário, cancele o existente antes.",
+            "this customer ALREADY has a follow-up scheduled — don't schedule another (avoids insisting with the same person several times). If you need to change the time, cancel the existing one first.",
         };
         return {
           agendado: false,
           motivo: resultado.codigo,
-          mensagem: ensino[resultado.codigo] ?? "não foi possível marcar o retorno.",
+          mensagem: ensino[resultado.codigo] ?? "couldn't schedule the follow-up.",
           ...(resultado.existente
             ? {
                 retorno_existente: {
@@ -213,7 +199,7 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
       return {
         agendado: false,
         motivo: resultado.codigo,
-        mensagem: ENSINO_DE_ALVO[resultado.codigo] ?? "alvo não encontrado.",
+        mensagem: ENSINO_DE_ALVO[resultado.codigo] ?? "target not found.",
       };
     }
 
@@ -242,7 +228,7 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
       lead_id: resultado.alvo?.leadId ?? null,
       contact_id: resultado.retorno.contactId,
       mensagem:
-        "retorno marcado. Encerre o turno agora; o sistema volta a falar com o cliente no horário combinado.",
+        "follow-up scheduled. End the turn now; the system will talk to the customer again at the agreed time.",
     };
   },
 };
@@ -259,11 +245,7 @@ const cancelarShape = {
 export const crmCancelFollowup: McpToolDefinition<typeof cancelarShape> = {
   name: "crm_cancel_followup",
   description:
-    "Cancela um retorno agendado que ainda não disparou. Use quando o cliente já respondeu ou o " +
-    "motivo do retorno deixou de existir — insistir com quem já respondeu é dano. " +
-    "Retorno já disparado ou já cancelado devolve cancelado=false, e isso não é erro. " +
-    "Cancela o RETORNO INTERNO, não um compromisso com hora marcada: se o cliente avisou que não " +
-    "vai a um horário combinado com ele, esta ferramenta não desmarca isso.",
+    "Cancels a scheduled follow-up that hasn't triggered yet. Use it when the customer has already replied or the reason for the follow-up no longer exists — insisting with someone who already replied is harmful. A follow-up already triggered or already canceled returns cancelado=false, and that's not an error. It cancels the INTERNAL FOLLOW-UP, not an appointment at a set time: if the customer said they won't make a time agreed with them, this tool doesn't cancel that.",
   inputSchema: cancelarShape,
   category: "write",
   requiresRole: "ai_operator",
@@ -286,8 +268,8 @@ export const crmCancelFollowup: McpToolDefinition<typeof cancelarShape> = {
         motivo: resultado.codigo,
         mensagem:
           resultado.codigo === "nao_encontrado"
-            ? "não existe retorno com esse identificador nesta organização."
-            : "este retorno já aconteceu ou já tinha sido cancelado — não há o que desmarcar.",
+            ? "there's no follow-up with that identifier in this organization."
+            : "this follow-up has already happened or had already been canceled — there's nothing to cancel.",
         ...(resultado.existente ? { situacao: resultado.existente.situacao } : {}),
       };
     }
@@ -331,15 +313,7 @@ const listarShape = {
 export const crmListFollowups: McpToolDefinition<typeof listarShape> = {
   name: "crm_list_followups",
   description:
-    "Lista os retornos de um cliente (informe lead_id OU contact_id), do mais próximo para o mais " +
-    "antigo. Cada item traz situacao: 'agendado' (ainda vai acontecer), 'disparado' (já aconteceu), " +
-    "'nao_disparado' (a empresa estava parada e o retorno NÃO saiu: não diga ao cliente que saiu) ou 'cancelado' (alguém desmarcou, com motivo_do_cancelamento). Valores novos de situacao podem " +
-    "aparecer em versões futuras: trate um valor desconhecido como 'não sei se saiu', nunca como 'saiu'. É por aqui que você descobre " +
-    "que um humano desmarcou o retorno — se descobrir, NÃO reagende o mesmo retorno. " +
-    "Lista RETORNOS INTERNOS, não compromissos com hora marcada. O mesmo cliente pode ter os dois, " +
-    "e não encontrar nada aqui não significa que ele não tenha um horário combinado." +
-    " Em conversa de atendimento, lista apenas os retornos do contato desta conversa (sem lead_id " +
-    "nem contact_id, usa ele).",
+    "Lists a customer's follow-ups (provide lead_id OR contact_id), from nearest to oldest. Each item brings situacao: 'agendado' (still to happen), 'disparado' (already happened), 'nao_disparado' (the company was stopped and the follow-up did NOT go out: don't tell the customer it went out) or 'cancelado' (someone canceled it, with motivo_do_cancelamento). New situacao values may appear in future versions: treat an unknown value as 'I don't know if it went out', never as 'it went out'. This is how you find out a human canceled the follow-up — if you find out, DON'T reschedule the same follow-up. It lists INTERNAL FOLLOW-UPS, not appointments at a set time. The same customer can have both, and finding nothing here doesn't mean they don't have an agreed time. In a support conversation, it lists only the follow-ups of this conversation's contact (without lead_id or contact_id, it uses that contact).",
   inputSchema: listarShape,
   category: "read",
   requiresRole: "agent",
@@ -367,8 +341,7 @@ export const crmListFollowups: McpToolDefinition<typeof listarShape> = {
           permitido: false,
           motivo: "fora_da_conversa",
           mensagem:
-            "esta conversa é com outra pessoa — os retornos de quem não é este cliente não são seus " +
-            "para ver; siga a conversa com quem está falando.",
+            "this conversation is with another person — the follow-ups of someone who isn't this customer aren't yours to see; carry on the conversation with whoever is talking.",
         };
       }
     }
@@ -382,7 +355,7 @@ export const crmListFollowups: McpToolDefinition<typeof listarShape> = {
       return {
         retornos: [],
         motivo: resultado.codigo,
-        mensagem: ENSINO_DE_ALVO[resultado.codigo] ?? "alvo não encontrado.",
+        mensagem: ENSINO_DE_ALVO[resultado.codigo] ?? "target not found.",
       };
     }
 
@@ -420,16 +393,7 @@ const radarShape = {
 export const crmListAtRiskLeads: McpToolDefinition<typeof radarShape> = {
   name: "crm_list_at_risk_leads",
   description:
-    "Radar de risco: as oportunidades ABERTAS que passaram da janela de esfriamento do próprio " +
-    "estágio. Cada item traz risk='critico'|'em_risco'|'em_voo' (em_voo = já há retorno agendado, " +
-    "o sistema mantém viva), horas sem movimento, dono e a conversa. Ordenado por urgência. " +
-    "Traz TAMBÉM `sem_proximo_passo`: demandas abertas para as quais nada está marcado para " +
-    "acontecer — cada uma é alguém esperando sem previsão. Campos: contact_id, contact_name, " +
-    "horas_aberta e origem. Essas NÃO saem sozinhas: resolva cada uma agendando um retorno " +
-    "para o contact_id do item " +
-    "ou registrando o desfecho (crm_close_demand), " +
-    "conforme o caso. `total_sem_proximo_passo` cabe zerar; é o único número aqui cujo alvo é 0." +
-    " Em conversa de atendimento, o radar cobre apenas o contato desta conversa.",
+    "Risk radar: the OPEN opportunities that passed their own stage's cooling window. Each item brings risk='critico'|'em_risco'|'em_voo' (em_voo = there's already a follow-up scheduled, the system keeps it alive), hours without movement, owner and the conversation. Sorted by urgency. It ALSO brings `sem_proximo_passo`: open requests for which nothing is scheduled to happen — each one is someone waiting with no forecast. Fields: contact_id, contact_name, horas_aberta and origem. These DON'T go away on their own: resolve each one by scheduling a follow-up for the item's contact_id or recording the outcome (crm_close_demand), as appropriate. `total_sem_proximo_passo` should be brought to zero; it's the only number here whose target is 0. In a support conversation, the radar covers only this conversation's contact.",
   inputSchema: radarShape,
   category: "read",
   requiresRole: "agent",
@@ -461,10 +425,7 @@ const encerrarShape = {
 export const crmCloseDemand: McpToolDefinition<typeof encerrarShape> = {
   name: "crm_close_demand",
   description:
-    "Encerra a demanda: move a oportunidade para o estágio terminal do funil como ganha " +
-    "(outcome='won') ou perdida (outcome='lost', com reason obrigatório). É o outro lado do " +
-    "acompanhamento: demanda aberta precisa de próximo passo OU de desfecho registrado. " +
-    "Idempotente — encerrar de novo devolve o estado atual sem alterar nada.",
+    "Closes the request: moves the opportunity to the pipeline's terminal stage as won (outcome='won') or lost (outcome='lost', with a required reason). It's the other side of follow-up: an open request needs a next step OR a recorded outcome. Idempotent — closing again returns the current state without changing anything.",
   inputSchema: encerrarShape,
   category: "write",
   requiresRole: "agent",
@@ -509,10 +470,7 @@ const reativacaoShape = {
 export const crmProposeReactivation: McpToolDefinition<typeof reativacaoShape> = {
   name: "crm_propose_reactivation",
   description:
-    "Cria uma proposta de retomada de contato para uma oportunidade que esfriou. A proposta aparece " +
-    "no cartão do negócio para um humano aprovar; NADA é enviado ao cliente por conta dela, e ela " +
-    "vence sozinha se ninguém decidir. Recusa se já houver proposta viva ou se o negócio não tiver " +
-    "cliente vinculado.",
+    "Creates a proposal to get back in touch for an opportunity that cooled down. The proposal appears on the deal card for a human to approve; NOTHING is sent to the customer because of it, and it expires on its own if nobody decides. Refuses if there's already a live proposal or the deal has no linked customer.",
   inputSchema: reativacaoShape,
   category: "write",
   requiresRole: "agent",
@@ -537,7 +495,7 @@ export const crmProposeReactivation: McpToolDefinition<typeof reativacaoShape> =
       return {
         proposta_criada: false,
         motivo: "negocio_encerrado",
-        mensagem: "este negócio já foi encerrado — não há contato a retomar.",
+        mensagem: "this deal has already been closed — there's no contact to resume.",
       };
     }
     if (!alvo.contact_id) {
@@ -574,7 +532,7 @@ export const crmProposeReactivation: McpToolDefinition<typeof reativacaoShape> =
         proposta_criada: false,
         motivo: "ja_existe_proposta",
         mensagem:
-          "este negócio já tem uma sugestão de retomada aguardando decisão de uma pessoa — não crie outra.",
+          "this deal already has a re-engagement suggestion waiting for a person's decision — don't create another.",
       };
     }
 
@@ -596,7 +554,7 @@ export const crmProposeReactivation: McpToolDefinition<typeof reativacaoShape> =
       lead_id: input.lead_id,
       vence_em: proposta.expiresAt.toISOString(),
       mensagem:
-        "sugestão registrada. Uma pessoa precisa aprovar antes de qualquer mensagem sair para o cliente.",
+        "suggestion recorded. A person needs to approve it before any message goes out to the customer.",
     };
   },
 };
@@ -629,12 +587,7 @@ const inscreverShape = {
 export const crmEnrollFollowupFlow: McpToolDefinition<typeof inscreverShape> = {
   name: "crm_enroll_followup_flow",
   description:
-    "Inscreve o cliente num acompanhamento já configurado (um fluxo), que cuida do resto: " +
-    "quando falar, o que dizer e quando parar. Use quando o atendimento terminou e ainda há " +
-    "um motivo para voltar a falar mais adiante — por exemplo, um retorno de manutenção. " +
-    "ISTO NÃO FALA COM O CLIENTE AGORA e não reserva nada na agenda dele: é o acompanhamento " +
-    "começando a correr. Um acompanhamento vivo por cliente: se já houver, a resposta vem com " +
-    "inscrito=false e o motivo, e NÃO é erro — siga sem tentar de novo.",
+    "Enrolls the customer in a follow-up already set up (a flow), which takes care of the rest: when to talk, what to say and when to stop. Use it when the conversation is over and there's still a reason to talk again later — for example, a maintenance follow-up. THIS DOESN'T TALK TO THE CUSTOMER NOW and doesn't reserve anything on their calendar: it's the follow-up starting to run. One live follow-up per customer: if there's already one, the response comes with inscrito=false and the reason, and it's NOT an error — carry on without trying again.",
   inputSchema: inscreverShape,
   category: "write",
   requiresRole: "ai_operator",
@@ -680,7 +633,7 @@ export const crmEnrollFollowupFlow: McpToolDefinition<typeof inscreverShape> = {
       inscrito: true,
       enrollment_id: enrollmentId,
       mensagem:
-        "acompanhamento iniciado. Não anuncie isso ao cliente: quem fala com ele é o próprio acompanhamento, no tempo dele.",
+        "follow-up started. Don't announce it to the customer: the follow-up itself talks to them, in its own time.",
     };
   },
 };

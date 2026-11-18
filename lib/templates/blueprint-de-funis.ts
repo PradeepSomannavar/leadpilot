@@ -197,7 +197,7 @@ const etapaSchema = z
   // O CHECK `crm_stages_won_lost_mutex` do banco — recusar aqui é dizer o
   // motivo em português antes de o Postgres devolver um 23514 cru.
   .refine((etapa) => !(etapa.is_won && etapa.is_lost), {
-    message: "A etapa não pode ser de ganho e de perda ao mesmo tempo.",
+    message: "The stage can't be both won and lost at the same time.",
   });
 
 const funilSchema = z.object({
@@ -228,14 +228,14 @@ const itensSchema = z
         ctx.addIssue({
           code: "custom",
           path: [indice, "etapas"],
-          message: "O funil tem mais de uma etapa de ganho.",
+          message: "The pipeline has more than one won stage.",
         });
       }
       if (funil.etapas.filter((etapa) => etapa.is_lost).length > 1) {
         ctx.addIssue({
           code: "custom",
           path: [indice, "etapas"],
-          message: "O funil tem mais de uma etapa de perda.",
+          message: "The pipeline has more than one loss stage.",
         });
       }
     });
@@ -294,7 +294,7 @@ export function nomeDeCopia(nome: string, nomesExistentes: readonly string[]): s
   for (const candidato of nomesDaCadeia(nome)) {
     if (!ocupados.has(chaveDeNome(candidato))) return candidato;
   }
-  throw new Error("inalcançável: a cadeia de nomes é infinita");
+  throw new Error("unreachable: the chain of names is infinite");
 }
 
 /** `Nome`, `Nome (importado)`, `Nome (importado 2)`, … — cortados no teto de 80. */

@@ -50,7 +50,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", "Comanda não encontrada.", 404, { requestId });
+  if (!data) return fail("not_found", "Tab not found.", 404, { requestId });
 
   const itens = (data.sale_items ?? []) as Array<{ total_cents: number }>;
   const soma = itens.reduce((acc, i) => acc + Number(i.total_cents), 0);
@@ -95,14 +95,14 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .select("id, status, number")
     .eq("id", id)
     .maybeSingle();
-  if (!atual) return fail("not_found", "Comanda não encontrada.", 404, { requestId });
+  if (!atual) return fail("not_found", "Tab not found.", 404, { requestId });
 
   if (atual.status !== "open") {
     return fail(
       "conflict",
       atual.status === "finalized"
-        ? "Comanda já finalizada. Para desfazer, use o estorno."
-        : "Comanda cancelada não aceita alteração.",
+        ? "Tab already closed. To undo it, use the reversal."
+        : "A canceled tab can't be changed.",
       409,
       { requestId },
     );

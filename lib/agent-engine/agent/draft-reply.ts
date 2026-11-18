@@ -80,19 +80,18 @@ export async function generateDraftReply(
   const decisao = ctx.context.last_human_decision;
   const blocoDecisao = decisao
     ? decisao.decision === 'dismissed'
-      ? `\n\n[DECISÃO DO VENDEDOR] Ele JÁ DESCARTOU esta próxima ação: "${decisao.action}". ` +
-        `NÃO sugira essa ação nem uma reformulação dela. Se for o único caminho que resta, ` +
-        `escreva uma resposta que avance a conversa por outro lado.`
-      : `\n\n[DECISÃO DO VENDEDOR] Ele JÁ APROVOU esta próxima ação: "${decisao.action}". ` +
-        `A sugestão deve APOIAR essa ação, não propor outra em lugar dela.`
+      ? `
+
+[SALESPERSON'S DECISION] They ALREADY DISCARDED this next action: "${decisao.action}". DON'T suggest this action or a rewording of it. If it's the only path left, write a reply that moves the conversation forward another way.`
+      : `
+
+[SALESPERSON'S DECISION] They ALREADY APPROVED this next action: "${decisao.action}". The suggestion must SUPPORT this action, not propose another in its place.`
     : '';
 
   const system =
-    `${agent.systemPrompt}\n\n` +
-    `[MODO RASCUNHO] Gere UMA resposta pronta para o vendedor humano enviar ao cliente. ` +
-    `Escreva como o vendedor (NÃO se identifique como assistente/IA, NÃO use disclosure de bot). ` +
-    `Responda só com o texto da mensagem, sem aspas nem comentários.` +
-    blocoDecisao;
+    `${agent.systemPrompt}
+
+[DRAFT MODE] Generate ONE ready reply for the human salesperson to send to the customer. Write as the salesperson (DON'T identify yourself as an assistant/AI, DON'T use a bot disclosure). Reply only with the message text, without quotes or comments.${blocoDecisao}`;
 
   const messages: ModelMessage[] = ctx.context.messages.map((m) => ({
     role: m.direction === 'inbound' ? 'user' : 'assistant',

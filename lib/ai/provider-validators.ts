@@ -461,7 +461,7 @@ export function validateProviderKey(
       return Promise.resolve({
         ok: false,
         error:
-          'assinatura_pelo_login: esta credencial não é uma chave — conecte a conta do ChatGPT no painel de Credenciais desta empresa.',
+          'assinatura_pelo_login: this credential isn\'t a key — connect the ChatGPT account in this company\'s Credentials panel.',
       });
     default: {
       // Sem `never` aqui: o tipo é derivado das listas, e elas

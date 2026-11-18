@@ -147,7 +147,7 @@ export async function assertProspectingDelivery(db: SupabaseClient, ctx: Prospec
     candidate.conversation_id !== ctx.conversationId
   )
     // DO CANDIDATO: esta abordagem específica foi cancelada ou já não vale.
-    throw new ProspectingError("Abordagem cancelada ou indisponível.", 409, "candidato");
+    throw new ProspectingError("Outreach canceled or unavailable.", 409, "candidato");
   const [campaign, contact, conversation, organizacao] = await Promise.all([
     db
       .from("prospecting_campaigns")
@@ -179,7 +179,7 @@ export async function assertProspectingDelivery(db: SupabaseClient, ctx: Prospec
     !contact.data ||
     !conversation.data
   )
-    throw new ProspectingError("Campanha pausada ou dados indisponíveis.", 409);
+    throw new ProspectingError("Campaign paused or data unavailable.", 409);
   // O VETO DO CONTATO é dele, não da campanha: ficha pessoal, sempre humano,
   // etiqueta interna, bloqueio, recusa ou base legal valem para ESTA pessoa, e
   // tentar a próxima da lista não repete o problema. Escopo `candidato`: a
@@ -203,7 +203,7 @@ export async function assertProspectingDelivery(db: SupabaseClient, ctx: Prospec
     (c.bot_silenced_until && Date.parse(c.bot_silenced_until) > Date.now())
   )
     throw new ProspectingError(
-      "Contato já atendido, assumido por humano ou sem autorização para esta abordagem.",
+      "Contact already served, taken over by a human or without authorization for this outreach.",
       409,
     );
 }
@@ -253,7 +253,7 @@ export async function assertProspectingContinuation(
     candidate.conversation_id !== ctx.conversationId
   )
     // DO CANDIDATO: esta abordagem específica foi cancelada ou já não vale.
-    throw new ProspectingError("Abordagem cancelada ou indisponível.", 409, "candidato");
+    throw new ProspectingError("Outreach canceled or unavailable.", 409, "candidato");
   const [contact, conversation, organizacao] = await Promise.all([
     db
       .from("contacts")
@@ -280,7 +280,7 @@ export async function assertProspectingContinuation(
     // DO CANDIDATO: a guarda cheia já passou por este mesmo candidato instantes
     // antes da primeira bolha, então o que sobra aqui é a linha dele.
     throw new ProspectingError(
-      "Contato indisponível para continuar a abordagem.",
+      "Contact unavailable to continue the outreach.",
       409,
       "candidato",
     );

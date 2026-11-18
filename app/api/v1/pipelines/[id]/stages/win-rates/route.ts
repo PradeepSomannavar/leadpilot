@@ -113,7 +113,7 @@ function blocoVazio(): BlocoDeTempo {
   return {
     medida: "etapa atual",
     ancora: "crm_leads.stage_changed_at (created_at de reserva)",
-    base: "negócios que estão na etapa AGORA — fora da janela de dias",
+    base: "deals that are in the stage NOW — outside the window of days",
     amostra: 0,
     limite: LIMITE_DE_NEGOCIOS,
     truncado: false,
@@ -155,7 +155,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("pipeline_id", id)
     .eq("is_archived", false)
     .order("position", { ascending: true });
-  if (erroEtapas) return fail("internal_error", t("Falha ao listar etapas."), 500, { requestId });
+  if (erroEtapas) return fail("internal_error", t("Failed to list stages."), 500, { requestId });
 
   // Funil sem etapa nenhuma (ou de outra org) não tem o que contar: não lê o
   // histórico à toa, nem os negócios de quem estaria em etapa nenhuma.

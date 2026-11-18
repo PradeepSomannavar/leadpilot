@@ -47,21 +47,21 @@ export function respostaDeAcesso(
     case "desativada":
       return fail(
         "external_db_desativada",
-        t("Esta conexão está desativada. Ative-a para consultar os dados."),
+        t("This connection is turned off. Turn it on to query the data."),
         409,
         { requestId },
       );
     case "host_bloqueado":
       return fail(
         "external_db_destino_bloqueado",
-        t("O endereço desta conexão não é um destino permitido pela política de rede."),
+        t("This connection's address isn't a destination allowed by the network policy."),
         422,
         { requestId },
       );
     case "dns_falhou":
       return fail(
         "validation_failed",
-        t("Não foi possível resolver o endereço desta conexão. Confira o host."),
+        t("Couldn't resolve this connection's address. Check the host."),
         422,
         { requestId },
       );
@@ -69,12 +69,12 @@ export function respostaDeAcesso(
       return fail(
         "external_db_sem_chave",
         t(
-          "A chave de criptografia da instalação não está disponível, então a senha guardada não pode ser lida. Isso é configuração do servidor.",
+          "The installation's encryption key isn't available, so the stored password can't be read. This is a server setting.",
         ),
         500,
         { requestId },
       );
     case "banco":
-      return fail("internal_error", t("Erro ao carregar a conexão."), 500, { requestId });
+      return fail("internal_error", t("Error loading the connection."), 500, { requestId });
   }
 }

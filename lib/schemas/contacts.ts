@@ -68,7 +68,7 @@ export const contactCreateSchema = z.object({
     .string()
     .regex(PHONE_REGEX, "Telefone deve estar em formato E.164 (+5511999998888)")
     .optional(),
-  cpf: z.string().refine(isValidCpf, "CPF inválido").optional(),
+  cpf: z.string().refine(isValidCpf, "invalid CPF").optional(),
   birthdate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -81,7 +81,7 @@ export const contactCreateSchema = z.object({
   complement: z.string().max(120).optional().nullable(),
   district: z.string().max(120).optional().nullable(),
   city: z.string().max(120).optional().nullable(),
-  state: z.string().max(2, "UF com 2 letras (ex.: SP)").optional().nullable(),
+  state: z.string().max(2, "State with 2 letters (e.g.: SP)").optional().nullable(),
   // O papel do contato (issue 3005): ausente = o default do BANCO ('cliente'),
   // e por isso `contactPatchSchema` também o deixa opcional — um PATCH que só
   // troca o nome não reescreve o tipo de um fornecedor.
@@ -142,7 +142,7 @@ export const telefoneExtraPatchSchema = z
     label: z.string().trim().max(60).nullable().optional(),
   })
   .refine((valor) => Object.values(valor).some((v) => v !== undefined), {
-    message: "Informe ao menos um campo para atualizar.",
+    message: "Enter at least one field to update.",
   });
 export type TelefoneExtraPatch = z.infer<typeof telefoneExtraPatchSchema>;
 
@@ -395,11 +395,11 @@ export const contactsMergeSchema = z
     secondary_contact_ids: z.array(z.string().uuid()).min(1).max(20),
   })
   .refine((v) => !v.secondary_contact_ids.includes(v.primary_contact_id), {
-    message: "O contato principal não pode estar entre os que serão absorvidos.",
+    message: "The main contact can't be among the ones being merged.",
     path: ["secondary_contact_ids"],
   })
   .refine((v) => new Set(v.secondary_contact_ids).size === v.secondary_contact_ids.length, {
-    message: "Contato repetido na seleção.",
+    message: "Repeated contact in the selection.",
     path: ["secondary_contact_ids"],
   });
 export type ContactsMergeInput = z.infer<typeof contactsMergeSchema>;

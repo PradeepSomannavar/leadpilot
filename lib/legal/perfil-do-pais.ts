@@ -332,8 +332,8 @@ export function isValidNif(raw: string): boolean {
 const DOCUMENTO_BR: DocumentoDoTitular = {
   rotulo: "CPF",
   exemplo: "000.000.000-00",
-  regra: "dígito verificador (mod-11 da Receita Federal)",
-  mensagemInvalido: "CPF inválido",
+  regra: "check digit (Receita Federal mod-11)",
+  mensagemInvalido: "invalid CPF",
   confereDigito: true,
   apelidosDoCabecalho: ["cpf"],
   valida: isValidCpf,
@@ -380,13 +380,13 @@ const PERFIL_BR: PerfilDoPais = {
       marcador: "[CPF]",
       fonte: "\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b",
       naoCobre:
-        "documento de outro país (o BI angolano `003862011LA042` não tem esta forma) nem CPF sem os 11 dígitos",
+        "document from another country (the Angolan ID `003862011LA042` doesn't have this form) or CPF without the 11 digits",
     },
     {
       tipo: "cep",
       marcador: "[CEP]",
       fonte: "\\b\\d{5}-?\\d{3}\\b",
-      naoCobre: "código postal com letra (Canadá, Reino Unido) e CEP solto com menos de 8 dígitos",
+      naoCobre: "postal code with a letter (Canada, United Kingdom) and a standalone CEP with fewer than 8 digits",
     },
   ],
 };
@@ -394,8 +394,8 @@ const PERFIL_BR: PerfilDoPais = {
 const DOCUMENTO_PT: DocumentoDoTitular = {
   rotulo: "NIF",
   exemplo: "123 456 789",
-  regra: "dígito de controlo (mod-11 da Autoridade Tributária)",
-  mensagemInvalido: "NIF inválido",
+  regra: "check digit (Tax Authority mod-11)",
+  mensagemInvalido: "invalid NIF",
   confereDigito: true,
   apelidosDoCabecalho: ["nif", "contribuinte"],
   valida: isValidNif,
@@ -432,14 +432,14 @@ const PERFIL_PT: PerfilDoPais = {
   // de revisão por IA. Enquanto o rodapé dizia "Controlador" e "Encarregado
   // (DPO)", o titular português lia o vocabulário da lei brasileira.
   papel: {
-    controlador: "Responsável pelo tratamento",
-    encarregado: "Encarregado da proteção de dados",
+    controlador: "Controller",
+    encarregado: "Data protection officer",
   },
   // Alínea f) do art. 15.º, n.º 1: a autoridade portuguesa. Conferida em
   // 2026-10-05 na fonte primária (site oficial da CNPD) junto com o resto da
   // revisão do doc 88; a mesma ressalva vale — revisão por IA, sem advogado.
   autoridadeDeSupervisao: {
-    nome: "Comissão Nacional de Proteção de Dados (CNPD)",
+    nome: "National Data Protection Commission (CNPD)",
     site: "https://www.cnpd.pt",
   },
   calendario: {
@@ -454,13 +454,13 @@ const PERFIL_PT: PerfilDoPais = {
       marcador: "[TELEFONE]",
       fonte: "\\+351[\\s.-]?\\d{3}[\\s.-]?\\d{3}[\\s.-]?\\d{3}",
       naoCobre:
-        "telemóvel de 9 dígitos sem o `+351` — é indistinguível de um NIF e os dois são PII; o que separa é o prefixo",
+        "9-digit mobile number without `+351` — it's indistinguishable from a NIF and both are PII; what separates them is the prefix",
     },
     {
       tipo: "iban",
       marcador: "[IBAN]",
       fonte: "\\bPT\\d{2}(?:\\s?\\d{4}){5}\\s?\\d\\b",
-      naoCobre: "IBAN de outro país e IBAN colado a letra sem o prefixo `PT`",
+      naoCobre: "IBAN from another country and IBAN stuck to a letter without the `PT` prefix",
     },
     {
       tipo: "nif",
@@ -471,14 +471,14 @@ const PERFIL_PT: PerfilDoPais = {
       // `mascara-da-ingestao-tem-o-brasil-por-baixo`).
       fonte: "\\b(?:PT\\s?)?\\d{3}[ .]?\\d{3}[ .]?\\d{3}(?![.\\s-]\\d{2}\\b)\\b",
       naoCobre:
-        "NIF colado a letra sem o prefixo `PT` (ex.: `nif123456789`) e NIF com menos de 9 dígitos",
+        "NIF stuck to a letter without the `PT` prefix (e.g.: `nif123456789`) and NIF with fewer than 9 digits",
     },
     {
       tipo: "codigoPostal",
       marcador: "[CODIGO_POSTAL]",
       fonte: "\\b\\d{4}[-\\s]\\d{3}\\b",
       naoCobre:
-        "código postal sem separador (7 dígitos) e código estrangeiro (CEP brasileiro usa ponto e 8 dígitos)",
+        "postal code without a separator (7 digits) and foreign code (the Brazilian CEP uses a dot and 8 digits)",
     },
   ],
 };
@@ -547,7 +547,7 @@ export async function perfilDaOrganizacao(
 
   const chave = (declarado ?? "").trim().toUpperCase();
   if (chave !== "" && !PERFIS_DO_PAIS[chave]) {
-    const motivo = `país ${chave} não tem perfil revisado; valendo ${perfil.codigo}`;
+    const motivo = `country ${chave} has no reviewed profile; ${perfil.codigo} applies`;
     console.error("[perfil-do-pais] caiu no padrão", { orgId, motivo });
     void import("@sentry/nextjs")
       .then((Sentry) => {

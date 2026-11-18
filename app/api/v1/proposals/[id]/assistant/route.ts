@@ -40,9 +40,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
   if (proposta.status !== "rascunho") {
-    return fail("proposal_context_stale", t("Só é possível ajustar um rascunho."), 409, { requestId });
+    return fail("proposal_context_stale", t("Only a draft can be adjusted."), 409, { requestId });
   }
 
   const { data: itens } = await supabase

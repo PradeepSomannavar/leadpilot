@@ -83,7 +83,7 @@ export function InviteForm() {
             value={emailsRaw}
             onChange={(e) => setEmailsRaw(e.target.value)}
             rows={8}
-            placeholder={"alice@empresa.com\nbob@empresa.com"}
+            placeholder={"alice@company.com\nbob@company.com"}
           />
         </div>
         <div className="space-y-2">

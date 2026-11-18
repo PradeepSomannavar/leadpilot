@@ -13,9 +13,7 @@ import { z } from "zod";
 import type { McpToolDefinition } from "../types";
 
 const MODULO_NAO_INSTALADO_HINT =
-  "módulo de honorários não está instalado nesta instalação (peça ao administrador para " +
-  "instalar em Configurações da instalação › Módulos) — esta capacidade não deveria estar " +
-  "ligada em nenhum agente enquanto isso";
+  "the fees module isn't installed on this installation (ask the administrator to install it in Installation settings › Modules) — this capability shouldn't be turned on in any agent in the meantime";
 
 function ehTabelaInexistente(error: { code?: string } | null): boolean {
   return error?.code === "42P01";
@@ -26,17 +24,13 @@ function ehTabelaInexistente(error: { code?: string } | null): boolean {
 // ---------------------------------------------------------------------------
 
 const contratoInputShape = {
-  lead_id: z.string().uuid().describe("O caso (lead) cujo contrato de honorários se quer ver."),
+  lead_id: z.string().uuid().describe("The case (lead) whose fee contract you want to see."),
 };
 
 export const crmGetHonorariosContrato: McpToolDefinition<typeof contratoInputShape> = {
   name: "crm_get_honorarios_contrato",
   description:
-    "Traz o contrato de honorários de um caso: modelo (fixo, êxito ou misto), valor fixo e/ou " +
-    "percentual de êxito. Use antes de falar de valor com o cliente — nunca estime ou lembre um " +
-    "número. Se não houver contrato para este caso, devolve `contrato: null`: diga que o time " +
-    "vai confirmar, não invente um valor." +
-    " Em conversa de atendimento, só o contrato do caso do contato desta conversa.",
+    "Brings a case's fee contract: model (fixed, success-based or mixed), fixed amount and/or success percentage. Use it before talking about amounts with the customer — never estimate or remember a number. If there's no contract for this case, it returns `contrato: null`: say the team will confirm, don't make up an amount. In a support conversation, only the contract of this conversation's contact's case.",
   inputSchema: contratoInputShape,
   category: "read",
   requiresRole: "agent",
@@ -82,8 +76,7 @@ export const crmGetHonorariosContrato: McpToolDefinition<typeof contratoInputSha
           permitido: false,
           motivo: "fora_da_conversa",
           mensagem:
-            "esta conversa é com outra pessoa — o contrato de honorários de um caso que não é " +
-            "deste cliente não é seu para ver; siga a conversa com quem está falando.",
+            "this conversation is with another person — the fee contract of a case that isn't this customer's isn't yours to see; carry on the conversation with whoever is talking.",
         };
       }
     }
@@ -117,10 +110,7 @@ const parcelasInputShape = {
 export const crmListHonorariosParcelas: McpToolDefinition<typeof parcelasInputShape> = {
   name: "crm_list_honorarios_parcelas",
   description:
-    "Lista as parcelas de um contrato de honorários, em ordem, com vencimento, valor e status " +
-    "(pendente, pago ou atrasado). Use para responder sobre parcela em aberto, data de " +
-    "vencimento ou confirmar que um pagamento já foi registrado." +
-    " Em conversa de atendimento, só as parcelas do contrato do caso do contato desta conversa.",
+    "Lists a fee contract's installments, in order, with due date, amount and status (pending, paid or overdue). Use it to answer about an open installment, a due date or to confirm a payment was already recorded. In a support conversation, only the installments of the contract of this conversation's contact's case.",
   inputSchema: parcelasInputShape,
   category: "read",
   requiresRole: "agent",
@@ -172,8 +162,7 @@ export const crmListHonorariosParcelas: McpToolDefinition<typeof parcelasInputSh
           permitido: false,
           motivo: "fora_da_conversa",
           mensagem:
-            "esta conversa é com outra pessoa — as parcelas de um contrato que não é deste " +
-            "cliente não são suas para ver; siga a conversa com quem está falando.",
+            "this conversation is with another person — the installments of a contract that isn't this customer's aren't yours to see; carry on the conversation with whoever is talking.",
         };
       }
     }

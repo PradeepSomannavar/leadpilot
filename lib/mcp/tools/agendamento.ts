@@ -105,16 +105,7 @@ const tiposShape = {};
 export const crmListEventTypes: McpToolDefinition<typeof tiposShape> = {
   name: "crm_list_event_types",
   description:
-    "Lista o que esta organização atende — os tipos de atendimento que dá para marcar, quanto cada " +
-    "um dura e como é feito. " +
-    "CHAME ANTES de oferecer horário ou marcar qualquer coisa: `crm_find_free_slots` e " +
-    "`crm_book_appointment` exigem `event_type_slug`, e ele tem de ser um `slug` que voltou daqui. " +
-    "NUNCA invente um slug nem traduza o que a pessoa disse por conta própria: ela fala 'botox' e o " +
-    "atendimento pode se chamar outra coisa — é você que faz a ponte, olhando esta lista. " +
-    "Lista vazia significa que ninguém cadastrou o que a organização atende: não invente atendimento, " +
-    "avise que alguém da equipe confirma. " +
-    "`precisa_confirmacao: true` muda o que você diz depois de marcar — o horário fica reservado " +
-    "AGUARDANDO a pessoa confirmar, não confirmado.",
+    "Lists what this organization offers — the types of service that can be booked, how long each one lasts and how it's done. CALL IT BEFORE offering a time or booking anything: `crm_find_free_slots` and `crm_book_appointment` require `event_type_slug`, and it has to be a `slug` that came back from here. NEVER make up a slug or translate what the person said on your own: they say 'botox' and the service may be called something else — you're the one who makes the connection, looking at this list. An empty list means nobody registered what the organization offers: don't make up a service, say someone from the team will confirm. `precisa_confirmacao: true` changes what you say after booking — the time is reserved WAITING for the person to confirm, not confirmed.",
   inputSchema: tiposShape,
   category: "read",
   requiresRole: "agent",
@@ -154,7 +145,7 @@ const horariosLivresShape = {
   event_type_slug: z
     .string()
     .min(1)
-    .describe("o identificador legível do tipo de atendimento (ex.: 'consulta-inicial')"),
+    .describe("the readable identifier of the service type (e.g.: 'initial-consultation')"),
   /**
    * ⚠️ O MODELO NÃO SABE QUE DIA É HOJE — medido neste repo, num turno real: pedido
    * "daqui a três dias", ele mandou a data do treino dele. Por isso o caminho
@@ -168,8 +159,7 @@ const horariosLivresShape = {
     .max(MAXIMO_DE_DIAS)
     .optional()
     .describe(
-      `quantos dias olhar a partir de agora (padrão ${DIAS_PADRAO}). Use ESTE campo se você não sabe a data de hoje. ` +
-        `Se 'dia' também for informado, o período começa em 'dia' e cobre ESTE número de dias.`,
+      `how many days to look from now (default ${DIAS_PADRAO}). Use THIS field if you don't know today's date. If 'dia' is also provided, the period starts on 'dia' and covers THIS number of days.`,
     ),
   /**
    * A data civil é deliberadamente diferente de um ISO com offset. O modelo sabe
@@ -182,8 +172,7 @@ const horariosLivresShape = {
     .regex(/^\d{4}-\d{2}-\d{2}$/, "dia deve estar em YYYY-MM-DD")
     .optional()
     .describe(
-      "dia civil pedido pelo cliente, em YYYY-MM-DD. Use para uma data específica; o servidor aplica o fuso da agenda. " +
-        "Sozinho, recorta a resposta nesse dia; junto com 'dias_a_frente', é o PRIMEIRO dia do período.",
+      "calendar day requested by the customer, in YYYY-MM-DD. Use it for a specific date; the server applies the calendar's time zone. On its own, it narrows the response to that day; together with 'dias_a_frente', it's the FIRST day of the period.",
     ),
   owner_user_id: z.string().uuid().optional(),
   limite: z
@@ -192,7 +181,7 @@ const horariosLivresShape = {
     .min(1)
     .max(HORARIOS_MAX)
     .optional()
-    .describe(`quantos horários no máximo (padrão ${HORARIOS_PADRAO})`),
+    .describe(`maximum number of time slots (default ${HORARIOS_PADRAO})`),
 };
 
 /** O ramo BOM da coleta — o que as DUAS ferramentas de agenda publicam. */
@@ -288,40 +277,14 @@ function payloadDeHorarios(
 function comRessalvaDeAgendaNuncaLida(resultado: unknown): string {
   const original = String((resultado as { mensagem?: unknown } | null)?.mensagem ?? "").trim();
   const ressalva =
-    "A agenda externa deste atendente nunca foi sincronizada, então pode haver compromisso " +
-    "que não aparece aqui. Diga que separou o horário e que a equipe confirma — não afirme " +
-    "que está confirmado.";
+    "This agent's external calendar has never been synced, so there may be appointments that don't show up here. Say you set the time aside and the team will confirm — don't claim it's confirmed.";
   return original.length > 0 ? `${original} ${ressalva}` : ressalva;
 }
 
 export const crmFindFreeSlots: McpToolDefinition<typeof horariosLivresShape> = {
   name: "crm_find_free_slots",
   description:
-    "Mostra os horários livres de um tipo de atendimento, já considerando a jornada de trabalho " +
-    "do atendente, folgas, o que ele já tem marcado e a agenda externa dele. " +
-    "Use ANTES de oferecer horário ao cliente: oferecer um horário que não existe e depois voltar " +
-    "atrás é pior do que demorar um instante a mais para responder. " +
-    "Cada horário vem em dois formatos: `inicio` é o instante que você COPIA para `starts_at` de " +
-    "`crm_book_appointment`, sem reescrever; `quando` já está na hora local da agenda e é o que você " +
-    "fala com a pessoa. " +
-    "A lista vem cortada no `limite` e espalhada ao longo do período: `total_de_horarios` diz quantos " +
-    "existem e `ha_mais` avisa que sobraram — lista cortada NÃO é agenda cheia. " +
-    "QUANDO: informe `dias_a_frente` (a partir de agora — ex.: 7 para a próxima semana). " +
-    "Para uma data que o cliente nomeou, use `dia` em YYYY-MM-DD; o servidor aplica o fuso da agenda. " +
-    "Se mandar os DOIS, o período começa em `dia` e anda `dias_a_frente` dias — `dia` recorta a um dia só quando vier sozinho. " +
-    "NUNCA monte um intervalo UTC por conta própria. " +
-    "Lista vazia NÃO é erro e NÃO significa que a agenda está cheia: leia `publicou_horarios`. " +
-    "Se ele for false, o atendente ainda não publicou os horários dele — não invente horários e " +
-    "não diga que está lotado; avise que alguém da equipe confirma. " +
-    "Se `fuso_suposto` for true, o fuso da agenda não foi escolhido por ninguém, veio do padrão: " +
-    "ofereça o horário pedindo confirmação em vez de afirmar. " +
-    "REMARCAR — a cliente JÁ tem compromisso e pede outro dia ou hora: localize primeiro com " +
-    "`crm_list_appointments` (sem `dia` para esta conversa) e, com o horário livre daqui, feche " +
-    "com a pergunta de ação — \"Vou mudar sua [serviço] para [dia] às [hora] — posso aplicar?\" — " +
-    "nunca \"quer confirmar?\": perguntar de novo transforma o próximo turno em confirmação de " +
-    "presença. Quando ela aceitar, MOVE na MESMA resposta com `crm_reschedule_appointment` " +
-    "(id do passo 1 + `inicio` copiado daqui) ANTES de falar com ela — oferecer o horário de " +
-    "novo deixa a agenda no dia antigo.",
+    "Shows the free time slots for a service type, already taking into account the agent's working hours, days off, what they already have booked and their external calendar. Use it BEFORE offering a time to the customer: offering a time that doesn't exist and then going back on it is worse than taking a moment longer to reply. Each slot comes in two formats: `inicio` is the instant you COPY into `starts_at` of `crm_book_appointment`, without rewriting; `quando` is already in the calendar's local time and is what you say to the person. The list is cut at `limite` and spread across the period: `total_de_horarios` says how many exist and `ha_mais` warns that some were left out — a cut list is NOT a full calendar. WHEN: provide `dias_a_frente` (from now — e.g.: 7 for the next week). For a date the customer named, use `dia` in YYYY-MM-DD; the server applies the calendar's time zone. If you send BOTH, the period starts on `dia` and goes `dias_a_frente` days — `dia` narrows to a single day only when it comes alone. NEVER build a UTC range on your own. An empty list is NOT an error and does NOT mean the calendar is full: read `publicou_horarios`. If it's false, the agent hasn't published their hours yet — don't make up times and don't say it's fully booked; say someone from the team will confirm. If `fuso_suposto` is true, the calendar's time zone wasn't chosen by anyone, it came from the default: offer the time asking for confirmation instead of stating it. RESCHEDULING — the customer ALREADY has an appointment and asks for another day or time: first find it with `crm_list_appointments` (without `dia` for this conversation) and, with the free slot from here, close with the action question — \"I'll move your [service] to [day] at [time] — shall I apply it?\" — never \"do you want to confirm?\": asking again turns the next turn into an attendance confirmation. When they accept, MOVE it in the SAME reply with `crm_reschedule_appointment` (id from step 1 + `inicio` copied from here) BEFORE talking to them — offering the time again leaves the calendar on the old day.",
   inputSchema: horariosLivresShape,
   category: "read",
   requiresRole: "agent",
@@ -414,25 +377,21 @@ const listarShape = {
     .uuid()
     .optional()
     .describe(
-      "o id da PESSOA (o contato da conversa). É este que você quer na quase totalidade dos " +
-        "casos: o campo `lead_id` do contexto do turno carrega justamente o id do contato, " +
-        "então passe aquele valor AQUI.",
+      "the PERSON's id (the conversation's contact). This is the one you want in almost every case: the `lead_id` field of the turn's context carries exactly the contact's id, so pass that value HERE.",
     ),
   lead_id: z
     .string()
     .uuid()
     .optional()
     .describe(
-      "o id do NEGÓCIO no funil (a oportunidade), não o da pessoa. Só use quando estiver " +
-        "consultando os compromissos vinculados a um negócio específico.",
+      "the DEAL's id in the pipeline (the opportunity), not the person's. Only use it when looking up the appointments linked to a specific deal.",
     ),
   dia: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional()
     .describe(
-      "um dia civil, no formato AAAA-MM-DD, contado NO FUSO DA ORGANIZAÇÃO — 22h de São Paulo " +
-        "é daquele dia. Para um recorte com hora exata, prefira `de` + `ate`.",
+      "a calendar day, in the YYYY-MM-DD format, counted IN THE ORGANIZATION'S TIME ZONE — 10pm in New York belongs to that day. For a range with an exact time, prefer `de` + `ate`.",
     ),
   /**
    * ⚠️ `de`/`ate` são INSTANTES, e é isso que resolve o fuso na origem: quem
@@ -445,25 +404,20 @@ const listarShape = {
     .datetime({ offset: true })
     .optional()
     .describe(
-      "início do PERÍODO, como instante ISO com fuso (ex.: 2026-09-01T00:00:00-03:00). Com " +
-        "`ate`, lista a agenda INTEIRA da organização no intervalo — nenhum outro recorte é " +
-        "preciso. Os dois vêm juntos; a janela aceita no máximo " +
-        `${MAXIMO_DE_DIAS} dias.`,
+      `start of the PERIOD, as an ISO instant with time zone (e.g.: 2026-09-01T00:00:00-03:00). With \`ate\`, it lists the organization's WHOLE calendar in the range — no other filter is needed. Both come together; the window accepts at most ${MAXIMO_DE_DIAS} days.`,
     ),
   ate: z
     .string()
     .datetime({ offset: true })
     .optional()
     .describe(
-      `fim do PERÍODO, como instante ISO com fuso. Vem sempre junto com \`de\`, e a janela ` +
-        `aceita no máximo ${MAXIMO_DE_DIAS} dias — mais que isso é recusado.`,
+      `end of the PERIOD, as an ISO instant with time zone. It always comes together with \`de\`, and the window accepts at most ${MAXIMO_DE_DIAS} days — more than that is refused.`,
     ),
   depois_de: z
     .string()
     .optional()
     .describe(
-      "cursor da PRÓXIMA página: é o valor de `proximo` da resposta anterior, passado como " +
-        "está. Só use quando `proximo` vier preenchido; sem cursor, a leitura começa do início.",
+      "cursor for the NEXT page: it's the value of `proximo` from the previous response, passed as it is. Only use it when `proximo` comes filled in; without a cursor, reading starts from the beginning.",
     ),
   owner_user_id: z.string().uuid().optional(),
   /**
@@ -479,23 +433,7 @@ const listarShape = {
 export const crmListAppointments: McpToolDefinition<typeof listarShape> = {
   name: "crm_list_appointments",
   description:
-    "Lista os compromissos com HORA MARCADA de um cliente, de um dia da equipe ou de um " +
-    "PERÍODO, com a situação de cada um. Informe pelo menos um recorte: contact_id, lead_id, " +
-    "dia, owner_user_id ou o PAR de+ate — sem recorte a chamada é recusada. O par de+ate é o " +
-    "único que dispensa os outros: com os dois informados a listagem cobre a agenda INTEIRA da " +
-    `organização no intervalo, em janelas de até ${MAXIMO_DE_DIAS} dias (uma semana por chamada ` +
-    "é o que um calendário desenha). A paginação é pelo cursor: quando a resposta trouxer " +
-    "`proximo` preenchido, chame de novo passando-o em `depois_de` até ele vir `null`. " +
-    "NÃO CONFUNDA COM `crm_list_followups`, que lista os RETORNOS — as vezes em que nós " +
-    "decidimos voltar a falar, sem nada combinado com o cliente. Aqui é o que foi combinado " +
-    "COM ele e ocupa o tempo de um atendente. O mesmo cliente pode ter os dois. " +
-    "USE ANTES DE MARCAR e antes de cobrar: cliente que já tem consulta marcada não deve " +
-    "receber oferta de horário como se não tivesse, nem ser cobrado como se estivesse parado." +
-    " Em conversa de atendimento, lista apenas os compromissos do contato desta conversa." +
-    " Na REMARCAR esta lista é o passo 1, NÃO o fim do turno: siga na mesma resposta com " +
-    "`crm_find_free_slots` do dia pedido e `crm_reschedule_appointment`, e SÓ ENTÃO responda à " +
-    "cliente — parar aqui com uma mensagem (\"tenho horário, quer confirmar?\") deixa a agenda " +
-    "no dia antigo com a conversa parecendo resolvida.",
+    `Lists the appointments with a SET TIME for a customer, a team member's day or a PERIOD, with the status of each. Provide at least one filter: contact_id, lead_id, dia, owner_user_id or the de+ate PAIR — without a filter the call is refused. The de+ate pair is the only one that doesn't need the others: with both provided the listing covers the organization's WHOLE calendar in the range, in windows of up to ${MAXIMO_DE_DIAS} days (one week per call is what a calendar draws). Pagination is by cursor: when the response brings \`proximo\` filled in, call again passing it in \`depois_de\` until it comes back \`null\`. DON'T CONFUSE IT WITH \`crm_list_followups\`, which lists FOLLOW-UPS — the times we decided to talk again, with nothing agreed with the customer. Here it's what was agreed WITH them and takes up an agent's time. The same customer can have both. USE IT BEFORE BOOKING and before chasing: a customer who already has an appointment booked shouldn't be offered a time as if they didn't, or be chased as if they were stalled. In a support conversation, it lists only the appointments of this conversation's contact. When RESCHEDULING this list is step 1, NOT the end of the turn: continue in the same reply with \`crm_find_free_slots\` for the requested day and \`crm_reschedule_appointment\`, and ONLY THEN reply to the customer — stopping here with a message ("I have a slot, want to confirm?") leaves the calendar on the old day with the conversation looking resolved.`,
   inputSchema: listarShape,
   category: "read",
   requiresRole: "agent",
@@ -525,8 +463,7 @@ export const crmListAppointments: McpToolDefinition<typeof listarShape> = {
           permitido: false,
           motivo: "fora_da_conversa",
           mensagem:
-            "esta conversa é com outra pessoa — os compromissos de quem não é este cliente não são " +
-            "seus para ver; siga a conversa com quem está falando.",
+            "this conversation is with another person — the appointments of someone who isn't this customer aren't yours to see; carry on the conversation with whoever is talking.",
         };
       }
     }
@@ -614,22 +551,21 @@ export const crmListAppointments: McpToolDefinition<typeof listarShape> = {
 /** O que o modelo ouve em cada recusa — e cada uma diz o que FAZER, não só o que não deu. */
 const ENSINO_POR_CODIGO: Record<string, string> = {
   agenda_horario_indisponivel:
-    "esse horário acabou de ficar indisponível. Chame `crm_find_free_slots` de novo e ofereça um dos horários que voltarem.",
+    "that time just became unavailable. Call `crm_find_free_slots` again and offer one of the times that come back.",
   agenda_fora_da_jornada:
-    "esse horário está fora do expediente do atendente. Chame `crm_find_free_slots` e ofereça um dos que ele devolver — não insista no horário pedido.",
+    "that time is outside the agent's working hours. Call `crm_find_free_slots` and offer one of the ones it returns — don't insist on the requested time.",
   agenda_tipo_desativado:
-    "esse tipo de atendimento não está sendo agendado agora. Pergunte que outro atendimento serve, ou avise que alguém da equipe confirma.",
+    "that service type isn't being booked right now. Ask which other service works, or say someone from the team will confirm.",
   agenda_sem_responsavel:
-    "esse atendimento ainda não tem responsável definido. Não invente horários: avise que alguém da equipe confirma.",
+    "that service doesn't have anyone responsible set yet. Don't make up times: say someone from the team will confirm.",
   agenda_disponibilidade_invalida:
-    "não consigo ler a agenda desse atendente agora. Não ofereça horários e não diga que está sem vaga — avise que alguém da equipe confirma.",
+    "I can't read that agent's calendar right now. Don't offer times and don't say there are no openings — say someone from the team will confirm.",
   agenda_ja_cancelado:
-    "esse compromisso já estava desmarcado. Não é erro: siga sem desmarcar de novo.",
+    "that appointment was already canceled. It's not an error: carry on without canceling again.",
   agenda_ainda_nao_aconteceu:
-    "esse compromisso ainda não começou, então não há desfecho a registrar. Se a pessoa avisou que " +
-    "não vem, use `crm_cancel_appointment`; se ela quer outro dia, `crm_reschedule_appointment`.",
-  not_found: "não encontrei esse compromisso. Confirme com `crm_list_appointments` antes de tentar de novo.",
-  internal_error: "não consegui completar agora. Avise que alguém da equipe confirma, e não repita a tentativa.",
+    "that appointment hasn't started yet, so there's no outcome to record. If the person said they're not coming, use `crm_cancel_appointment`; if they want another day, `crm_reschedule_appointment`.",
+  not_found: "I couldn't find that appointment. Confirm with `crm_list_appointments` before trying again.",
+  internal_error: "I couldn't complete it right now. Say someone from the team will confirm, and don't repeat the attempt.",
 };
 
 /** Captura o `ApiError` do handler e devolve recusa de NEGÓCIO, nunca exceção. */
@@ -646,7 +582,7 @@ async function semDerrubarOTurno<T>(
       motivo: e.code,
       mensagem:
         ENSINO_POR_CODIGO[e.code] ??
-        "não consegui completar agora. Avise que alguém da equipe confirma o horário.",
+        "I couldn't complete it right now. Say someone from the team will confirm the time.",
     };
   }
 }
@@ -666,9 +602,7 @@ async function semDerrubarOTurno<T>(
  * recusa é a mesma para e-mail desconhecido e para membro de outra empresa.
  */
 const DESCRICAO_DO_CONVIDADO =
-  "e-mail de alguém DA EQUIPE (usuário desta empresa) que também participa do compromisso — por " +
-  "exemplo, o consultor que conduz a reunião. E-mail de cliente ou de terceiro é RECUSADO: o contato " +
-  "atendido já entra no convite pelo e-mail da ficha, quando ele existe.";
+  "email of someone FROM THE TEAM (a user of this company) who also takes part in the appointment — for example, the consultant running the meeting. A customer's or third party's email is REFUSED: the contact being served already goes into the invite via the profile's email, when there is one.";
 
 async function convidadoEhDaEquipe(ctx: McpContext, email: string): Promise<boolean> {
   const { data, error } = await ctx.supabase
@@ -703,29 +637,29 @@ function compromissoComHorarioLocal(r: Record<string, unknown>): Record<string, 
 }
 
 const marcarShape = {
-  event_type_slug: z.string().min(1).describe("o identificador legível do tipo de atendimento"),
-  starts_at: z.string().datetime({ offset: true }).describe("o instante exato do início, vindo de `crm_find_free_slots`"),
+  event_type_slug: z.string().min(1).describe("the readable identifier of the service type"),
+  starts_at: z.string().datetime({ offset: true }).describe("the exact start instant, coming from `crm_find_free_slots`"),
   contact_id: z.string().uuid().describe("quem vai ser atendido"),
   owner_user_id: z.string().uuid().optional(),
-  participant_name: z.string().trim().min(1).max(120).optional().describe("Nome da pessoa atendida, quando é diferente do contato responsável. Não invente."),
-  participants: z.array(z.string().trim().min(1).max(120)).min(1).max(20).optional().describe("Pessoas expressamente solicitadas para o mesmo serviço e horário. Reserva o grupo inteiro ou recusa sem criar parte dele."),
-  expected_service_revision: z.number().int().positive().optional().describe("Revisão que voltou da consulta de serviço."),
+  participant_name: z.string().trim().min(1).max(120).optional().describe("Name of the person being served, when it's different from the responsible contact. Don't make it up."),
+  participants: z.array(z.string().trim().min(1).max(120)).min(1).max(20).optional().describe("People explicitly requested for the same service and time. Reserves the whole group or refuses without creating part of it."),
+  expected_service_revision: z.number().int().positive().optional().describe("Revision that came back from the service lookup."),
   title: z.string().min(1).max(200).optional(),
   notes: z
     .string()
     .max(2000)
     .optional()
-    .describe("anotação INTERNA da equipe. Não aparece no calendário do cliente."),
+    .describe("INTERNAL team note. It doesn't appear on the customer's calendar."),
   description: z
     .string()
     .max(2000)
     .optional()
-    .describe("observação visível no calendário (descrição do compromisso)"),
+    .describe("note visible on the calendar (appointment description)"),
   location_details: z
     .string()
     .max(300)
     .optional()
-    .describe("endereço ou local DESTE compromisso. Vazio apaga o que o tipo sugeriu."),
+    .describe("address or location of THIS appointment. Empty erases what the type suggested."),
   guest_email: z
     .string()
     .email()
@@ -737,21 +671,7 @@ const marcarShape = {
 export const crmBookAppointment: McpToolDefinition<typeof marcarShape> = {
   name: "crm_book_appointment",
   description:
-    "Marca um compromisso com HORA COMBINADA entre o cliente e um atendente — consulta, sessão, " +
-    "visita, reunião. Use quando o cliente ESCOLHEU um horário e vai comparecer: isto reserva o " +
-    "tempo de uma pessoa da equipe, e o cliente conta com ele. No atendimento atual, marcar Google Meet também agenda a entrega do link nesta conversa quando ficar pronto. " +
-    "NÃO use para 'voltar a falar com o cliente depois' — isso é retorno, e a ferramenta é " +
-    "a de agendar retorno. A diferença: aqui as DUAS partes combinaram e alguém vai esperar; " +
-    "lá é decisão interna nossa e o cliente não sabe de nada. " +
-    "⚠️ NÃO é para REMARCAR: se a cliente JÁ tem um compromisso marcado e pede outro dia ou " +
-    "hora, isso é `crm_reschedule_appointment` — aqui nasce um SEGUNDO compromisso e o antigo " +
-    "fica no lugar, com dois avisos contraditórios. Localize o id do compromisso com " +
-    "`crm_list_appointments` (sem `dia`) antes de mover. " +
-    "Chame `crm_find_free_slots` ANTES e use um `starts_at` que veio de lá — marcar em horário que " +
-    "não está livre é recusado, e a recusa manda você consultar de novo. " +
-    "⚠️ Alguns atendimentos exigem que uma pessoa da equipe aprove: nesses, o horário fica " +
-    "RESERVADO e o retorno traz `aguarda_confirmacao: true`. Quando vier assim, NÃO diga que está " +
-    "confirmado — diga que separou o horário e que a equipe confirma.",
+    "Books an appointment at a TIME AGREED between the customer and an agent — consultation, session, visit, meeting. Use it when the customer CHOSE a time and will show up: this reserves a team member's time, and the customer counts on it. In the current conversation, booking Google Meet also schedules delivering the link in this conversation when it's ready. DON'T use it to 'talk to the customer again later' — that's a follow-up, and the tool is the follow-up scheduler. The difference: here BOTH sides agreed and someone will wait; there it's our internal decision and the customer knows nothing about it. ⚠️ It's NOT for RESCHEDULING: if the customer ALREADY has an appointment booked and asks for another day or time, that's `crm_reschedule_appointment` — here a SECOND appointment is created and the old one stays in place, with two contradictory notifications. Find the appointment's id with `crm_list_appointments` (without `dia`) before moving it. Call `crm_find_free_slots` FIRST and use a `starts_at` that came from there — booking a time that isn't free is refused, and the refusal tells you to look it up again. ⚠️ Some services require a team member to approve: for those, the time is RESERVED and the result brings `aguarda_confirmacao: true`. When it comes like that, DON'T say it's confirmed — say you set the time aside and the team will confirm.",
   inputSchema: marcarShape,
   category: "write",
   requiresRole: "ai_operator",
@@ -763,7 +683,7 @@ export const crmBookAppointment: McpToolDefinition<typeof marcarShape> = {
         return {
           marcado: false,
           motivo: "tipo_desconhecido",
-          mensagem: `não existe atendimento chamado "${input.event_type_slug}". Pergunte que tipo de atendimento a pessoa quer.`,
+          mensagem: `there's no service called "${input.event_type_slug}". Ask what type of service the person wants.`,
         };
       }
       if (input.guest_email !== undefined && !(await convidadoEhDaEquipe(ctx, input.guest_email))) {
@@ -771,9 +691,7 @@ export const crmBookAppointment: McpToolDefinition<typeof marcarShape> = {
           marcado: false,
           motivo: "convidado_fora_da_equipe",
           mensagem:
-            "NADA foi marcado: o convite só pode incluir e-mail de alguém da equipe desta empresa. " +
-            "Marque de novo SEM `guest_email` e, se a pessoa quer outro participante, diga que a " +
-            "equipe inclui no convite.",
+            "NOTHING was booked: the invite can only include the email of someone from this company's team. Book again WITHOUT `guest_email` and, if the person wants another participant, say the team will add them to the invite.",
         };
       }
       const r = await marcarAgendamentoHandler(
@@ -825,16 +743,13 @@ export const crmBookAppointment: McpToolDefinition<typeof marcarShape> = {
       const aguardaConfirmacao = r.status === "pending";
       const avisos = [
         aguardaConfirmacao
-          ? (r.service_booking_mode && r.service_booking_mode !== "individual" ? "A pessoa ficou RESERVADA neste serviço — mas " : "O horário ficou RESERVADO para esta pessoa, e ninguém mais consegue pegá-lo — mas ") +
-            "ainda NÃO está confirmado: alguém da equipe precisa aprovar. Não diga que está " +
-            "confirmado, marcado ou garantido. Diga que o horário foi separado e que a equipe " +
-            "confirma."
+          ? `${(r.service_booking_mode && r.service_booking_mode !== "individual" ? "A pessoa ficou RESERVADA neste serviço — mas " : "O horário ficou RESERVADO para esta pessoa, e ninguém mais consegue pegá-lo — mas ")}is NOT confirmed yet: someone from the team needs to approve it. Don't say it's confirmed, booked or guaranteed. Say the time was set aside and the team will confirm.`
           : null,
         r.meeting_state === "pending"
-          ? "O link ainda está sendo criado. Não invente um link nem afirme que ele já foi enviado."
+          ? "The link is still being created. Don't make up a link or claim it was already sent."
           : null,
       ].filter(Boolean);
-      if (r.service_occurrence_id) avisos.push("A reserva CRM e a publicação Google são estados separados. Use o estado google_publication do recibo; não afirme publicação ou comunicação que ainda não foi comprovada.");
+      if (r.service_occurrence_id) avisos.push("The CRM booking and the Google publication are separate states. Use the receipt's google_publication state; don't claim a publication or communication that hasn't been proven yet.");
 
       return {
         marcado: r.service_occurrence_id ? r.status === "pending" || r.status === "confirmed" : true,
@@ -891,22 +806,20 @@ async function marcarHorario(
 }
 
 const consultarEMarcarShape = {
-  event_type_slug: z.string().min(1).describe("o identificador legível do tipo de atendimento"),
+  event_type_slug: z.string().min(1).describe("the readable identifier of the service type"),
   participant_name: marcarShape.participant_name,
   participants: marcarShape.participants,
   dia: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "dia deve estar em YYYY-MM-DD")
     .describe(
-      "o dia CIVIL que o cliente pediu, em YYYY-MM-DD. O servidor aplica o fuso da agenda: " +
-        "nunca some nem subtraia horas para \"corrigir\" o fuso.",
+      "the CALENDAR day the customer asked for, in YYYY-MM-DD. The server applies the calendar's time zone: never add or subtract hours to \"fix\" the time zone.",
     ),
   horario: z
     .string()
     .regex(/^\d{1,2}:\d{2}$/, "horario deve estar em HH:mm")
     .describe(
-      "a HORA LOCAL que o cliente pediu no mesmo dia do campo `dia`, em HH:mm (ex.: \"14:00\"). " +
-        "É a hora que aparece em `quando` na consulta — a mesma do relógio de quem atende.",
+      "the LOCAL TIME the customer asked for on the same day as the `dia` field, in HH:mm (e.g.: \"14:00\"). It's the time that appears in `quando` in the lookup — the same as the agent's clock.",
     ),
   contact_id: z.string().uuid().describe("quem vai ser atendido"),
   owner_user_id: z.string().uuid().optional(),
@@ -941,24 +854,7 @@ const consultarEMarcarShape = {
 export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarcarShape> = {
   name: "crm_find_and_book_appointment",
   description:
-    "Confere UM horário e, se estiver livre, MARCA na MESMA chamada. Use quando o cliente " +
-    "JÁ disse o dia E a hora (\"quinta às 14h\", \"amanhã de manhã às 9\") e esse par ainda não " +
-    "foi checado: aqui consulta e marcação são uma decisão só, e é o caminho preferido — " +
-    "encerrar o turno com o horário apenas consultado deixa o cliente sem agendamento. " +
-    "⚠️ NÃO é para REMARCAR: se a cliente JÁ tem um compromisso marcado e pede outro dia ou " +
-    "hora, isso é `crm_reschedule_appointment` — aqui nasce um SEGUNDO compromisso e o antigo " +
-    "fica no lugar, com dois avisos contraditórios. Localize o id do compromisso com " +
-    "`crm_list_appointments` (sem `dia`) antes de mover. " +
-    "Não use quando o cliente ainda não escolheu hora (aí é `crm_find_free_slots`) nem para " +
-    "voltar a falar com ele depois (é retorno, outra ferramenta). " +
-    "Se o horário NÃO estiver livre, NADA é marcado: a resposta traz `marcado: false` e a lista " +
-    "`horarios` daquele dia — ofereça uma dessas opções ao cliente, não peça outro dia sem " +
-    "mostrar o que existe. " +
-    "O horário marcado é o que a agenda confirmou como livre, então use `inicio`/`quando` do " +
-    "retorno ao falar com a pessoa. " +
-    "⚠️ Alguns atendimentos exigem aprovação da equipe: nesses o retorno traz " +
-    "`aguarda_confirmacao: true` — diga que separou o horário e que a equipe confirma, nunca que " +
-    "está confirmado.",
+    "Checks ONE time and, if it's free, BOOKS it in the SAME call. Use it when the customer HAS ALREADY said the day AND the time (\"Thursday at 2pm\", \"tomorrow morning at 9\") and that pair hasn't been checked yet: here lookup and booking are a single decision, and it's the preferred path — ending the turn with the time only looked up leaves the customer without a booking. ⚠️ It's NOT for RESCHEDULING: if the customer ALREADY has an appointment booked and asks for another day or time, that's `crm_reschedule_appointment` — here a SECOND appointment is created and the old one stays in place, with two contradictory notifications. Find the appointment's id with `crm_list_appointments` (without `dia`) before moving it. Don't use it when the customer hasn't chosen a time yet (then it's `crm_find_free_slots`) or to talk to them again later (that's a follow-up, another tool). If the time is NOT free, NOTHING is booked: the response brings `marcado: false` and the `horarios` list for that day — offer one of those options to the customer, don't ask for another day without showing what exists. The booked time is the one the calendar confirmed as free, so use `inicio`/`quando` from the result when talking to the person. ⚠️ Some services require team approval: for those the result brings `aguarda_confirmacao: true` — say you set the time aside and the team will confirm, never that it's confirmed.",
   inputSchema: consultarEMarcarShape,
   category: "write",
   requiresRole: "ai_operator",
@@ -1008,9 +904,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarca
         // O tom importa: o cliente não fez nada errado, e "não está livre" NÃO é
         // "não existe". A instrução é oferecer o que a agenda tem.
         mensagem:
-          `${pedido} não está livre em ${input.dia}, e NADA foi marcado. Ofereça ao cliente uma ` +
-          "das opções de `horarios` (é o que a agenda realmente tem nesse dia); se a lista " +
-          "vier vazia, ofereça consultar outro dia com `crm_find_free_slots`.",
+          `${pedido} isn't free on ${input.dia}, and NOTHING was booked. Offer the customer one of the options in \`horarios\` (it's what the calendar really has that day); if the list comes empty, offer to look up another day with \`crm_find_free_slots\`.`,
       };
     }
 
@@ -1071,8 +965,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarca
         ...(ofereceDaLista
           ? {
               mensagem:
-                "esse horário acabou de ficar indisponível e NADA foi marcado. Ofereça ao cliente uma " +
-                "das opções de `horarios` desta mesma resposta — não chame a consulta de novo.",
+                "that time just became unavailable and NOTHING was booked. Offer the customer one of the options in `horarios` from this same response — don't call the lookup again.",
             }
           : {}),
       };
@@ -1102,25 +995,16 @@ const remarcarShape = {
     .string()
     .uuid()
     .describe(
-      "o compromisso, vindo de `crm_list_appointments` sem `dia` para esta conversa — " +
-        "um `dia` chutado devolve lista vazia e o compromisso não aparece.",
+      "the appointment, coming from `crm_list_appointments` without `dia` for this conversation — a guessed `dia` returns an empty list and the appointment doesn't show up.",
     ),
-  new_starts_at: z.string().datetime({ offset: true }).describe("o novo início, vindo de `crm_find_free_slots`"),
+  new_starts_at: z.string().datetime({ offset: true }).describe("the new start, coming from `crm_find_free_slots`"),
   notes: z.string().max(2000).optional(),
 };
 
 export const crmRescheduleAppointment: McpToolDefinition<typeof remarcarShape> = {
   name: "crm_reschedule_appointment",
   description:
-    "Move um compromisso já marcado para outro horário, mantendo o mesmo cliente e o mesmo tipo. " +
-    "Use quando o cliente pediu para mudar o dia ou a hora. " +
-    "REMARCAR NÃO É CANCELAR E MARCAR DE NOVO: é o MESMO compromisso mudando de hora, o histórico " +
-    "continua um só e o lembrete é refeito sozinho. Se você cancelar e marcar, o cliente recebe " +
-    "dois avisos contraditórios e a linha do tempo dele passa a contar que ele desistiu e voltou — " +
-    "o que não aconteceu. " +
-    "O `appointment_id` vem de `crm_list_appointments` — chame sem `dia` para achar o " +
-    "compromisso desta conversa antes de mover. " +
-    "Confirme o horário novo com `crm_find_free_slots` antes: horário indisponível é recusado.",
+    "Moves an appointment already booked to another time, keeping the same customer and the same type. Use it when the customer asked to change the day or time. RESCHEDULING ISN'T CANCELING AND BOOKING AGAIN: it's the SAME appointment changing time, the history stays as one and the reminder is redone on its own. If you cancel and book, the customer gets two contradictory notifications and their timeline starts saying they gave up and came back — which didn't happen. The `appointment_id` comes from `crm_list_appointments` — call it without `dia` to find this conversation's appointment before moving it. Confirm the new time with `crm_find_free_slots` first: an unavailable time is refused.",
   inputSchema: remarcarShape,
   category: "write",
   requiresRole: "ai_operator",
@@ -1153,13 +1037,7 @@ const cancelarShape = {
 export const crmCancelAppointment: McpToolDefinition<typeof cancelarShape> = {
   name: "crm_cancel_appointment",
   description:
-    "Desmarca um compromisso que ainda não aconteceu e LIBERA o horário para outra pessoa. " +
-    "Use quando o cliente avisou que não vem, ou pediu para desmarcar. " +
-    "NÃO use para 'não preciso mais falar com esse cliente' — isso é `crm_cancel_followup`. " +
-    "NÃO use para remarcar: se o cliente quer outro dia, use `crm_reschedule_appointment`; " +
-    "cancelar solta o horário e ele pode ser tomado por outro cliente em segundos, e isso não " +
-    "dá para desfazer. " +
-    "Informe `reason` — é o que a equipe vai ler ao ver o horário vago.",
+    "Cancels an appointment that hasn't happened yet and FREES the time for someone else. Use it when the customer said they're not coming, or asked to cancel. DON'T use it for 'I don't need to talk to this customer anymore' — that's `crm_cancel_followup`. DON'T use it to reschedule: if the customer wants another day, use `crm_reschedule_appointment`; canceling releases the time and it can be taken by another customer in seconds, and that can't be undone. Provide `reason` — it's what the team will read when they see the free slot.",
   inputSchema: cancelarShape,
   category: "write",
   requiresRole: "ai_operator",
@@ -1183,14 +1061,7 @@ const confirmarShape = {
 export const crmConfirmAppointment: McpToolDefinition<typeof confirmarShape> = {
   name: "crm_confirm_appointment",
   description:
-    "Confirma que o cliente VAI COMPARECER a um compromisso que estava aguardando a resposta dele. " +
-    "Use quando ele disser que vem — 'confirmado', 'pode marcar', 'estarei lá'. " +
-    "Em um serviço que exige aprovação da equipe, a resposta do cliente não substitui essa aprovação: a reserva continua aguardando a equipe. " +
-    "Serve só para compromisso na situação `pending`: chame `crm_list_appointments` antes e veja a " +
-    "situação. Confirmar o que já estava confirmado devolve `ja_estava: true` — não é erro, e não é " +
-    "motivo para avisar a pessoa de novo. " +
-    "NÃO use para dizer que o atendimento ACONTECEU: isso é `crm_set_appointment_outcome`, e é depois " +
-    "da hora.",
+    "Confirms that the customer WILL SHOW UP to an appointment that was waiting for their reply. Use it when they say they're coming — 'confirmed', 'go ahead and book', 'I'll be there'. For a service that requires team approval, the customer's reply doesn't replace that approval: the booking keeps waiting for the team. It only works for an appointment in the `pending` status: call `crm_list_appointments` first and check the status. Confirming what was already confirmed returns `ja_estava: true` — it's not an error, and not a reason to tell the person again. DON'T use it to say the appointment HAPPENED: that's `crm_set_appointment_outcome`, and it's after the time.",
   inputSchema: confirmarShape,
   category: "write",
   requiresRole: "ai_operator",
@@ -1214,16 +1085,14 @@ const desfechoShape = {
   appointment_id: z.string().uuid().describe("o compromisso, vindo de `crm_list_appointments`"),
   outcome: z
     .enum(["completed", "no_show"])
-    .describe("`completed` = a pessoa foi atendida; `no_show` = ela não apareceu e não avisou"),
+    .describe("`completed` = the person was served; `no_show` = they didn't show up and didn't let us know"),
   notes: z.string().max(2000).optional(),
 };
 
 export const crmSetAppointmentOutcome: McpToolDefinition<typeof desfechoShape> = {
   name: "crm_set_appointment_outcome",
   description:
-    "Propõe à equipe registrar comparecimento ou falta depois do início do compromisso. " +
-    "A presença exige confirmação humana na Agenda; texto interpretado pelo assistente não é autorização. " +
-    "Se a pessoa avisou que não vem, use crm_cancel_appointment para o cancelamento operacional.",
+    "Proposes to the team to record attendance or a no-show after the appointment starts. Attendance requires human confirmation in the Calendar; text interpreted by the assistant isn't authorization. If the person said they're not coming, use crm_cancel_appointment for the operational cancellation.",
   inputSchema: desfechoShape,
   category: "write",
   requiresRole: "ai_operator",
@@ -1231,7 +1100,7 @@ export const crmSetAppointmentOutcome: McpToolDefinition<typeof desfechoShape> =
   handler: async (input, ctx) =>
     semDerrubarOTurno("registrado", async () => {
       if (ctx.actor.type !== "user") return { registrado: false, requer_confirmacao_humana: true,
-        orientacao: "Peça à equipe para abrir o compromisso na Agenda e confirmar a presença.",
+        orientacao: "Ask the team to open the appointment in the Calendar and confirm attendance.",
         href: `/app/agenda?compromisso=${input.appointment_id}` };
       const r = await alterarAgendamentoHandler(
         ctx.supabase,

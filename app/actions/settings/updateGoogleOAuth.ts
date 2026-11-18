@@ -141,7 +141,7 @@ export async function updateGoogleOAuth(input: GoogleOAuthInput): Promise<Update
   // da constraint e da relação) fica no `logger.error`, dentro do mapeador.
   if (error) {
     return respostaParaOperador(error, {
-      contexto: "[google.oauth] falha ao gravar a credencial da instalação",
+      contexto: "[google.oauth] failed to save the installation credential",
     });
   }
 

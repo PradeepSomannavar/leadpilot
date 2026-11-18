@@ -109,7 +109,7 @@ async function chaveLigada(admin: Admin, organizationId: string): Promise<boolea
     .select("settings")
     .eq("id", organizationId)
     .maybeSingle();
-  if (error) throw new Error(`leitura da chave falhou: ${error.message}`);
+  if (error) throw new Error(`reading the key failed: ${error.message}`);
   const ligada = origemPorHorarioLigada((data as { settings?: unknown } | null)?.settings);
   memoDaChave.set(organizationId, { at: Date.now(), ligada });
   return ligada;

@@ -126,7 +126,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!canal.existe) {
     return fail(
       "campanha_canal_indisponivel",
-      t("Escolha uma conexão de WhatsApp desta organização."),
+      t("Choose a WhatsApp connection from this organization."),
       409,
       { requestId },
     );
@@ -185,7 +185,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .select(COLUNAS_DA_LISTA)
     .single();
   if (error || !data) {
-    return fail("internal_error", error?.message ?? t("Não foi possível criar a campanha."), 500, {
+    return fail("internal_error", error?.message ?? t("Couldn't create the campaign."), 500, {
       requestId,
     });
   }

@@ -30,7 +30,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
 
   const { id } = await params;
   if (!z.uuid().safeParse(id).success)
-    return fail("validation_failed", "Canal inválido.", 422, { requestId });
+    return fail("validation_failed", "Invalid channel.", 422, { requestId });
 
   const parsed = nameSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
@@ -47,7 +47,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     .is("archived_at", null)
     .maybeSingle();
   if (readError)
-    return fail("internal_error", "Não foi possível ler o nome da conexão.", 500, { requestId });
+    return fail("internal_error", "Couldn't read the connection's name.", 500, { requestId });
   if (!before) return fail("not_found", "Channel not found.", 404, { requestId });
 
   const displayName = parsed.data.display_name;
@@ -62,7 +62,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     .select("id, display_name")
     .maybeSingle();
   if (error)
-    return fail("internal_error", "Não foi possível salvar o nome da conexão.", 500, {
+    return fail("internal_error", "Couldn't save the connection's name.", 500, {
       requestId,
     });
   if (!data) return fail("not_found", "Channel not found.", 404, { requestId });

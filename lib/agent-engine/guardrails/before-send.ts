@@ -466,9 +466,7 @@ const stopGate: Gate = {
             pass: false,
             code: 'contato_interno',
             reason:
-              'este contato é INTERNO (tem uma etiqueta da lista de contatos internos da ' +
-              'organização) — não recebe atendimento automático, como numa conversa em ' +
-              '"Assumir"; encerre o turno sem tentar de novo.',
+              "this contact is INTERNAL (it has a tag from the organization's internal contacts list) — it doesn't get automated support, as in a conversation under \"Take over\"; end the turn without trying again.",
           }
         : ctx.motivoDoStop === 'atendimento_com_humano'
         ? {
@@ -480,16 +478,13 @@ const stopGate: Gate = {
             pass: false,
             code: 'atendimento_com_humano',
             reason:
-              'o atendimento automático está pausado porque a conversa foi passada para a equipe ' +
-              '(handoff humano/direcionamento manual) — o contato NÃO pediu para sair; a IA volta a ' +
-              'responder com "Devolver ao automático".',
+              "automated support is paused because the conversation was handed to the team (human handoff/manual routing) — the contact did NOT ask to opt out; the AI replies again with \"Return to automation\".",
           }
         : {
             pass: false,
             code: 'contato_bloqueado',
             reason:
-              'o lead optou por sair do atendimento (bloqueio/opt-out irrevogável) — não é ' +
-              'possível enviar nada a ele; encerre o turno sem tentar de novo.',
+              "the lead chose to leave support (irrevocable block/opt-out) — it's not possible to send them anything; end the turn without trying again.",
           }
       : { pass: true },
 };
@@ -514,8 +509,7 @@ export const lgpdGate: Gate = {
         pass: false,
         code: 'lgpd_anonymized',
         reason:
-          'este contato está anonimizado no CRM (LGPD) — é proibido enviar qualquer mensagem a ' +
-          'ele; encerre o turno sem tentar de novo.',
+          "this contact is anonymized in the CRM (LGPD) — sending them any message is forbidden; end the turn without trying again.",
       };
     }
     if (lgpd.isProspecting && lgpd.isFirstOutbound && !isLegalBasisValid(lgpd.legalBasis)) {
@@ -523,9 +517,7 @@ export const lgpdGate: Gate = {
         pass: false,
         code: 'lgpd_missing_legal_basis',
         reason:
-          'não há base legal válida (LGPD) para o 1º contato de prospecção com este lead ' +
-          '(consentimento, ou legítimo interesse com LIA registrada); não é possível iniciar a ' +
-          'abordagem — encerre o turno, o time comercial vai regularizar a base legal no CRM.',
+          "there's no valid legal basis (LGPD) for the first prospecting contact with this lead (consent, or legitimate interest with a recorded LIA); the outreach can't start — end the turn, the sales team will sort out the legal basis in the CRM.",
       };
     }
     return { pass: true };
@@ -667,11 +659,8 @@ export const casePromiseGate: Gate = {
             code: 'followup_promise_without_followup',
             reason:
               ctx.followup.disponivel === true
-                ? 'Você prometeu voltar a falar com o cliente, mas não deixou o retorno marcado. ' +
-                  'Chame a tool schedule_followup (agendando o retorno) antes de confirmar — ' +
-                  'ou reformule a mensagem sem prometer retorno.'
-                : 'Você prometeu voltar a falar com o cliente, mas este agente não tem a ' +
-                  'ferramenta de retorno. Reformule a mensagem sem prometer voltar.',
+                ? "You promised to talk to the customer again, but didn't leave the follow-up booked. Call the schedule_followup tool (scheduling the follow-up) before confirming — or rephrase the message without promising a follow-up."
+                : "You promised to talk to the customer again, but this agent doesn't have the follow-up tool. Rephrase the message without promising to get back.",
           };
         }
       }
@@ -721,15 +710,10 @@ export const casePromiseGate: Gate = {
       code: 'case_promise_without_case',
       reason:
         (promessaDoAssistente || soRetornoDeHumano) && ctx.followup?.disponivel === true
-          ? 'Você prometeu voltar a falar com o cliente, mas não deixou o retorno marcado. ' +
-            'Chame a tool schedule_followup (agendando o retorno) OU open_human_case ' +
-            '(descrevendo o que precisa) OU reformule a mensagem sem prometer retorno.'
+          ? "You promised to talk to the customer again, but didn't leave the follow-up booked. Call the schedule_followup tool (scheduling the follow-up) OR open_human_case (describing what's needed) OR rephrase the message without promising a follow-up."
           : soRetornoDeHumano
-            ? 'Você prometeu que a equipe responde depois, mas não deixou o retorno marcado. ' +
-              'Reformule a mensagem sem prometer retorno (não há retorno agendável neste turno) ' +
-              'OU chame a tool open_human_case se a conversa precisa mesmo de uma pessoa agora.'
-            : 'Você prometeu envolver um humano mas não abriu um caso. Chame a tool ' +
-              'open_human_case (descrevendo o que precisa) OU reformule a mensagem sem prometer humano.',
+            ? "You promised the team would reply later, but didn't leave the follow-up booked. Rephrase the message without promising a follow-up (there's no schedulable follow-up this turn) OR call the open_human_case tool if the conversation really needs a person now."
+            : "You promised to involve a human but didn't open a case. Call the open_human_case tool (describing what's needed) OR rephrase the message without promising a human.",
     };
   },
 };
@@ -803,7 +787,7 @@ export const commercialRestrictionGate: Gate = {
     if (ctx.commercialRestrictionEnforced !== true || !contemAssuntoComercialNaSaida(ctx.body))
       return { pass: true };
     return { pass: false, code: 'commercial_requires_human',
-      reason: 'Valores e negociação exigem atendimento humano; não envie esta resposta.',
+      reason: 'Amounts and negotiation require human support; don\'t send this reply.',
       detail: { restricted_kind: 'commercial' } };
   },
 };
@@ -1035,12 +1019,8 @@ export const agendaStallGate: Gate = {
             ? nomesDasFerramentas(ctx.agenda.ferramentas)
             : 'a ferramenta de agenda';
         return confirmedSemChecar
-          ? `Você afirmou que um horário está confirmado/agendado sem ter chamado ${ferramentas} ` +
-            'NESTE turno. Nunca diga que está confirmado sem a ferramenta ter registrado de fato — ' +
-            'chame a ferramenta e responda com base no retorno dela.'
-          : `Você prometeu verificar/confirmar um horário sem ter chamado ${ferramentas} NESTE ` +
-            'turno. Chame a ferramenta agora e responda com base no retorno dela — não repita a ' +
-            'promessa sem checar.';
+          ? `You claimed a time is confirmed/booked without having called ${ferramentas} THIS turn. Never say it's confirmed without the tool having actually recorded it — call the tool and reply based on its result.`
+          : `You promised to check/confirm a time without having called ${ferramentas} THIS turn. Call the tool now and reply based on its result — don't repeat the promise without checking.`;
       })(),
     };
   },
@@ -1138,25 +1118,19 @@ export const registroSemEfeitoGate: Gate = {
  */
 function renderVetoDeRegistroSemEfeito(desfecho: LeituraDoEfeito, ferramentas: string): string {
   const caminhoHonesto =
-    'Diga ao cliente o que é verdade — o interesse ainda NÃO está registrado — e chame a ' +
-    'ferramenta agora, respondendo com base no retorno dela. Se não conseguir registrar, ' +
-    'diga que vai passar para a equipe em vez de afirmar que está feito.';
+    "Tell the customer what's true — the interest is NOT recorded yet — and call the tool now, replying based on its result. If you can't record it, say you'll pass it to the team instead of claiming it's done.";
   if (desfecho === 'incerto') {
     return (
-      `Você disse que o interesse foi registrado, mas ${ferramentas} ficou SEM DESFECHO ` +
-      'confirmado neste turno: não se sabe se gravou. Não afirme sucesso nem repita a escrita ' +
-      '— peça à equipe para conferir e diga ao cliente que você vai confirmar.'
+      `You said the interest was recorded, but ${ferramentas} had NO confirmed outcome this turn: it's not known whether it saved. Don't claim success or repeat the write — ask the team to check and tell the customer you'll confirm.`
     );
   }
   if (desfecho === 'falhou') {
     return (
-      `Você afirmou que o interesse foi registrado, mas ${ferramentas} FALHOU neste turno ` +
-      `(recusa ou erro), então o registro não existe. ${caminhoHonesto}`
+      `You claimed the interest was recorded, but ${ferramentas} FAILED this turn (refusal or error), so the record doesn't exist. ${caminhoHonesto}`
     );
   }
   return (
-    `Você afirmou que registrou o interesse sem ter chamado ${ferramentas} NESTE turno. ` +
-    caminhoHonesto
+    `You claimed you recorded the interest without having called ${ferramentas} THIS turn. ${caminhoHonesto}`
   );
 }
 
@@ -1183,8 +1157,7 @@ export const disclosureGate: Gate = {
       pass: false,
       code: 'disclosure_required',
       reason:
-        'a 1ª mensagem a um lead novo precisa se apresentar como assistente virtual antes de ' +
-        `qualquer outra coisa; inclua no início: "${template.trim()}"`,
+        `the first message to a new lead must introduce itself as a virtual assistant before anything else; include at the start: "${template.trim()}"`,
     };
   },
 };
@@ -1261,8 +1234,7 @@ export const messagingWindowGate: Gate = {
       pass: false,
       code: 'messaging_window_closed',
       reason:
-        'a janela de 24 horas com este contato fechou; o canal vai recusar texto livre. ' +
-        'Use um template aprovado (ferramenta send_template) ou encerre o turno sem enviar.',
+        "the 24-hour window with this contact closed; the channel will refuse free text. Use an approved template (send_template tool) or end the turn without sending.",
     };
   },
 };
@@ -2004,7 +1976,7 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
           }
         } catch (err) {
           // A timeline do veto não pode derrubar o veto.
-          args.log.error('falha ao registrar atividade de veto (segue)', {
+          args.log.error('failed to record veto activity (continuing)', {
             channel_session_id: args.channelSessionId,
             error: err instanceof Error ? err.name : 'unknown',
           });
@@ -2268,7 +2240,7 @@ async function persistTrace(
     );
     return rows[0]?.id ?? null;
   } catch (err) {
-    args.log.error('falha ao persistir trace de auditoria before_send (segue: logger é backup)', {
+    args.log.error('failed to persist before_send audit trace (continuing: the logger is the backup)', {
       channel_session_id: args.channelSessionId,
       error: err instanceof Error ? err.name : 'unknown',
     });
@@ -2282,7 +2254,7 @@ async function rollback(client: pg.PoolClient, cause: unknown): Promise<void> {
   } catch (rollbackErr) {
     throw new AggregateError(
       [cause, rollbackErr],
-      'rollback falhou após erro na cadeia before_send',
+      'rollback failed after an error in the before_send chain',
     );
   }
 }

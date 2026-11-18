@@ -166,7 +166,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     if (!Number.isInteger(alvo) || alvo <= 0) {
       return fail(
         "internal_error",
-        `crm_metas: alvo inválido (${String(meta.alvo)}) na meta ${meta.id}`,
+        `crm_metas: invalid target (${String(meta.alvo)}) in goal ${meta.id}`,
         500,
         { requestId },
       );
@@ -223,7 +223,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       .range(inicio, fim),
   );
   if (leituraDeValores.erro) {
-    return fail("internal_error", `crm_leads: valores do período: ${leituraDeValores.erro}`, 500, {
+    return fail("internal_error", `crm_leads: period values: ${leituraDeValores.erro}`, 500, {
       requestId,
     });
   }

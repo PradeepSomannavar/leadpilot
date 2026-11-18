@@ -32,7 +32,7 @@ export interface DriverDeBanco {
 
 export class DriverIndisponivelError extends Error {
   constructor(tipo: TipoBanco) {
-    super(`driver do motor "${tipo}" não está instalado`);
+    super(`engine driver "${tipo}" isn't installed`);
     this.name = "DriverIndisponivelError";
   }
 }

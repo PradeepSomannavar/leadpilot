@@ -72,7 +72,7 @@ export async function sendTemplateForSession(
   input: SendTemplateForSessionInput,
 ): Promise<string | null> {
   if (!input.name || !input.language) {
-    throw new Error("template_incompleto: nome e idioma são obrigatórios em type=template");
+    throw new Error("template_incompleto: name and language are required in type=template");
   }
 
   // A credencial vem da SESSÃO (o que o operador salvou na tela de conexão) e o
@@ -101,7 +101,7 @@ export async function sendTemplateForSession(
       });
   if (!creds) {
     throw new Error(
-      "meta_not_configured: sem credencial para esta sessão (nem na sessão, nem no ambiente).",
+      "meta_not_configured: no credential for this session (neither in the session nor in the environment).",
     );
   }
 
@@ -160,11 +160,11 @@ export async function sendTemplateForSession(
   const prefixo = input.transport?.errorPrefix ?? "meta";
   switch (resultado.reason) {
     case "missing":
-      throw new Error(`template_missing: ${input.name} (${input.language}) não está no espelho`);
+      throw new Error(`template_missing: ${input.name} (${input.language}) isn't in the mirror`);
     case "not_approved":
       throw new Error(`template_not_approved: ${input.name} (${input.language})`);
     case "stale":
-      throw new Error(`template_stale: ${input.name} mudou na Meta desde a configuração`);
+      throw new Error(`template_stale: ${input.name} changed at Meta since it was configured`);
     case "missing_values":
       throw new Error(`template_missing_values: ${resultado.missing.join(", ")}`);
     case "api_error":

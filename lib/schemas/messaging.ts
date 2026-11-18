@@ -407,7 +407,7 @@ export const listConversationsQuerySchema = z.object({
           // resposta, não erro.
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `status inválido: ${item}`,
+            message: `invalid status: ${item}`,
           });
           return z.NEVER;
         }
@@ -453,7 +453,7 @@ export const listConversationsQuerySchema = z.object({
           // explicação parece resposta.
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `comando inválido: ${item}`,
+            message: `invalid command: ${item}`,
           });
           return z.NEVER;
         }
@@ -562,7 +562,7 @@ export const listConversationsQuerySchema = z.object({
     .string()
     .trim()
     .refine(buscaValeConsulta, {
-      message: `A busca precisa de pelo menos ${PISO_DA_BUSCA} caracteres.`,
+      message: `The search needs at least ${PISO_DA_BUSCA} characters.`,
     })
     .optional(),
   /**

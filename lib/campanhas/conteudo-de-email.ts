@@ -75,7 +75,7 @@ export function conferirConteudoDeEmail(pedido: {
       codigo: "campanha_email_assunto_longo",
       // A frase sai com o número já escrito: a chave do dicionário carrega o
       // mesmo texto (PT e ES), e mudar o limite exige mudar os três.
-      mensagem: `O assunto do e-mail passa de ${LIMITE_DO_ASSUNTO_DO_EMAIL} caracteres: o cliente corta o resto.`,
+      mensagem: `The email subject is over ${LIMITE_DO_ASSUNTO_DO_EMAIL} characters: the client cuts off the rest.`,
       status: 422,
     };
   }
@@ -93,7 +93,7 @@ export function conferirConteudoDeEmail(pedido: {
     return {
       ok: false,
       codigo: "campanha_email_corpo_longo",
-      mensagem: `O corpo do e-mail passa de ${LIMITE_DO_CORPO_DO_EMAIL} caracteres.`,
+      mensagem: `The email body is over ${LIMITE_DO_CORPO_DO_EMAIL} characters.`,
       status: 422,
     };
   }

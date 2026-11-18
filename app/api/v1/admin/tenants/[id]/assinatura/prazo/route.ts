@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) {
-    return fail("validation_failed", "Informe a data do prazo", 400, { requestId, details: corpo.error.flatten() });
+    return fail("validation_failed", "Enter the due date", 400, { requestId, details: corpo.error.flatten() });
   }
   const agora = Date.now();
   const ate = new Date(corpo.data.ate);
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const org = await lerOrgDoTenant(admin, tenantId);
-  if (org === "erro") return fail("internal_error", "Não foi possível ler a empresa", 500, { requestId });
+  if (org === "erro") return fail("internal_error", "Couldn't read the company", 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
 
   const { data: linha, error } = await admin
@@ -63,9 +63,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     .eq("organization_id", tenantId)
     .select("organization_id")
     .maybeSingle();
-  if (error) return fail("internal_error", "Não foi possível gravar o prazo", 500, { requestId });
+  if (error) return fail("internal_error", "Couldn't save the due date", 500, { requestId });
   if (!linha) {
-    return fail("not_found", "Esta empresa não tem assinatura (é isenta): não há o que prorrogar.", 404, { requestId });
+    return fail("not_found", "This company has no subscription (it's exempt): there's nothing to extend.", 404, { requestId });
   }
 
   const reativacao = await reativarSeSuspensaPorCobranca(admin, org, adminCtx.user.id);
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     metadata: { ate: ate.toISOString(), reativada: reativacao?.reativada ?? false },
   });
   if (!reativacao) {
-    return fail("internal_error", "O prazo foi gravado, mas a reativação falhou. Tente de novo.", 500, { requestId });
+    return fail("internal_error", "The due date was saved, but reactivation failed. Try again.", 500, { requestId });
   }
   return ok({ prazo_extra_ate: ate.toISOString(), reativada: reativacao.reativada }, { requestId });
 }

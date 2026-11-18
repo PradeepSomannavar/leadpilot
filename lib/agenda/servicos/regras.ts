@@ -21,11 +21,11 @@ export const horarioDoServicoSchema = z.object({
   capacity_limit: inteiro(1, 100_000).nullish(),
 }).superRefine((value, ctx) => {
   if ((value.weekday == null) === (value.on_date == null))
-    ctx.addIssue({ code: "custom", path: ["weekday"], message: "Escolha toda semana ou somente uma data." });
+    ctx.addIssue({ code: "custom", path: ["weekday"], message: "Choose every week or a single date." });
   if (value.timing_kind === "window" && (value.end_minute == null || value.end_minute <= value.start_minute))
-    ctx.addIssue({ code: "custom", path: ["end_minute"], message: "O fim da faixa precisa vir depois do início." });
+    ctx.addIssue({ code: "custom", path: ["end_minute"], message: "The end of the range must come after the start." });
   if (value.capacity_rule === "limited" && value.capacity_limit == null)
-    ctx.addIssue({ code: "custom", path: ["capacity_limit"], message: "Informe o limite deste horário." });
+    ctx.addIssue({ code: "custom", path: ["capacity_limit"], message: "Enter this time slot's limit." });
 });
 export type HorarioDoServico = z.infer<typeof horarioDoServicoSchema>;
 
@@ -38,7 +38,7 @@ export const configuracaoDoServicoSchema = z.object({
   requires_confirmation: z.boolean().optional(),
   booking_mode: z.enum(MODOS_DE_RESERVA),
   service_capacity: inteiro(1, 100_000).nullish(),
-  service_timezone: z.string().refine(fusoValido, "Escolha um fuso válido."),
+  service_timezone: z.string().refine(fusoValido, "Choose a valid time zone."),
   destination_calendar_id: uuid.nullish(),
   service_publication_mode: z.enum(["none", "service", "professional"]).default("none"),
   professionals: z.array(uuid).max(100).refine((v) => new Set(v).size === v.length),
@@ -55,17 +55,17 @@ export const configuracaoDoServicoSchema = z.object({
       ctx.addIssue({ code: "custom", path: ["schedule", j], message: "There are overlapping times in the schedule. Check the settings." });
   }
   if (value.booking_mode === "collective_limited" && value.service_capacity == null)
-    ctx.addIssue({ code: "custom", path: ["service_capacity"], message: "Informe a capacidade do serviço." });
+    ctx.addIssue({ code: "custom", path: ["service_capacity"], message: "Enter the service's capacity." });
   if (value.booking_mode === "individual" && value.schedule.some((r) => r.capacity_rule !== "inherit"))
     ctx.addIssue({ code: "custom", path: ["schedule"], message: "O atendimento individual sempre ocupa um profissional." });
   if (value.service_enabled && value.is_active !== false && value.schedule.length === 0)
-    ctx.addIssue({ code: "custom", path: ["schedule"], message: "Adicione pelo menos um horário antes de ativar." });
+    ctx.addIssue({ code: "custom", path: ["schedule"], message: "Add at least one time slot before turning it on." });
   if (value.service_enabled && value.is_active !== false && value.booking_mode === "individual" && value.professionals.length === 0)
     ctx.addIssue({ code: "custom", path: ["professionals"], message: "Escolha os profissionais habilitados." });
   if (value.service_publication_mode === "service" && !value.destination_calendar_id)
-    ctx.addIssue({ code: "custom", path: ["destination_calendar_id"], message: "Escolha o calendário de destino." });
+    ctx.addIssue({ code: "custom", path: ["destination_calendar_id"], message: "Choose the destination calendar." });
   if (value.service_publication_mode === "professional" && value.professionals.length === 0)
-    ctx.addIssue({ code: "custom", path: ["professionals"], message: "Escolha os profissionais que publicarão em suas agendas." });
+    ctx.addIssue({ code: "custom", path: ["professionals"], message: "Choose the professionals who will publish on their calendars." });
 });
 export type ConfiguracaoDoServico = z.infer<typeof configuracaoDoServicoSchema>;
 
@@ -81,9 +81,9 @@ export const bloquearServicoSchema = z.object({
   publish_google: z.boolean().default(false),
 }).superRefine((v, ctx) => {
   const target = v.scope_kind === "service" ? v.event_type_id : v.scope_kind === "professional" ? v.owner_user_id : v.resource_id;
-  if (!target) ctx.addIssue({ code: "custom", message: "Escolha o alcance do bloqueio." });
-  if (new Date(v.ends_at) <= new Date(v.starts_at)) ctx.addIssue({ code: "custom", path: ["ends_at"], message: "O fim precisa vir depois do início." });
-  if (v.publish_google && v.scope_kind !== "service") ctx.addIssue({ code: "custom", message: "Para publicar, escolha um serviço com calendário de destino." });
+  if (!target) ctx.addIssue({ code: "custom", message: "Choose the block's scope." });
+  if (new Date(v.ends_at) <= new Date(v.starts_at)) ctx.addIssue({ code: "custom", path: ["ends_at"], message: "The end must come after the start." });
+  if (v.publish_google && v.scope_kind !== "service") ctx.addIssue({ code: "custom", message: "To publish, choose a service with a destination calendar." });
 });
 
 export interface RegraDoServico {
@@ -129,7 +129,7 @@ export function candidatosDoServico(
   servico: RegraDoServico, rows: readonly HorarioDoServico[], de: Date, ate: Date,
 ): CandidatoDoServico[] {
   if (!fusoValido(servico.service_timezone) || !(ate > de) || ate.getTime() - de.getTime() > 62 * 86_400_000)
-    throw new Error("Período ou fuso inválido.");
+    throw new Error("Invalid period or time zone.");
   const result = new Map<string, CandidatoDoServico>();
   const primeiraData = diaLocalISO(de, servico.service_timezone);
   const ultimaData = diaLocalISO(ate, servico.service_timezone);
@@ -142,7 +142,7 @@ export function candidatosDoServico(
     for (const r of rows.filter((r) => r.on_date === dia || (r.on_date == null && r.weekday === weekday))) {
       const duration = r.duration_minutes ?? servico.duration_minutes;
       const step = servico.slot_interval_minutes ?? duration;
-      if (!(step > 0)) throw new Error("Intervalo inválido.");
+      if (!(step > 0)) throw new Error("Invalid range.");
       if (r.timing_kind === "fixed") minutos.add(r.start_minute);
       else for (let m = r.start_minute; m + duration <= (r.end_minute ?? 0); m += step) minutos.add(m);
     }
@@ -159,7 +159,7 @@ export function candidatosDoServico(
         capacity_rule: regra.capacity_rule, capacity_limit: capacidadeEfetiva(servico, regra),
         ...(regra.id ? { rule_id: regra.id } : {}),
       });
-      if (result.size > 500) throw new Error("A consulta tem mais de 500 horários. Escolha um período menor.");
+      if (result.size > 500) throw new Error("The lookup has more than 500 time slots. Choose a shorter period.");
     }
   }
   return [...result.values()].sort((a, b) => a.starts_at.localeCompare(b.starts_at));

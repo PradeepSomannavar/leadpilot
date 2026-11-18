@@ -397,7 +397,7 @@ async function avisaUmDestino(
     }
     const desdeOToque = agora.getTime() - Date.parse(entrega.updated_at);
     if (desdeOToque >= 0 && desdeOToque < JANELA_DE_REIVINDICACAO_MS) {
-      return retry(new Date(agora.getTime() + JANELA_DE_REIVINDICACAO_MS), "outra rodada está enviando este aviso");
+      return retry(new Date(agora.getTime() + JANELA_DE_REIVINDICACAO_MS), "another round is sending this notification");
     }
   }
 
@@ -489,7 +489,7 @@ async function resumoParaUmDestino(
       return await condena(deps, orgId, entrega, "indeterminado", agora);
     }
     const desdeOToque = agora.getTime() - Date.parse(entrega.updated_at);
-    if (desdeOToque >= 0 && desdeOToque < JANELA_DE_REIVINDICACAO_MS) return skipped("outra rodada está enviando o resumo");
+    if (desdeOToque >= 0 && desdeOToque < JANELA_DE_REIVINDICACAO_MS) return skipped("another round is sending the summary");
   }
 
   // O dia local inteiro, de 00:00 a 00:00 do dia seguinte, em instantes —
@@ -602,7 +602,7 @@ export async function entrega_(
   if (!(await deps.transporte.configurado(orgId, canal))) {
     if (tentativas >= TETO_DE_TENTATIVAS_DE_ENVIO) return await condena(deps, orgId, entrega, "transporte_ausente", agora);
     await deps.db.atualizaEntrega(orgId, entrega.id, { tentativas, erro_codigo: "transporte_ausente" });
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "transporte fora do ar");
+    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
   }
 
   // Espaçamento e teto diário do `pacing_ledger`. A janela de horário do

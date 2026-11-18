@@ -213,7 +213,7 @@ export async function negocioDaEscritaDoTurno(
     return {
       ok: false,
       motivo: "indisponivel",
-      mensagem: "não consegui conferir o negócio desta conversa agora; tente de novo.",
+      mensagem: "couldn't check this conversation's deal right now; try again.",
     };
   }
   const negocios = (data ?? []) as Array<{ id: string; status: string }>;
@@ -224,15 +224,14 @@ export async function negocioDaEscritaDoTurno(
     return {
       ok: false,
       motivo: "sem_negocio",
-      mensagem: "esta pessoa ainda não tem um negócio aberto — siga a conversa normalmente.",
+      mensagem: "this person doesn't have an open deal yet — carry on the conversation normally.",
     };
   }
   return {
     ok: false,
     motivo: "negocio_ambiguo",
     mensagem:
-      "esta pessoa tem mais de um negócio aberto e o id enviado não é de nenhum deles — " +
-      "siga a conversa e deixe que alguém da equipe registre.",
+      "this person has more than one open deal and the id sent isn't any of them — carry on the conversation and let someone from the team record it.",
   };
 }
 
@@ -543,7 +542,7 @@ function wrapMcpTool(
         });
 
         if (!veredito.permitido) {
-          const explicacao = recusaParaOModelo(veredito) ?? "ação não permitida.";
+          const explicacao = recusaParaOModelo(veredito) ?? "action not allowed.";
           void auditMcpToolCall({
             ctx: input.ctx,
             toolName: def.name,
@@ -684,7 +683,7 @@ function wrapMcpTool(
           return {
             error: message,
             resultado_incerto: true,
-            mensagem: "Há uma escrita deste negócio ainda sem desfecho confirmado. Não confirme sucesso, não repita nem tente outra escrita: peça à equipe para conferir. A operação em andamento não foi cancelada.",
+            mensagem: "There's a write on this deal still without a confirmed outcome. Don't confirm success, don't repeat or try another write: ask the team to check. The operation in progress wasn't canceled.",
           };
         }
         // Recusa por papel/scope NAO e erro de execucao — e defeito de
@@ -722,10 +721,7 @@ function wrapMcpTool(
             error: "erro_externo",
             motivo: "erro_externo",
             mensagem:
-              `o sistema externo não confirmou a ação de "${def.name}" (conexão "` +
-              `${def.remotoExterno?.conexao ?? "desconhecida"}"). NÃO diga ao cliente que ela foi ` +
-              "concluída. Avise que a equipe vai terminar esta etapa e siga a conversa com o que " +
-              "não depende dela.",
+              `the external system didn't confirm the action "${def.name}" (connection "${def.remotoExterno?.conexao ?? "desconhecida"}"). DON'T tell the customer it was completed. Let them know the team will finish this step and carry on the conversation with what doesn't depend on it.`,
           };
         }
         // Return error to the model rather than throwing — keeps the loop alive.

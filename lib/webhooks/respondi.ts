@@ -85,23 +85,23 @@ type RespondiField =
   | "consent";
 
 const RESPONDI_QUESTION_ALIASES: Record<RespondiField, string[]> = {
-  name: ["Qual é o seu nome?"],
-  phone: ["Qual é o melhor WhatsApp para falarmos sobre essa análise?"],
-  email: ["Qual é o seu melhor e-mail?"],
-  company_name: ["Qual é o nome da sua empresa?"],
-  instagram_or_site: ["Qual é o Instagram ou site da empresa?"],
-  city_state: ["Em qual cidade e estado sua empresa atua?"],
-  segment: ["Qual é o seguimento da sua empresa?", "Qual é o segmento da sua empresa?"],
-  role: ["Qual é a sua função na empresa?"],
-  monthly_revenue_range: ["Qual é o faturamento médio mensal da empresa?"],
-  current_marketing_structure: ["Como sua empresa faz marketing e atendimento hoje?"],
-  current_marketing_investment: ["Quanto sua empresa investe atualmente em marketing por mês?"],
+  name: ["What's your name?"],
+  phone: ["What's the best WhatsApp number to talk about this analysis?"],
+  email: ["What's your best email?"],
+  company_name: ["What's your company's name?"],
+  instagram_or_site: ["What's the company's Instagram or website?"],
+  city_state: ["In which city and state does your company operate?"],
+  segment: ["What's your company's industry?", "What's your company's industry?"],
+  role: ["What's your role in the company?"],
+  monthly_revenue_range: ["What's the company's average monthly revenue?"],
+  current_marketing_structure: ["How does your company handle marketing and customer service today?"],
+  current_marketing_investment: ["How much does your company currently invest in marketing per month?"],
   viable_investment_range: [
-    "Considerando estratégia, tecnologia, atendimento e mídia, qual faixa de investimento seria viável para sua empresa crescer?",
+    "Considering strategy, technology, customer service and media, what investment range would be viable for your company to grow?",
   ],
-  commercial_challenge: ["Hoje, qual é o principal desafio comercial da sua empresa?"],
-  start_timeline: ["Quando você pretende começar a melhorar essa operação?"],
-  consent: ["Autorização de contato"],
+  commercial_challenge: ["Today, what's your company's main sales challenge?"],
+  start_timeline: ["When do you plan to start improving this operation?"],
+  consent: ["Contact authorization"],
 };
 
 /** Campos que viram custom_fields diretamente (fora nome/telefone/email/consentimento, que têm destino próprio). */
@@ -279,7 +279,7 @@ export function mapRespondiPayload(payload: RespondiPayload): RespondiMapped {
 /** Título do card: empresa + contato — nunca um rótulo genérico fixo. */
 export function respondiLeadTitle(mapped: RespondiMapped): string {
   if (mapped.companyName && mapped.name) return `${mapped.companyName} — ${mapped.name}`;
-  return mapped.companyName ?? mapped.name ?? mapped.phone ?? mapped.email ?? "Lead sem nome";
+  return mapped.companyName ?? mapped.name ?? mapped.phone ?? mapped.email ?? "Unnamed lead";
 }
 
 /**

@@ -37,17 +37,17 @@ export const FERRAMENTAS_DO_HARNESS: ReadonlyArray<FerramentaDoHarness> = [
   {
     id: 'crm_send_whatsapp_message',
     motivo:
-      'O agente já envia por conta própria, pelo caminho seguro do sistema — com opt-out e regra anti-ban aplicados. Não há nada a ligar aqui.',
+      'The agent already sends on its own, through the system\'s safe path — with opt-out and the anti-ban rule applied. There\'s nothing to turn on here.',
   },
   {
     id: 'crm_send_material',
     motivo:
-      'O agente já envia material da empresa pela nativa `send_message` (argumento `material_id`), com os freios de reenvio do turno. Ligar esta tool no atendimento daria ao modelo uma segunda porta de envio para escolher errado.',
+      'The agent already sends company material through the native `send_message` (argument `material_id`), with the turn\'s resend brakes. Turning this tool on in support would give the model a second sending door to choose wrongly.',
   },
   {
     id: 'crm_request_human_handoff',
     motivo:
-      'O agente já passa a conversa para uma pessoa pelo caminho seguro do sistema, que silencia o automático na hora. Não há nada a ligar aqui.',
+      'The agent already hands the conversation to a person through the system\'s safe path, which silences automation immediately. There\'s nothing to turn on here.',
   },
 ];
 

@@ -48,7 +48,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       limite,
       deslocamento,
     });
-    if (erro) return fail("internal_error", "Erro ao listar agendamentos.", 500, { requestId });
+    if (erro) return fail("internal_error", "Error listing scheduled messages.", 500, { requestId });
     return ok(linhas, {
       requestId,
       meta: {
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   if (!z.uuid().safeParse(conversationId).success) {
-    return fail("validation_failed", "conversation_id inválido.", 422, { requestId });
+    return fail("validation_failed", "invalid conversation_id.", 422, { requestId });
   }
   const { data, error } = await sessao
     .from("mensagens_agendadas")
@@ -70,7 +70,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .eq("conversation_id", conversationId)
     .order("scheduled_at", { ascending: false })
     .limit(50);
-  if (error) return fail("internal_error", "Erro ao listar agendamentos.", 500, { requestId });
+  if (error) return fail("internal_error", "Error listing scheduled messages.", 500, { requestId });
   return ok(data ?? [], { requestId });
 }
 
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = criarAgendamentoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", "Confira os campos do agendamento.", 422, {
+    return fail("validation_failed", "Check the scheduling fields.", 422, {
       requestId,
       details: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
     });
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .eq("id", v.conversation_id)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", "Erro ao ler a conversa.", 500, { requestId });
+  if (convErr) return fail("internal_error", "Error reading the conversation.", 500, { requestId });
   if (!conversa?.contact_id || !conversa.channel_session_id) {
     return fail("not_found", "Conversation not found.", 404, { requestId });
   }
@@ -123,7 +123,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     })
     .select("id, scheduled_at, status")
     .single();
-  if (error || !criado) return fail("internal_error", "Não consegui criar o agendamento.", 500, { requestId });
+  if (error || !criado) return fail("internal_error", "Couldn't create the scheduled message.", 500, { requestId });
 
   void audit({
     action: "scheduled_message.created",

@@ -56,7 +56,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   if (Object.keys(input).length === 0) {
-    return fail("validation_failed", "Nada para atualizar.", 422, { requestId });
+    return fail("validation_failed", "Nothing to update.", 422, { requestId });
   }
 
   const supabase = await createClient();
@@ -69,7 +69,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!row) return fail("not_found", "Número não encontrado.", 404, { requestId });
+  if (!row) return fail("not_found", "Number not found.", 404, { requestId });
 
   await audit({
     action: "phone_number.updated",

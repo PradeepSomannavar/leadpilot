@@ -66,7 +66,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     nova.janela_fim_hora !== null &&
     nova.janela_fim_hora <= nova.janela_inicio_hora
   ) {
-    return fail("validation_failed", t("A janela precisa terminar depois de começar."), 422, {
+    return fail("validation_failed", t("The window must end after it starts."), 422, {
       requestId,
     });
   }

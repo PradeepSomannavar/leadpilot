@@ -86,16 +86,16 @@ const NOMES_DE_AGENDA: ReadonlySet<string> = new Set([
 
 const INSTRUCAO_ENCERRAR_CHAMADA = `
 
-Quando a conversa chegar a uma conclusão natural (o cliente se despediu, o
-assunto foi resolvido, ou não há mais nada a tratar), diga a despedida em
-voz e, na mesma resposta, chame a function "${ENCERRAR_CHAMADA_TOOL_NAME}"
-para desligar a ligação. Não chame antes de terminar de falar a despedida.
+When the conversation reaches a natural conclusion (the customer said goodbye, the
+subject was resolved, or there's nothing else to handle), say the goodbye out
+loud and, in the same reply, call the function "${ENCERRAR_CHAMADA_TOOL_NAME}"
+to hang up the call. Don't call it before you finish saying the goodbye.
 
-Quando o cliente perguntar algo específico da empresa (preço, política,
-horário, procedimento, catálogo) que você não tem certeza, chame a function
-"${CONSULTAR_CONHECIMENTO_TOOL_NAME}" com a pergunta antes de responder — não
-invente. Se a busca não achar nada, diga que vai verificar e retornar, não
-afirme um fato sem fonte.`;
+When the customer asks something specific about the company (price, policy,
+hours, procedure, catalog) that you're not sure about, call the function
+"${CONSULTAR_CONHECIMENTO_TOOL_NAME}" with the question before replying — don't
+make it up. If the search finds nothing, say you'll check and get back, don't
+state a fact without a source.`;
 
 /**
  * Ligação RECEBIDA: quem atende fala primeiro. Sem isto a IA ficava calada até
@@ -107,9 +107,9 @@ afirme um fato sem fonte.`;
  */
 const INSTRUCAO_FALA_PRIMEIRO = `
 
-Esta é uma ligação que o cliente fez para a empresa, e você acabou de atender.
-Fale primeiro, sem esperar o cliente: cumprimente e se apresente numa frase
-curta, do jeito que suas instruções acima pedem, e pergunte como pode ajudar.`;
+This is a call the customer made to the company, and you just answered.
+Speak first, without waiting for the customer: greet them and introduce yourself in one short
+sentence, the way your instructions above ask, and ask how you can help.`;
 
 /**
  * A agenda, dita em voz. Entra na sessão SÓ quando o worker injeta
@@ -123,19 +123,19 @@ curta, do jeito que suas instruções acima pedem, e pergunte como pode ajudar.`
  */
 const INSTRUCAO_AGENDA = `
 
-Nesta ligação você também cuida da agenda da empresa. Antes de oferecer um
-horário, chame "${ACHAR_HORARIO_TOOL_NAME}" — nunca ofereça horário que não
-veio da ferramenta, e como você não sabe a data de hoje use o campo
-dias_a_frente em vez de inventar datas. Para marcar, chame
-"${PREPARAR_AGENDAMENTO_TOOL_NAME}" com o tipo e o horário combinados; ele
-devolve um resumo curto com dia e hora. Leia esse resumo em voz alta e
-PERGUNTE se pode confirmar. Só chame "${CONFIRMAR_AGENDAMENTO_TOOL_NAME}"
-depois do sim da pessoa, passando o código que veio no preparo — não fale o
-código em voz alta, ele é para a ferramenta. Nunca diga que está marcado antes
-de a confirmação voltar com o horário. Se a confirmação for recusada, ofereça
-os horários alternativos que ela trouxer e não repita o horário recusado. Se a
-pessoa já tem compromisso e quer outro dia, chame o preparo com remarcar
-ligado — é o MESMO compromisso mudando de hora.`;
+On this call you also take care of the company's calendar. Before offering a
+time, call "${ACHAR_HORARIO_TOOL_NAME}" — never offer a time that didn't
+come from the tool, and since you don't know today's date use the
+dias_a_frente field instead of making up dates. To book, call
+"${PREPARAR_AGENDAMENTO_TOOL_NAME}" with the agreed type and time; it
+returns a short summary with day and time. Read that summary out loud and
+ASK whether you can confirm. Only call "${CONFIRMAR_AGENDAMENTO_TOOL_NAME}"
+after the person says yes, passing the code that came from the preparation — don't say the
+code out loud, it's for the tool. Never say it's booked before
+the confirmation comes back with the time. If the confirmation is refused, offer
+the alternative times it brings and don't repeat the refused time. If the
+person already has an appointment and wants another day, call the preparation with reschedule
+turned on — it's the SAME appointment changing time.`;
 
 /**
  * As cinco tools de agenda como a Realtime API as recebe.
@@ -151,23 +151,23 @@ const AGENDA_TOOLS = [
     type: "function" as const,
     name: LISTAR_TIPOS_TOOL_NAME,
     description:
-      "Lista os tipos de atendimento que a empresa agenda, com a duração de cada um. Use antes de falar de horário.",
+      "Lists the types of service the company books, with each one's duration. Use it before talking about times.",
     parameters: { type: "object", properties: {}, required: [] },
   },
   {
     type: "function" as const,
     name: ACHAR_HORARIO_TOOL_NAME,
     description:
-      "Mostra até três horários livres de um tipo de atendimento. Use ANTES de oferecer qualquer horário à pessoa.",
+      "Shows up to three free times for a type of service. Use it BEFORE offering any time to the person.",
     parameters: {
       type: "object",
       properties: {
-        tipo: { type: "string", description: "o tipo de atendimento, como voltou em listar_tipos_de_atendimento." },
+        tipo: { type: "string", description: "the type of service, as it came back in listar_tipos_de_atendimento." },
         dias_a_frente: {
           type: "number",
-          description: "quantos dias olhar a partir de hoje (padrão 7). Use quando não houver um dia certo.",
+          description: "how many days to look from today (default 7). Use it when there isn't a specific day.",
         },
-        dia: { type: "string", description: "dia certo, em AAAA-MM-DD, só quando a pessoa nomear a data." },
+        dia: { type: "string", description: "specific day, in YYYY-MM-DD, only when the person names the date." },
       },
       required: ["tipo"],
     },
@@ -176,11 +176,11 @@ const AGENDA_TOOLS = [
     type: "function" as const,
     name: LISTAR_COMPROMISSOS_TOOL_NAME,
     description:
-      "Lista os compromissos que esta pessoa já tem marcados. Use antes de marcar de novo ou quando ela falar de um compromisso existente.",
+      "Lists the appointments this person already has booked. Use it before booking again or when they talk about an existing appointment.",
     parameters: {
       type: "object",
       properties: {
-        dia: { type: "string", description: "dia certo, em AAAA-MM-DD, só quando a pessoa nomear a data." },
+        dia: { type: "string", description: "specific day, in YYYY-MM-DD, only when the person names the date." },
       },
       required: [],
     },
@@ -189,15 +189,15 @@ const AGENDA_TOOLS = [
     type: "function" as const,
     name: PREPARAR_AGENDAMENTO_TOOL_NAME,
     description:
-      "Prepara a marcação (ou a remarcação) e devolve um resumo com dia e hora para você LER à pessoa e perguntar se pode confirmar. NÃO grava nada sozinho.",
+      "Prepares the booking (or rescheduling) and returns a summary with day and time for you to READ to the person and ask whether you can confirm. It doesn't save anything on its own.",
     parameters: {
       type: "object",
       properties: {
         tipo: { type: "string", description: "o tipo de atendimento combinado." },
-        hora: { type: "string", description: "a hora combinada, como 14:00." },
-        dias_a_frente: { type: "number", description: "quantos dias olhar a partir de hoje (padrão 7)." },
-        dia: { type: "string", description: "dia certo, em AAAA-MM-DD, só quando a pessoa nomear a data." },
-        remarcar: { type: "boolean", description: "true quando a pessoa já tem compromisso e quer mudar o horário dele." },
+        hora: { type: "string", description: "the agreed time, like 14:00." },
+        dias_a_frente: { type: "number", description: "how many days to look from today (default 7)." },
+        dia: { type: "string", description: "specific day, in YYYY-MM-DD, only when the person names the date." },
+        remarcar: { type: "boolean", description: "true when the person already has an appointment and wants to change its time." },
       },
       required: ["tipo", "hora"],
     },
@@ -206,11 +206,11 @@ const AGENDA_TOOLS = [
     type: "function" as const,
     name: CONFIRMAR_AGENDAMENTO_TOOL_NAME,
     description:
-      "Confirma o que foi preparado e grava na agenda. Chame SÓ depois de a pessoa dizer sim, com o código que veio do preparo.",
+      "Confirms what was prepared and saves it on the calendar. Call it ONLY after the person says yes, with the code that came from the preparation.",
     parameters: {
       type: "object",
       properties: {
-        id: { type: "string", description: "o código devolvido por preparar_agendamento." },
+        id: { type: "string", description: "the code returned by preparar_agendamento." },
       },
       required: ["id"],
     },
@@ -517,7 +517,7 @@ export class AudioSocketCallBridge {
                 type: "function",
                 name: ENCERRAR_CHAMADA_TOOL_NAME,
                 description:
-                  "Encerra a ligação. Use depois de dizer a despedida final ao cliente, quando a conversa chegou a uma conclusão natural.",
+                  "Ends the call. Use it after saying the final goodbye to the customer, when the conversation reached a natural conclusion.",
                 parameters: { type: "object", properties: {}, required: [] },
               },
               ...(knowledgeSourceIds.length > 0
@@ -526,13 +526,13 @@ export class AudioSocketCallBridge {
                       type: "function" as const,
                       name: CONSULTAR_CONHECIMENTO_TOOL_NAME,
                       description:
-                        "Busca na base de conhecimento da empresa (documentos, FAQ, políticas, catálogo) por uma pergunta específica do cliente. Use antes de responder algo que dependa de informação da empresa que você não tem certeza.",
+                        "Searches the company's knowledge base (documents, FAQ, policies, catalog) for a specific customer question. Use it before answering something that depends on company information you're not sure about.",
                       parameters: {
                         type: "object",
                         properties: {
                           pergunta: {
                             type: "string",
-                            description: "A pergunta ou tópico a buscar na base de conhecimento.",
+                            description: "The question or topic to search for in the knowledge base.",
                           },
                         },
                         required: ["pergunta"],
@@ -703,13 +703,13 @@ export class AudioSocketCallBridge {
       output =
         resultado.trechos.length > 0
           ? resultado.trechos.map((t) => `[${t.source_name ?? "material"}] ${t.content}`).join("\n\n")
-          : "Nada encontrado na base de conhecimento para esta pergunta -- responda com o que você já sabe e não invente fatos.";
+          : "Nothing found in the knowledge base for this question -- reply with what you already know and don't make up facts.";
     } catch (err) {
       console.error(
         `[realtime] call=${this.ctx.callId} busca de conhecimento falhou:`,
         err instanceof Error ? err.message : err,
       );
-      output = "A base de conhecimento está indisponível agora -- responda com o que você já sabe e não invente fatos.";
+      output = "The knowledge base is unavailable right now -- reply with what you already know and don't make up facts.";
     }
 
     this.responderFunctionCall(callId, output);
@@ -769,7 +769,7 @@ export class AudioSocketCallBridge {
         err instanceof Error ? err.message : err,
       );
       output =
-        "A agenda não respondeu agora. Diga que vai verificar e peça para a pessoa aguardar um instante.";
+        "The calendar didn't respond right now. Say you'll check and ask the person to wait a moment.";
     }
     this.responderFunctionCall(callId, output);
   }
@@ -815,9 +815,7 @@ export class AudioSocketCallBridge {
           falasNoPreparo: this.falasDoCliente,
         });
         return (
-          `${preparo.resumo} ` +
-          `Leia isso à pessoa e pergunte se pode confirmar; se ela disser sim, chame "${CONFIRMAR_AGENDAMENTO_TOOL_NAME}" ` +
-          `com o código ${id} — não diga o código em voz alta.`
+          `${preparo.resumo} Read this to the person and ask whether you can confirm; if they say yes, call "${CONFIRMAR_AGENDAMENTO_TOOL_NAME}" with the code ${id} — don't say the code out loud.`
         );
       }
 
@@ -828,14 +826,13 @@ export class AudioSocketCallBridge {
           // Código desconhecido (inventado, de outra ligação ou já usado):
           // NADA é escrito. Uma preparação = uma confirmação: o código sai do
           // mapa ANTES da escrita, então repetir a chamada não marca duas vezes.
-          return "Não tenho nada preparado com esse código, e nada foi marcado. Posso olhar os horários de novo.";
+          return "I don't have anything prepared with that code, and nothing was booked. I can look at the times again.";
         }
         if (this.falasDoCliente <= pendente.falasNoPreparo) {
           // A pessoa ainda não respondeu ao resumo. O preparo FICA: depois do
           // sim dela, o mesmo código confirma.
           return (
-            "Nada foi marcado: a pessoa ainda não respondeu. Leia o resumo, pergunte se pode confirmar " +
-            `e só chame "${CONFIRMAR_AGENDAMENTO_TOOL_NAME}" depois que ela disser sim.`
+            `Nothing was booked: the person hasn't replied yet. Read the summary, ask whether you can confirm and only call "${CONFIRMAR_AGENDAMENTO_TOOL_NAME}" after they say yes.`
           );
         }
         this.agendaPendente.delete(id);
@@ -843,7 +840,7 @@ export class AudioSocketCallBridge {
       }
 
       default:
-        return "Não consegui usar a agenda agora. Diga que vai verificar.";
+        return "I couldn't use the calendar right now. Say you'll check.";
     }
   }
 

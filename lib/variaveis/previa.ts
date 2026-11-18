@@ -21,9 +21,9 @@ export const CONTEXTO_DE_EXEMPLO: ContextoDeVariaveis = {
   contact: { name: "Ana Souza" },
   lead: {
     title: "Plano Pro",
-    custom_fields: { servico: "Site institucional", gancho: "do site" },
+    custom_fields: { servico: "Site institucional", gancho: "from the website" },
   },
-  camposDoNegocio: { servico: "Site institucional", gancho: "do site" },
+  camposDoNegocio: { servico: "Site institucional", gancho: "from the website" },
   camposDoContato: { link_previa: "https://loja.exemplo/previa/ana" },
 };
 

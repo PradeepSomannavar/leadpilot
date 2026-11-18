@@ -67,7 +67,7 @@ export async function searchKnowledge(
       error: {
         code: 'no_knowledge_base',
         message:
-          'este agente não tem material de consulta habilitado — responda com o que você já sabe e não invente fatos.',
+          'this agent has no reference material enabled — reply with what you already know and don\'t make up facts.',
       },
     };
   }
@@ -159,7 +159,7 @@ export async function searchKnowledge(
         error: {
           code: 'knowledge_sem_chave',
           message:
-            'a consulta ao material da empresa está desligada por falta de chave de IA — responda com o que você já sabe e não invente fatos.',
+            'looking up the company\'s material is turned off because there\'s no AI key — reply with what you already know and don\'t make up facts.',
         },
       };
     }
@@ -168,7 +168,7 @@ export async function searchKnowledge(
       error: {
         code: 'knowledge_unavailable',
         message:
-          'a base de conhecimento está indisponível agora — responda com o que você já sabe e não invente fatos.',
+          'the knowledge base is unavailable right now — reply with what you already know and don\'t make up facts.',
       },
     };
   }

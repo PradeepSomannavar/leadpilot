@@ -56,9 +56,7 @@ const listInputShape = {
 export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
   name: "crm_list_conversations",
   description:
-    "Lista conversas do CRM com filtros opcionais por contato e status. Retorna preview da ultima mensagem. " +
-    "Campos de governança por conversa: assignee_kind ('user'|'ai'|null), assigned_to_user_id + assigned_to_user_name (só o nome do atendente, sem email/telefone), tags[], e queue_position (posição 1-based na fila do inbox — só quando na fila, senão null). " +
-    "Em conversa de atendimento, devolve apenas as conversas do contato desta conversa.",
+    "Lists CRM conversations with optional filters by contact and status. Returns a preview of the last message. Governance fields per conversation: assignee_kind ('user'|'ai'|null), assigned_to_user_id + assigned_to_user_name (only the agent's name, without email/phone), tags[], and queue_position (1-based position in the inbox queue — only when in the queue, otherwise null). In a support conversation, it returns only the conversations of this conversation's contact.",
   inputSchema: listInputShape,
   category: "read",
   requiresRole: "agent",
@@ -168,9 +166,7 @@ const getInputShape = {
 export const crmGetConversation: McpToolDefinition<typeof getInputShape> = {
   name: "crm_get_conversation",
   description:
-    "Retorna detalhes de uma conversa pelo UUID. Inclui status, atribuicao, contato, ultima atividade. " +
-    "Governança: assignee_kind ('user'|'ai'|null), assigned_to_user_id + assigned_to_user_name (só o nome, sem email/telefone), tags[], e queue_position (1-based na fila do inbox — null quando não está na fila). " +
-    "Em conversa de atendimento, devolve apenas conversas do contato desta conversa.",
+    "Returns a conversation's details by UUID. Includes status, assignment, contact, last activity. Governance: assignee_kind ('user'|'ai'|null), assigned_to_user_id + assigned_to_user_name (only the name, without email/phone), tags[], and queue_position (1-based in the inbox queue — null when not in the queue). In a support conversation, it returns only conversations of this conversation's contact.",
   inputSchema: getInputShape,
   category: "read",
   requiresRole: "agent",
@@ -221,8 +217,7 @@ export const crmGetConversation: McpToolDefinition<typeof getInputShape> = {
         permitido: false,
         motivo: "fora_da_conversa",
         mensagem:
-          "esta conversa é com outra pessoa — abrir a conversa de um cliente que não é o desta " +
-          "conversa não é sua para ler; siga a conversa com quem está falando.",
+          "this conversation is with another person — the conversation of a customer who isn't this conversation's isn't yours to read; carry on the conversation with whoever is talking.",
       };
     }
     const names = await nomesDosAtendentesCom(ctx.supabase, ctx.organizationId, [conv.assigned_to_user_id]);
@@ -332,9 +327,7 @@ export async function resolverMidiasDoHistorico(
 export const crmGetConversationHistory: McpToolDefinition<typeof historyInputShape> = {
   name: "crm_get_conversation_history",
   description:
-    "Carrega historico de mensagens de uma conversa. Use para dar contexto ao agente sem inflar o system prompt." +
-    " Cada mensagem traz sent_by_user_id e sent_by_user_name (nome de quem da equipe enviou, quando resolvivel; vazio para cliente, IA, automacao e sistema)." +
-    " Em conversa de atendimento, devolve apenas o histórico da conversa do contato desta conversa.",
+    "Loads a conversation's message history. Use it to give the agent context without inflating the system prompt. Each message brings sent_by_user_id and sent_by_user_name (name of the team member who sent it, when resolvable; empty for customer, AI, automation and system). In a support conversation, it returns only the history of this conversation's contact's conversation.",
   inputSchema: historyInputShape,
   category: "read",
   requiresRole: "agent",
@@ -390,8 +383,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
           permitido: false,
           motivo: "fora_da_conversa",
           mensagem:
-            "esta conversa é com outra pessoa — o histórico de um cliente que não é o desta " +
-            "conversa não é seu para ler; siga a conversa com quem está falando.",
+            "this conversation is with another person — the history of a customer who isn't this conversation's isn't yours to read; carry on the conversation with whoever is talking.",
         };
       }
     }
@@ -468,16 +460,14 @@ const rascunhoInputShape = {
     .string()
     .uuid()
     .describe(
-      "Conversa que recebe o texto sugerido. Se ainda não existir, POST /api/v1/conversations/open-with-contact abre.",
+      "Conversation that receives the suggested text. If it doesn't exist yet, POST /api/v1/conversations/open-with-contact opens it.",
     ),
   texto: z
     .string()
     .min(1)
     .max(TEXTO_MAXIMO)
     .describe(
-      "Texto sugerido para a pessoa revisar antes de enviar. 1 a " +
-        String(TEXTO_MAXIMO) +
-        " caracteres, o mesmo teto do envio.",
+      `Suggested text for the person to review before sending. 1 to ${String(TEXTO_MAXIMO)} characters, the same cap as sending.`,
     ),
   origem: z
     .string()
@@ -486,7 +476,7 @@ const rascunhoInputShape = {
     .max(64)
     .default("integracao")
     .describe(
-      "De onde veio o texto (ex.: 'erp'). É o que a caixa de entrada mostra no aviso de origem.",
+      "Where the text came from (e.g.: 'erp'). It's what the inbox shows in the source notice.",
     ),
   expira_em_horas: z
     .number()
@@ -494,7 +484,7 @@ const rascunhoInputShape = {
     .min(1)
     .max(JANELA_MAXIMA_HORAS)
     .optional()
-    .describe("Janela de validade do rascunho, em horas. Padrão 24."),
+    .describe("The draft's validity window, in hours. Default 24."),
 };
 
 /**
@@ -514,7 +504,7 @@ const rascunhoInputShape = {
 export const crmCreateConversationDraft: McpToolDefinition<typeof rascunhoInputShape> = {
   name: "crm_create_conversation_draft",
   description:
-    "Cria um RASCUNHO de mensagem para uma conversa, guardado no servidor. NADA é enviado: a pessoa que atende abre a conversa com o texto já no campo e o aviso de origem, e só o clique dela envia. Use quando a mensagem precisa sair de uma PESSOA, mas o texto vem de outro sistema (cobrança vencida, documento faltando, formulário a reenviar). Devolve draft_id e a URL /app/inbox?id=<conversa>&rascunho=<draft_id>.",
+    "Creates a message DRAFT for a conversation, stored on the server. NOTHING is sent: the person handling it opens the conversation with the text already in the field and the source notice, and only their click sends it. Use it when the message needs to come from a PERSON, but the text comes from another system (overdue charge, missing document, form to resend). Returns draft_id and the URL /app/inbox?id=<conversation>&rascunho=<draft_id>.",
   inputSchema: rascunhoInputShape,
   category: "write",
   requiresRole: "agent",
@@ -531,7 +521,7 @@ export const crmCreateConversationDraft: McpToolDefinition<typeof rascunhoInputS
     if (!rascunho.ok) {
       throw new Error(
         rascunho.motivo === "conversa_nao_encontrada"
-          ? "Conversa não encontrada nesta organização."
+          ? "Conversation not found in this organization."
           : rascunho.motivo === "origem_invalida"
             ? "Invalid draft source."
             : "Invalid draft text.",

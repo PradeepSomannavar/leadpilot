@@ -151,8 +151,7 @@ export type VereditoDoHorario =
   | { pass: false; code: 'agenda_confirmou_sem_marcar' | 'horario_sem_fonte'; reason: string };
 
 const SAIDA_PELA_EQUIPE =
-  'Não escreva nenhum dia nem horário nesta mensagem e não diga que está agendado. ' +
-  'Diga "Vou pedir para a equipe finalizar e já te retornam por aqui." e chame a ferramenta de passar para um humano.';
+  "Don't write any day or time in this message and don't say it's booked. Say \"I'll ask the team to finish it and they'll get back to you here.\" and call the tool to hand over to a human.";
 
 export function avaliarHorarios(corpo: string, agora: Date, h: HorariosDaAgenda | undefined): VereditoDoHorario {
   if (h === undefined || !h.ativo) return { pass: true };
@@ -173,10 +172,7 @@ export function avaliarHorarios(corpo: string, agora: Date, h: HorariosDaAgenda 
         code: 'agenda_confirmou_sem_marcar',
         reason: escalar
           ? SAIDA_PELA_EQUIPE
-          : 'Você escreveu que a consulta está agendada/confirmada, mas crm_book_appointment NÃO ' +
-            'gravou nada neste turno. Nada foi marcado. Se já tem os dados do paciente, chame ' +
-            'crm_find_free_slots do dia escolhido e depois crm_book_appointment, e só então ' +
-            'confirme. Se faltam dados, peça os dados sem dizer que está agendado.',
+          : "You wrote that the appointment is booked/confirmed, but crm_book_appointment did NOT save anything this turn. Nothing was booked. If you already have the patient's details, call crm_find_free_slots for the chosen day and then crm_book_appointment, and only then confirm. If details are missing, ask for them without saying it's booked.",
       };
     }
   }
@@ -192,10 +188,7 @@ export function avaliarHorarios(corpo: string, agora: Date, h: HorariosDaAgenda 
     code: 'horario_sem_fonte',
     reason: escalar
       ? SAIDA_PELA_EQUIPE
-      : `Estes horários NÃO vieram da agenda neste turno (crm_find_free_slots ou a lista ` +
-        `\`horarios\` da tentativa de marcação): ${lista}. Eles podem estar ` +
-        'ocupados. Para cada dia que vai citar, chame crm_find_free_slots com `dia` (AAAA-MM-DD) e ' +
-        'limite 50, e escreva SOMENTE os horários que vierem na resposta. Não complete a lista de cabeça.',
+      : `These times did NOT come from the calendar this turn (crm_find_free_slots or the \`horarios\` list from the booking attempt): ${lista}. They may be taken. For each day you'll mention, call crm_find_free_slots with \`dia\` (YYYY-MM-DD) and limit 50, and write ONLY the times that come back in the response. Don't complete the list from memory.`,
   };
 }
 

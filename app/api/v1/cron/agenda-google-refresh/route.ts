@@ -117,7 +117,7 @@ export async function renovarAgendasDoGoogle(
     if (!linha.oauth_refresh_token_encrypted) {
       // Conexão sem chave de renovação não se recupera sozinha. Desde a rota de
       // callback isso não nasce mais; linhas antigas podem existir.
-      await marcarConexao(admin, linha, "token_expired", "sem chave de renovação guardada");
+      await marcarConexao(admin, linha, "token_expired", "no stored refresh key");
       resumo.reautenticar += 1;
       continue;
     }
@@ -211,7 +211,7 @@ async function marcarConexao(
 
 async function executar(req: NextRequest): Promise<Response> {
   if (!autorizaCron(req)) {
-    return comIdDaRequisicao(NextResponse.json({ error: { code: "unauthenticated", message: "cron secret inválido" } }, { status: 401 }), req);
+    return comIdDaRequisicao(NextResponse.json({ error: { code: "unauthenticated", message: "invalid cron secret" } }, { status: 401 }), req);
   }
   const resumo = await renovarAgendasDoGoogle(createAdminClient(), { agora: new Date() });
   return comIdDaRequisicao(NextResponse.json({ data: resumo }), req);

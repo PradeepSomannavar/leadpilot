@@ -45,8 +45,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 const CABECALHOS = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
-const TENTE_DEPOIS = "Não foi possível processar agora. Tente de novo em alguns minutos.";
-const SEM_REGISTRO = "Não foi possível registrar o descadastro por este link. Se continuar recebendo estes e-mails, responda a um deles pedindo para sair.";
+const TENTE_DEPOIS = "Couldn't process it right now. Try again in a few minutes.";
+const SEM_REGISTRO = "Couldn't register the unsubscribe through this link. If you keep receiving these emails, reply to one of them asking to be removed.";
 
 /** O que `fn_cadencia_descadastrar` devolve quando gravou a supressão; null quando não achou o destinatário. */
 const descadastroGravadoSchema = z.object({
@@ -78,7 +78,7 @@ export async function GET(
   if (await tokenFailureLimited(token)) return pagina(`<p>${TENTE_DEPOIS}</p>`);
   if (!verifyCadenciaLink(token, "descadastro")) {
     await registrarFalhaDeToken(token);
-    return pagina("<p>Link inválido ou expirado.</p>");
+    return pagina("<p>Invalid or expired link.</p>");
   }
   return pagina(FORMULARIO);
 }
@@ -98,7 +98,7 @@ export async function POST(
   const payload = verifyCadenciaLink(token, "descadastro");
   if (!payload) {
     await registrarFalhaDeToken(token);
-    return pagina("<p>Link inválido ou expirado.</p>", 400);
+    return pagina("<p>Invalid or expired link.</p>", 400);
   }
 
   const admin = createAdminClient();
@@ -128,7 +128,7 @@ export async function POST(
       });
     }
 
-    return pagina("<p>Você não vai mais receber estes e-mails. Obrigado.</p>");
+    return pagina("<p>You'll no longer receive these emails. Thank you.</p>");
   } catch {
     logger.error("[cadencia-descadastro] falhou", {
       codigo: "cadencia_public_handler_failed",

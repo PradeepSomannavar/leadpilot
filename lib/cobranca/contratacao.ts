@@ -35,7 +35,7 @@ export async function lerIntencaoDeContratacao(
     db.from("cobranca_assinaturas").select("plano_id, estado, pagamento_inicial_pendente, periodo_pago_desde")
       .eq("organization_id", orgId).maybeSingle(),
   ]);
-  if (org.error || assinatura.error) throw new Error("contratacao: leitura indisponível");
+  if (org.error || assinatura.error) throw new Error("contratacao: read unavailable");
   const a = assinatura.data;
   if (!org.data || org.data.created_by !== userId || !estaSuspensa(org.data.status) ||
       org.data.suspended_kind !== "cobranca" || !a || !primeiroPagamentoPendente(a) || a.estado === "cancelada") return null;
@@ -69,7 +69,7 @@ export async function lerIntencaoDoCadastro(
     .gte("created_at", new Date(agora - VALIDADE_DA_INTENCAO_MS).toISOString())
     .lte("created_at", new Date(agora).toISOString())
     .order("created_at", { ascending: false }).limit(LINHAS_DE_INTENCAO_CONFERIDAS);
-  if (error) throw new Error("contratacao: intenção indisponível");
+  if (error) throw new Error("contratacao: intent unavailable");
   for (const linha of (data ?? []) as Array<{ metadata?: { contratacao?: unknown } | null }>) {
     const valida = verificarIntencaoDeContratacao(linha.metadata?.contratacao, userId, planoId, agora);
     if (valida) return valida;

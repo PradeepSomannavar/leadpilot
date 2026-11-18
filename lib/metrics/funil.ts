@@ -326,9 +326,9 @@ export function calcularConversao(
   }
 
   const notas = [
-    "Contagem por lead distinto em cada coluna; a taxa é passaram ÷ entraram, com a amostra da própria linha.",
-    "Entraram = criados na etapa ou movidos para ela DENTRO da janela; saídas de quem já estava antes saem em saidas_sem_entrada_na_janela.",
-    "Só conta a passagem para a etapa imediatamente seguinte por posição; saltos e retrocessos ficam em desvios.",
+    "Count by distinct lead in each column; the rate is passed ÷ entered, with the row's own sample.",
+    "Entered = created in the stage or moved into it WITHIN the window; exits by those who were already there before go in saidas_sem_entrada_na_janela.",
+    "Only counts moving to the immediately following stage by position; skips and step-backs go in desvios.",
   ];
   return { etapas: linhas, amostra, notas };
 }
@@ -356,7 +356,7 @@ export function calcularDiasAteFechar(
   funis: readonly FunilReferencia[] = [],
 ): DiasAteFechar {
   const nomes = new Map(funis.map((f) => [f.id, f.nome]));
-  const exclui = "Só ganhos com fechamento na janela: abertos e perdidos ficam de fora.";
+  const exclui = "Only wins closed in the window: open and lost ones are left out.";
 
   const amostras: number[] = [];
   const porPipeline = new Map<string, number[]>();
@@ -487,14 +487,14 @@ export function montarRelatorioDeFunil(entrada: {
 
   return {
     janela,
-    base: "Negócios criados OU encerrados na janela; passagens de etapa registradas na janela.",
+    base: "Deals created OR closed in the window; stage moves recorded in the window.",
     conversao,
     dias_ate_fechar: calcularDiasAteFechar(leads, janela, funis),
     origem: { linhas: calcularOrigem(leads, janela), valor_por_moeda: true },
     vazio: semDado
       ? {
           motivo:
-            "Nenhum negócio lido na janela: sem passagem de etapa, sem ganho, perda ou aberto no período. Isto é 'sem dado', não 'conversão zero' — a taxa fica nula até chegar amostra.",
+            "No deal read in the window: no stage move, no win, loss or open deal in the period. This is 'no data', not 'zero conversion' — the rate stays null until a sample arrives.",
         }
       : null,
   };

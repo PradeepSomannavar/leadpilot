@@ -79,7 +79,7 @@ export type TomDoStatus = "neutral" | "success" | "warning" | "error" | "info";
 const STATUS: Record<string, { rotulo: string; tom: TomDoStatus }> = {
   active: { rotulo: "Active", tom: "success" },
   waiting_reply: { rotulo: "Waiting for reply", tom: "info" },
-  dormente: { rotulo: "Aguardando a data do retorno", tom: "info" },
+  dormente: { rotulo: "Waiting for the follow-up date", tom: "info" },
   paused_handoff: { rotulo: "Paused (human support)", tom: "warning" },
   paused_manual: { rotulo: "Paused by a person", tom: "warning" },
   coletando: { rotulo: "Collecting script responses", tom: "info" },
@@ -166,25 +166,25 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
         ...base,
         resumo:
           node.config.mode === "fixed"
-            ? `espera ${duracaoLegivel(node.config.duration_ms)}${node.config.ate_o_horario ? " e só termina em horário comercial" : ""}`
+            ? `espera ${duracaoLegivel(node.config.duration_ms)}${node.config.ate_o_horario ? " and only finishes during business hours" : ""}`
             : `espera adaptativa, entre ${duracaoLegivel(node.config.min_ms)} e ${duracaoLegivel(node.config.max_ms)}`,
       };
     case "condition":
       return {
         ...base,
-        resumo: `confere ${node.config.checks.length} ${node.config.checks.length === 1 ? "critério" : "critérios"} do negócio`,
+        resumo: `checks ${node.config.checks.length} ${node.config.checks.length === 1 ? "critério" : "critérios"} of the deal`,
       };
     case "ai_classify":
       return { ...base, resumo: `classifica a resposta em: ${node.config.classes.join(", ")}` };
     case "match_reply":
       return {
         ...base,
-        resumo: `casa a resposta com: ${node.config.branches.map((b) => b.label).join(", ")}`,
+        resumo: `matches the reply against: ${node.config.branches.map((b) => b.label).join(", ")}`,
       };
     case "repeat":
       return {
         ...base,
-        resumo: `repete até ${node.config.max_count} voltas conforme a resposta`,
+        resumo: `repeats up to ${node.config.max_count} rounds depending on the reply`,
       };
     case "collect":
       return {
@@ -205,16 +205,16 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
       };
     case "internal_task": {
       const prazo = node.config.vence_em_dias === 0 ? "hoje" : `em ${node.config.vence_em_dias} dia(s)`;
-      return { ...base, resumo: `cria a tarefa "${node.config.titulo}" para ${prazo} — sem mensagem ao cliente` };
+      return { ...base, resumo: `creates the task "${node.config.titulo}" for ${prazo} — with no message to the customer` };
     }
     case "move_lead":
-      return { ...base, resumo: "move o card para outra etapa do funil — sem mensagem ao cliente" };
+      return { ...base, resumo: "moves the card to another pipeline stage — with no message to the customer" };
     case "edit_lead_tag":
       return {
         ...base,
         resumo: node.config.tags.length
-          ? `grava a(s) tag(s) ${node.config.tags.join(", ")} no lead — sem mensagem ao cliente`
-          : "grava tag no lead, ainda sem destino escolhido — sem mensagem ao cliente",
+          ? `saves the tag(s) ${node.config.tags.join(", ")} on the lead — with no message to the customer`
+          : "saves a tag on the lead, with no destination chosen yet — with no message to the customer",
       };
     case "end":
       return { ...base, resumo: `encerra — ${DESFECHO[node.config.outcome] ?? node.config.outcome}` };
@@ -264,7 +264,7 @@ export function rotuloDaAresta(edge: FlowEdge, origem?: FlowNode, nomes: NomesDe
   return fraseDoRamo(c.branch_id) ?? fraseDoRamoDeclarado(origem, c.branch_id, nomes);
 }
 
-const RAMO_SEM_NOME = "por um caminho sem nome";
+const RAMO_SEM_NOME = "through an unnamed path";
 
 /** O molde certo para o ramo que o usuário declarou, escolhido pelo tipo do nó. */
 function fraseDoRamoDeclarado(origem: FlowNode | undefined, branchId: string, nomes: NomesDeValor): string {
@@ -277,7 +277,7 @@ function fraseDoRamoDeclarado(origem: FlowNode | undefined, branchId: string, no
 
   if (origem.type === "match_reply") {
     const label = origem.config.branches.find((b) => b.id === branchId)?.label;
-    return label ? `quando a resposta casa com “${label}”` : RAMO_SEM_NOME;
+    return label ? `when the reply matches “${label}”` : RAMO_SEM_NOME;
   }
 
   if (origem.type === "condition") {
@@ -308,7 +308,7 @@ export function refDoNo(nodeId: string | null, nos: Record<string, NoDoDossie>):
   // E ele é apresentado EXPLICITAMENTE como id, com "não existe mais neste
   // fluxo" ao lado, para ninguém o ler como nome: **id disfarçado de nome é o
   // defeito; id assumido como id, quando não há nome, é informação.**
-  return no ? no.rotulo : `passo ${nodeId} (não existe mais neste fluxo)`;
+  return no ? no.rotulo : `step ${nodeId} (no longer exists in this flow)`;
 }
 
 // ---------------------------------------------------------------------------
@@ -381,14 +381,14 @@ export function descreveEvento(
       if (texto(p.class) === NO_REPLY_BRANCH_ID) {
         return {
           titulo: "The client didn't reply within the time limit",
-          detalhe: `foi para ${refDoNo(texto(p.next_node_id), nos)}`,
+          detalhe: `went to ${refDoNo(texto(p.next_node_id), nos)}`,
           ...motor,
         };
       }
-      return { titulo: "Moved forward", detalhe: `foi para ${refDoNo(texto(p.next_node_id), nos)}`, ...motor };
+      return { titulo: "Moved forward", detalhe: `went to ${refDoNo(texto(p.next_node_id), nos)}`, ...motor };
     case "wait_started": {
       const ate = quandoLegivel(p.next_eval_at, idioma);
-      const modo = texto(p.mode) === "smart" ? " (tempo escolhido pelo agente)" : "";
+      const modo = texto(p.mode) === "smart" ? " (time chosen by the agent)" : "";
       return { titulo: "Started waiting", detalhe: ate ? `volta a olhar em ${ate}${modo}` : null, ...motor };
     }
     case "turn_enqueued":
@@ -407,7 +407,7 @@ export function descreveEvento(
       const ate = quandoLegivel(p.until, idioma);
       return {
         titulo: "Waiting for the client's reply",
-        detalhe: ate ? `se ele não responder até ${ate}, o fluxo segue sem a resposta` : null,
+        detalhe: ate ? `if they don't reply by ${ate}, the flow continues without the reply` : null,
         ...motor,
       };
     }
@@ -425,7 +425,7 @@ export function descreveEvento(
       // há obediência à janela que ele mesmo configurou.
       const ate = quandoLegivel(p.until, idioma);
       return {
-        titulo: "Segurou o envio até o horário permitido",
+        titulo: "Held the sending until the allowed time",
         detalhe: ate ? `a janela estava fechada; envia em ${ate}` : "a janela estava fechada",
         ...motor,
       };
@@ -435,11 +435,11 @@ export function descreveEvento(
       // porque a condição que ele desenhou deixou de valer enquanto a espera
       // corria. Sem a linha, o passo lê como defeito onde houve obediência.
       return {
-        titulo: "Não enviou: a condição deixou de valer na hora do envio",
+        titulo: "Didn't send: the condition no longer held at sending time",
         detalhe:
           p.esperado === true
-            ? "o caminho tinha sido o «Sim» e a regra agora responde «Não»"
-            : "o caminho tinha sido o «Não» e a regra agora responde «Sim»",
+            ? "the path had been «Yes» and the rule now answers «No»"
+            : "the path had been «No» and the rule now answers «Yes»",
         ...motor,
       };
     }
@@ -471,7 +471,7 @@ export function descreveEvento(
       const ate = quandoLegivel(p.next_eval_at, idioma);
       return {
         titulo: "Held the flow due to a scheduled follow-up",
-        detalhe: ate ? `volta a andar em ${ate}, depois do retorno` : null,
+        detalhe: ate ? `moves again at ${ate}, after the follow-up` : null,
         ...motor,
       };
     }
@@ -480,7 +480,7 @@ export function descreveEvento(
     case "ai_classified":
       return {
         titulo: "The agent interpreted the response",
-        detalhe: texto(p.class) ? `classificou como “${texto(p.class)}”` : null,
+        detalhe: texto(p.class) ? `classified as “${texto(p.class)}”` : null,
         ...motor,
       };
     case "flow_completed": {
@@ -576,12 +576,12 @@ export function descreveEvento(
     }
     case "snoozed_manual": {
       const para = quandoLegivel(p.next_eval_at, idioma);
-      return { titulo: "Postponed by a team member", detalhe: para ? `adiado para ${para}` : null, ...pessoa };
+      return { titulo: "Postponed by a team member", detalhe: para ? `postponed to ${para}` : null, ...pessoa };
     }
     case "skipped_manual":
       return {
         titulo: "Step skipped by a team member",
-        detalhe: `seguiu para ${refDoNo(texto(p.next_node_id), nos)}`,
+        detalhe: `went on to ${refDoNo(texto(p.next_node_id), nos)}`,
         ...pessoa,
       };
     // ── POR QUE ESTE CONTATO ESTÁ AQUI ────────────────────────────────────
@@ -615,8 +615,8 @@ export function descreveEvento(
       };
     case "enrolled_by_inbound_after_silence":
       return {
-        titulo: "Começou porque o cliente voltou a escrever",
-        detalhe: "depois do tempo de silêncio escolhido no gatilho deste fluxo",
+        titulo: "Started because the customer wrote again",
+        detalhe: "after the silence time chosen in this flow's trigger",
         ...motor,
       };
     case "cancelled_by_case_closed":
@@ -632,16 +632,16 @@ export function descreveEvento(
     // para não ter.
     case "roteiro_negocio":
       return {
-        titulo: "Negócio do roteiro definido",
-        detalhe: "as respostas deste roteiro vão para este negócio até ele terminar",
+        titulo: "Script's deal set",
+        detalhe: "this script's answers go to this deal until it finishes",
         ...motor,
       };
     case "cancelled_by_stage_change":
       return {
-        titulo: "Cancelado porque o negócio saiu da etapa",
+        titulo: "Canceled because the deal left the stage",
         // Sem nome de etapa no detalhe de propósito: o payload guarda o
         // `to_stage_id`, e um uuid na tela é pior que a frase cobrindo o caso.
-        detalhe: "o toque era da etapa que armou este fluxo, e o card saiu dela",
+        detalhe: "the touch belonged to the stage that armed this flow, and the card left it",
         ...motor,
       };
     default:

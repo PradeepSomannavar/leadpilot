@@ -62,11 +62,7 @@ const assignObject = z
 export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> = {
   name: "crm_assign_conversation",
   description:
-    "Atribui/transfere uma conversa a um atendente (reason='transfer', to_user_id preenchido) " +
-    "ou libera de volta à fila (reason='release', to_user_id null). Grava assignment event " +
-    "auditado. Recusa destino de outra org (guard de membership). Idempotente: se a conversa " +
-    "já está no estado alvo, retorna sucesso sem duplicar evento. Atribuir não interrompe o seu " +
-    "próprio turno: pode ser chamada junto com a passagem para uma pessoa, em qualquer ordem.",
+    "Assigns/transfers a conversation to an agent (reason='transfer', to_user_id filled in) or releases it back to the queue (reason='release', to_user_id null). Saves an audited assignment event. Refuses a destination from another org (membership guard). Idempotent: if the conversation is already in the target state, it returns success without duplicating the event. Assigning doesn't interrupt your own turn: it can be called together with the handoff to a person, in any order.",
   inputSchema: assignInputShape,
   category: "write",
   requiresRole: "agent",
@@ -205,9 +201,7 @@ const tagsInputShape = {
 export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
   name: "crm_manage_tags",
   description:
-    "Adiciona/remove tags em uma conversation, contact ou lead. Tags são normalizadas " +
-    "(lowercase, trim, ≤40 chars cada, ≤20 no total). Informe ao menos um de add/remove. " +
-    "Recusa alvo de outra org.",
+    "Adds/removes tags on a conversation, contact or lead. Tags are normalized (lowercase, trim, ≤40 chars each, ≤20 in total). Provide at least one of add/remove. Refuses a target from another org.",
   inputSchema: tagsInputShape,
   category: "write",
   requiresRole: "agent",
@@ -216,7 +210,7 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
     const addTags = (input.add ?? []).map((t) => conversationTagSchema.parse(t));
     const removeTags = new Set((input.remove ?? []).map((t) => conversationTagSchema.parse(t)));
     if (addTags.length === 0 && removeTags.size === 0) {
-      throw new Error("informe ao menos uma tag em add ou remove");
+      throw new Error("provide at least one tag in add or remove");
     }
 
     const table = TAG_TARGET_TABLE[input.target_kind];
@@ -309,7 +303,7 @@ const setSectorInputShape = {
    * que devolvesse nulo por erro de preenchimento apagaria a classificação da
    * conversa em silêncio.
    */
-  sector_id: z.string().uuid().describe("id de um setor de atendimento desta organização"),
+  sector_id: z.string().uuid().describe("id of a support department of this organization"),
   /**
    * Opt-in explícito para reclassificar a conversa que uma PESSOA já classificou.
    * Desligado por padrão: a escolha manual vence a IA (regra de precedência da
@@ -336,12 +330,7 @@ const RECUSA_DO_SETOR_MCP: Record<RecusaDoSetor, string> = {
 export const crmSetConversationSector: McpToolDefinition<typeof setSectorInputShape> = {
   name: "crm_set_conversation_sector",
   description:
-    "Coloca a conversa num SETOR (fila) de atendimento desta organização. Use na triagem, quando " +
-    "você já entendeu o assunto: pedido de pagamento/boleto → o setor financeiro, viagem " +
-    "internacional → o setor internacional. Recusa setor inexistente, conversa encerrada e " +
-    "setor que uma pessoa escolheu à mão (a não ser com sobrescrever_setor_manual=true). " +
-    "Se a conversa não tem dono, ela volta para a distribuição do setor. Registra auditoria " +
-    "com o setor de origem e o de destino. Não muda quem é o responsável.",
+    "Puts the conversation into a support DEPARTMENT (queue) of this organization. Use it during triage, when you've already understood the subject: payment/invoice request → the finance department, international travel → the international department. Refuses a nonexistent department, a closed conversation and a department a person chose by hand (unless sobrescrever_setor_manual=true). If the conversation has no owner, it goes back to the department's distribution. Records an audit with the source and destination departments. It doesn't change who's responsible.",
   inputSchema: setSectorInputShape,
   category: "write",
   requiresRole: "agent",
@@ -387,9 +376,7 @@ const queueInputShape = {};
 export const crmGetQueueStatus: McpToolDefinition<typeof queueInputShape> = {
   name: "crm_get_queue_status",
   description:
-    "Snapshot da fila de atendimento da org: queue_size (conversas sem dono e abertas), " +
-    "avg_wait_seconds (espera média desde a última mensagem do cliente) e " +
-    "online_eligible_count (atendentes que podem puxar da fila agora). Read-only.",
+    "Snapshot of the org's support queue: queue_size (open conversations without an owner), avg_wait_seconds (average wait since the customer's last message) and online_eligible_count (agents who can pull from the queue now). Read-only.",
   inputSchema: queueInputShape,
   category: "read",
   requiresRole: "agent",

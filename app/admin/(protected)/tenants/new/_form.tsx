@@ -290,7 +290,7 @@ export function NewTenantForm({
               <Label htmlFor="legal_name">{t("Legal name")}</Label>
               <Input
                 id="legal_name"
-                placeholder={t("Maria da Silva LTDA")}
+                placeholder={t("Jane Smith LLC")}
                 {...register("legal_name")}
                 aria-invalid={!!errors.legal_name}
               />

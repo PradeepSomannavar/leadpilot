@@ -68,8 +68,8 @@ const LIMITE_POR_SUPERFICIE = 10;
 
 const ACAO_LEGIVEL: Record<string, string> = {
   resolved: "resolveu",
-  need_lead_info: "pediu uma informação ao cliente",
-  escalate: "escalou para outra pessoa",
+  need_lead_info: "asked the customer for information",
+  escalate: "escalated to another person",
 };
 
 export const CONTINUIDADE_VAZIA: ContinuidadeHumana = {
@@ -196,13 +196,13 @@ export function montarResumo(input: {
   pendenciaComOCliente: string | null;
 }): string {
   const linhas: string[] = [
-    "Uma pessoa da equipe assumiu esta conversa e devolveu o atendimento para você.",
-    "O que ela fez, e que o cliente já considera combinado:",
+    "A person from the team took over this conversation and handed it back to you.",
+    "What they did, which the customer already considers agreed:",
   ];
 
   for (const d of input.decisoes) {
     const acao = ACAO_LEGIVEL[d.acao] ?? d.acao;
-    const texto = d.texto === "" ? "sem texto registrado" : d.texto;
+    const texto = d.texto === "" ? "no text recorded" : d.texto;
     linhas.push(`- No chamado "${d.chamadoTitulo}", ${acao}: ${texto}`);
   }
 
@@ -212,11 +212,11 @@ export function montarResumo(input: {
   }
 
   if (input.pendenciaComOCliente !== null) {
-    linhas.push(`Ficou pendente com o cliente: ${input.pendenciaComOCliente}`);
+    linhas.push(`Left pending with the customer: ${input.pendenciaComOCliente}`);
   }
 
   linhas.push(
-    "Retome daqui: não peça de novo o que já foi combinado nem contradiga a decisão da pessoa.",
+    "Resume from here: don't ask again for what was already agreed or contradict the person's decision.",
   );
   return linhas.join("\n");
 }

@@ -129,7 +129,7 @@ export async function updateAdInsightsConnection(
     return {
       ok: false,
       error: "validation_failed",
-      details: { access_token: ["obrigatório na primeira conexão"] },
+      details: { access_token: ["required on the first connection"] },
     };
   }
 

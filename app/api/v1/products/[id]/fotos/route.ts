@@ -112,7 +112,7 @@ export async function POST(
     .upload(caminho, bytes, { contentType: tipo, upsert: false });
   if (erroUp) {
     logger.error("[produtos/fotos] upload falhou", { detalhe: erroUp.message, requestId });
-    return fail("internal_error", "Erro ao subir a foto.", 500, { requestId });
+    return fail("internal_error", "Error uploading the photo.", 500, { requestId });
   }
 
   // ponytail: ler-e-gravar sem trava — dois uploads no MESMO segundo para o
@@ -121,7 +121,7 @@ export async function POST(
   const fotos = [...atuais, caminho];
   if (!(await gravarFotos(orgId, id, fotos))) {
     await apagarDoBucket(orgId, id, [caminho], requestId);
-    return fail("internal_error", "Erro ao salvar a foto.", 500, { requestId });
+    return fail("internal_error", "Error saving the photo.", 500, { requestId });
   }
 
   await audit({
@@ -168,7 +168,7 @@ export async function PUT(
   }
 
   if (!(await gravarFotos(orgId, id, parsed.data.fotos))) {
-    return fail("internal_error", "Erro ao salvar as fotos.", 500, { requestId });
+    return fail("internal_error", "Error saving the photos.", 500, { requestId });
   }
   await apagarDoBucket(orgId, id, conferida.removidas, requestId);
 

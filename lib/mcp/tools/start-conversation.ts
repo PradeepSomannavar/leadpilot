@@ -47,15 +47,15 @@ const inputShape = {
   channel_session_id: z
     .string()
     .uuid()
-    .describe("Sessão de canal de onde a mensagem sai. Obrigatório — esta tool existe para deixar o chamador escolher, ao contrário da criação de contato pela tela, que pega qualquer canal WORKING."),
+    .describe("Channel session the message goes out from. Required — this tool exists to let the caller choose, unlike creating a contact on the screen, which picks any WORKING channel."),
   contact_id: z.string().uuid().optional(),
   phone_number: z
     .string()
     .min(8)
     .max(32)
     .optional()
-    .describe("Usado para achar um contato existente pelas grafias do número, ou criar um novo se nenhum bater."),
-  name: z.string().trim().min(1).max(200).optional().describe("Nome do contato, usado só se um novo cadastro for criado."),
+    .describe("Used to find an existing contact by the spellings of the number, or create a new one if none matches."),
+  name: z.string().trim().min(1).max(200).optional().describe("Contact's name, used only if a new profile is created."),
   body: z.string().min(1).max(4096).optional(),
   media_url: z.string().url().optional(),
   media_mime: z.string().optional(),
@@ -68,7 +68,7 @@ const inputShape = {
     .min(1)
     .max(200)
     .optional()
-    .describe("Chave para deduplicação (24h TTL). Recomendado run_id+step."),
+    .describe("Deduplication key (24h TTL). Recommended run_id+step."),
 };
 
 function hashRequest(input: Record<string, unknown>): string {
@@ -78,12 +78,7 @@ function hashRequest(input: Record<string, unknown>): string {
 export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> = {
   name: "crm_start_conversation_and_send",
   description:
-    "Abre uma conversa NOVA (ou reabre a existente) com um contato — existente via `contact_id`, " +
-    "ou novo/achado pelo telefone via `phone_number` — num canal ESPECÍFICO escolhido em " +
-    "`channel_session_id`, e envia a primeira mensagem. Use para iniciar contato com um lead que " +
-    "ainda não tem conversa (ex.: automação de prospecção). Para responder numa conversa que já " +
-    "existe, use `crm_send_whatsapp_message`. Forneça `idempotency_key` para evitar abrir a conversa " +
-    "e mandar a mensagem em dobro num retry (TTL 24h).",
+    "Opens a NEW conversation (or reopens the existing one) with a contact — existing via `contact_id`, or new/found by phone via `phone_number` — on a SPECIFIC channel chosen in `channel_session_id`, and sends the first message. Use it to start contact with a lead that doesn't have a conversation yet (e.g.: prospecting automation). To reply in a conversation that already exists, use `crm_send_whatsapp_message`. Provide `idempotency_key` to avoid opening the conversation and sending the message twice on a retry (TTL 24h).",
   inputSchema: inputShape,
   category: "write",
   requiresRole: "manager",
@@ -129,8 +124,7 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
           permitido: false,
           motivo: "contato_pessoal",
           mensagem:
-            "este contato foi marcado como pessoal — ele está fora da operação: não abra " +
-            "conversa nem envie nada para ele.",
+            "this contact was marked as personal — they're outside the operation: don't open a conversation or send them anything.",
         };
       }
     }

@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { FormularioDaMeta } from "./_form";
 
-export const metadata = { title: "API Oficial da Meta da instalação" };
+export const metadata = { title: "Installation Meta Official API" };
 export const dynamic = "force-dynamic";
 
 /**

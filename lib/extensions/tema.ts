@@ -101,7 +101,7 @@ const mapDeTokens = () =>
             .string()
             .min(1)
             .refine(ehFormaDeValorPermitida, {
-              message: "valor do token fora das formas permitidas (#rrggbb, rgb(), rgba(), var(--…))",
+              message: "token value outside the allowed forms (#rrggbb, rgb(), rgba(), var(--…))",
             })
             .optional(),
         ]),
@@ -141,7 +141,7 @@ export const esquemaDaContribuicaoDeTema = z
       ctx.addIssue({
         code: "custom",
         path: ["escuro"],
-        message: `token declarado no claro sem valor no escuro: ${semPar.join(", ")}`,
+        message: `token declared in light mode without a value in dark mode: ${semPar.join(", ")}`,
       });
     }
   });
@@ -276,7 +276,7 @@ export function cssDaExtensaoDeTema(
     motivos.push({
       codigo: "sem_par_no_escuro",
       alvo: semPar.join(", "),
-      detalhe: "token que muda com o tema declarado só no claro vazaria para o modo escuro",
+      detalhe: "a token that changes with the theme declared only in light mode would leak into dark mode",
     });
     return { css: null, motivos };
   }
@@ -296,7 +296,7 @@ export function cssDaExtensaoDeTema(
       motivos.push({
         codigo: "saida_suspeita",
         alvo: temaNome,
-        detalhe: "escopo não tem o seletor para este tema",
+        detalhe: "scope doesn't have the selector for this theme",
       });
       return { css: null, motivos };
     }
@@ -305,7 +305,7 @@ export function cssDaExtensaoDeTema(
         motivos.push({
           codigo: "chave_fora_da_allowlist",
           alvo: paraDiagnostico(nome),
-          detalhe: "nome de custom property fora da forma --nome-assim",
+          detalhe: "custom property name outside the --name-like-this form",
         });
         return { css: null, motivos };
       }
@@ -313,7 +313,7 @@ export function cssDaExtensaoDeTema(
         motivos.push({
           codigo: "chave_fora_da_allowlist",
           alvo: paraDiagnostico(nome),
-          detalhe: "token fora da allowlist do tema de extensão",
+          detalhe: "token outside the extension theme's allowlist",
         });
         return { css: null, motivos };
       }
@@ -321,7 +321,7 @@ export function cssDaExtensaoDeTema(
         motivos.push({
           codigo: "valor_fora_da_régua",
           alvo: nome,
-          detalhe: `valor não é #rrggbb, rgb()/rgba() nem var(--…): ${paraDiagnostico(valor)}`,
+          detalhe: `value isn't #rrggbb, rgb()/rgba() or var(--…): ${paraDiagnostico(valor)}`,
         });
         return { css: null, motivos };
       }
@@ -337,7 +337,7 @@ export function cssDaExtensaoDeTema(
     motivos.push({
       codigo: "saida_suspeita",
       alvo: "css",
-      detalhe: `a saída montada contém ${JSON.stringify(suspeita)}`,
+      detalhe: `the assembled output contains ${JSON.stringify(suspeita)}`,
     });
     return { css: null, motivos };
   }

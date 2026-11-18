@@ -46,7 +46,7 @@ const VIVOS = ["active", "waiting_reply", "paused_handoff", "paused_manual"] as 
 /** Os que a regra pode encerrar. Pausado é decisão de uma pessoa, e a regra não passa por cima. */
 const SUBSTITUIVEIS = ["active", "waiting_reply"] as const;
 export const MOTIVO_SUBSTITUIDO_POR_REGRA =
-  "Substituído por outro fluxo iniciado por uma automação";
+  "Replaced by another flow started by an automation";
 export const EVENTO_SUBSTITUIDO_POR_REGRA = "replaced_by_rule";
 
 type Substituicao =

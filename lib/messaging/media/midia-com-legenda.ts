@@ -112,7 +112,7 @@ export function classificarMidiaComLegenda(
     return {
       ok: false,
       motivo:
-        "A mídia do passo precisa ter um tipo identificável: uma imagem (jpg, png, webp, gif), um vídeo (mp4, 3gp, mov), um áudio (ogg, mp3, m4a…) ou um documento com extensão conhecida (PDF, docx, xlsx, zip…) — sem extensão reconhecida e sem MIME declarado não dá para saber o que é o arquivo, e ele não é enviado.",
+        "The step's media needs an identifiable type: an image (jpg, png, webp, gif), a video (mp4, 3gp, mov), an audio (ogg, mp3, m4a…) or a document with a known extension (PDF, docx, xlsx, zip…) — without a recognized extension and without a declared MIME it's impossible to know what the file is, and it isn't sent.",
     };
   }
   const kind = kindFromMime(efetivo);

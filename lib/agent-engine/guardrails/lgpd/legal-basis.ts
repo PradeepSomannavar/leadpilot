@@ -119,13 +119,10 @@ export async function escalateLgpdVeto(
   const isAnon = input.code === 'lgpd_anonymized';
   const title = isAnon
     ? 'Contato anonimizado — envio bloqueado por LGPD'
-    : 'Base legal ausente/inválida — 1º toque bloqueado por LGPD';
+    : 'Legal basis missing/invalid — first touch blocked by LGPD';
   const body = isAnon
-    ? 'O contato deste lead está anonimizado no CRM (anonimização é irreversível): nenhum envio ' +
-      'pode ir a ele. Confira o cadastro no CRM — se for engano, reverta a anonimização lá.'
-    : 'O 1º toque de prospecção a este lead foi bloqueado por falta de base legal válida ' +
-      '(consent concedido, ou legitimate_interest com LIA; origem "import" exige prova). ' +
-      'Registre a base legal no CRM antes de prospectar este contato.';
+    ? "This lead's contact is anonymized in the CRM (anonymization is irreversible): no sending can go to them. Check the profile in the CRM — if it's a mistake, reverse the anonymization there."
+    : "The first prospecting touch to this lead was blocked for lack of a valid legal basis (consent granted, or legitimate_interest with LIA; origin \"import\" requires proof). Record the legal basis in the CRM before prospecting this contact.";
   try {
     await db.query(
       `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)

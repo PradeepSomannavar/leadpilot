@@ -52,7 +52,7 @@ export const SQL_ERRORS: Readonly<Record<string, { message: string; status: numb
   },
   extension_permissions_changed: {
     message:
-      "Esta versão pede portas diferentes das que a organização aceitou. Instale-a como extensão nova.",
+      "This version asks for different ports than the ones the organization accepted. Install it as a new extension.",
     status: 409,
   },
   extension_version_changed: {
@@ -91,7 +91,7 @@ export const SQL_ERRORS: Readonly<Record<string, { message: string; status: numb
     status: 409,
   },
   extension_module_unknown: {
-    message: "Este módulo não existe nesta versão do sistema. Atualize a instalação e tente de novo.",
+    message: "This module doesn't exist in this version of the system. Update the installation and try again.",
     status: 404,
   },
   extension_core_update_in_progress: {

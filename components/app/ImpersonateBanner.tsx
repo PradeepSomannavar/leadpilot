@@ -61,13 +61,13 @@ export function ImpersonateBanner({
           : "/api/v1/admin/impersonate/end",
         { method: "POST" },
       );
-      if (!res.ok) throw new Error("Não foi possível encerrar o acompanhamento. Tente novamente.");
+      if (!res.ok) throw new Error("Couldn't end the support session. Try again.");
       notifySupportTransition();
       window.location.assign(impersonating?.agencyId ? "/app/settings/organizacoes" : "/app/inbox");
     } catch (error) {
       transition.cancel();
       setBusy(false);
-      toast.error(error instanceof Error ? error.message : "Falha de conexão.");
+      toast.error(error instanceof Error ? error.message : "Connection failure.");
     }
   }
   return (

@@ -211,7 +211,7 @@ export async function semeiaEstadosDeRisco(
     const { error } = await admin
       .from("crm_lead_risk_states")
       .upsert(linhas, { onConflict: "lead_id" });
-    if (error) throw new Error(`seed de risco (gravação): ${error.message}`);
+    if (error) throw new Error(`risk seed (write): ${error.message}`);
   }
 
   const emRisco = porBucket.critico + porBucket.em_risco;
@@ -257,12 +257,9 @@ export async function semeiaEstadosDeRisco(
         severity: emRisco > 10 ? "warn" : "info",
         // A AÇÃO VAI NO TÍTULO. "48 negócios em risco" é um número e não move
         // ninguém; o item precisa dizer o que fazer com ele.
-        title: `Revise ${emRisco} ${emRisco === 1 ? "negócio parado" : "negócios parados"} e decida quais encerrar`,
+        title: `Revise ${emRisco} ${emRisco === 1 ? "stalled deal" : "stalled deals"} e decida quais encerrar`,
         body:
-          `${porBucket.critico} sem resposta há muito tempo e ${porBucket.em_risco} esfriando. ` +
-          `Eles já estavam assim antes de o sistema passar a acompanhar — por isso ` +
-          `aparecem juntos agora, e não porque algo aconteceu hoje. ` +
-          `Encerrar o que morreu é o que faz o radar voltar a significar alguma coisa.`,
+          `${porBucket.critico} without a reply for a long time and ${porBucket.em_risco} cooling down. They were already like this before the system started tracking — which is why they show up together now, and not because something happened today. Closing what's dead is what makes the radar mean something again.`,
         ref_kind: "organization",
         ref_id: organizationId,
       })

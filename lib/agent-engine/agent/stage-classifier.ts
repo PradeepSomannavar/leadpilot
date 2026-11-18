@@ -43,17 +43,15 @@ export interface StageClassifierKnobs {
 
 /** Instrução FIXA do classificador — marcador estável (como CHECKPOINT_INSTRUCTION) p/ os testes. */
 export const STAGE_CLASSIFIER_INSTRUCTION =
-  'Você é um classificador auxiliar de estágio de funil de vendas (NÃO responde ao lead). ' +
-  'Com base no resumo, na conversa acima e no estágio atual, indique em que estágio a conversa está AGORA. ' +
-  'Definições dos estágios:\n' +
-  '- new: lead recém-chegado, ainda sem diálogo real (só um primeiro "oi"/pergunta genérica, sem contexto).\n' +
-  '- contacted: já houve troca inicial e rapport, mas o lead ainda não revelou necessidade ou dor concreta.\n' +
-  '- qualifying: o lead está revelando necessidade, contexto, dores ou tamanho da operação (descoberta em curso).\n' +
-  '- qualified: orçamento, autoridade de decisão, necessidade e prazo (BANT) já confirmados — pronto para proposta.\n' +
-  '- negotiating: há proposta/preço/condições na mesa e o lead está discutindo valor, desconto, parcelamento.\n' +
-  '- won: o lead fechou/aceitou explicitamente (vai assinar, pagar, emitir nota).\n' +
-  '- lost: o lead recusou, desistiu ou pediu para parar de ser contatado.\n' +
-  'Responda SOMENTE com uma palavra — o nome exato do estágio, em inglês. Sem explicação, sem pontuação.';
+  `You're an auxiliary sales pipeline stage classifier (you DON'T reply to the lead). Based on the summary, the conversation above and the current stage, say which stage the conversation is in NOW. Stage definitions:
+- new: lead just arrived, still without real dialogue (only a first "hi"/generic question, without context).
+- contacted: there has been an initial exchange and rapport, but the lead hasn't revealed a concrete need or pain yet.
+- qualifying: the lead is revealing need, context, pains or size of the operation (discovery in progress).
+- qualified: budget, decision authority, need and timeline (BANT) already confirmed — ready for a proposal.
+- negotiating: there's a proposal/price/terms on the table and the lead is discussing value, discount, installments.
+- won: the lead explicitly closed/accepted (will sign, pay, issue an invoice).
+- lost: the lead declined, gave up or asked to stop being contacted.
+Reply with ONLY one word — the exact name of the stage, in English. No explanation, no punctuation.`;
 
 /** Quantas mensagens recentes o classificador lê — o que veio antes chega pelo resumo. */
 export const MENSAGENS_PARA_O_ESTAGIO = 10;
@@ -83,22 +81,22 @@ export function buildClassifierMessage(
   });
   const proposta = context.last_proposal;
   return [
-    '## Estágio atual do funil (registro)',
+    '## Current pipeline stage (record)',
     currentStage,
     ...(resumo !== null && resumo.trim() !== ''
-      ? ['', '## Resumo do que veio antes', resumo.trim()]
+      ? ['', '## Summary of what came before', resumo.trim()]
       : []),
     ...(proposta != null
       ? [
           '',
-          '## Última proposta',
+          '## Last proposal',
           proposta.decision_reason
             ? `${proposta.status} (motivo: ${proposta.decision_reason})`
             : proposta.status,
         ]
       : []),
     '',
-    '## Conversa recente (da mais antiga para a mais nova)',
+    '## Recent conversation (from oldest to newest)',
     ...recentes,
     '',
     STAGE_CLASSIFIER_INSTRUCTION,
@@ -212,11 +210,8 @@ export async function classifyStage(
  */
 export function renderStageHint(suggestion: LeadStage, currentStage: LeadStage): string {
   return [
-    '## Sugestão automática de estágio (classificador auxiliar — apenas uma DICA)',
-    `Um classificador barato estima que a conversa está no estágio "${suggestion}" ` +
-      `(o registro atual do funil é "${currentStage}"). Isso é só uma sugestão: VOCÊ decide. ` +
-      'Se concordar que houve avanço REAL, confirme com a tool update_lead_state (só o próximo ' +
-      'estágio válido, com evidência). Se não houve avanço, ignore a sugestão.',
+    '## Automatic stage suggestion (auxiliary classifier — only a HINT)',
+    `A cheap classifier estimates the conversation is in the "${suggestion}" stage (the current pipeline record is "${currentStage}"). This is only a suggestion: YOU decide. If you agree there was REAL progress, confirm it with the update_lead_state tool (only the next valid stage, with evidence). If there was no progress, ignore the suggestion.`,
   ].join('\n');
 }
 

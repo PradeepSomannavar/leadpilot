@@ -113,7 +113,7 @@ async function tokenDoRealtime(): Promise<string | null> {
 export async function prepareRealtimeAuthentication(): Promise<void> {
   const epoch = authEpoch;
   const token = await tokenDoRealtime();
-  if (!token || epoch !== authEpoch) throw new Error("Autenticação de tempo real indisponível.");
+  if (!token || epoch !== authEpoch) throw new Error("Real-time authentication unavailable.");
   await createClient().realtime.setAuth(token);
   if (epoch !== authEpoch) throw new Error("O contexto de tempo real mudou.");
 }
@@ -147,7 +147,7 @@ export function createClient() {
     },
     realtime: { accessToken: async () => {
       const token = await tokenDoRealtime();
-      if (!token) throw new Error("Token de tempo real indisponível.");
+      if (!token) throw new Error("Real-time token unavailable.");
       return token;
     } },
   });

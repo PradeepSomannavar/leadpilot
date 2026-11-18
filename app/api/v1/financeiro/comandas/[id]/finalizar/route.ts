@@ -41,13 +41,13 @@ type Ctx = { params: Promise<{ id: string }> };
  */
 function traduzirErro(mensagem: string): { code: string; status: number; texto: string } | null {
   if (mensagem.includes("comanda_forbidden")) {
-    return { code: "forbidden", status: 403, texto: "Sem permissão para finalizar comandas." };
+    return { code: "forbidden", status: 403, texto: "No permission to close tabs." };
   }
   if (mensagem.includes("comanda_nao_encontrada")) {
-    return { code: "not_found", status: 404, texto: "Comanda não encontrada." };
+    return { code: "not_found", status: 404, texto: "Tab not found." };
   }
   if (mensagem.includes("comanda_cancelada")) {
-    return { code: "conflict", status: 409, texto: "Comanda cancelada não pode ser finalizada." };
+    return { code: "conflict", status: 409, texto: "A canceled tab can't be closed." };
   }
   if (mensagem.includes("forma_sem_conta")) {
     return {
@@ -58,7 +58,7 @@ function traduzirErro(mensagem: string): { code: string; status: number; texto: 
     };
   }
   if (mensagem.includes("forma_de_pagamento_invalida")) {
-    return { code: "validation_failed", status: 422, texto: "Forma de pagamento inválida." };
+    return { code: "validation_failed", status: 422, texto: "Invalid payment method." };
   }
   return null;
 }

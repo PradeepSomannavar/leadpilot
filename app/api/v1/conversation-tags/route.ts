@@ -33,7 +33,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const supabase = await createClient();
   if (_req.nextUrl.searchParams.has("busca")) {
     const query = tagsPageQuerySchema.safeParse({ busca: _req.nextUrl.searchParams.get("busca") });
-    if (!query.success) return fail("validation_failed", "Confira a busca e a página.", 422, { requestId });
+    if (!query.success) return fail("validation_failed", "Check the search and the page.", 422, { requestId });
     const { data: result, error: readError } = await supabase.rpc("fn_vocabulario_de_tags_pagina", {
       p_org: activeOrg.orgId, p_busca: query.data.busca, p_offset: 0, p_limit: 200,
     });

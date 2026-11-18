@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     logger.error("[message-templates/midias] falha ao ler o template", {
       requestId,
     });
-    return fail("internal_error", "Erro ao ler o template.", 500, { requestId });
+    return fail("internal_error", "Error reading the template.", 500, { requestId });
   }
   if (!linha) return fail("not_found", t("Template not found."), 404, { requestId });
 
@@ -181,7 +181,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     .catch(() => ({ error: { message: "upload_failed" } }));
   if (erroUp) {
     logger.error("[message-templates/midias] upload falhou", { requestId });
-    return fail("internal_error", "Erro ao subir a mídia.", 500, { requestId });
+    return fail("internal_error", "Error uploading the media.", 500, { requestId });
   }
 
   const nova: MidiaDeTemplate = {

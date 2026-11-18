@@ -50,23 +50,23 @@ export function portaDeToken(modelo: ModeloDePorta): RegExp {
       const dinamico = /^\[(.+)\]$/.exec(parte);
       if (!dinamico) return escapar(parte);
       const nome = dinamico[1] ?? "";
-      if (nome.startsWith("...") || nome.startsWith("[")) throw new Error(`catch-all não ganha porta: ${caminho}`);
+      if (nome.startsWith("...") || nome.startsWith("[")) throw new Error(`catch-all doesn't get an entry: ${caminho}`);
       nomes.add(nome);
       // Entre parênteses: uma classe com `|` não pode levar a âncora junto.
       return `(?:${segmentos[nome] ?? FORMA_DE_UUID})`;
     });
 
   for (const [nome, classe] of Object.entries(segmentos)) {
-    if (!nomes.has(nome)) throw new Error(`segmento ${nome} não existe em ${caminho}`);
+    if (!nomes.has(nome)) throw new Error(`segment ${nome} doesn't exist in ${caminho}`);
     if (CLASSE_LARGA.test(classe)) throw new Error(`classe larga demais: ${nome}`);
     const amostra = amostras[nome];
     if (amostra === undefined) throw new Error(`falta a amostra de ${nome}`);
     if (!new RegExp(`^(?:${classe})$`, "i").test(amostra)) {
-      throw new Error(`amostra ${amostra} não cabe na classe de ${nome}`);
+      throw new Error(`sample ${amostra} doesn't fit the class of ${nome}`);
     }
   }
   for (const nome of Object.keys(amostras)) {
-    if (!nomes.has(nome)) throw new Error(`segmento ${nome} não existe em ${caminho}`);
+    if (!nomes.has(nome)) throw new Error(`segment ${nome} doesn't exist in ${caminho}`);
   }
 
   return new RegExp(`^\\/${partes.join("\\/")}$`, "i");

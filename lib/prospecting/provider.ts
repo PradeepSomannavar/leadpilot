@@ -94,17 +94,17 @@ export async function providerRequest(key: string, path: string, body?: unknown)
     });
   } catch {
     throw new ProspectingError(
-      "O provedor não confirmou a operação. Consulte o histórico antes de repetir uma busca.",
+      "The provider didn't confirm the operation. Check the history before repeating a search.",
       502,
     );
   }
   if (!response.ok)
     throw new ProspectingError(
       response.status === 401
-        ? "Chave de busca inválida."
+        ? "Invalid search key."
         : response.status === 402
           ? "Saldo ou limite de uso insuficiente no provedor de busca."
-          : `Busca indisponível (HTTP ${response.status}).`,
+          : `Search unavailable (HTTP ${response.status}).`,
       502,
     );
   return response.json();

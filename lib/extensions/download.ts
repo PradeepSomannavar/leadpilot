@@ -137,7 +137,7 @@ function pinnedLookup(expectedHostname: string, addresses: LookupAddress[]): Loo
     const first = addresses[0];
     if (!first) {
       callback(
-        Object.assign(new Error("Sem endereço resolvido."), { code: "EHOSTUNREACH" }),
+        Object.assign(new Error("No resolved address."), { code: "EHOSTUNREACH" }),
         "",
         0,
       );
@@ -244,7 +244,7 @@ export async function downloadArtifact(
 ): Promise<Uint8Array> {
   const controller = new AbortController();
   const timeout = setTimeout(
-    () => controller.abort(new Error("Prazo total do download excedido.")),
+    () => controller.abort(new Error("Total download deadline exceeded.")),
     DOWNLOAD_TIMEOUT_MS,
   );
 

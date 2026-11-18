@@ -78,13 +78,7 @@ const listStagesShape = {
 export const crmListStages: McpToolDefinition<typeof listStagesShape> = {
   name: "crm_list_stages",
   description:
-    "Lista as etapas ativas de um pipeline, na ordem do quadro, com id, name, slug, position, " +
-    "is_won/is_lost, win_probability (probabilidade de ganho 0-100 ou null quando a etapa nao foi " +
-    "calibrada), expected_duration_hours (janela de esfriando em HORAS, ou null quando a etapa " +
-    "usa o padrao de 24 h), description (o criterio da etapa: quando um card entra nela, ou null), agent_stage_hint (a que passo do funil do agente a etapa corresponde: " +
-    "new|contacted|qualifying|qualified|negotiating|won|lost, ou null quando nao ha equivalente) e a " +
-    "autoria da última mudança de configuração (last_change_actor_kind: user|ai|system). " +
-    "Use antes de mover um lead ou de criar etapa nova, para não duplicar coluna existente.",
+    "Lists a pipeline's active stages, in board order, with id, name, slug, position, is_won/is_lost, win_probability (win probability 0-100 or null when the stage wasn't calibrated), expected_duration_hours (cooling window in HOURS, or null when the stage uses the 24 h default), description (the stage's criterion: when a card enters it, or null), agent_stage_hint (which step of the agent's pipeline the stage corresponds to: new|contacted|qualifying|qualified|negotiating|won|lost, or null when there's no equivalent) and the authorship of the last configuration change (last_change_actor_kind: user|ai|system). Use it before moving a lead or creating a new stage, so you don't duplicate an existing column.",
   inputSchema: listStagesShape,
   category: "read",
   requiresRole: "agent",
@@ -106,9 +100,7 @@ const createStageShape = {
 export const crmCreateStage: McpToolDefinition<typeof createStageShape> = {
   name: "crm_create_stage",
   description:
-    "Cria uma etapa no FIM do pipeline informado. O slug e a position são calculados no servidor. " +
-    "Recusa nome que o usuário leria como duplicado (ignora acento e caixa). Não cria etapa de ganho/perda — " +
-    "para isso use crm_update_stage depois.",
+    "Creates a stage at the END of the given pipeline. The slug and position are calculated on the server. Refuses a name the user would read as a duplicate (ignores accents and case). Doesn't create a won/lost stage — for that use crm_update_stage afterwards.",
   inputSchema: createStageShape,
   category: "write",
   requiresRole: "manager",
@@ -147,14 +139,7 @@ const updateStageShape = {
 export const crmUpdateStage: McpToolDefinition<typeof updateStageShape> = {
   name: "crm_update_stage",
   description:
-    "Renomeia, reordena, calibra a probabilidade de ganho (win_probability, 0-100; null limpa a " +
-    "calibração e a previsão passa a reportar a etapa sem probabilidade), ajusta a janela de " +
-    "esfriando (expected_duration_hours, em HORAS de 1 a 8760; null volta ao padrão de 24 h) ou " +
-    "muda o papel de desfecho " +
-    "(is_won/is_lost) de uma etapa. " +
-    "after_stage_id é o id da etapa VIZINHA DA ESQUERDA (null = primeira coluna), não um número de posição. " +
-    "Mover a marcação de ganho/perda para outra etapa é permitido; REMOVÊ-LA sem substituta não é — " +
-    "o pipeline ficaria sem onde fechar negócio.",
+    "Renames, reorders, calibrates the win probability (win_probability, 0-100; null clears the calibration and the forecast starts reporting the stage without a probability), adjusts the cooling window (expected_duration_hours, in HOURS from 1 to 8760; null goes back to the 24 h default) or changes a stage's outcome role (is_won/is_lost). after_stage_id is the id of the stage to the LEFT (null = first column), not a position number. Moving the won/lost mark to another stage is allowed; REMOVING it without a replacement isn't — the pipeline would have nowhere to close deals.",
   inputSchema: updateStageShape,
   category: "write",
   requiresRole: "manager",
@@ -175,7 +160,7 @@ export const crmUpdateStage: McpToolDefinition<typeof updateStageShape> = {
         "unprocessable_entity",
         undefined,
         ctx.requestId,
-        "Diga o que mudar na etapa: o nome, a ordem, a janela de esfriando ou o papel dela no desfecho do negócio.",
+        "Say what to change in the stage: the name, the order, the cooling window or its role in the deal's outcome.",
       );
     }
     const { funil } = await atualizarEtapa(deps(ctx), {
@@ -197,9 +182,7 @@ const archiveStageShape = {
 export const crmArchiveStage: McpToolDefinition<typeof archiveStageShape> = {
   name: "crm_archive_stage",
   description:
-    "Arquiva uma etapa (nunca apaga — crm_leads_stage_id_fkey é ON DELETE RESTRICT e o histórico aponta para ela). " +
-    "Exige move_leads_to_stage_id quando a etapa tem leads; o destino não pode ser a etapa de ganho nem a de perda " +
-    "(daria os negócios por encerrados). Cada lead movido ganha uma atividade na própria timeline explicando o porquê.",
+    "Archives a stage (never deletes it — crm_leads_stage_id_fkey is ON DELETE RESTRICT and the history points to it). Requires move_leads_to_stage_id when the stage has leads; the destination can't be the won or lost stage (it would close the deals). Each moved lead gets an activity on its own timeline explaining why.",
   inputSchema: archiveStageShape,
   category: "write",
   requiresRole: "manager",
@@ -225,9 +208,7 @@ const listTagsShape = {
 export const crmListTags: McpToolDefinition<typeof listTagsShape> = {
   name: "crm_list_tags",
   description:
-    "Lista os marcadores (tags) que a organização já usa, com a contagem de conversas de cada um e se ele está no " +
-    "vocabulário canônico da org. Chame ANTES de crm_manage_tags: aplicar 'cliente-vip' quando já existe 'vip' " +
-    "quebra os filtros de quem opera. Ordenado pelos mais usados.",
+    "Lists the tags the organization already uses, with each one's conversation count and whether it's in the org's canonical vocabulary. Call it BEFORE crm_manage_tags: applying 'vip-customer' when 'vip' already exists breaks the operators' filters. Sorted by most used.",
   inputSchema: listTagsShape,
   category: "read",
   requiresRole: "agent",
@@ -248,11 +229,7 @@ const listTemplatesShape = {
 export const crmListMessageTemplates: McpToolDefinition<typeof listTemplatesShape> = {
   name: "crm_list_message_templates",
   description:
-    "Lista as respostas prontas COMPARTILHADAS da organização: título, corpo com as marcações {{...}}, " +
-    "`variaveis` (as marcações que o corpo usa), o atalho e se é compartilhada ou pessoal. Use quando a " +
-    "empresa já tiver decidido como diz algo, em vez de escrever do zero. Os modelos PESSOAIS de cada " +
-    "atendente NÃO entram na lista — `incluir_pessoais` só mostra os do próprio usuário da chamada, e " +
-    "um token de integração não tem modelo pessoal nenhum.",
+    "Lists the organization's SHARED quick replies: title, body with the {{...}} placeholders, `variaveis` (the placeholders the body uses), the shortcut and whether it's shared or personal. Use it when the company has already decided how it says something, instead of writing from scratch. Each agent's PERSONAL templates do NOT go in the list — `incluir_pessoais` only shows the calling user's own, and an integration token has no personal template at all.",
   inputSchema: listTemplatesShape,
   category: "read",
   requiresRole: "agent",
@@ -277,9 +254,7 @@ const renderTemplateShape = {
     )
     .optional()
     .describe(
-      "Valores para as marcações que NÃO saem do contato nem do negócio — link do formulário, valor " +
-        "em aberto, número de protocolo: { link_formulario: \"https://…\" }. As chaves são as marcações " +
-        "que o modelo usa (veja `variaveis` em crm_list_message_templates).",
+      "Values for the placeholders that DON'T come from the contact or the deal — form link, open amount, protocol number: { link_formulario: \"https://…\" }. The keys are the placeholders the template uses (see `variaveis` in crm_list_message_templates).",
     ),
 };
 
@@ -293,13 +268,7 @@ function redigirValores(args: Record<string, unknown>): Record<string, unknown> 
 export const crmRenderMessageTemplate: McpToolDefinition<typeof renderTemplateShape> = {
   name: "crm_render_message_template",
   description:
-    "Preenche uma resposta pronta com os dados do contato/lead informados e devolve o TEXTO — não envia nada. " +
-    "`valores` preenche o que só quem chama sabe (link, valor, protocolo); variável fora do formato, " +
-    "do contato/negócio ou que o modelo não usa é RECUSADA com o nome dela. Devolve também `lacunas`: as " +
-    "marcações que ficaram sem valor. Se vier lacuna, NÃO mande o texto como está: 'Olá , tudo bem?' chega " +
-    "assim no cliente." +
-    " Em conversa de atendimento, preenche apenas com os dados do contato desta conversa (sem " +
-    "contact_id nem lead_id, usa ele).",
+    "Fills in a quick reply with the given contact/lead data and returns the TEXT — it doesn't send anything. `valores` fills in what only the caller knows (link, amount, protocol); a variable outside the format, outside the contact/deal or that the template doesn't use is REFUSED with its name. It also returns `lacunas`: the placeholders left without a value. If there's a gap, DON'T send the text as it is: 'Hello , how are you?' reaches the customer like that. In a support conversation, it only fills in with this conversation's contact's data (without contact_id or lead_id, it uses that contact).",
   inputSchema: renderTemplateShape,
   category: "read",
   requiresRole: "agent",
@@ -327,8 +296,7 @@ export const crmRenderMessageTemplate: McpToolDefinition<typeof renderTemplateSh
           permitido: false,
           motivo: "fora_da_conversa",
           mensagem:
-            "esta conversa é com outra pessoa — preencher uma resposta pronta com os dados de quem " +
-            "não é este cliente não é seu para fazer; siga a conversa com quem está falando.",
+            "this conversation is with another person — filling in a quick reply with the data of someone who isn't this customer isn't yours to do; carry on the conversation with whoever is talking.",
         };
       }
     }
@@ -352,8 +320,7 @@ const listSourcesShape = {
 export const crmListWebhookSources: McpToolDefinition<typeof listSourcesShape> = {
   name: "crm_list_webhook_sources",
   description:
-    "Lista as entradas automáticas de contatos da org: nome, se está ativa, para qual pipeline/stage " +
-    "manda, quando recebeu pela última vez e a autoria da última mudança. O segredo nunca sai — só `has_secret`.",
+    "Lists the org's automatic contact inputs: name, whether it's active, which pipeline/stage it sends to, when it last received and the authorship of the last change. The secret never comes out — only `has_secret`.",
   inputSchema: listSourcesShape,
   category: "read",
   requiresRole: "agent",
@@ -371,9 +338,7 @@ const sourceEventsShape = {
 export const crmListWebhookSourceEvents: McpToolDefinition<typeof sourceEventsShape> = {
   name: "crm_list_webhook_source_events",
   description:
-    "Últimos recebimentos de uma entrada automática: quando chegou, se a assinatura era válida, o status e os NOMES " +
-    "dos campos que vieram. Os VALORES não são devolvidos (são dados pessoais de quem preencheu o formulário) — " +
-    "para diagnosticar 'o site manda full_name e a entrada espera name', os nomes bastam.",
+    "An automatic input's latest receipts: when it arrived, whether the signature was valid, the status and the NAMES of the fields that came. The VALUES aren't returned (they're the personal data of whoever filled in the form) — to diagnose 'the site sends full_name and the input expects name', the names are enough.",
   inputSchema: sourceEventsShape,
   category: "read",
   requiresRole: "agent",
@@ -399,10 +364,7 @@ const createSourceShape = {
 export const crmCreateWebhookSource: McpToolDefinition<typeof createSourceShape> = {
   name: "crm_create_webhook_source",
   description:
-    "Cria uma entrada automática de contatos e devolve o path_token da URL de captação. " +
-    "O pipeline e o stage têm que ser da MESMA organização e o stage têm que pertencer ao pipeline; " +
-    "stage arquivado é recusado (os contatos cairiam numa coluna fora do quadro). " +
-    "A entrada nasce ATIVA: a partir daí, qualquer POST na URL vira contato.",
+    "Creates an automatic contact input and returns the path_token of the capture URL. The pipeline and stage have to be from the SAME organization and the stage has to belong to the pipeline; an archived stage is refused (the contacts would land in a column off the board). The input is created ACTIVE: from then on, any POST to the URL becomes a contact.",
   inputSchema: createSourceShape,
   category: "write",
   requiresRole: "manager",
@@ -419,7 +381,7 @@ export const crmCreateWebhookSource: McpToolDefinition<typeof createSourceShape>
           "encryption_unavailable",
           undefined,
           ctx.requestId,
-          "Não foi possível guardar o segredo com segurança. Crie a entrada sem segredo ou peça para configurarem a chave de cifra do banco.",
+          "Couldn't store the secret securely. Create the input without a secret or ask for the database encryption key to be set up.",
         );
       }
     }
@@ -441,8 +403,7 @@ const setSourceActiveShape = {
 export const crmSetWebhookSourceActive: McpToolDefinition<typeof setSourceActiveShape> = {
   name: "crm_set_webhook_source_active",
   description:
-    "Liga ou desliga uma entrada automática de contatos. Desligar faz o formulário que já está publicado no site do " +
-    "cliente PARAR de virar contato imediatamente — ninguém é avisado do outro lado. Confirme com um humano antes de desligar.",
+    "Turns an automatic contact input on or off. Turning it off makes the form already published on the customer's site STOP becoming contacts immediately — nobody on the other side is notified. Confirm with a human before turning it off.",
   inputSchema: setSourceActiveShape,
   category: "write",
   requiresRole: "manager",
@@ -463,9 +424,7 @@ const listRulesShape = {
 export const crmListAutomationRules: McpToolDefinition<typeof listRulesShape> = {
   name: "crm_list_automation_rules",
   description:
-    "Lista as regras automáticas da org: nome, se está ligada, qual evento a dispara, os TIPOS de ação que ela executa, " +
-    "quantas condições tem, quando rodou pela última vez e quantas vezes. A configuração das ações (URL de destino, " +
-    "segredo, texto) não é devolvida.",
+    "Lists the org's automatic rules: name, whether it's on, which event triggers it, the TYPES of action it executes, how many conditions it has, when it last ran and how many times. The actions' configuration (destination URL, secret, text) isn't returned.",
   inputSchema: listRulesShape,
   category: "read",
   requiresRole: "agent",
@@ -484,9 +443,7 @@ const listRunsShape = {
 export const crmListAutomationRuns: McpToolDefinition<typeof listRunsShape> = {
   name: "crm_list_automation_runs",
   description:
-    "Histórico do que as regras automáticas dispararam (mais recentes primeiro): qual regra, status " +
-    "(success|partial|failed), quando, e o detalhe SÓ das ações que falharam. Use only_failures=true para responder " +
-    "'o que parou de funcionar?'. Sem rule_id, traz a org inteira.",
+    "History of what the automatic rules triggered (most recent first): which rule, status (success|partial|failed), when, and the detail ONLY of the actions that failed. Use only_failures=true to answer 'what stopped working?'. Without rule_id, it brings the whole org.",
   inputSchema: listRunsShape,
   category: "read",
   requiresRole: "agent",
@@ -510,10 +467,7 @@ const setRuleActiveShape = {
 export const crmSetAutomationRuleActive: McpToolDefinition<typeof setRuleActiveShape> = {
   name: "crm_set_automation_rule_active",
   description:
-    "Liga ou desliga uma regra automática. LIGAR faz a regra rodar sozinha em TODO evento que casar, indefinidamente, " +
-    "sem ninguém assistindo — e as ações podem enviar mensagem ao cliente ou mandar dados para fora da empresa. " +
-    "Confira as ações com crm_list_automation_rules antes, e confirme com um humano. " +
-    "Criar, editar e apagar regra não é possível por aqui, de propósito.",
+    "Turns an automatic rule on or off. TURNING IT ON makes the rule run on its own on EVERY matching event, indefinitely, with nobody watching — and the actions can send messages to the customer or send data outside the company. Check the actions with crm_list_automation_rules first, and confirm with a human. Creating, editing and deleting rules isn't possible here, on purpose.",
   inputSchema: setRuleActiveShape,
   category: "write",
   requiresRole: "manager",
@@ -532,11 +486,7 @@ const listTeamShape = {};
 export const crmListTeamMembers: McpToolDefinition<typeof listTeamShape> = {
   name: "crm_list_team_members",
   description:
-    "Lista quem trabalha na organização: user_id, nome, papel (viewer|agent|manager|admin) e se o convite ainda está pendente. " +
-    "É o user_id que crm_assign_conversation consome; o `nome` existe para a IA escrever uma regra de roteamento citando gente, " +
-    "e não UUID (issue #1539). Segue SEM e-mail: o que sai daqui entra no contexto de um modelo, e a identidade pessoal de cada " +
-    "um não participa de nenhuma decisão de encaminhamento (mínimo LGPD do team/assignable). Somente leitura: mudar papel não é " +
-    "possível por aqui.",
+    "Lists who works in the organization: user_id, name, role (viewer|agent|manager|admin) and whether the invite is still pending. It's the user_id that crm_assign_conversation consumes; the `nome` exists so the AI can write a routing rule citing people, not UUIDs (issue #1539). It stays WITHOUT email: what comes out of here goes into a model's context, and each person's personal identity takes no part in any routing decision (LGPD minimum of team/assignable). Read only: changing roles isn't possible here.",
   inputSchema: listTeamShape,
   category: "read",
   requiresRole: "agent",

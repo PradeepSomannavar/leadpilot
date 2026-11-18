@@ -32,7 +32,7 @@ const ORDEM: readonly {
   {
     grupo: "email",
     titulo: "Email",
-    resumo: "Sem isto o sistema não envia convite para a equipe nem recuperação de senha.",
+    resumo: "Without this the system won't send team invites or password recovery.",
     ponteiro: {
       href: "/admin/email",
       texto: "The email sending service — your own or external — is under Email →",
@@ -40,20 +40,20 @@ const ORDEM: readonly {
   },
   {
     grupo: "seguranca",
-    titulo: "Segurança e privacidade",
-    resumo: "Contatos obrigatórios e as chaves que protegem o que está guardado.",
+    titulo: "Security and privacy",
+    resumo: "Required contacts and the keys that protect what's stored.",
   },
   {
     grupo: "whatsapp",
     titulo: "WhatsApp",
-    resumo: "As senhas que ligam o sistema ao programa que conecta o WhatsApp.",
+    resumo: "The passwords that link the system to the program that connects WhatsApp.",
   },
-  { grupo: "banco", titulo: "Database", resumo: "Onde ficam todos os seus dados." },
-  { grupo: "fila", titulo: "Fila de tarefas", resumo: "Controla o ritmo dos envios." },
+  { grupo: "banco", titulo: "Database", resumo: "Where all your data lives." },
+  { grupo: "fila", titulo: "Fila de tarefas", resumo: "Controls the pace of sending." },
   {
     grupo: "ia",
-    titulo: "Inteligência artificial",
-    resumo: "Como o atendimento automático opera.",
+    titulo: "Artificial intelligence",
+    resumo: "How automated support works.",
     // A IA com que as empresas NOVAS nascem (migration 9096) é uma coluna de
     // `platform_settings`, e quem a grava é Recursos opcionais — mas é aqui,
     // na tela que se chama "Configuração da instalação", que quem procura

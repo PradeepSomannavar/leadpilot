@@ -29,11 +29,11 @@ export interface LoadedReentryTemplate {
 /** Forma da versão: >= 1 variante, nenhuma em branco (cada variante é copy pt-br pronta para envio). */
 export function validateVariants(variants: string[]): void {
   if (variants.length === 0) {
-    throw new Error('template de re-entrada precisa de ao menos uma variante');
+    throw new Error('re-entry template needs at least one variant');
   }
   for (const v of variants) {
     if (v.trim().length === 0) {
-      throw new Error('variante de template de re-entrada em branco — cada variante é uma copy pt-br pronta para envio');
+      throw new Error('blank re-entry template variant — each variant is copy ready to send');
     }
   }
 }
@@ -76,7 +76,7 @@ export async function setReentryTemplatePointer(
     [input.versionId, input.tenantId],
   );
   if (rowCount === 0) {
-    throw new Error('versão de template de re-entrada não encontrada para o tenant — ponteiro não movido');
+    throw new Error('re-entry template version not found for the tenant — pointer not moved');
   }
 }
 
@@ -107,7 +107,7 @@ export async function loadReentryTemplate(db: pg.Pool, tenantId: string): Promis
  */
 export function pickReentryVariant(leadId: string, variants: string[]): string {
   if (variants.length === 0) {
-    throw new Error('sem variantes para escolher — template de re-entrada vazio');
+    throw new Error('no variants to choose from — empty re-entry template');
   }
   const digest = createHash('sha256').update(leadId).digest();
   const index = digest.readUInt32BE(0) % variants.length;

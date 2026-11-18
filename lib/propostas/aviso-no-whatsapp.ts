@@ -155,7 +155,7 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
 
   if (!(await deps.transporte.configurado(orgId, canal))) {
     if (tentativa >= TETO_DE_TENTATIVAS_DE_ENVIO) return falha("transporte_ausente");
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "transporte fora do ar");
+    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
   }
 
   const pacing = await deps.pacing.decide(orgId, canalId, agora);

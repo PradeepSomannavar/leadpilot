@@ -64,11 +64,11 @@ export async function emitVetoActivity(
 /** Motivo legível — o humano lê "não enviei porque", não um código de gate. */
 export function vetoReason(gate: string, code: string, trecho?: string | null): string {
   if (gate === "commercial_restriction") {
-    const base = "Não enviei: a mensagem tocava em valores ou negociação, que são só com a equipe";
+    const base = "I didn't send it: the message touched on amounts or negotiation, which are only handled by the team";
     return trecho ? `${base} (o texto tinha "${trecho}")` : base;
   }
   // A conversa passou para a equipe: o contato NÃO pediu para parar (#3310).
-  if (gate === "stop" && code === "atendimento_com_humano") return "Não enviei: a conversa está com a equipe";
+  if (gate === "stop" && code === "atendimento_com_humano") return "I didn't send it: the conversation is with the team";
   const porGate: Record<string, string> = {
     stop: "Didn't send: the contact asked to stop receiving messages",
     window: "Didn't send: outside the allowed time window",
@@ -79,9 +79,9 @@ export function vetoReason(gate: string, code: string, trecho?: string | null): 
     internal_vocabulary:
       "Didn't send: the message used internal system terms the client shouldn't see",
     near_dup:
-      "Não enviei: o agente ia repetir quase a mesma mensagem que já foi enviada nesta conversa",
+      "I didn't send it: the agent was going to repeat almost the same message already sent in this conversation",
     teto_de_respostas:
-      "Não enviei: esta conversa já recebeu muitas respostas automáticas em pouco tempo — pode ser um robô do outro lado; a equipe foi avisada na Central",
+      "I didn't send it: this conversation has already received many automatic replies in a short time — there may be a bot on the other side; the team was notified in the Hub",
   };
-  return porGate[gate] ?? `Não enviei: bloqueado pela regra "${gate}" (${code})`;
+  return porGate[gate] ?? `I didn't send it: blocked by the rule "${gate}" (${code})`;
 }

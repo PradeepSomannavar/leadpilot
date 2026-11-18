@@ -67,20 +67,20 @@ export interface SoMostrarQuandoTabelaDireta {
 /** O que o admin preenche na tela: tabela, coluna do id, coluna do título, campos e regras de exclusão/inclusão. */
 const colunaSchema = z
   .string()
-  .min(1, "Escreva o nome da coluna na tabela.")
+  .min(1, "Write the column name in the table.")
   .max(64)
   .regex(
     COLUNA_REGEX,
-    "Use apenas letras, números e underscore no nome da coluna.",
+    "Use only letters, numbers and underscore in the column name.",
   );
 
 const tabelaSchema = z
   .string()
-  .min(1, "Escreva o nome da tabela no banco.")
+  .min(1, "Write the table name in the database.")
   .max(64)
   .regex(
     TABELA_REGEX,
-    "Use apenas letras, números e underscore no nome da tabela.",
+    "Use only letters, numbers and underscore in the table name.",
   );
 
 const campoSchema = z
@@ -123,7 +123,7 @@ const campoSchema = z
 const soMostrarQuandoSchema = z
   .object({
     coluna: colunaSchema,
-    valor: z.string().min(1, "Escreva o valor que deve aparecer."),
+    valor: z.string().min(1, "Write the value that should appear."),
   })
   .strict();
 
@@ -146,7 +146,7 @@ export const PARAMETROS_FIXOS_TABELA_DIRETA = z
     campos: z
       .array(campoSchema)
       .min(1, "Map at least one piece of data from the table.")
-      .max(MAX_CAMPOS_TABELA_DIRETA, "Mapeie no máximo 15 dados."),
+      .max(MAX_CAMPOS_TABELA_DIRETA, "Map at most 15 data fields."),
     so_mostrar_quando: soMostrarQuandoSchema.optional(),
     esconder_quando: esconderQuandoSchema.optional(),
   })
@@ -212,8 +212,8 @@ export function descreverFiltrosDaInstanciaTabelaDireta(fixos: unknown): string 
     if (campo.filtro === "nenhum") continue;
     partes.push(`${campo.chave} (${campo.rotulo}, ${campo.filtro})`);
   }
-  if (partes.length === 0) return "filtros disponíveis: nenhum filtro configurado";
-  return `filtros disponíveis: ${partes.join("; ")}`;
+  if (partes.length === 0) return "available filters: no filter set up";
+  return `available filters: ${partes.join("; ")}`;
 }
 
 /**
@@ -240,25 +240,25 @@ export function validarFiltrosDaBuscaTabelaDireta(fixos: unknown, busca: unknown
     if (!dado) {
       throw new ErroDeFiltroDesconhecido(
         chave,
-        `O filtro "${chave}" não existe nesta receita. ${descreverFiltrosDaInstanciaTabelaDireta(fixos)}`,
+        `The filter "${chave}" doesn't exist in this recipe. ${descreverFiltrosDaInstanciaTabelaDireta(fixos)}`,
       );
     }
     if (dado.filtro === "nenhum") {
       throw new ErroDeFiltroDesconhecido(
         chave,
-        `O dado "${chave}" (${dado.rotulo}) não pode ser filtrado nesta receita. ${descreverFiltrosDaInstanciaTabelaDireta(fixos)}`,
+        `The field "${chave}" (${dado.rotulo}) can't be filtered in this recipe. ${descreverFiltrosDaInstanciaTabelaDireta(fixos)}`,
       );
     }
     if ((dado.filtro === "minimo" || dado.filtro === "maximo") && typeof valor !== "number") {
       throw new ErroDeFiltroDesconhecido(
         chave,
-        `O filtro "${chave}" (${dado.rotulo}) espera um número, e recebeu um texto.`,
+        `The filter "${chave}" (${dado.rotulo}) expects a number, and received text.`,
       );
     }
     if ((dado.filtro === "contem" || dado.filtro === "igual") && typeof valor !== "string") {
       throw new ErroDeFiltroDesconhecido(
         chave,
-        `O filtro "${chave}" (${dado.rotulo}) espera um texto, e recebeu um número.`,
+        `The filter "${chave}" (${dado.rotulo}) expects text, and received a number.`,
       );
     }
   }
@@ -288,13 +288,9 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
   motores: ["mysql"],
   rotulo: "Tabela direta (qualquer tabela plana)",
   resumo:
-    "Qualquer tabela plana do banco externo: uma linha por item, uma coluna por dado. O administrador diz a tabela, a coluna do id e a do título, e mapeia cada dado.",
+    "Any flat table in the external database: one row per item, one column per field. The administrator states the table, the id column and the title column, and maps each field.",
   descricao:
-    "Lê uma tabela plana do banco de origem: o id, o título e os campos que o administrador mapear. " +
-    "O administrador diz a tabela, a coluna do id e a do título, e mapeia cada coluna como um dado (texto, número ou preço). " +
-    "Cada dado mapeado pelo administrador pode virar um filtro (contém, mínimo, máximo ou igual). " +
-    "Pode restringir a 'só mostrar quando <coluna> = <valor>' e a 'esconder quando <coluna> in <valores>'. " +
-    "Um filtro só prende quando o dado correspondente está mapeado. Sem JOIN, sem taxonomia, sem foto nesta fatia.",
+    "Reads a flat table from the source database: the id, the title and the fields the administrator maps. The administrator states the table, the id column and the title column, and maps each column as a field (text, number or price). Each field mapped by the administrator can become a filter (contains, minimum, maximum or equal). It can be restricted to 'only show when <column> = <value>' and 'hide when <column> in <values>'. A filter only applies when the corresponding field is mapped. No JOIN, no taxonomy, no photo in this slice.",
   parametrosFixos: PARAMETROS_FIXOS_TABELA_DIRETA,
   parametrosDaBusca: PARAMETROS_DA_BUSCA_TABELA_DIRETA,
   descreverFiltros: descreverFiltrosDaInstanciaTabelaDireta,

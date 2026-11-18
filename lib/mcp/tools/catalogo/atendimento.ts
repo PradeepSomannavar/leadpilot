@@ -73,9 +73,7 @@ export const TOOLS_ATENDIMENTO = declararTools([
     // Nenhum dos dois gerou conflito de texto — o `tsc` é que reprovou no merge.
     rotulo: "Note down information the client provided",
     explicacao:
-      "Guarda o dado informado para revisão humana. A empresa pode permitir, em Configurações › Distribuição " +
-      "de atendimento, preencher telefone vazio ou nome vazio. Nome exige mensagem real do próprio contato " +
-      "neste atendimento; nome preexistente diferente e e-mail continuam aguardando confirmação.",
+      "Stores the provided data for human review. The company can allow, in Settings › Conversation distribution, filling in an empty phone or an empty name. A name requires a real message from the contact themselves in this conversation; a different pre-existing name and email still wait for confirmation.",
     oQueToca: "Client records",
     // `atencao`, não `critico`: nada sai para o cliente, e os ÚNICOS dados que
     // entram na ficha por conta desta ferramenta são o telefone de um cadastro
@@ -147,11 +145,9 @@ export const TOOLS_ATENDIMENTO = declararTools([
   {
     name: "crm_send_material",
     category: "write",
-    rotulo: "Enviar material da empresa",
+    rotulo: "Send company material",
     explicacao:
-      "Envia um material da empresa já cadastrado — catálogo em PDF, tabela de preços, ficha — " +
-      "como documento no WhatsApp, com a legenda que acompanha. O arquivo sai do material " +
-      "cadastrado, não de um link: nada é lido nem consultado pela IA.",
+      "Sends company material already registered — PDF catalog, price list, spec sheet — as a document on WhatsApp, with the accompanying caption. The file comes from the registered material, not from a link: nothing is read or looked up by the AI.",
     oQueToca: "Support",
     // `critico` como `crm_send_whatsapp_message`: alcança o cliente de verdade e
     // não dá para desfazer. Crítica não entra por pacote (`entraPorPacote`), então
@@ -167,10 +163,9 @@ export const TOOLS_ATENDIMENTO = declararTools([
   {
     name: "crm_start_conversation_and_send",
     category: "write",
-    rotulo: "Iniciar conversa com cliente novo e enviar mensagem",
+    rotulo: "Start a conversation with a new customer and send a message",
     explicacao:
-      "Cria o cadastro do cliente se ele ainda não existir, abre uma conversa nova no número de " +
-      "WhatsApp escolhido e manda a primeira mensagem para ele — de verdade, no celular dele.",
+      "Creates the customer's profile if it doesn't exist yet, opens a new conversation on the chosen WhatsApp number and sends them the first message — for real, on their phone.",
     oQueToca: "Support",
     risco: "critico",
     // Nasce para automação externa (ex.: prospecção que acabou de captar um
@@ -183,11 +178,9 @@ export const TOOLS_ATENDIMENTO = declararTools([
   {
     name: "crm_create_conversation_draft",
     category: "write",
-    rotulo: "Deixar texto sugerido para a pessoa revisar",
+    rotulo: "Leave suggested text for the person to review",
     explicacao:
-      "Guarda um texto vindo de outro sistema (ERP, formulário) na conversa, para a pessoa que atende revisar e enviar. " +
-      "Nada sai para o cliente por conta desta ação: o texto aparece no campo de resposta com o aviso de origem, " +
-      "e só o clique de quem atende manda a mensagem.",
+      "Stores a text coming from another system (ERP, form) in the conversation, for the person handling it to review and send. Nothing goes to the customer because of this action: the text appears in the reply field with the source notice, and only the click of whoever is handling it sends the message.",
     oQueToca: "Support",
     // `atencao`, não `critico`: a ação em si não alcança o cliente — ela prepara
     // uma sugestão que uma pessoa precisa confirmar. O peso do envio continua

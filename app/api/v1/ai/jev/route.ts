@@ -664,10 +664,10 @@ const corpoDoPatch = z
   })
   .strict()
   .refine((c) => (c.tarefa === undefined) === (c.estado === undefined), {
-    message: "`tarefa` e `estado` vão juntos",
+    message: "`tarefa` and `estado` go together",
   })
   .refine((c) => c.modo === undefined || c.tarefa === undefined, {
-    message: "informe `modo` ou `tarefa`, não os dois",
+    message: "provide `modo` or `tarefa`, not both",
   })
   .refine(
     (c) =>

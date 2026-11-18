@@ -365,7 +365,7 @@ async function registrarNumerosQueMudaram(p: {
       contactId: p.contactId,
       tipo: "conversation_transferred",
       actor: p.ator,
-      motivo: `Continua pelo número de ${conversa.assigned_to_user_name?.trim() || "another agent"}`,
+      motivo: `Continues through ${conversa.assigned_to_user_name?.trim() || "another agent"}'s number`,
       payload: { numero_anterior: anterior, numero_novo: conversa.channel_session_id },
     });
   }

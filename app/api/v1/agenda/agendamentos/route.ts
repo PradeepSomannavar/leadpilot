@@ -104,8 +104,8 @@ const tituloDoCompromisso = z.preprocess(
   (v) => (typeof v === "string" ? v.trim() : v),
   z
     .string()
-    .min(1, { message: "O título do compromisso não pode ficar vazio." })
-    .max(200, { message: "O título do compromisso cabe em até 200 caracteres." }),
+    .min(1, { message: "The appointment title can't be empty." })
+    .max(200, { message: "The appointment title fits up to 200 characters." }),
 );
 
 /**
@@ -201,7 +201,7 @@ const alterarSchema = z
       c.title !== undefined ||
       c.duration_minutes !== undefined,
     {
-      message: "Informe pelo menos um campo para alterar.",
+      message: "Enter at least one field to change.",
     },
   );
 

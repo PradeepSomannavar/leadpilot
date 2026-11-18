@@ -106,7 +106,7 @@ const MOTIVO_LEGIVEL: Record<MotivoDaResolucaoDePausa, string> = {
 
 /** O título do item. Diz a CONSEQUÊNCIA, não a configuração. */
 export const TITULO_DO_AVISO_DE_PAUSA =
-  "Este canal está pausado — não recebe nem envia mensagens";
+  "This channel is paused — it doesn't receive or send messages";
 
 /**
  * O horário no fuso que a interface já usa (`FUSO_PADRAO`) e no idioma de quem
@@ -136,10 +136,9 @@ export function corpoDoAvisoDePausa(
 ): string {
   const rotulo = nomeDoCanal(canal);
   return (
-    `«${rotulo}» está pausado desde ` +
-    `${momentoDaPausa(contexto.agora, contexto.idioma)} — quem pausou foi ${contexto.autor}.\n\n` +
-    "Enquanto a pausa durar, as mensagens não entram nem saem por este canal. " +
-    "Para voltar, retome a pausa em Conexões."
+    `«${rotulo}» has been paused since ${momentoDaPausa(contexto.agora, contexto.idioma)} — it was paused by ${contexto.autor}.
+
+While the pause lasts, messages don't come in or go out through this channel. To get back, resume it in Connections.`
   );
 }
 
@@ -174,7 +173,7 @@ function resolver(
   motivo: MotivoDaResolucaoDePausa,
 ): DecisaoDeAvisoDePausa {
   const anterior = (item.body ?? "").trim();
-  const linha = `Resolvido pelo sistema: ${MOTIVO_LEGIVEL[motivo]}.`;
+  const linha = `Resolved by the system: ${MOTIVO_LEGIVEL[motivo]}.`;
   return {
     acao: "resolver",
     item,

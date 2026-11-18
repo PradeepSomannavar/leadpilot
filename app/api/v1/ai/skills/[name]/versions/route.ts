@@ -54,7 +54,7 @@ export async function GET(
     .order("created_at", { ascending: false });
 
   if (error) {
-    return fail("internal_error", "Erro ao carregar o histórico da skill.", 500, { requestId });
+    return fail("internal_error", "Error loading the skill's history.", 500, { requestId });
   }
 
   const atualId = pointer?.version_id ?? null;

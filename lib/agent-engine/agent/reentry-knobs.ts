@@ -74,7 +74,7 @@ export async function setReentryKnobPointer(
     [input.versionId, input.tenantId],
   );
   if (rowCount === 0) {
-    throw new Error('versão de knobs de re-entrada não encontrada para o tenant — ponteiro não movido');
+    throw new Error('re-entry knobs version not found for the tenant — pointer not moved');
   }
 }
 

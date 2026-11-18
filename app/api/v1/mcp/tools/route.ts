@@ -46,7 +46,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     // rótulo empurraria o defeito para a tela do dono da clínica.
     return fail(
       "internal_error",
-      err instanceof Error ? err.message : "Catálogo de capacidades inconsistente.",
+      err instanceof Error ? err.message : "Inconsistent capability catalog.",
       500,
       { requestId },
     );

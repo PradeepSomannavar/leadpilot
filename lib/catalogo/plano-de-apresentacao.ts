@@ -19,7 +19,7 @@ export const catalogPresentationSelectionSchema = z
         context.addIssue({
           code: "custom",
           path: ["product_codes", index],
-          message: "O código do produto não pode aparecer mais de uma vez.",
+          message: "The product code can't appear more than once.",
         });
       }
       seen.add(productCode);

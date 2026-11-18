@@ -29,9 +29,7 @@ const itemShape = {
     .max(100)
     .optional()
     .describe(
-      "Código do produto do catálogo — o MESMO campo que você já usa em `produto_codigo` no " +
-        "send_message para mandar foto. Use quando souber o código mas não tiver o product_id. " +
-        "Se os dois vierem juntos, product_id vale.",
+      "The catalog product's code — the SAME field you already use in `produto_codigo` in send_message to send a photo. Use it when you know the code but don't have the product_id. If both come together, product_id wins.",
     ),
   descricao: z.string().min(1).max(500),
   quantidade: z.number().positive().default(1),
@@ -47,47 +45,33 @@ const draftProposalInputShape = {
   lead_id: z
     .string()
     .uuid()
-    .describe("O negócio (lead) desta conversa — vem do contexto do turno."),
+    .describe("This conversation's deal (lead) — it comes from the turn's context."),
   conversation_id: z
     .string()
     .uuid()
-    .describe("A conversa deste turno — o envio da proposta vai usar exatamente esta conversa."),
+    .describe("This turn's conversation — sending the proposal will use exactly this conversation."),
   titulo: z
     .string()
     .min(1)
     .max(200)
-    .describe("Título curto da proposta, ex.: 'Orçamento site institucional'."),
+    .describe("Short title of the proposal, e.g.: 'Quote for a company website'."),
   itens: z
     .array(z.object(itemShape))
     .min(1)
     .describe(
-      "Itens do que está sendo oferecido. Use product_id quando o item vier do catálogo — o " +
-        "preço é resolvido pelo servidor e o que você mandar em preco_unitario_cents é ignorado. " +
-        "Sem product_id e sem preco_unitario_cents, o item nasce 'a definir'.",
+      "Items of what's being offered. Use product_id when the item comes from the catalog — the price is resolved by the server and whatever you send in preco_unitario_cents is ignored. Without product_id and without preco_unitario_cents, the item is created 'to be defined'.",
     ),
   template_slug_sugerido: z
     .string()
     .optional()
     .describe(
-      "Se você já entendeu o tipo de projeto, sugira um modelo pelo slug. Use um slug " +
-        "devolvido por crm_preparar_proposta. Uma pessoa confirma antes de valer — errar a " +
-        "sugestão não é grave, mas não invente slug.",
+      "If you've already understood the type of project, suggest a template by slug. Use a slug returned by crm_preparar_proposta. A person confirms before it counts — getting the suggestion wrong isn't serious, but don't make up a slug.",
     ),
   briefing: z
     .record(z.string(), z.unknown())
     .optional()
     .describe(
-      "O que você entendeu da conversa até agora, para preencher o documento: nome/empresa do " +
-        "cliente, objetivo do projeto, escopo (páginas, funcionalidades, integrações...), o que " +
-        "está incluído e o que não está. Use as MESMAS chaves que o documento usa — ex.: " +
-        '{"project":{"name":"..."},"client":{"company":"..."},"scope":{"pages_list":"Home, Sobre, Contato"},' +
-        '"included":{"list":"..."},"excluded":{"list":"..."}}. Além das chaves do documento, o ' +
-        "briefing EXIGE `nucleo` (as 7 categorias: objetivo, entregas, o_que_o_cliente_tem, " +
-        "responsabilidades, prazo, decisao_e_orcamento, referencia — cada uma com o texto, ou " +
-        '"cliente_nao_sabe" ou "nao_se_aplica") e `confirmacao` (`{ frase_do_cliente }`, a frase ' +
-        "exata com que o cliente confirmou o resumo). Sem `nucleo` completo e sem `confirmacao`, " +
-        "o rascunho é recusado. Preço, prazo e validade NÃO entram aqui — o sistema já sabe e " +
-        "calcula sozinho.",
+      "What you've understood from the conversation so far, to fill in the document: customer's name/company, project goal, scope (pages, features, integrations...), what's included and what isn't. Use the SAME keys the document uses — e.g.: {\"project\":{\"name\":\"...\"},\"client\":{\"company\":\"...\"},\"scope\":{\"pages_list\":\"Home, About, Contact\"},\"included\":{\"list\":\"...\"},\"excluded\":{\"list\":\"...\"}}. Besides the document's keys, the briefing REQUIRES `nucleo` (the 7 categories: objetivo, entregas, o_que_o_cliente_tem, responsabilidades, prazo, decisao_e_orcamento, referencia — each with the text, or \"cliente_nao_sabe\" or \"nao_se_aplica\") and `confirmacao` (`{ frase_do_cliente }`, the exact sentence the customer used to confirm the summary). Without a complete `nucleo` and without `confirmacao`, the draft is refused. Price, time frame and validity DON'T go here — the system already knows them and calculates them on its own.",
     ),
 };
 
@@ -185,13 +169,11 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
   requiresRole: "agent",
   requiresScope: "mcp:write",
   description:
-    "Rascunha uma proposta comercial para o negócio desta conversa. NUNCA envia — só cria o " +
-    "rascunho para uma pessoa revisar e enviar depois. Use quando o cliente pedir orçamento ou " +
-    "proposta e você já souber o que oferecer. Um negócio só pode ter UM rascunho aberto por vez.",
+    "Drafts a commercial proposal for this conversation's deal. It NEVER sends — it only creates the draft for a person to review and send later. Use it when the customer asks for a quote or proposal and you already know what to offer. A deal can only have ONE open draft at a time.",
   inputSchema: draftProposalInputShape,
   handler: async (input, ctx: McpContext) => {
     if (!(await capacidadesDaOrganizacao(ctx.supabase, ctx.organizationId)).includes("propostas")) {
-      return { error: "Propostas estão desligadas nesta organização." };
+      return { error: "Proposals are turned off in this organization." };
     }
     const { data: lead, error: leadErr } = await ctx.supabase
       .from("crm_leads")
@@ -199,8 +181,8 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       .eq("organization_id", ctx.organizationId)
       .eq("id", input.lead_id)
       .maybeSingle();
-    if (leadErr) return { error: "Não foi possível verificar o negócio agora." };
-    if (!lead) return { error: "Negócio não encontrado nesta organização." };
+    if (leadErr) return { error: "Couldn't check the deal right now." };
+    if (!lead) return { error: "Deal not found in this organization." };
 
     // §5.3 — um rascunho aberto por negócio. O índice único (migration 0402)
     // é a trava de verdade sob corrida; esta pré-checagem só dá o retorno
@@ -214,7 +196,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       .maybeSingle();
     if (rascunhoExistente) {
       return {
-        error: "Este negócio já tem um rascunho de proposta aberto — retome-o em vez de criar outro.",
+        error: "This deal already has an open proposal draft — resume it instead of creating another.",
         motivo: "rascunho_aberto_existe",
         rascunho_id: rascunhoExistente.id,
       };
@@ -234,7 +216,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       .eq("contact_id", lead.contact_id)
       .maybeSingle();
     if (!conversa) {
-      return { error: "Esta conversa não pertence ao contato deste negócio." };
+      return { error: "This conversation doesn't belong to this deal's contact." };
     }
 
     // C5 — o briefing universal trava no código: sem as 7 categorias e sem a
@@ -243,7 +225,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     const faltando = categoriasFaltando(input.briefing);
     if (faltando.length > 0) {
       return {
-        error: `Faltam categorias do briefing: ${faltando.map(rotuloDaCategoria).join(", ")}. Pergunte ao cliente antes de rascunhar.`,
+        error: `Briefing categories missing: ${faltando.map(rotuloDaCategoria).join(", ")}. Ask the customer before drafting.`,
         motivo: "briefing_incompleto",
         faltando,
       };
@@ -254,23 +236,21 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     if (typeof frase !== "string" || frase.trim().length === 0) {
       return {
         error:
-          "Falta a confirmação do cliente no briefing (briefing.confirmacao.frase_do_cliente). " +
-          "Mostre o resumo e peça confirmação antes de rascunhar.",
+          "The customer's confirmation is missing from the briefing (briefing.confirmacao.frase_do_cliente). Show the summary and ask for confirmation before drafting.",
         motivo: "sem_confirmacao",
       };
     }
     const lote = await loteDoTurnoAtual(ctx, input.conversation_id);
     if (lote.pendente) {
       return {
-        error: "A mensagem do cliente ainda está sendo transcrita; responda e tente no próximo turno.",
+        error: "The customer's message is still being transcribed; reply and try again next turn.",
         motivo: "transcricao_pendente",
       };
     }
     if (!fraseConfere(frase, lote.textos)) {
       return {
         error:
-          `Não encontrei a frase "${frase}" entre as últimas mensagens do cliente. ` +
-          "Peça a confirmação ao cliente; não repita a ferramenta com a mesma frase.",
+          `I didn't find the sentence "${frase}" among the customer's latest messages. Ask the customer for confirmation; don't repeat the tool with the same sentence.`,
         motivo: "confirmacao_nao_encontrada",
       };
     }
@@ -279,7 +259,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       const ativos = await listarModelosAtivos(ctx.supabase, ctx.organizationId);
       if (!ativos.some((m) => m.slug === input.template_slug_sugerido)) {
         return {
-          error: `Modelo "${input.template_slug_sugerido}" não existe nesta organização. Escolha um de modelos_validos.`,
+          error: `Template "${input.template_slug_sugerido}" doesn't exist in this organization. Choose one from modelos_validos.`,
           modelos_validos: ativos.map((m) => ({ slug: m.slug, nome: m.nome })),
         };
       }
@@ -304,7 +284,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       }
       const naoEncontrado = codigosParaResolver.find((c) => !produtoIdPorCodigo.has(c));
       if (naoEncontrado) {
-        return { error: `Produto com código "${naoEncontrado}" não encontrado no catálogo desta organização.` };
+        return { error: `Product with code "${naoEncontrado}" not found in this organization's catalog.` };
       }
     }
 
@@ -353,11 +333,11 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       .single();
     if (error) {
       if ((error as { code?: string }).code === "23505") {
-        return { error: "Este negócio já tem um rascunho de proposta aberto.", motivo: "rascunho_aberto_existe" };
+        return { error: "This deal already has an open proposal draft.", motivo: "rascunho_aberto_existe" };
       }
-      return { error: "Não foi possível criar o rascunho agora." };
+      return { error: "Couldn't create the draft right now." };
     }
-    if (!proposta) return { error: "Não foi possível criar o rascunho agora." };
+    if (!proposta) return { error: "Couldn't create the draft right now." };
 
     const { error: itensErr } = await ctx.supabase.from("crm_proposal_items").insert(
       resolvido.itens.map((it) => ({ organization_id: ctx.organizationId, proposal_id: proposta.id, ...it })),
@@ -368,7 +348,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       // de novo e receberia rascunho_aberto_existe apontando pra um rascunho
       // sem item nenhum, sem jeito óbvio de sair dali pela ferramenta.
       await ctx.supabase.from("crm_proposals").delete().eq("organization_id", ctx.organizationId).eq("id", proposta.id);
-      return { error: "Não foi possível criar o rascunho agora." };
+      return { error: "Couldn't create the draft right now." };
     }
 
     // D5 — a ferramenta hoje não emitia nada disso. Fire-and-forget: a
@@ -381,7 +361,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       sourceModule: "proposals",
       sourceId: proposta.id,
       actor: ctx.actor,
-      reason: `Rascunho de proposta criado pela IA: ${input.titulo}`,
+      reason: `Proposal draft created by the AI: ${input.titulo}`,
     });
 
     void avisarQuePropostaPrecisaDeRevisao(ctx.supabase, ctx.organizationId, proposta.id);
@@ -409,8 +389,7 @@ const prepararPropostaInputShape = {
     .max(100)
     .optional()
     .describe(
-      "O slug de um modelo da organização para listar os campos que ele pede, com rótulo legível. " +
-        "Omita para receber só os modelos e as categorias do briefing.",
+      "The slug of an organization template to list the fields it asks for, with a readable label. Leave it out to receive only the templates and the briefing categories.",
     ),
 };
 
@@ -439,35 +418,30 @@ export const crmPrepararProposta: McpToolDefinition<typeof prepararPropostaInput
   requiresRole: "agent",
   requiresScope: "mcp:read",
   description:
-    "Prepara o terreno da proposta: lista os modelos ativos desta organização, diz o que " +
-    "perguntar ao cliente (as 7 categorias do briefing) e — com um modelo — quais campos ele " +
-    "pede. Chame antes de rascunhar; nunca cria nada.",
+    "Prepares the ground for the proposal: lists this organization's active templates, says what to ask the customer (the 7 briefing categories) and — with a template — which fields it asks for. Call it before drafting; it never creates anything.",
   inputSchema: prepararPropostaInputShape,
   handler: async (input, ctx: McpContext) => {
     if (!(await capacidadesDaOrganizacao(ctx.supabase, ctx.organizationId)).includes("propostas")) {
-      return { error: "Propostas estão desligadas nesta organização." };
+      return { error: "Proposals are turned off in this organization." };
     }
     const ativos = await listarModelosAtivos(ctx.supabase, ctx.organizationId);
     const resposta = {
       modelos: ativos.map((m) => ({ slug: m.slug, nome: m.nome, origem: m.origem })),
       categorias: CATEGORIAS_DO_BRIEFING.map((c) => ({ chave: c.chave, rotulo: c.rotulo, orientacao: c.orientacao })),
       instrucao:
-        "Pergunte ao cliente, com as suas palavras e no contexto do pedido, o que faltar destas " +
-        "categorias; 'cliente não sabe' e 'não se aplica' são respostas válidas. Antes de rascunhar, " +
-        "mostre um resumo e peça confirmação; 'certo' com informação nova NÃO é confirmação — " +
-        "ajuste o resumo e peça de novo.",
+        "Ask the customer, in your own words and in the context of the request, whatever is missing from these categories; 'customer doesn't know' and 'not applicable' are valid answers. Before drafting, show a summary and ask for confirmation; 'okay' with new information is NOT confirmation — adjust the summary and ask again.",
     };
     if (input.template_slug === undefined) return resposta;
     if (!ativos.some((m) => m.slug === input.template_slug)) {
       return {
-        error: `Modelo "${input.template_slug}" não existe nesta organização. Escolha um de modelos_validos.`,
+        error: `Template "${input.template_slug}" doesn't exist in this organization. Choose one from modelos_validos.`,
         modelos_validos: ativos.map((m) => ({ slug: m.slug, nome: m.nome })),
       };
     }
     const modelo = await resolverModelo(ctx.supabase, ctx.organizationId, input.template_slug);
     if (!modelo) {
       return {
-        error: `Modelo "${input.template_slug}" não existe nesta organização. Escolha um de modelos_validos.`,
+        error: `Template "${input.template_slug}" doesn't exist in this organization. Choose one from modelos_validos.`,
         modelos_validos: ativos.map((m) => ({ slug: m.slug, nome: m.nome })),
       };
     }

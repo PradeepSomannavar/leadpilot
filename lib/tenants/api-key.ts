@@ -98,7 +98,7 @@ export async function rotateIntegrationApiKey(input: {
   // Falha FECHADA: não dá para emitir chave nova prometendo que a anterior
   // deixou de valer sem saber se existe anterior. O chamador responde 500.
   if (erroDaBusca) {
-    throw new Error(`rotateIntegrationApiKey: busca da chave anterior falhou: ${erroDaBusca.message}`);
+    throw new Error(`rotateIntegrationApiKey: looking up the previous key failed: ${erroDaBusca.message}`);
   }
 
   if (previous && previous.length > 0) {
@@ -118,7 +118,7 @@ export async function rotateIntegrationApiKey(input: {
 
     if (erroDaRevogacao) {
       throw new Error(
-        `rotateIntegrationApiKey: revogação da chave anterior falhou: ${erroDaRevogacao.message}`,
+        `rotateIntegrationApiKey: revoking the previous key failed: ${erroDaRevogacao.message}`,
       );
     }
 

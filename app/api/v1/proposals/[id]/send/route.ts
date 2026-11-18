@@ -32,12 +32,12 @@ type Ctx = { params: Promise<{ id: string }> };
  * viajam crus em vez de virarem frase inventada.
  */
 function motivoDaRecusa(codigo: string): string {
-  if (codigo === "instante_fora_da_janela") return "a data calculada cai fora da janela de agendamento permitida";
-  if (codigo === "instante_no_passado") return "a data calculada já passou";
-  if (codigo === "instante_invalido") return "a data calculada é inválida";
-  if (codigo === "negocio_nao_encontrado") return "o negócio não foi encontrado";
-  if (codigo === "negocio_sem_contato") return "o negócio está sem contato vinculado";
-  if (codigo === "cliente_nao_encontrado") return "o contato não foi encontrado";
+  if (codigo === "instante_fora_da_janela") return "the calculated date falls outside the allowed scheduling window";
+  if (codigo === "instante_no_passado") return "the calculated date has already passed";
+  if (codigo === "instante_invalido") return "the calculated date is invalid";
+  if (codigo === "negocio_nao_encontrado") return "the deal wasn't found";
+  if (codigo === "negocio_sem_contato") return "the deal has no linked contact";
+  if (codigo === "cliente_nao_encontrado") return "the contact wasn't found";
   return codigo;
 }
 
@@ -60,7 +60,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
   // A chamada vale pelo efeito de validação: lança para qualquer status que
   // não seja `rascunho`, e o catch abaixo vira o 409 (o valor de retorno não
@@ -68,7 +68,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     decidirVersao(proposta as never);
   } catch {
-    return fail("proposal_context_stale", t("Esta proposta não pode ser enviada neste estado."), 409, { requestId });
+    return fail("proposal_context_stale", t("This proposal can't be sent in this state."), 409, { requestId });
   }
 
   const { data: itens } = await admin
@@ -78,7 +78,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("proposal_id", id)
     .order("position");
   if (!itens || itens.length === 0) {
-    return fail("validation_failed", t("A proposta não tem itens."), 422, { requestId });
+    return fail("validation_failed", t("The proposal has no items."), 422, { requestId });
   }
 
   // §5.2 — enviar com qualquer item sem preço é recusado, com a lista.
@@ -88,7 +88,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
       .map((it) => (it as { descricao: string }).descricao);
     return fail(
       "validation_failed",
-      t(`Item sem preço definido: ${semPreco.join(", ")}. Defina o preço antes de enviar.`),
+      t(`Item with no price set: ${semPreco.join(", ")}. Set the price before sending.`),
       422,
       { requestId },
     );
@@ -156,16 +156,16 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-  if (!conversa) return fail("validation_failed", t("Nenhuma conversa com este contato para enviar."), 422, { requestId });
+  if (!conversa) return fail("validation_failed", t("No conversation with this contact to send to."), 422, { requestId });
 
   // ─── THROTTLE PRIMEIRO — antes de gastar numero ou gerar PDF (correção 1/2) ───
   const foraDaJanela = await adiarAteAJanelaAbrir(admin, authz.org.orgId, conversa.channel_session_id);
   if (foraDaJanela) {
-    return fail("validation_failed", t("Fora do horário de envio configurado. Tente novamente mais tarde."), 422, { requestId });
+    return fail("validation_failed", t("Outside the configured sending hours. Try again later."), 422, { requestId });
   }
   const limiteDiario = await checkDailyLimit(admin, authz.org.orgId, conversa.channel_session_id);
   if (!limiteDiario.allowed) {
-    return fail("validation_failed", t("Limite diário de mensagens desta conexão foi atingido."), 422, { requestId });
+    return fail("validation_failed", t("This connection's daily message limit has been reached."), 422, { requestId });
   }
 
   // `maybeSingle` — D10: proposta órfã (lead_id/contact_id nulos) não pode
@@ -275,7 +275,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
       .from("crm_proposals")
       .update({
         status: "rascunho",
-        ultima_falha_envio: erro instanceof Error ? erro.message : "Falha desconhecida ao enviar.",
+        ultima_falha_envio: erro instanceof Error ? erro.message : "Unknown failure while sending.",
       })
       .eq("organization_id", authz.org.orgId).eq("id", propostaAlvo.id)
       .select("*").single();
@@ -291,7 +291,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
         status: "rascunho",
         pdf_path: pdfPath,
         message_id: mensagem.id,
-        ultima_falha_envio: mensagem.error_message ?? "Falha desconhecida ao enviar.",
+        ultima_falha_envio: mensagem.error_message ?? "Unknown failure while sending.",
       })
       .eq("organization_id", authz.org.orgId).eq("id", propostaAlvo.id)
       .select("*").single();
@@ -369,13 +369,13 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
       organizationId: authz.org.orgId, leadId: proposta.lead_id, contactId: proposta.contact_id,
       type: "proposal_sent", sourceModule: "proposals", sourceId: propostaAlvo.id,
       actor: { type: "user", id: authz.user.id },
-      reason: `Proposta ${numeroEAno.numero}/${numeroEAno.ano} enviada ao cliente`,
+      reason: `Proposal ${numeroEAno.numero}/${numeroEAno.ano} sent to the customer`,
     });
     await emitLeadActivity(admin, {
       organizationId: authz.org.orgId, leadId: proposta.lead_id, contactId: proposta.contact_id,
       type: "proposal_value_changed", sourceModule: "proposals", sourceId: propostaAlvo.id,
       actor: { type: "user", id: authz.user.id },
-      reason: `Valor do negócio atualizado de ${valorAntes ?? "—"} para ${totalDoLead} centavos (proposta enviada)`,
+      reason: `Deal value updated from ${valorAntes ?? "—"} to ${totalDoLead} cents (proposal sent)`,
     });
 
     // N2 — ao enviar, agenda o retorno automático (nunca bloqueia o envio:
@@ -408,7 +408,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
             organizationId: authz.org.orgId, leadId: proposta.lead_id, contactId: proposta.contact_id,
             type: "proposal_followup_skipped", sourceModule: "proposals", sourceId: propostaAlvo.id,
             actor: { type: "user", id: authz.user.id },
-            reason: `Follow-up automático não agendado: ${motivoDaRecusa(resultado.codigo)}.`,
+            reason: `Automatic follow-up not scheduled: ${motivoDaRecusa(resultado.codigo)}.`,
           });
         }
       }

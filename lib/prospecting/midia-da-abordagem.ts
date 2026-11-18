@@ -135,7 +135,7 @@ export function mimeNormalizado(mime: string | null | undefined): string {
 }
 
 const MOTIVO_DE_TIPO =
-  "A mídia da abordagem precisa ser uma imagem (jpg, png ou webp), um vídeo (mp4, 3gp ou mov) ou um PDF. Áudio e outros documentos não saem numa abordagem fria.";
+  "The outreach media must be an image (jpg, png or webp), a video (mp4, 3gp or mov) or a PDF. Audio and other documents don't go out in a cold outreach.";
 
 /**
  * A mídia da campanha pode ir junto da primeira abordagem? Tipo primeiro, depois
@@ -151,13 +151,13 @@ export function classificarMidiaDaAbordagem(midia: {
   if (!regra) return { ok: false, motivo: MOTIVO_DE_TIPO };
   const tamanho = Number(midia.media_size_bytes ?? 0);
   if (!Number.isFinite(tamanho) || tamanho <= 0)
-    return { ok: false, motivo: "A mídia da abordagem não tem tamanho conhecido." };
+    return { ok: false, motivo: "The outreach media has no known size." };
   if (tamanho > regra.teto)
     return {
       ok: false,
-      motivo: `A mídia da abordagem passa do limite de ${Math.floor(
+      motivo: `The outreach media exceeds the ${Math.floor(
         regra.teto / (1024 * 1024),
-      )} MB para este tipo de arquivo.`,
+      )} MB limit for this type of file.`,
     };
   return { ok: true, tipo: regra.tipo, mime };
 }
@@ -214,7 +214,7 @@ export async function prepararMidiaDaAbordagem(
     return {
       ok: false,
       motivo:
-        "A mídia da abordagem não pôde ser preparada: o arquivo configurado não está no Storage desta instalação. Escolha o arquivo de novo antes de retomar a campanha.",
+        "The outreach media couldn't be prepared: the configured file isn't in this installation's Storage. Choose the file again before resuming the campaign.",
     };
   return { ok: true, tipo: classificada.tipo, mime: classificada.mime, url };
 }

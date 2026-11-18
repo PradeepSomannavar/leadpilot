@@ -90,12 +90,12 @@ export interface ContextoProjetado {
 }
 
 const ROTULO_STATUS_PROPOSTA: Record<string, string> = {
-  rascunho: 'rascunho, ainda não enviada',
+  rascunho: 'draft, not sent yet',
   enviada: 'enviada, aguardando resposta',
-  aceita: 'aceita pelo cliente',
-  recusada: 'recusada pelo cliente',
-  vencida: 'vencida sem resposta',
-  substituida: 'substituída por uma versão mais nova',
+  aceita: 'accepted by the customer',
+  recusada: 'declined by the customer',
+  vencida: 'expired without a reply',
+  substituida: 'replaced by a newer version',
   cancelada: 'cancelada',
 };
 
@@ -173,14 +173,14 @@ const TRADUCAO_DE_ERRO: ReadonlyArray<{ quando: RegExp; vira: string }> = [
   {
     // O vazamento medido, literal (RELATORIO da medição, cenário 7).
     quando: /unsafe_url|https_required/i,
-    vira: 'o endereço configurado para essa integração não usa conexão segura',
+    vira: 'the address set for this integration doesn\'t use a secure connection',
   },
   {
     quando: /\brole\b.*insufficient|insufficient.*\brole\b|forbidden|not_authorized|unauthorized/i,
-    vira: 'essa alteração precisa de uma pessoa com mais permissão do que eu tenho aqui',
+    vira: 'this change needs a person with more permission than I have here',
   },
-  { quando: /not_found|does_not_exist|no_rows/i, vira: 'não encontrei esse registro' },
-  { quando: /timeout|timed_out|econnrefused|unavailable/i, vira: 'o sistema não respondeu a tempo' },
+  { quando: /not_found|does_not_exist|no_rows/i, vira: 'I couldn\'t find that record' },
+  { quando: /timeout|timed_out|econnrefused|unavailable/i, vira: 'the system didn\'t respond in time' },
   { quando: /rate_limit|too_many_requests/i, vira: 'houve tentativas demais em pouco tempo' },
 ];
 
@@ -194,7 +194,7 @@ export function traduzirErroCru(texto: string): string {
   for (const regra of TRADUCAO_DE_ERRO) {
     if (regra.quando.test(texto)) return regra.vira;
   }
-  return detectarVazamentoInterno(texto).achou ? 'não consegui concluir essa verificação' : texto;
+  return detectarVazamentoInterno(texto).achou ? 'I couldn\'t complete that check' : texto;
 }
 
 /**

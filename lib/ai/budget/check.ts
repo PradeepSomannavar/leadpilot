@@ -143,7 +143,7 @@ async function gastoDoMes(
   if (error) return { cents: null, causa: error.message };
   // `numeric` pode chegar como string dependendo do serializador; coagir sempre.
   const n = Number(data ?? 0);
-  if (!Number.isFinite(n)) return { cents: null, causa: `retorno não numérico: ${String(data)}` };
+  if (!Number.isFinite(n)) return { cents: null, causa: `non-numeric return: ${String(data)}` };
   return { cents: n, causa: null };
 }
 

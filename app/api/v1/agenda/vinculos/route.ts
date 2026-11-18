@@ -32,7 +32,7 @@ export async function GET(req: Request) {
   }
   const result = await contacts;
   if (result.error)
-    return fail("internal_error", "Não foi possível carregar os contatos.", 500, { requestId });
+    return fail("internal_error", "Couldn't load the contacts.", 500, { requestId });
   const conversations =
     input.data.contact_id && result.data.length
       ? await db

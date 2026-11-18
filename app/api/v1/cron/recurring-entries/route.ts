@@ -74,7 +74,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   if (error) {
     logger.error("[recurring-entries] consulta falhou", { error: error.message, requestId });
-    return fail("internal_error", "Falha ao buscar recorrências.", 500, { requestId });
+    return fail("internal_error", "Failed to fetch recurrences.", 500, { requestId });
   }
 
   let gerados = 0;

@@ -8,7 +8,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { Construtor } from "./_components/Construtor";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Cadência" };
+export const metadata: Metadata = { title: "Cadence" };
 
 export default async function CadenciaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

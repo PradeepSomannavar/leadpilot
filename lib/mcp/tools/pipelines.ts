@@ -14,7 +14,7 @@ const listInputShape = {
 export const crmListPipelines: McpToolDefinition<typeof listInputShape> = {
   name: "crm_list_pipelines",
   description:
-    "Lista pipelines do CRM com seus stages (vocabulary inclusa para renomear lead/deal/won/lost por tenant).",
+    "Lists the CRM's pipelines with their stages (vocabulary included to rename lead/deal/won/lost per tenant).",
   inputSchema: listInputShape,
   category: "read",
   requiresRole: "agent",
@@ -63,12 +63,7 @@ const forecastInputShape = {
 export const crmGetPipelineForecast: McpToolDefinition<typeof forecastInputShape> = {
   name: "crm_get_pipeline_forecast",
   description:
-    "Previsão ponderada de um funil: negócios ABERTOS por moeda e por mês de expected_close_date, " +
-    "em DUAS parcelas por balde: unico (value_cents) e recorrente_mensal (mensalidade), cada uma " +
-    "com bruto_cents e ponderado_cents. Nunca somadas. Os baldes \"sem data\" e \"sem " +
-    "probabilidade\" vão À PARTE, nunca como zero. Fonte em " +
-    "crm_pipelines.settings.previsao.fonte: \"etapa\" ou \"ia_quando_houver\" (ai_probability). " +
-    "Moedas diferentes NUNCA somam. truncado: true quando o funil passa do teto de leitura; valores parciais.",
+    "Weighted forecast of a pipeline: OPEN deals by currency and by month of expected_close_date, in TWO parts per bucket: unico (value_cents) and recorrente_mensal (monthly fee), each with bruto_cents and ponderado_cents. Never added together. The \"no date\" and \"no probability\" buckets go SEPARATELY, never as zero. Source in crm_pipelines.settings.previsao.fonte: \"etapa\" or \"ia_quando_houver\" (ai_probability). Different currencies NEVER add up. truncado: true when the pipeline exceeds the read cap; partial values.",
   inputSchema: forecastInputShape,
   category: "read",
   requiresRole: "agent",

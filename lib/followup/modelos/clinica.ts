@@ -36,13 +36,13 @@ const MIN_MS = 60_000;
 const DIA_MS = 86_400_000;
 
 /** Quem responde um follow-up está falando com o atendimento, não com o fluxo. */
-const O_ATENDIMENTO_ASSUME = "O paciente respondeu — quem segue a conversa é o atendimento.";
+const O_ATENDIMENTO_ASSUME = "The patient replied — the conversation is now with the support team.";
 
 export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
   {
     id: "clinica-consulta-retomada",
     nicho: "clinica",
-    nome: "Consulta · retomar quem sumiu na marcação",
+    nome: "Appointment · re-engage people who dropped off while booking",
     jornada: "Consultation",
     resumo:
       "The patient asked about a consultation, the conversation stopped before scheduling, and no one followed up.",
@@ -62,21 +62,21 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
       notaDeResposta: O_ATENDIMENTO_ASSUME,
       toques: [
         {
-          rotulo: "Retoma a marcação",
+          rotulo: "Resumes the booking",
           texto:
-            "Oi! Ficamos de acertar o horário da sua consulta e a conversa parou por aqui. Quer que eu veja o que ainda está livre?",
+            "Hi! We were going to sort out the time of your appointment and the conversation stopped here. Want me to check what's still available?",
         },
         {
           esperaAntesMs: 2 * DIA_MS,
-          rotulo: "Pergunta o período",
+          rotulo: "Asks for the time of day",
           texto:
-            "Passando de novo por aqui 🙂 Se ainda quiser marcar, me diz só o melhor período para você — manhã ou tarde — que eu procuro um horário.",
+            "Just checking in again 🙂 If you still want to book, just tell me the best time of day for you — morning or afternoon — and I'll look for a slot.",
         },
         {
           esperaAntesMs: 4 * DIA_MS,
-          rotulo: "Último toque",
+          rotulo: "Last touch",
           texto:
-            "Esta é a última vez que eu apareço sobre isso. Se quiser retomar a marcação, é só me responder a qualquer momento. Se preferir deixar para mais para a frente, tudo bem também.",
+            "This is the last time I'll bring this up. If you want to pick up the booking, just reply anytime. If you'd rather leave it for later, that's fine too.",
         },
       ],
     }),
@@ -85,7 +85,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
   {
     id: "clinica-exame-marcar",
     nicho: "clinica",
-    nome: "Exame · marcar o exame que foi pedido",
+    nome: "Test · book the test that was requested",
     jornada: "Exam",
     resumo:
       "The exam order went out and the patient still hasn't scheduled. The flow follows up for two weeks and then steps back.",
@@ -108,19 +108,19 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
           esperaAntesMs: DIA_MS,
           rotulo: "Oferece marcar",
           texto:
-            "Oi! Sobre o exame que foi pedido: quer que eu veja os horários para você? Me responde aqui que eu organizo.",
+            "Hi! About the test that was requested: want me to check the available times for you? Reply here and I'll arrange it.",
         },
         {
           esperaAntesMs: 3 * DIA_MS,
-          rotulo: "Pergunta o período",
+          rotulo: "Asks for the time of day",
           texto:
-            "Ainda dá para marcar o seu exame. Me diz o período que funciona melhor — manhã ou tarde — e eu procuro uma data.",
+            "You can still book your test. Tell me the time of day that works best — morning or afternoon — and I'll look for a date.",
         },
         {
           esperaAntesMs: 5 * DIA_MS,
           rotulo: "Encerra e libera",
           texto:
-            "Último lembrete sobre o exame 🙂 Se quiser marcar, me responde que eu vejo uma data. E se você já tiver feito em outro lugar, me avisa que eu encerro por aqui.",
+            "Last reminder about the test 🙂 If you want to book, reply and I'll find a date. And if you've already done it elsewhere, let me know and I'll close this here.",
         },
       ],
     }),
@@ -129,7 +129,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
   {
     id: "clinica-cirurgia-decisao",
     nicho: "clinica",
-    nome: "Cirurgia · acompanhar a decisão",
+    nome: "Surgery · follow up on the decision",
     jornada: "Surgery",
     resumo:
       "Whoever was evaluated and didn't schedule hasn't given up: they're deciding. The flow follows up for nearly three months, without pressuring.",
@@ -150,27 +150,27 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
       toques: [
         {
           esperaAntesMs: 3 * DIA_MS,
-          rotulo: "Abre para dúvidas",
+          rotulo: "Opens up for questions",
           texto:
-            "Oi! Sei que essa decisão não é simples e não tem pressa nenhuma da nossa parte. Ficou alguma dúvida do que foi conversado na consulta? Pode perguntar por aqui.",
+            "Hi! I know this decision isn't simple and there's no rush at all on our side. Do you have any questions about what was discussed at the appointment? You can ask here.",
         },
         {
           esperaAntesMs: 10 * DIA_MS,
-          rotulo: "Oferece rever condições",
+          rotulo: "Offers to review the terms",
           texto:
-            "Passando para saber como você está pensando. Se quiser rever as condições, o preparo ou as datas possíveis, me chama que eu explico tudo de novo com calma.",
+            "Checking in to see how you're thinking about it. If you want to go over the terms, the preparation or the possible dates again, message me and I'll explain everything calmly.",
         },
         {
           esperaAntesMs: 21 * DIA_MS,
           rotulo: "Convida a retomar",
           texto:
-            "Faz um tempo que a gente não conversa sobre o seu caso. Se quiser retomar, me responde aqui que eu vejo uma data com a equipe.",
+            "It's been a while since we talked about your case. If you want to pick it up again, reply here and I'll find a date with the team.",
         },
         {
           esperaAntesMs: 30 * DIA_MS,
           rotulo: "Deixa a porta aberta",
           texto:
-            "Esta é a minha última mensagem sobre isso — não quero incomodar. Se em algum momento você quiser retomar, é só me escrever: o seu histórico continua com a gente.",
+            "This is my last message about this — I don't want to bother you. If at any point you want to pick it up again, just write to me: your history stays with us.",
         },
       ],
     }),
@@ -179,7 +179,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
   {
     id: "clinica-falta-remarcar",
     nicho: "clinica",
-    nome: "Falta · remarcar quem não veio",
+    nome: "No-show · reschedule people who didn't come",
     jornada: "Missing",
     resumo:
       "The no-show was confirmed on the calendar and the slot opened up. The flow offers another date instead of letting the patient disappear.",
@@ -199,19 +199,19 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
           esperaAntesMs: 120 * MIN_MS,
           rotulo: "Oferece outra data",
           texto:
-            "Oi! Vi que a gente não conseguiu se encontrar no horário de hoje. Acontece 🙂 Quer que eu veja outra data para você?",
+            "Hi! I saw we didn't manage to meet at today's time. It happens 🙂 Want me to find another date for you?",
         },
         {
           esperaAntesMs: 2 * DIA_MS,
-          rotulo: "Pede dia e período",
+          rotulo: "Asks for day and time of day",
           texto:
-            "Consigo encaixar você em outro horário. Me diz o dia da semana e o período que funcionam melhor para você.",
+            "I can fit you in at another time. Tell me the day of the week and the time of day that work best for you.",
         },
         {
           esperaAntesMs: 5 * DIA_MS,
           rotulo: "Encerra o assunto",
           texto:
-            "Se ainda quiser remarcar, é só me responder. Depois desta eu paro de lembrar, para não encher a sua caixa de mensagem 🙂",
+            "If you still want to reschedule, just reply. After this one I'll stop reminding you, so I don't flood your inbox 🙂",
         },
       ],
     }),

@@ -75,7 +75,7 @@ export async function requireOnboardingCtx(orgIdDaAba?: string): Promise<Onboard
     // do onboarding já expulsa essas sessões (`app/onboarding/layout.tsx`,
     // `if (user.support) redirect(...)`), então a recusa não corta o suporte.
     // Se aquele redirect sair, o teste "acompanhamento ... é recusado" mostra.
-    throw new OnboardingError("forbidden", "A organização desta aba não está mais entre os seus vínculos.");
+    throw new OnboardingError("forbidden", "The organization in this tab is no longer among your memberships.");
   }
 
   const activeOrg = await resolveActiveOrg(user);
@@ -168,6 +168,6 @@ async function gravarPatchDoOnboarding(
   // releitura e a escrita). Um array vazio é a única resposta que significa
   // "zero linhas" — `data` nulo vem de dublê que não simula o `select`.
   if (Array.isArray(data) && data.length === 0) {
-    throw new OnboardingError("org_ja_configurada", "Organização já configurada.");
+    throw new OnboardingError("org_ja_configurada", "Organization already set up.");
   }
 }

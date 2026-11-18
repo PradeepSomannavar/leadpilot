@@ -57,7 +57,7 @@ function conferirSegredo(segredo: string): string {
   const s = segredo?.trim() ?? "";
   if (s.length < TAMANHO_MINIMO_DO_SEGREDO) {
     throw new Error(
-      "INTERNAL_SECRET ausente ou curto demais: sem ele o retorno do Google não tem como ser verificado",
+      "INTERNAL_SECRET missing or too short: without it the return from Google can't be verified",
     );
   }
   return s;
@@ -71,12 +71,12 @@ export function emitirEstado(
   const organizationId = dados.organizationId?.trim() ?? "";
   const userId = dados.userId?.trim() ?? "";
   if (!organizationId || !userId) {
-    throw new Error("state precisa de organizationId e userId: a agenda conectada é de uma pessoa, não da conta");
+    throw new Error("state needs organizationId and userId: the connected calendar belongs to a person, not the account");
   }
   // O ponto é o separador da carga. Um id que o contenha partiria o campo em
   // dois e a verificação leria lixo como se fosse identidade.
   if (organizationId.includes(".") || userId.includes(".")) {
-    throw new Error("organizationId/userId com ponto: o separador da carga do state não sobreviveria");
+    throw new Error("organizationId/userId with a dot: the state payload separator wouldn't survive");
   }
 
   const nonce = opcoes.nonce?.trim() || randomBytes(16).toString("hex");

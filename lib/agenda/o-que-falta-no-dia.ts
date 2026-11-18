@@ -16,7 +16,7 @@
 export function mensagemDoDiaSemJanela(publicouHorarios: boolean): string {
   return publicouHorarios
     ? "This day is outside the published schedule (day off or no office hours)."
-    : "Nenhuma jornada publicada ainda — nenhum dia abre.";
+    : "No schedule published yet — no day opens.";
 }
 
 /**

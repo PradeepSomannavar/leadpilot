@@ -91,7 +91,7 @@ function lerContraMetrica(dado: unknown, motivo: string | null): unknown {
       turnos: null,
       opt_outs: null,
       fonte: "fn_atrito_metrics",
-      nota: "Contra-métrica não medida: fn_atrito_metrics não devolveu o bloco 'cliente' nesta janela.",
+      nota: "Counter-metric not measured: fn_atrito_metrics didn't return the 'cliente' block in this window.",
     };
   }
   if (motivo) {
@@ -108,8 +108,8 @@ function lerContraMetrica(dado: unknown, motivo: string | null): unknown {
       denominador: "contatos bloqueados na janela",
     },
     fonte:
-      "fn_atrito_metrics (mesma janela; a rota /api/v1/metrics/atrito mede o restante do índice)",
-    nota: "Doutrina §3.3: a taxa de conversão é publicada junto do custo de empurrá-la — turnos até o desfecho e opt-outs.",
+      "fn_atrito_metrics (same window; the /api/v1/metrics/atrito route measures the rest of the index)",
+    nota: "Doctrine §3.3: the conversion rate is published together with the cost of pushing it — turns until the outcome and opt-outs.",
   };
 }
 
@@ -295,7 +295,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const contraMetrica = lerContraMetrica(
     atritoRes.error ? null : atritoRes.data,
-    atritoRes.error ? `Contra-métrica não medida nesta resposta: ${atritoRes.error.message}` : null,
+    atritoRes.error ? `Counter-metric not measured in this response: ${atritoRes.error.message}` : null,
   );
 
   const truncado =

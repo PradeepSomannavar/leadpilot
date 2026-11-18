@@ -109,15 +109,15 @@ export function llmEdgeConfigFromEnv(env: {
 }): LlmEdgeConfig {
   const ttl = env.LLM_CACHE_TTL ?? '1h';
   if (ttl !== '5m' && ttl !== '1h') {
-    throw new Error("LLM_CACHE_TTL inválido — use '5m' ou '1h' (default 1h)");
+    throw new Error("invalid LLM_CACHE_TTL — use '5m' or '1h' (default 1h)");
   }
   const raciocinio = env.DEEPSEEK_THINKING ?? 'provider';
   if (raciocinio !== 'provider' && raciocinio !== 'disabled') {
-    throw new Error("DEEPSEEK_THINKING inválido — use 'provider' ou 'disabled' (default provider)");
+    throw new Error("invalid DEEPSEEK_THINKING — use 'provider' or 'disabled' (default provider)");
   }
   const semPadrao = env.LLM_TOOL_SCHEMA_SEM_PADRAO;
   if (semPadrao !== undefined && semPadrao !== 'on' && semPadrao !== 'off') {
-    throw new Error("LLM_TOOL_SCHEMA_SEM_PADRAO inválido — use 'on' ou 'off'");
+    throw new Error("invalid LLM_TOOL_SCHEMA_SEM_PADRAO — use 'on' or 'off'");
   }
   return {
     ...(env.ANTHROPIC_API_KEY ? { anthropicApiKey: env.ANTHROPIC_API_KEY } : {}),
@@ -139,7 +139,7 @@ export class LlmNotConfiguredError extends Error {
   override readonly name = 'llm_not_configured';
   constructor() {
     super(
-      'org sem credencial LLM utilizável — cadastre uma chave BYOK ativa/validada em ai_provider_credentials ou defina ANTHROPIC_API_KEY / OPENAI_API_KEY (fallback de plataforma, conforme o provider do modelo)',
+      'org without a usable LLM credential — add an active/validated BYOK key in ai_provider_credentials or set ANTHROPIC_API_KEY / OPENAI_API_KEY (platform fallback, depending on the model\'s provider)',
     );
   }
 }
@@ -339,7 +339,7 @@ export async function resolveOrgLlmConfig(
     ({ rows } = await db.query<LinhaDeConfig>(SQL_CONFIG_LEGADO, [organizationId]));
   }
   if (rows.length === 0) {
-    throw new Error('organização inexistente ao resolver config LLM');
+    throw new Error('nonexistent organization while resolving the LLM config');
   }
   const linha = rows[0];
   const settings = llmSettingsSchema.parse(linha?.llm ?? {});

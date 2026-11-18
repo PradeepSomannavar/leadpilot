@@ -229,7 +229,7 @@ export async function enforceHolds(harness: pg.Pool): Promise<{ held: number; re
     try {
       await client.query('rollback');
     } catch (rollbackErr) {
-      throw new AggregateError([err, rollbackErr], 'rollback falhou ao liberar jobs retidos');
+      throw new AggregateError([err, rollbackErr], 'rollback failed while releasing held jobs');
     }
     throw err;
   } finally {

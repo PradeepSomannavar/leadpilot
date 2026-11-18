@@ -76,7 +76,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       detalhe: erroLista.message,
       requestId,
     });
-    return fail("internal_error", "Erro ao reordenar o grupo.", 500, { requestId });
+    return fail("internal_error", "Error reordering the group.", 500, { requestId });
   }
   const atual = (lista ?? []) as Linha[];
 
@@ -122,7 +122,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
         detalhe: error?.message,
         requestId,
       });
-      return fail("internal_error", "Erro ao reordenar o grupo.", 500, { requestId });
+      return fail("internal_error", "Error reordering the group.", 500, { requestId });
     }
     return finalizar(data, false);
   }
@@ -146,7 +146,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
         detalhe: error?.message,
         requestId,
       });
-      return fail("internal_error", "Erro ao reordenar o grupo.", 500, { requestId });
+      return fail("internal_error", "Error reordering the group.", 500, { requestId });
     }
     if (ids[i] === id) atualizado = data as Record<string, unknown>;
   }

@@ -238,7 +238,7 @@ async function registrarAdiamento(
           reason: "fora_da_janela_de_envio",
           retry_at: retryAt,
           explicacao:
-            "A regra casou e está esperando a janela de envio do número reabrir — nada foi tentado ainda.",
+            "The rule matched and is waiting for the number's sending window to reopen — nothing was attempted yet.",
           ...(puladasPelaAgenda.size ? { pular_por_agenda: Object.fromEntries(puladasPelaAgenda) } : {}),
         },
       },

@@ -21,11 +21,11 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: "leitura" });
   if (!auth.ok) return auth.response;
   const { id } = await params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Invalid channel.", 422, { requestId });
   const { data, error } = await createAdminClient().from("channel_sessions")
     .select("metadata").eq("organization_id", auth.org.orgId).eq("id", id)
     .is("archived_at", null).maybeSingle();
-  if (error) return fail("internal_error", "Não foi possível carregar o estado do canal.", 500, { requestId });
+  if (error) return fail("internal_error", "Couldn't load the channel's status.", 500, { requestId });
   if (!data) return fail("not_found", "Channel not found.", 404, { requestId });
   return ok({ disabled: canalDesativado(data.metadata) }, { requestId });
 }
@@ -38,14 +38,14 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: true });
   if (!auth.ok) return auth.response;
   const { id } = await params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Invalid channel.", 422, { requestId });
   const parsed = toggleSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", "Informe disabled como verdadeiro ou falso.", 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", "Set disabled to true or false.", 422, { requestId });
   // RPC atômica: troca só a chave `disabled` sem sobrescrever o resto do metadata.
   const { data, error } = await createAdminClient().rpc("fn_definir_canal_desativado", {
     p_org: auth.org.orgId, p_canal: id, p_desativado: parsed.data.disabled,
   });
-  if (error) return fail("internal_error", "Não foi possível salvar o estado do canal. Verifique se o banco está atualizado.", 500, { requestId });
+  if (error) return fail("internal_error", "Couldn't save the channel's status. Check that the database is up to date.", 500, { requestId });
   if (data !== 1) return fail("not_found", "Channel not found.", 404, { requestId });
   void audit({
     action: parsed.data.disabled ? "channel.disabled" : "channel.enabled", actorUserId: auth.user.id,

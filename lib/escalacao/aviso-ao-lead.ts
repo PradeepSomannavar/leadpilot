@@ -124,24 +124,24 @@ const ABERTURAS: Record<MotivoDoAviso, readonly string[]> = {
   // pediu, diz que uma pessoa vai conferir, e para. Responder ao pedido de
   // parada é padrão de mensageria (a confirmação de opt-out), não insistência.
   suspeita_de_opt_out: [
-    "Entendi. Vou parar de te enviar mensagens automáticas por aqui.",
-    "Certo, anotado: não mando mais nada automático para este número.",
-    "Ok! Encerro os envios automáticos deste canal agora mesmo.",
+    "Got it. I'll stop sending you automatic messages here.",
+    "Sure, noted: I won't send anything automatic to this number anymore.",
+    "Ok! I'm stopping this channel's automatic messages right now.",
   ],
   pediu_humano: [
-    "Claro! Já estou chamando alguém da equipe para falar com você.",
-    "Sem problema. Acabei de acionar uma pessoa do time para continuar daqui.",
-    "Perfeito. Passei sua conversa para um atendente humano agora.",
+    "Of course! I'm already calling someone from the team to talk to you.",
+    "No problem. I just asked a person from the team to take it from here.",
+    "Perfect. I passed your conversation to a human agent just now.",
   ],
   orcamento_de_ia: [
-    "Vou passar seu atendimento para uma pessoa da equipe.",
-    "A partir daqui quem continua com você é alguém do time.",
-    "Estou transferindo esta conversa para um atendente humano.",
+    "I'll pass your conversation to a person from the team.",
+    "From here on, someone from the team will continue with you.",
+    "I'm transferring this conversation to a human agent.",
   ],
   outro: [
-    "Esse caso é melhor resolvido por uma pessoa. Já acionei o time.",
-    "Deixei isso com uma pessoa da equipe, que continua daqui.",
-    "Vou pedir ajuda de alguém da equipe para cuidar disso com você.",
+    "This is better handled by a person. I've already called the team.",
+    "I left this with a person from the team, who will take it from here.",
+    "I'll ask someone from the team to help you with this.",
   ],
 };
 
@@ -149,21 +149,21 @@ const ABERTURAS: Record<MotivoDoAviso, readonly string[]> = {
 const FECHOS = {
   /** Ninguém configurado, ou leitura falhou: NADA de prazo. */
   sem_equipe: [
-    "Seu pedido ficou registrado e a equipe responde assim que possível.",
-    "Deixei tudo anotado; retornamos para você assim que der.",
-    "Já registrei aqui, e alguém te responde na primeira oportunidade.",
+    "Your request was recorded and the team will reply as soon as possible.",
+    "I noted everything down; we'll get back to you as soon as we can.",
+    "I've already recorded it here, and someone will reply at the first opportunity.",
   ],
   /** Tem equipe, ninguém elegível agora: nada de prazo curto. */
   fora_de_expediente: [
-    "No momento ninguém está disponível, mas seu pedido ficou registrado.",
-    "Agora não tem ninguém livre; deixei sua solicitação anotada para o time.",
-    "Não há atendente disponível neste instante; sua conversa entrou na fila.",
+    "Nobody is available right now, but your request was recorded.",
+    "Nobody is free right now; I left your request noted for the team.",
+    "There's no agent available at this moment; your conversation is in the queue.",
   ],
   /** Há gente elegível: pode convidar a aguardar. */
   com_equipe: [
-    "É só aguardar um instante aqui na conversa.",
-    "Fica por aqui que já te respondem.",
-    "Aguarde só um momento nesta conversa, por favor.",
+    "Just wait a moment here in the conversation.",
+    "Stay here and someone will reply shortly.",
+    "Please wait just a moment in this conversation.",
   ],
 } as const;
 
@@ -179,42 +179,42 @@ const FECHOS = {
  */
 const ABERTURAS_ES: Record<MotivoDoAviso, readonly string[]> = {
   suspeita_de_opt_out: [
-    "Entendido. Dejo de enviarte mensajes automáticos por aquí.",
-    "Listo, anotado: no se envían más mensajes automáticos a este número.",
-    "¡Ok! Detengo ahora mismo los envíos automáticos de este canal.",
+    "Understood. I'll stop sending you automatic messages here.",
+    "Done, noted: no more automatic messages will be sent to this number.",
+    "Ok! I'm stopping this channel's automatic messages right now.",
   ],
   pediu_humano: [
-    "¡Claro! Ya estoy llamando a alguien del equipo para que siga contigo.",
-    "Sin problema: acabo de avisar a una persona del equipo para que continúe desde aquí.",
-    "Perfecto. Pasé tu conversación a una persona del equipo.",
+    "Of course! I'm already calling someone from the team to continue with you.",
+    "No problem: I just let a person from the team know so they can take it from here.",
+    "Perfect. I passed your conversation to a person from the team.",
   ],
   orcamento_de_ia: [
-    "Voy a pasar tu atención a una persona del equipo.",
-    "A partir de aquí te atiende alguien del equipo.",
-    "Estoy transfiriendo esta conversación a una persona del equipo.",
+    "I'll pass your conversation to a person from the team.",
+    "From here on, someone from the team will help you.",
+    "I'm transferring this conversation to a person from the team.",
   ],
   outro: [
-    "Esto lo resuelve mejor una persona del equipo. Ya les avisé.",
-    "Ya le pedí a alguien del equipo que lo vea contigo.",
-    "Voy a pedir ayuda a alguien del equipo para que lo vea contigo.",
+    "A person from the team can handle this better. I've already let them know.",
+    "I've already asked someone from the team to look at it with you.",
+    "I'll ask someone from the team for help so they can look at it with you.",
   ],
 };
 
 const FECHOS_ES = {
   sem_equipe: [
-    "Tu consulta quedó registrada y el equipo te responde lo antes posible.",
-    "Dejé todo anotado; te respondemos apenas podamos.",
-    "Ya quedó registrado, y alguien te responde en la primera oportunidad.",
+    "Your request was recorded and the team will reply as soon as possible.",
+    "I noted everything down; we'll reply as soon as we can.",
+    "It's already recorded, and someone will reply at the first opportunity.",
   ],
   fora_de_expediente: [
-    "En este momento no hay nadie disponible, pero tu consulta quedó registrada.",
-    "Ahora no hay nadie libre; dejé tu consulta anotada para el equipo.",
-    "No hay una persona disponible en este instante: tu conversación quedó en la cola.",
+    "Nobody is available right now, but your request was recorded.",
+    "Nobody is free right now; I left your request noted for the team.",
+    "There's no one available at this moment: your conversation is in the queue.",
   ],
   com_equipe: [
-    "Solo espera un momento aquí en la conversación.",
-    "Quédate por aquí, que ya te responden.",
-    "Espera un momento en esta conversación, por favor.",
+    "Just wait a moment here in the conversation.",
+    "Stay here and someone will reply shortly.",
+    "Please wait a moment in this conversation.",
   ],
 } as const;
 
@@ -233,19 +233,19 @@ const ABERTURAS_TR: Record<MotivoDoAviso, readonly string[]> = {
     "Peki! Bu kanaldaki otomatik gönderimleri hemen durduruyorum.",
   ],
   pediu_humano: [
-    "Tabii! Sizinle görüşmesi için ekibimizden birini çağırıyorum.",
-    "Sorun değil. Buradan devam etmesi için ekipten birine haber verdim.",
-    "Elbette. Konuşmanızı şimdi ekibimizden bir çalışana aktardım.",
+    "Of course! I'm calling someone from our team to talk to you.",
+    "No problem. I let someone from the team know so they can continue from here.",
+    "Certainly. I've just passed your conversation to a member of our team.",
   ],
   orcamento_de_ia: [
     "Görüşmenizi ekibimizden birine aktarıyorum.",
     "Bundan sonra sizinle ekibimizden biri ilgilenecek.",
-    "Bu konuşmayı ekibimizden bir çalışana aktarıyorum.",
+    "I'm passing this conversation to a member of our team.",
   ],
   outro: [
-    "Bu konuyu bir çalışanımız daha iyi çözer. Ekibe haber verdim.",
+    "A member of our team can handle this better. I've let the team know.",
     "Bunu ekibimizden birinin sizinle birlikte görmesini rica ettim.",
-    "Bu konuda sizinle ilgilenmesi için ekipten birinden yardım istiyorum.",
+    "I'm asking someone from the team for help so they can look after this for you.",
   ],
 };
 
@@ -258,7 +258,7 @@ const FECHOS_TR = {
   fora_de_expediente: [
     "Şu anda müsait kimse yok, ancak talebiniz kaydedildi.",
     "Şu an boşta kimse yok; talebinizi ekip için not ettim.",
-    "Şu anda müsait bir çalışan yok; konuşmanız sıraya alındı.",
+    "There's no team member available right now; your conversation has been queued.",
   ],
   com_equipe: [
     "Konuşmada kısa bir süre beklemeniz yeterli.",
@@ -277,17 +277,17 @@ const TEXTOS: Record<"pt" | "es" | "tr", TextosDoAviso> = {
   pt: {
     aberturas: ABERTURAS,
     fechos: FECHOS,
-    fechoDoOptOut: "Encaminhei seu pedido para uma pessoa da equipe confirmar.",
+    fechoDoOptOut: "I forwarded your request to a person from the team to confirm.",
   },
   es: {
     aberturas: ABERTURAS_ES,
     fechos: FECHOS_ES,
-    fechoDoOptOut: "Le pasé tu pedido a una persona del equipo para que lo confirme.",
+    fechoDoOptOut: "I passed your request to a person from the team so they can confirm it.",
   },
   tr: {
     aberturas: ABERTURAS_TR,
     fechos: FECHOS_TR,
-    fechoDoOptOut: "Talebinizi onaylaması için ekibimizden birine ilettim.",
+    fechoDoOptOut: "I forwarded your request to someone from our team to confirm.",
   },
 };
 

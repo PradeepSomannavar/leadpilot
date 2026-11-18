@@ -352,7 +352,7 @@ export function extrairRegua(css: string): Regua {
     (r) => r.seletor.includes('[data-theme="dark"]') && r.decls.some((d) => d.prop === "--color-bg"),
   );
   if (!raiz || !escuro) {
-    throw new Error("régua: não achei os blocos :root e [data-theme=\"dark\"] no CSS");
+    throw new Error("scale: couldn't find the :root and [data-theme=\"dark\"] blocks in the CSS");
   }
 
   const rampaDoProduto = lerRampa(raiz.decls);
@@ -368,7 +368,7 @@ function lerRampa(decls: readonly Declaracao[]): Rampa {
   const stops = GRAUS.map((g) => {
     const d = decls.find((x) => x.prop === `--color-accent-${g}`);
     const f = d ? lerFonte(d.valor) : null;
-    if (!f || f.tipo !== "literal") throw new Error(`régua: --color-accent-${g} ausente`);
+    if (!f || f.tipo !== "literal") throw new Error(`scale: --color-accent-${g} missing`);
     return f.hex;
   });
   return stops as unknown as Rampa;
@@ -378,7 +378,7 @@ function lerNeutros(decls: readonly Declaracao[]): Rampa {
   const stops = GRAUS.map((g) => {
     const d = decls.find((x) => x.prop === `--color-neutral-${g}`);
     const f = d ? lerFonte(d.valor) : null;
-    if (!f || f.tipo !== "literal") throw new Error(`régua: --color-neutral-${g} ausente`);
+    if (!f || f.tipo !== "literal") throw new Error(`scale: --color-neutral-${g} missing`);
     return f.hex;
   });
   return stops as unknown as Rampa;
@@ -392,7 +392,7 @@ function montarTema(
 ): TemaDaRegua {
   const base = CHAVES_DE_BASE.map((chave) => {
     const f = lerFonte(decls.find((d) => d.prop === chave)?.valor ?? "");
-    if (!f || f.tipo !== "literal") throw new Error(`régua: ${chave} ausente em ${nome}`);
+    if (!f || f.tipo !== "literal") throw new Error(`scale: ${chave} missing in ${nome}`);
     return { chave, hex: f.hex };
   });
 
@@ -466,7 +466,7 @@ function montarTema(
   const hover = lerFonte(decls.find((d) => d.prop === "--color-accent-hover")?.valor ?? "");
   const soft = tingidas.find((t) => t.chave === "--color-accent-soft")?.fonte;
   if (accent?.tipo !== "grau" || hover?.tipo !== "grau" || !soft) {
-    throw new Error(`régua: tokens de papel do accent ausentes em ${nome}`);
+    throw new Error(`scale: accent role tokens missing in ${nome}`);
   }
 
   return {
@@ -476,7 +476,7 @@ function montarTema(
     papeis,
     semanticas: SEMANTICAS.map((s) => {
       const f = lerFonte(decls.find((d) => d.prop === `--color-${s}`)?.valor ?? "");
-      if (!f || f.tipo !== "literal") throw new Error(`régua: --color-${s} ausente em ${nome}`);
+      if (!f || f.tipo !== "literal") throw new Error(`scale: --color-${s} missing in ${nome}`);
       return { nome: s, hex: f.hex };
     }),
     neutros: lerNeutros(decls),
@@ -811,7 +811,7 @@ function derivarTema(tema: TemaDaRegua, rampa: Rampa): { tokens: TokensDoTema; m
       codigo: "accent_deslocado",
       tema: tema.nome,
       alvo: "--color-accent",
-      detalhe: `rampa andou ${d > 0 ? "+" : ""}${d} grau(s) até o ${escolha.grauDoAccent} para todo papel caber no piso`,
+      detalhe: `ramp shifted ${d > 0 ? "+" : ""}${d} degree(s) to ${escolha.grauDoAccent} so every role fits the floor`,
     });
   }
 
@@ -821,8 +821,7 @@ function derivarTema(tema: TemaDaRegua, rampa: Rampa): { tokens: TokensDoTema; m
       tema: tema.nome,
       alvo: null,
       detalhe:
-        `nenhum deslocamento da rampa satisfaz os ${escolha.pares.length} pares; ` +
-        `${escolha.reprovas.length} seguem abaixo do piso no melhor caso (d=${d})`,
+        `no ramp shift satisfies the ${escolha.pares.length} pairs; ${escolha.reprovas.length} stay below the floor in the best case (d=${d})`,
     });
   }
   for (const m of reconciliacao.movimentos) {
@@ -831,8 +830,7 @@ function derivarTema(tema: TemaDaRegua, rampa: Rampa): { tokens: TokensDoTema; m
       tema: tema.nome,
       alvo: m.nome,
       detalhe:
-        `girada ${m.rotacao}° para folgar do accent sob dicromacia ` +
-        `(ΔE ${m.separacaoAntes.toFixed(4)} → ${m.separacaoDepois.toFixed(4)})`,
+        `rotated ${m.rotacao}° to clear the accent under dichromacy (ΔE ${m.separacaoAntes.toFixed(4)} → ${m.separacaoDepois.toFixed(4)})`,
     });
   }
   for (const s of reconciliacao.semSaida) {
@@ -841,8 +839,7 @@ function derivarTema(tema: TemaDaRegua, rampa: Rampa): { tokens: TokensDoTema; m
       tema: tema.nome,
       alvo: s.nome,
       detalhe:
-        `sem rotação até ${ROTACAO_MAXIMA}° que separe do accent (ΔE ${s.separacao.toFixed(4)} ` +
-        `< ${PISO_DE_SEPARACAO_SIMULADA}); ligar ícone/rótulo neste papel`,
+        `no rotation up to ${ROTACAO_MAXIMA}° that separates from the accent (ΔE ${s.separacao.toFixed(4)} < ${PISO_DE_SEPARACAO_SIMULADA}); turn on icon/label in this role`,
     });
   }
 
@@ -886,8 +883,7 @@ export function derivarMarca(semente: string, regua: Regua): Marca {
       tema: null,
       alvo: "--color-brand",
       detalhe:
-        `croma ${C.toFixed(4)} abaixo do limiar ${LIMIAR_ACROMATICO}: a rampa do produto ` +
-        `permanece como accent e a cor da marca fica só em --color-brand`,
+        `chroma ${C.toFixed(4)} below the threshold ${LIMIAR_ACROMATICO}: the product ramp stays as the accent and the brand color stays only in --color-brand`,
     });
   }
 

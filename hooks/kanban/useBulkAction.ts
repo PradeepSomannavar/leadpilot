@@ -38,7 +38,7 @@ export function useBulkAction(pipelineId: string) {
         } catch (erro) {
           if (lotes.length > 1) {
             toast.warning(
-              `${aplicados} de ${input.lead_ids.length} já haviam sido alterados — o restante não foi.`,
+              `${aplicados} of ${input.lead_ids.length} had already been changed — the rest weren't.`,
             );
           }
           throw erro;

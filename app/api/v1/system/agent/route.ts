@@ -157,7 +157,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const bearer = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length).trim() : "";
   const provided = bearer || (req.headers.get("x-cron-secret")?.trim() ?? "");
   if (!provided || !secretMatches(provided)) {
-    return fail("unauthorized", "Credencial inválida.", 401);
+    return fail("unauthorized", "Invalid credential.", 401);
   }
 
   const parsed = body.safeParse(await req.json().catch(() => null));
@@ -248,7 +248,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         logger.error("[system/agent] não consegui recusar o pedido de força sem suporte", {
           error: encerramentoError.message,
         });
-        return fail("internal_error", "Não consegui encerrar o pedido de atualização.", 500);
+        return fail("internal_error", "Couldn't close the update request.", 500);
       }
       if (encerrado)
         await audit({
@@ -314,7 +314,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       logger.error("[system/agent] a volta automática não foi registrada", {
         error: error.message,
       });
-      return fail("internal_error", "Não consegui registrar a volta automática.", 500);
+      return fail("internal_error", "Couldn't record the automatic rollback.", 500);
     }
     await audit({
       action: "system.update_finished",

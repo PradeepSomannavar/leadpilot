@@ -66,7 +66,7 @@ export function mapearMensagemDoAcervo(
   const tipo = resolveMessageType(p);
   const midia = statusDeMidia(tipo);
   const externalId = saida ? externalIdDeSaida(p) : externalIdDeEntrada(p);
-  if (!externalId) throw new Error("mensagem do acervo sem id");
+  if (!externalId) throw new Error("archive message without an id");
   return {
     external_id: externalId,
     direction: saida ? "outbound" : "inbound",

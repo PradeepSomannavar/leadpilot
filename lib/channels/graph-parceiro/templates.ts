@@ -31,8 +31,8 @@ async function credencial(escopo: Escopo): Promise<CredencialDosModelos> {
     organizationId: escopo.organizationId,
     phoneNumberId: escopo.sessionRef,
   });
-  if (!c) throw new Error("graph_partner_not_configured: sem token para esta conexão.");
-  if (!c.wabaId) throw new Error("graph_partner_sem_waba: a conexão não tem conta (WABA).");
+  if (!c) throw new Error("graph_partner_not_configured: no token for this connection.");
+  if (!c.wabaId) throw new Error("graph_partner_sem_waba: the connection has no account (WABA).");
   return { wabaId: c.wabaId, token: c.token };
 }
 

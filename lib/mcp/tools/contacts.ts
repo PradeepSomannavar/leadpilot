@@ -72,8 +72,7 @@ const searchInputShape = {
 export const crmSearchContacts: McpToolDefinition<typeof searchInputShape> = {
   name: "crm_search_contacts",
   description:
-    "Busca contatos do CRM por nome, email ou telefone. Retorna ate 50 matches com id, nome, telefone, email, tags e timestamps. Sempre escopado a organization do token." +
-    " Em conversa de atendimento, devolve apenas o contato desta conversa.",
+    "Searches CRM contacts by name, email or phone. Returns up to 50 matches with id, name, phone, email, tags and timestamps. Always scoped to the token's organization. In a support conversation, it returns only this conversation's contact.",
   inputSchema: searchInputShape,
   category: "read",
   requiresRole: "agent",
@@ -146,14 +145,13 @@ export const crmSearchContacts: McpToolDefinition<typeof searchInputShape> = {
 };
 
 const getInputShape = {
-  contact_id: z.string().uuid().describe("UUID do contato."),
+  contact_id: z.string().uuid().describe("Contact UUID."),
 };
 
 export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
   name: "crm_get_contact",
   description:
-    "Retorna detalhes de um contato pelo UUID. Inclui tags, consent, source. CPF nunca retornado em plaintext via MCP (sempre mascarado)." +
-    " Em conversa de atendimento, devolve a ficha do contato desta conversa.",
+    "Returns a contact's details by UUID. Includes tags, consent, source. CPF is never returned in plaintext via MCP (always masked). In a support conversation, it returns the profile of this conversation's contact.",
   inputSchema: getInputShape,
   category: "read",
   requiresRole: "agent",
@@ -178,8 +176,7 @@ export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
         permitido: false,
         motivo: "fora_da_conversa",
         mensagem:
-          "esta conversa é com outra pessoa — a ficha de um cliente que não é o desta conversa " +
-          "não é sua para abrir; siga a conversa com quem está falando.",
+          "this conversation is with another person — the profile of a customer who isn't this conversation's isn't yours to open; carry on the conversation with whoever is talking.",
       };
     }
     const contact = await getContactHandler(
@@ -201,8 +198,7 @@ export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
         permitido: false,
         motivo: "contato_pessoal",
         mensagem:
-          "este contato foi marcado como pessoal — ele está fora da operação: a ficha " +
-          "não é sua para abrir e nada se escreve para ele; siga a conversa com quem está falando.",
+          "this contact was marked as personal — they're outside the operation: the profile isn't yours to open and nothing is written to them; carry on the conversation with whoever is talking.",
       };
     }
     const telefones = await telefonesDaFichaParaIa(ctx.supabase, ctx.organizationId, contact.id);
@@ -234,13 +230,13 @@ const propostaShape = {
   contact_id: z.string().uuid(),
   campo: z
     .enum(CAMPOS_PROPONIVEIS)
-    .describe("Qual informação: email, name, phone_number ou birthdate (AAAA-MM-DD)."),
-  valor: z.string().min(1).max(200).describe("O valor exatamente como a pessoa informou."),
+    .describe("Which information: email, name, phone_number or birthdate (YYYY-MM-DD)."),
+  valor: z.string().min(1).max(200).describe("The value exactly as the person gave it."),
   trecho: z
     .string()
     .max(500)
     .optional()
-    .describe("O que a pessoa escreveu, para quem for confirmar poder conferir."),
+    .describe("What the person wrote, so whoever confirms can check it."),
 };
 
 /**
@@ -266,17 +262,7 @@ const propostaShape = {
 export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
   name: "crm_propose_contact_field",
   description:
-    "Registra uma informação fornecida pelo cliente como PROPOSTA para uma pessoa confirmar. " +
-    "Use campo name somente quando a mensagem atual informar claramente o PRÓPRIO nome do cliente, " +
-    "inclusive uma resposta direta à pergunta sobre seu nome. Não trate saudações, concordância, " +
-    "negativas, pedidos, perguntas ou instruções como nomes, nem nome de outra pessoa. " +
-    "Copie o nome informado, sem inventar ou completar. EXCEÇÕES com opção da organização ligada: " +
-    "um TELEFONE para ficha SEM número pode ser gravado em E.164; um NOME de pelo menos duas partes " +
-    "para ficha SEM nome pode ser gravado quando o servidor confirmar a mensagem real deste turno. " +
-    "As opções vêm desligadas. Só o retorno motivo aplicado_automaticamente permite dizer que o cadastro " +
-    "foi atualizado. Nome ou telefone preexistente diferente, email e nascimento exigem revisão humana. " +
-    "Sem esse motivo no retorno, diga apenas que alguém vai conferir. Proposta já pendente ou contato " +
-    "anonimizado pode impedir o registro.",
+    "Records a piece of information provided by the customer as a PROPOSAL for a person to confirm. Use the name field only when the current message clearly states the customer's OWN name, including a direct answer to the question about their name. Don't treat greetings, agreement, refusals, requests, questions or instructions as names, nor another person's name. Copy the name given, without making it up or completing it. EXCEPTIONS with the organization's option turned on: a PHONE for a profile WITHOUT a number can be saved in E.164; a NAME with at least two parts for a profile WITHOUT a name can be saved when the server confirms this turn's real message. The options come turned off. Only the result reason aplicado_automaticamente allows saying the profile was updated. A different pre-existing name or phone, email and birthdate require human review. Without that reason in the result, only say someone will check it. A proposal already pending or an anonymized contact may prevent recording.",
   inputSchema: propostaShape,
   category: "write",
   requiresRole: "agent",
@@ -303,7 +289,7 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
           motivo: "aplicado_automaticamente",
           campo: "name",
           nome: nome.nome,
-          mensagem: "O nome que a pessoa informou foi GRAVADO na ficha vazia deste contato; pode dizer que ficou anotado.",
+          mensagem: "The name the person gave was SAVED on this contact's empty profile; you can say it was noted.",
         };
       }
       textoOriginalDoNome = nome.textoOriginal;
@@ -359,7 +345,7 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
             old_value: null,
             new_value: r.telefone,
             automatico: true,
-            legal_basis: "L-05 transactional (dado informado pelo titular em atendimento iniciado por ele)",
+            legal_basis: "L-05 transactional (data provided by the data subject in a conversation they started)",
           },
         });
         return {
@@ -367,9 +353,7 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
           motivo: r.motivo,
           telefone: r.telefone,
           mensagem:
-            "este contato estava SEM telefone e o número que a pessoa informou foi GRAVADO no cadastro, " +
-            `em formato internacional (${r.telefone}); pode dizer ao cliente que ficou anotado. ` +
-            "Um número que já existia no cadastro nunca é substituído por esta chamada.",
+            `this contact had NO phone and the number the person gave was SAVED on the profile, in international format (${r.telefone}); you can tell the customer it was noted. A number that already existed on the profile is never replaced by this call.`,
         };
       }
 
@@ -377,15 +361,15 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
       // nenhuma delas é para repetir ao cliente. Falam do fluxo interno, não do
       // atendimento.
       const explicacao: Record<string, string> = {
-        contato_nao_encontrado: "não encontrei esse contato nesta conta.",
+        contato_nao_encontrado: "I couldn't find that contact on this account.",
         contato_anonimizado:
-          "esse contato exerceu o direito de exclusão de dados; não é possível registrar informações dele.",
+          "this contact exercised the right to data deletion; their information can't be recorded.",
         valor_invalido:
-          "o valor não tem forma de email/telefone/nome/data de nascimento válidos — confirme com a pessoa.",
-        valor_igual_ao_atual: "essa informação já está no cadastro; não há o que confirmar.",
+          "the value doesn't have the form of a valid email/phone/name/date of birth — confirm with the person.",
+        valor_igual_ao_atual: "that information is already on the profile; there's nothing to confirm.",
         ja_existe_proposta:
-          "já existe uma proposta desse mesmo campo aguardando decisão de uma pessoa — não crie outra.",
-        erro: "não consegui registrar a proposta agora.",
+          "there's already a proposal for this same field waiting for a person's decision — don't create another.",
+        erro: "I couldn't record the proposal right now.",
       };
       return { proposta_criada: false, motivo: r.motivo, mensagem: explicacao[r.motivo] };
     }
@@ -412,7 +396,7 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
       proposta_criada: true,
       proposta_id: r.id,
       campo: input.campo,
-      aguardando: "confirmação de uma pessoa",
+      aguardando: "a person's confirmation",
     };
   },
 };

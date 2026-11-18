@@ -262,7 +262,7 @@ export async function conectarRobo(
   },
 ): Promise<DesfechoDaConexao> {
   const token = input.token.trim();
-  if (!token) return { ok: false, reason: "Informe o token do robô.", status: 422 };
+  if (!token) return { ok: false, reason: "Enter the bot token.", status: 422 };
 
   let bot: TelegramBotInfo;
   try {
@@ -273,21 +273,21 @@ export async function conectarRobo(
     // resolve. Rede caída não é credencial errada, e dizer "token inválido"
     // mandaria o operador caçar o problema no lugar errado.
     if (/\b401\b/.test(detalhe)) {
-      return { ok: false, reason: "O Telegram recusou este token. Confira o token do @BotFather.", status: 422 };
+      return { ok: false, reason: "Telegram refused this token. Check the token from @BotFather.", status: 422 };
     }
-    return { ok: false, reason: "Não foi possível falar com o Telegram. Tente de novo.", status: 502 };
+    return { ok: false, reason: "Couldn't reach Telegram. Try again.", status: 502 };
   }
 
   let emUso: boolean;
   try {
     emUso = await roboLigadoEmOutraConexao(admin, bot.id, input.existente?.id ?? null);
   } catch {
-    return { ok: false, reason: "Não foi possível conferir o robô agora. Tente de novo.", status: 503 };
+    return { ok: false, reason: "Couldn't check the bot right now. Try again.", status: 503 };
   }
   if (emUso) {
     return {
       ok: false,
-      reason: "Este robô já está conectado em outra conta. Desconecte-o lá antes, ou crie outro robô no @BotFather.",
+      reason: "This bot is already connected on another account. Disconnect it there first, or create another bot on @BotFather.",
       status: 409,
     };
   }
@@ -297,7 +297,7 @@ export async function conectarRobo(
   const secretEncrypted = await encryptWebhookSecret(admin, secretToken);
   if (!tokenEncrypted || !secretEncrypted) {
     // Sem a cifra, gravar o token em claro seria pior que recusar.
-    return { ok: false, reason: "Cifra indisponível nesta instalação — a chave não foi gravada.", status: 422 };
+    return { ok: false, reason: "Encryption unavailable on this installation — the key wasn't saved.", status: 422 };
   }
 
   // O token do caminho é reaproveitado quando já existe: a URL já pode estar
@@ -310,7 +310,7 @@ export async function conectarRobo(
     await registrarWebhookDoBot(token, webhookUrl, secretToken);
   } catch (err) {
     const detalhe = err instanceof Error ? err.message : "";
-    return { ok: false, reason: `O Telegram recusou a URL do webhook. ${detalhe}`.trim(), status: 502 };
+    return { ok: false, reason: `Telegram refused the webhook URL. ${detalhe}`.trim(), status: 502 };
   }
 
   // O nome do robô batiza a conexão; depois dela o nome é do operador
@@ -332,7 +332,7 @@ export async function conectarRobo(
     requestId: input.requestId,
   });
   if (error || !channelSessionId) {
-    return { ok: false, reason: error ?? "Não foi possível gravar a conexão.", status: 500 };
+    return { ok: false, reason: error ?? "Couldn't save the connection.", status: 500 };
   }
 
   return { ok: true, bot, channelSessionId, webhookUrl };

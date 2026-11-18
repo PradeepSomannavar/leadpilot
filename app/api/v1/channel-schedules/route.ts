@@ -50,16 +50,16 @@ export const DURACAO_MAXIMA_MS = 24 * 60 * 60 * 1000;
  */
 export function validarJanela(inicio: Date, fim: Date): string | null {
   if (Number.isNaN(inicio.getTime()) || Number.isNaN(fim.getTime())) {
-    return "Horário inválido: use o formato ISO com fuso.";
+    return "Invalid time: use the ISO format with a timezone.";
   }
   if (fim.getTime() <= inicio.getTime()) {
-    return "A janela termina antes de começar: escolha um fim depois do início.";
+    return "The window ends before it starts: choose an end after the start.";
   }
   if (fim.getTime() - inicio.getTime() > DURACAO_MAXIMA_MS) {
-    return "A janela de manutenção não pode durar mais de 24h: para uma pausa longa, faça a pausa manual em Conexões e desfaça quando voltar.";
+    return "A maintenance window can't last more than 24h: for a long pause, pause manually in Connections and undo it when you're back.";
   }
   if (inicio.getTime() <= Date.now()) {
-    return "A janela precisa começar no futuro. Para pausar agora, use a pausa manual em Conexões — esta janela é para quando você puder ir dormir.";
+    return "The window must start in the future. To pause now, use the manual pause in Connections — this window is for when you can go to sleep.";
   }
   return null;
 }
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!parsed.success) {
     return fail(
       "validation_failed",
-      "Informe os horários da janela: starts_at e ends_at, com timezone.",
+      "Enter the window's times: starts_at and ends_at, with timezone.",
       422,
       { requestId },
     );
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("id", canal)
       .is("archived_at", null)
       .maybeSingle();
-    if (erroCanal) return fail("internal_error", "Não foi possível conferir o canal.", 500, { requestId });
+    if (erroCanal) return fail("internal_error", "Couldn't check the channel.", 500, { requestId });
     if (!existe) return fail("not_found", "Channel not found.", 404, { requestId });
   }
 
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .select(COLUNAS)
     .maybeSingle();
   if (error || !data) {
-    return fail("internal_error", "Não foi possível salvar a janela. Verifique se o banco está atualizado.", 500, { requestId });
+    return fail("internal_error", "Couldn't save the window. Check that the database is up to date.", 500, { requestId });
   }
 
   // Quem agendou fica NA LINHA (`created_by`) e na trilha, como toda mutação.
@@ -179,7 +179,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
       .limit(100),
     db.from("organizations").select("timezone").eq("id", auth.org.orgId).maybeSingle(),
   ]);
-  if (agenda.error) return fail("internal_error", "Não foi possível carregar as janelas.", 500, { requestId });
+  if (agenda.error) return fail("internal_error", "Couldn't load the windows.", 500, { requestId });
 
   return ok(
     {

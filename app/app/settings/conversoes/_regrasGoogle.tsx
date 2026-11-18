@@ -64,7 +64,7 @@ function recomendado(etapa: EtapaAberta): Pick<Rascunho, "label" | "category"> |
   if (/qualific|problema|interess|diagnost/.test(nome))
     return { label: "Qualified lead", category: "QUALIFIED_LEAD" };
   if (/orcament|proposta|cotac/.test(nome))
-    return { label: "Orçamento enviado", category: "REQUEST_QUOTE" };
+    return { label: "Quote sent", category: "REQUEST_QUOTE" };
   if (/agend|consulta|visita|reuniao/.test(nome))
     return { label: "Appointment", category: "BOOK_APPOINTMENT" };
   return null;

@@ -100,7 +100,7 @@ const emTexto = (d: Date | null) => (d === null ? null : d.toISOString());
 
 async function lerLinha(admin: SupabaseClient, orgId: string): Promise<Linha | null> {
   const { data, error } = await admin.from("cobranca_assinaturas").select(COLUNAS).eq("organization_id", orgId).maybeSingle();
-  if (error) throw new Error(`cobranca: leitura da assinatura falhou (${error.code ?? "sem_codigo"})`);
+  if (error) throw new Error(`cobranca: reading the subscription failed (${error.code ?? "sem_codigo"})`);
   return (data as Linha | null) ?? null;
 }
 
@@ -146,7 +146,7 @@ export async function sincronizar(
       const pagamento = await adaptador.lerPagamentoProporcional(primeira.troca_pagamento_ref);
       if (pagamento === "pago") {
         const { data: alvo, error: erroAlvo } = await admin.from("cobranca_planos").select("id, nome, preco_cents, moeda, intervalo").eq("id", primeira.plano_troca_pendente_id).maybeSingle();
-        if (erroAlvo || !alvo) throw new Error("plano do upgrade proporcional indisponível");
+        if (erroAlvo || !alvo) throw new Error("prorated upgrade plan unavailable");
         let precoAtualizado = true;
         try {
           await adaptador.trocarPlano({ assinaturaRef: primeira.provedor_assinatura_id, plano: {
@@ -166,7 +166,7 @@ export async function sincronizar(
         const { data: gravacao, error: erroGravacao } = await admin.from("cobranca_assinaturas").update({
           ...plano, ...SEM_TROCA, updated_at: instante.toISOString(),
         }).eq("organization_id", orgId).eq("troca_id", primeira.troca_id).eq("troca_status", "aguardando_pagamento").select("organization_id").maybeSingle();
-        if (erroGravacao) throw new Error(`upgrade pago não gravado (${erroGravacao.code ?? "sem_codigo"})`);
+        if (erroGravacao) throw new Error(`paid upgrade not saved (${erroGravacao.code ?? "sem_codigo"})`);
         if (gravacao) {
           auditar("cobranca.plano_trocado", orgId, {
             de: primeira.plano_id, para: primeira.plano_troca_pendente_id,
@@ -267,7 +267,7 @@ export async function sincronizar(
       .or(`relida_em.is.null,relida_em.lt."${lidoEm.toISOString()}"`)
       .select("organization_id")
       .maybeSingle();
-    if (error) throw new Error(`cobranca: gravação da leitura falhou (${error.code ?? "sem_codigo"})`);
+    if (error) throw new Error(`cobranca: saving the reading failed (${error.code ?? "sem_codigo"})`);
     if (aplicada) {
       if (r.mudouEstado) {
         auditar("cobranca.estado_mudou", orgId, { de: linha.estado, para: r.estado, status_bruto: situacao.statusBruto });
@@ -348,7 +348,7 @@ async function registrarAviso(
     p_corpo: texto.corpo,
     p_severidade: texto.severidade,
   });
-  if (error) throw new Error(`cobranca: aviso não registrado (${error.code ?? "sem_codigo"})`);
+  if (error) throw new Error(`cobranca: notification not recorded (${error.code ?? "sem_codigo"})`);
   return data === true;
 }
 
@@ -367,7 +367,7 @@ export async function aplicarRegua(
     .select("status, suspended_kind, locale, timezone")
     .eq("id", orgId)
     .maybeSingle();
-  if (erroDaOrg) throw new Error(`cobranca: leitura da empresa falhou (${erroDaOrg.code ?? "sem_codigo"})`);
+  if (erroDaOrg) throw new Error(`cobranca: reading the company failed (${erroDaOrg.code ?? "sem_codigo"})`);
   const org = orgLida as { status: string; suspended_kind: string | null; locale: string | null; timezone: string | null } | null;
   if (!org) return "nada";
 
@@ -404,7 +404,7 @@ export async function aplicarRegua(
       .eq("estado", linha.estado)
       .select("organization_id")
       .maybeSingle();
-    if (error) throw new Error(`cobranca: transição de tempo não gravada (${error.code ?? "sem_codigo"})`);
+    if (error) throw new Error(`cobranca: time transition not saved (${error.code ?? "sem_codigo"})`);
     if (!gravou) return "nada";
     if (decisao.estado !== linha.estado) {
       auditar("cobranca.estado_mudou", orgId, { de: linha.estado, para: decisao.estado, status_bruto: "regua:fim_do_teste" });
@@ -424,7 +424,7 @@ export async function aplicarRegua(
         p_kind_exigido: SUSPENSAO_DE_COBRANCA,
         p_ator: null,
       });
-      if (error) throw new Error(`cobranca: reativação falhou (${error.code ?? "sem_codigo"})`);
+      if (error) throw new Error(`cobranca: reactivation failed (${error.code ?? "sem_codigo"})`);
       // O estado da empresa mora no snapshot de autorização em cache (30 s), que
       // é memória do PROCESSO (`lib/auth/cache-curto.ts`). Isto só vale na hora
       // quando a régua roda no app: "Já paguei", cancelar, cron/cobranca,
@@ -443,7 +443,7 @@ export async function aplicarRegua(
         p_org: orgId,
         p_motivo: MOTIVO_DA_SUSPENSAO,
       });
-      if (error) throw new Error(`cobranca: suspensão falhou (${error.code ?? "sem_codigo"})`);
+      if (error) throw new Error(`cobranca: suspension failed (${error.code ?? "sem_codigo"})`);
       invalidarOrg(orgId);
       if (!mudou(data)) return "nada";
       auditar("cobranca.org_suspensa", orgId, { debito_desde: acao.debitoDesde.toISOString() });
@@ -469,7 +469,7 @@ export async function aplicarRegua(
         .from("cobranca_assinaturas")
         .update({ cancela_no_fim: true, updated_at: agora.toISOString() })
         .eq("organization_id", orgId);
-      if (error) throw new Error(`cobranca: cancelamento não gravado (${error.code ?? "sem_codigo"})`);
+      if (error) throw new Error(`cobranca: cancellation not saved (${error.code ?? "sem_codigo"})`);
       auditar("cobranca.assinatura_cancelada", orgId, { motivo: "org_redigida" });
       return "cancelar_no_provedor";
     }

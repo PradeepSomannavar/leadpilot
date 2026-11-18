@@ -84,7 +84,7 @@ export function ProspectingAgentBuilder(props: Props) {
     void onCreated.current(props.campaign.id, session.completed, session.attempt).catch((cause) => {
       completed.current = null;
       setError(
-        cause instanceof Error ? cause.message : "Não foi possível selecionar o agente salvo.",
+        cause instanceof Error ? cause.message : "Couldn't select the saved agent.",
       );
     });
   }, [props.campaign.id, session]);

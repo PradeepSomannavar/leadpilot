@@ -281,7 +281,7 @@ export const agentCreateSchema = z
       .min(20)
       .max(10000)
       .default(
-        "Você é um assistente da loja. Responda com clareza e cordialidade, em português do Brasil. Use a base de conhecimento abaixo quando relevante.",
+        "You're a store assistant. Reply clearly and courteously, in English. Use the knowledge base below when relevant.",
       ),
   })
   .strict();

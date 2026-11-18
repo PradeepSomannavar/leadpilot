@@ -261,8 +261,8 @@ function blocoDoCheckpoint(
   const declarado = renderDeclaracaoParaHumano(declaracao);
   if (declarado !== "") partes.push(declarado);
   if (checkpoint.commitments.length > 0) partes.push(`Compromissos: ${checkpoint.commitments.join("; ")}`);
-  if (checkpoint.objections.length > 0) partes.push(`Objeções: ${checkpoint.objections.join("; ")}`);
-  if (checkpoint.next_action) partes.push(`Próxima ação: ${checkpoint.next_action}`);
+  if (checkpoint.objections.length > 0) partes.push(`Objections: ${checkpoint.objections.join("; ")}`);
+  if (checkpoint.next_action) partes.push(`Next action: ${checkpoint.next_action}`);
   return partes.join("\n");
 }
 
@@ -305,7 +305,7 @@ export function montarBriefingDaPassagem(e: EntradaDoBriefing): BriefingDaPassag
 
   if (e.motivo) {
     const marca = e.motivo.percebidoPeloJev === true ? ` ${MARCA_DO_JEV}` : "";
-    blocos.push(`Por que a IA passou: ${FRASE_DO_MOTIVO[e.motivo.codigo]}${marca}`);
+    blocos.push(`Why the AI handed it over: ${FRASE_DO_MOTIVO[e.motivo.codigo]}${marca}`);
     const escrito = limpo(e.motivo.texto);
     // Autoria variável (o modelo na ferramenta, uma pessoa no MCP), e não
     // confiável em nenhum dos casos: sai entre aspas, como citação.
@@ -316,21 +316,21 @@ export function montarBriefingDaPassagem(e: EntradaDoBriefing): BriefingDaPassag
   // o bloco do checkpoint já vai dizer a mesma frase, e duas fontes do mesmo
   // texto na mesma tela é o anti-pattern nº 2 com outro nome.
   if (title !== null && !doCheckpoint.includes(title)) {
-    blocos.push(`O que o cliente quer (segundo a IA — confira): ${title}`);
+    blocos.push(`What the customer wants (according to the AI — check it): ${title}`);
   }
 
   if (tentativas.length > 0) {
     const lista = tentativas.map(
       (t, i) => `${i + 1}) ${t.o_que}${t.desfecho === undefined ? "" : ` — ${t.desfecho}`}`,
     );
-    blocos.push(["O que a IA já tentou:", ...lista].join("\n"));
+    blocos.push(["What the AI already tried:", ...lista].join("\n"));
   }
 
   if (falas.length > 0) {
     // LITERAL e entre aspas. Trocar isto pela paráfrase do modelo é a sabotagem
     // que `tests/unit/briefing-da-passagem.test.ts` tem de derrubar.
     blocos.push(
-      `Últimas mensagens do cliente (palavras dele): ${falas.map((f) => `"${f}"`).join("; ")}`,
+      `The customer's latest messages (their own words): ${falas.map((f) => `"${f}"`).join("; ")}`,
     );
   }
 
@@ -358,7 +358,7 @@ export function montarBriefingDaPassagem(e: EntradaDoBriefing): BriefingDaPassag
     const bloqueio = limpo(e.caso.blocker);
     if (bloqueio !== null) doCaso.push(`Bloqueio: ${bloqueio}`);
     const razao = limpo(e.caso.razaoHumana);
-    if (razao !== null) doCaso.push(`A pessoa que escalou escreveu: "${razao}"`);
+    if (razao !== null) doCaso.push(`The person who escalated wrote: "${razao}"`);
     blocos.push(doCaso.join("\n"));
   }
 

@@ -133,8 +133,7 @@ export function operadorCabeNoCampo(op: ConditionOp, campo: string): boolean {
  */
 export const RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO = {
   campo:
-    "A condição “foi alterado” lê a lista de campos do evento " +
-    `(\`${CAMPO_DOS_CAMPOS_ALTERADOS}\`): use esse campo.`,
+    `The “was changed” condition reads the event's list of fields (\`${CAMPO_DOS_CAMPOS_ALTERADOS}\`): use that field.`,
   semCampo: "Choose which deal field must have changed.",
   campoDesconhecido: "This field doesn't exist on the deal: choose a field from the list.",
 } as const;
@@ -490,7 +489,7 @@ export function montarValorDeHorario(regra: RegraDeHorario): string {
 /** A frase que a pessoa lê quando a condição do contato está mal preenchida. */
 export const RECUSAS_DA_CONDICAO_DO_CONTATO = {
   semResposta: "Choose “yes” or “no” in this condition.",
-  diasForaDaFaixa: `O prazo da agenda vai de 1 a ${DIAS_MAXIMOS_DA_AGENDA} dias.`,
+  diasForaDaFaixa: `The calendar deadline goes from 1 to ${DIAS_MAXIMOS_DA_AGENDA} days.`,
   operador: "This condition only accepts “equals” — yes or no.",
 } as const;
 

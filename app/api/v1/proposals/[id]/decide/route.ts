@@ -49,9 +49,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("status", "enviada")
     .select("id, lead_id, contact_id, retorno_id")
     .maybeSingle();
-  if (error) return fail("internal_error", t("Falha ao registrar a decisão."), 500, { requestId });
+  if (error) return fail("internal_error", t("Failed to record the decision."), 500, { requestId });
   if (!proposta) {
-    return fail("proposal_context_stale", t("Só é possível decidir sobre uma proposta enviada."), 409, { requestId });
+    return fail("proposal_context_stale", t("You can only decide on a sent proposal."), 409, { requestId });
   }
 
   // value_cents do lead NÃO muda aqui (spec §16.2 — negócio perdido guarda
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       actor: { type: "user", id: authz.user.id },
       reason:
         parsed.data.decisao === "aceita"
-          ? "Proposta aceita pelo cliente"
+          ? "Proposal accepted by the customer"
           : `Proposta recusada${parsed.data.motivo ? `: ${parsed.data.motivo}` : ""}`,
     });
   }
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       await cancelaRetornoNoCrm(
         { admin: supabase, orgId: authz.org.orgId, actor: { type: "user", id: authz.user.id } },
         (proposta as { retorno_id: string }).retorno_id,
-        { motivo: `Proposta ${parsed.data.decisao} — retorno automático não é mais necessário` },
+        { motivo: `Proposal ${parsed.data.decisao} — automatic follow-up is no longer needed` },
       );
     } catch (erro) {
       logger.warn("proposal.decide: cancelamento do retorno automático falhou sem bloquear a decisão", {

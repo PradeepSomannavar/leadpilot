@@ -57,7 +57,7 @@ import { EmailNotConfigured, EmailSendFailed } from "@/lib/lgpd/email-delivery";
 
 export class MotivoObrigatorio extends Error {
   constructor() {
-    super("o aviso de recusa ou prorrogação do art. 12.º exige o motivo escrito");
+    super("the refusal or extension notice under Art. 12 requires the written reason");
     this.name = "MotivoObrigatorio";
   }
 }
@@ -201,29 +201,29 @@ function mensagem(
 
   const linhas: Record<DesfechoDoPedido, { subject: string; bloco: string[] }> = {
     apagamento: {
-      subject: `O seu pedido de dados pessoais foi atendido #${shortId}`,
+      subject: `Your personal data request was fulfilled #${shortId}`,
       bloco: [
-        `  <p>O seu pedido de eliminação de dados pessoais foi atendido por <strong>${orgName}</strong>: o contacto, a conversação e o histórico de atendimento que tínhamos sobre si foram apagados de forma irreversível.</p>`,
-        "  <p>O que permanece não o identifica: o que ficou é estatístico e operacional, sem nome, telefone, e-mail ou documento.</p>",
+        `  <p>Your request to erase personal data was fulfilled by <strong>${orgName}</strong>: the contact, the conversation and the support history we had about you were irreversibly deleted.</p>`,
+        "  <p>What remains doesn't identify you: what's left is statistical and operational, without name, phone, email or document.</p>",
         dentro
-          ? `  <p>Atendido dentro do prazo de um mês a contar do recebimento (até ${prazoFmt}), como a lei exige para a eliminação.</p>`
-          : `  <p>O prazo de um mês a contar do recebimento terminou em ${prazoFmt}; este aviso segue depois do cumprimento do pedido.</p>`,
+          ? `  <p>Fulfilled within one month of receipt (by ${prazoFmt}), as the law requires for erasure.</p>`
+          : `  <p>The one-month period from receipt ended on ${prazoFmt}; this notice follows the fulfillment of the request.</p>`,
       ],
     },
     recusa: {
-      subject: `O seu pedido de dados pessoais não foi atendido #${shortId}`,
+      subject: `Your personal data request was not fulfilled #${shortId}`,
       bloco: [
-        `  <p>O seu pedido de dados pessoais, recebido em ${recebidoFmt}, <strong>não foi atendido</strong> por <strong>${orgName}</strong>.</p>`,
+        `  <p>Your personal data request, received on ${recebidoFmt}, <strong>was not fulfilled</strong> by <strong>${orgName}</strong>.</p>`,
         `  <p><strong>Motivo:</strong> ${escapeHtml(motivo ?? "")}</p>`,
-        `  <p>Este aviso segue o prazo de um mês a contar do recebimento (até ${prazoFmt}), como a lei exige para a recusa.</p>`,
+        `  <p>This notice follows the one-month period from receipt (by ${prazoFmt}), as the law requires for a refusal.</p>`,
       ],
     },
     prorrogacao: {
-      subject: `O seu pedido de dados pessoais foi prorrogado #${shortId}`,
+      subject: `Your personal data request was extended #${shortId}`,
       bloco: [
-        `  <p>O seu pedido de dados pessoais, recebido em ${recebidoFmt}, continua em tratamento por <strong>${orgName}</strong> e foi prorrogado.</p>`,
-        `  <p><strong>Motivo da prorrogação:</strong> ${escapeHtml(motivo ?? "")}</p>`,
-        `  <p>A resposta deve sair até ${dataComFuso(aviso.novaData ?? aviso.prazoDeUmMes, aviso.fuso)}. A prorrogação é comunicada dentro do prazo de um mês a contar do recebimento (até ${prazoFmt}).</p>`,
+        `  <p>Your personal data request, received on ${recebidoFmt}, is still being processed by <strong>${orgName}</strong> and was extended.</p>`,
+        `  <p><strong>Reason for the extension:</strong> ${escapeHtml(motivo ?? "")}</p>`,
+        `  <p>The reply must be sent by ${dataComFuso(aviso.novaData ?? aviso.prazoDeUmMes, aviso.fuso)}. The extension is communicated within one month of receipt (by ${prazoFmt}).</p>`,
       ],
     },
   };
@@ -231,14 +231,17 @@ function mensagem(
   const escolhido = linhas[aviso.desfecho];
   const extras: string[] = [];
   if (base) extras.push(`  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${escapeHtml(base)}</p>`);
-  const corpo = `${escolhido.bloco.join("\n")}\n${extras.join("\n")}\n  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">Se não fez este pedido, ignore este e-mail — não é necessária nenhuma ação.</p>\n  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">PEDIDO:${shortId}</p>`;
+  const corpo = `${escolhido.bloco.join("\n")}
+${extras.join("\n")}
+  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't make this request, ignore this email — no action is needed.</p>
+  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">PEDIDO:${shortId}</p>`;
 
   return {
     subject: escolhido.subject,
     html: `<!doctype html>
-<html lang="pt-PT">
+<html lang="en">
 <body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
-  <p>Olá,</p>
+  <p>Hello,</p>
 ${corpo}
 </body>
 </html>`,
@@ -258,18 +261,18 @@ function textoPuro(
   const cabecalho = `Pedido #${shortId} de dados pessoais, tratado por ${marca}.`;
   const corpo: Record<DesfechoDoPedido, string[]> = {
     apagamento: [
-      "O seu pedido de eliminação de dados pessoais foi atendido: os seus dados foram apagados de forma irreversível — o contacto, a conversação e o histórico de atendimento.",
+      "Your request to erase personal data was fulfilled: your data was irreversibly deleted — the contact, the conversation and the support history.",
       dentro
-        ? `O seu pedido foi atendido dentro do prazo de um mês a contar do recebimento (até ${prazoFmt}).`
-        : `O prazo de um mês a contar do recebimento terminou em ${prazoFmt}; este aviso segue depois do cumprimento do pedido.`,
+        ? `Your request was fulfilled within one month of receipt (by ${prazoFmt}).`
+        : `The one-month period from receipt ended on ${prazoFmt}; this notice follows the fulfillment of the request.`,
     ],
     recusa: [
-      `O seu pedido NÃO foi atendido. Motivo: ${motivo ?? ""}`,
-      `Aviso enviado dentro do prazo de um mês a contar do recebimento (até ${prazoFmt}).`,
+      `Your request was NOT fulfilled. Reason: ${motivo ?? ""}`,
+      `Notice sent within one month of receipt (by ${prazoFmt}).`,
     ],
     prorrogacao: [
-      `O seu pedido continua em tratamento e foi prorrogado. Motivo: ${motivo ?? ""}`,
-      `Resposta prevista até ${dataComFuso(aviso.novaData ?? aviso.prazoDeUmMes, aviso.fuso)}; prorrogação comunicada dentro do prazo de um mês (até ${prazoFmt}).`,
+      `Your request is still being processed and was extended. Reason: ${motivo ?? ""}`,
+      `Reply expected by ${dataComFuso(aviso.novaData ?? aviso.prazoDeUmMes, aviso.fuso)}; extension communicated within one month (by ${prazoFmt}).`,
     ],
   };
   const cit = linhaDaBaseLegal(aviso.perfil);

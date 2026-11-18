@@ -20,8 +20,8 @@ function confirmOnOs(on: boolean): void {
     kind: "alerts_toggle",
     title: on ? "Alertas ligados" : "Alertas desligados",
     body: on
-      ? "Novas mensagens aparecem na bandeja do sistema."
-      : "Este navegador não vai mais avisar na bandeja.",
+      ? "New messages show up in the system tray."
+      : "This browser will no longer notify you in the tray.",
     force: true,
     sound: on ? "success" : "failure",
   });

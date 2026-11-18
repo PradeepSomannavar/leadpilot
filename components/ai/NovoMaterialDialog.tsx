@@ -52,16 +52,16 @@ import {
 // traduzido ensinaria um formato que o parser recusa. O de documento vai junto
 // porque meio exemplo traduzido, meio não, dentro do mesmo campo, lê pior que
 // os dois iguais.
-const EXEMPLO_FAQ = `## Pergunta: Qual o prazo de entrega?
-## Resposta: De 2 a 3 dias úteis após a confirmação do pagamento.
+const EXEMPLO_FAQ = `## Question: What's the delivery time?
+## Answer: 2 to 3 business days after payment is confirmed.
 
-## Pergunta: Vocês fazem troca?
-## Resposta: Sim, em até 30 dias, com o produto sem uso.`;
+## Question: Do you accept exchanges?
+## Answer: Yes, within 30 days, with the product unused.`;
 
-const EXEMPLO_DOCUMENTO = `# Política de troca
+const EXEMPLO_DOCUMENTO = `# Exchange policy
 
-Aceitamos troca em até 30 dias da entrega, com o produto sem uso e na embalagem
-original. O frete de devolução é por nossa conta quando o defeito for de fábrica.`;
+We accept exchanges within 30 days of delivery, with the product unused and in its original
+packaging. Return shipping is on us when the defect is from the factory.`;
 
 interface Props {
   aberto: boolean;

@@ -32,6 +32,6 @@ export async function lerVendaPeloCanal(
     .select("settings")
     .eq("id", organizationId)
     .maybeSingle();
-  if (error) throw new Error(`leitura da chave falhou: ${error.message}`);
+  if (error) throw new Error(`reading the key failed: ${error.message}`);
   return vendaPeloCanalLigada((data as { settings?: unknown } | null)?.settings);
 }

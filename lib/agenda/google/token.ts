@@ -41,7 +41,7 @@ async function pedirToken(corpo: URLSearchParams, agora: Date): Promise<LeituraD
     // Sem resposta do Google, nada foi decidido do lado de lá. Quem chama
     // classifica com `classificarErroDoGoogle`, que lê isso como transitório.
     const motivo = erro instanceof Error ? erro.message : String(erro);
-    return { ok: false, motivo: "resposta_invalida", detalhe: `sem resposta do Google: ${motivo}`, status: null };
+    return { ok: false, motivo: "resposta_invalida", detalhe: `no response from Google: ${motivo}`, status: null };
   }
 
   // O corpo é lido MESMO em erro: é nele que vem `{"error":"invalid_grant"}`,
@@ -61,7 +61,7 @@ async function pedirToken(corpo: URLSearchParams, agora: Date): Promise<LeituraD
     return {
       ok: false,
       motivo: "resposta_invalida",
-      detalhe: `HTTP ${resposta.status} com corpo ilegível`,
+      detalhe: `HTTP ${resposta.status} with unreadable body`,
       status: statusDaRecusa,
     };
   }

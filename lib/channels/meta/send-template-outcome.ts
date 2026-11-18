@@ -28,8 +28,7 @@ export function explainSendResult(r: SendTemplateResult): ToolOutcome {
       // "Não escreva mais nada" é explícito: sem isso o modelo tende a emendar um
       // texto livre depois do template — que a janela fechada recusaria.
       message:
-        "template enviado ao contato. Não escreva mais nada neste turno: fora da " +
-        "janela de 24 horas só template é aceito, e a mensagem já saiu.",
+        "template sent to the contact. Don't write anything else this turn: outside the 24-hour window only a template is accepted, and the message already went out.",
       retriable: false,
     };
   }
@@ -39,33 +38,28 @@ export function explainSendResult(r: SendTemplateResult): ToolOutcome {
       return {
         ok: false,
         message:
-          `faltou valor para o(s) parâmetro(s): ${r.missing.join(", ")}. ` +
-          "Preencha todos e chame a ferramenta de novo.",
+          `a value was missing for the parameter(s): ${r.missing.join(", ")}. Fill them all in and call the tool again.`,
         retriable: true,
       };
     case "stale":
       return {
         ok: false,
         message:
-          "este template mudou na Meta desde que foi configurado e os parâmetros " +
-          "salvos não valem mais. Não tente outro valor — encerre o turno; um humano " +
-          "precisa reconfigurar.",
+          "this template changed at Meta since it was configured and the saved parameters are no longer valid. Don't try another value — end the turn; a human needs to reconfigure it.",
         retriable: false,
       };
     case "missing":
       return {
         ok: false,
         message:
-          "este template não existe mais na conta do WhatsApp. Encerre o turno sem " +
-          "enviar; um humano precisa escolher outro.",
+          "this template no longer exists in the WhatsApp account. End the turn without sending; a human needs to choose another.",
         retriable: false,
       };
     case "not_approved":
       return {
         ok: false,
         message:
-          "este template não está aprovado na Meta e não pode ser enviado. Encerre o " +
-          "turno; um humano precisa resolver a aprovação.",
+          "this template isn't approved at Meta and can't be sent. End the turn; a human needs to resolve the approval.",
         retriable: false,
       };
     case "api_error":
@@ -74,8 +68,7 @@ export function explainSendResult(r: SendTemplateResult): ToolOutcome {
         // O código e o detalhe da Meta entram porque são o que um humano lendo o log
         // precisa para agir — mas a CONDUTA do modelo é a mesma: parar.
         message:
-          `o canal recusou o envio (${r.code ?? "sem código"}): ${r.message}. ` +
-          "Encerre o turno sem tentar de novo.",
+          `the channel refused the sending (${r.code ?? "sem código"}): ${r.message}. End the turn without trying again.`,
         retriable: false,
       };
   }

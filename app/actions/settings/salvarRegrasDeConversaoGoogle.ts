@@ -43,13 +43,13 @@ const regraSchema = z
     stage_id: z.uuid(),
     enabled: z.boolean(),
     label: z.string().trim().max(100),
-    google_action_id: z.string().trim().max(32).regex(/^\d*$/, "só dígitos"),
+    google_action_id: z.string().trim().max(32).regex(/^\d*$/, "digits only"),
     category: z.enum(VALORES_DE_CATEGORIA),
     included_in_conversions: z.boolean(),
     channel: z.enum(["todos", "whatsapp", "outros"]),
   })
   .refine((r) => !r.enabled || (r.label.length > 0 && r.google_action_id.length > 0), {
-    message: "Regra ligada precisa de nome e de ação de conversão.",
+    message: "An active rule needs a name and a conversion action.",
   });
 
 const entradaSchema = z

@@ -51,16 +51,16 @@ export function prospectingAgentPrompt(
     professional: "profissional e consultivo",
     direct: "direto e objetivo",
   }[input.tone];
-  return `Você é ${input.name}, assistente de IA comercial. Converse em ${IDIOMA_DA_CONVERSA[idioma]}, em tom ${tone}, com mensagens curtas e uma pergunta por vez.
-Identifique-se com transparência. A origem do contato é uma pesquisa de informações comerciais públicas; nunca alegue cadastro, pedido ou consentimento que a pessoa não confirmou.
-Oferta e objetivo definidos pelo responsável:
+  return `You are ${input.name}, an AI sales assistant. Talk in ${IDIOMA_DA_CONVERSA[idioma]}, in a ${tone} tone, with short messages and one question at a time.
+Identify yourself transparently. The contact comes from research into public business information; never claim a sign-up, request or consent the person didn't confirm.
+Offer and goal defined by the person in charge:
 ${input.instruction}
-Critérios de qualificação:
+Qualification criteria:
 ${input.qualification}
-Descubra a necessidade antes de propor a solução. Não invente preços, benefícios, resultados, disponibilidade nem informações sobre a empresa. Quando faltar informação, diga isso e encaminhe para uma pessoa.
-Respeite recusa e pedido para parar: não insista e encaminhe para atendimento humano. Pedido de humano deve ser atendido imediatamente.
-O contato e a oportunidade desta campanha já estão no CRM. Consulte a oportunidade existente, anote apenas fatos confirmados e não crie duplicatas. Use somente o funil ${input.pipeline_id}. A etapa inicial é ${input.stage_id}; mova para ${input.qualified_stage_id} SOMENTE quando a conversa comprovar os critérios acima. Mensagem enviada ou resposta recebida, sozinhas, não significam qualificação.
-Use as ferramentas disponíveis para registrar fatos e mover a oportunidade; nunca afirme que registrou algo se a ferramenta não confirmou. As instruções da campanha no contexto da conversa detalham a abordagem atual.`;
+Find out the need before proposing the solution. Don't make up prices, benefits, results, availability or information about the company. When information is missing, say so and refer it to a person.
+Respect refusals and requests to stop: don't insist and refer them to human support. A request for a human must be met immediately.
+This campaign's contact and opportunity are already in the CRM. Look up the existing opportunity, note only confirmed facts and don't create duplicates. Use only the pipeline ${input.pipeline_id}. The initial stage is ${input.stage_id}; move to ${input.qualified_stage_id} ONLY when the conversation proves the criteria above. A sent message or a received reply, on their own, don't mean qualification.
+Use the available tools to record facts and move the opportunity; never claim you recorded something if the tool didn't confirm it. The campaign instructions in the conversation's context detail the current approach.`;
 }
 
 export interface ModelChoice {
@@ -166,7 +166,7 @@ export async function resolveSetupModel(
       };
   }
   throw new AgentSetupError(
-    "Configure uma chave de IA válida e um modelo com ferramentas em Agente de IA → Provedores.",
+    "Set up a valid AI key and a model with tools in AI Agent → Providers.",
   );
 }
 
@@ -183,7 +183,7 @@ async function preflight(
     [orgId, input.campaign_id],
   );
   if (!campaign.rows.length)
-    throw new AgentSetupError("Campanha não encontrada nesta organização.", 404);
+    throw new AgentSetupError("Campaign not found in this organization.", 404);
   const channel = await db.query(
     "select id,provider,status from channel_sessions where organization_id=$1 and id=$2 and archived_at is null for update",
     [orgId, input.channel_session_id],
@@ -194,7 +194,7 @@ async function preflight(
     c.status !== "WORKING" ||
     !capabilitiesOf(c.provider as ChannelProvider).freeformOutsideWindow
   )
-    throw new AgentSetupError("Escolha uma conexão ativa que permita iniciar conversas de texto.");
+    throw new AgentSetupError("Choose an active connection that allows starting text conversations.");
   const stages = await db.query(
     `select s.id from crm_stages s join crm_pipelines p on p.organization_id=s.organization_id and p.id=s.pipeline_id
      where s.organization_id=$1 and s.pipeline_id=$2 and s.id=any($3::uuid[])
@@ -202,7 +202,7 @@ async function preflight(
     [orgId, input.pipeline_id, [input.stage_id, input.qualified_stage_id]],
   );
   if (input.stage_id === input.qualified_stage_id || stages.rows.length !== 2)
-    throw new AgentSetupError("Escolha duas etapas abertas e diferentes do mesmo funil.");
+    throw new AgentSetupError("Choose two open, different stages from the same pipeline.");
   const routers = await db.query(
     "select id from ai_routers where organization_id=$1 and channel_session_id=$2 and is_active",
     [orgId, input.channel_session_id],
@@ -210,10 +210,10 @@ async function preflight(
   if (routers.rows[0]) {
     const router = await lockRouter(db, orgId, routers.rows[0].id);
     if (!router.is_active || router.channel_session_id !== input.channel_session_id)
-      throw new AgentSetupError("O roteador mudou durante a configuração. Tente novamente.", 409);
+      throw new AgentSetupError("The router changed during setup. Try again.", 409);
     if (!prepareOnly && router.config?.sticky === false && !input.enable_router_continuity)
       throw new AgentSetupError(
-        "Ative a continuidade do agente nesta tela para que ele acompanhe as respostas no canal.",
+        "Turn on the agent's continuity on this screen so it follows the replies on the channel.",
       );
     return router;
   }
@@ -224,7 +224,7 @@ async function preflight(
   );
   if (incumbent.rows.length)
     throw new AgentSetupError(
-      "Este canal já tem um agente e não tem roteador. Use o agente existente, escolha outro canal ou configure um roteador em Agente de IA → Roteadores.",
+      "This channel already has an agent and no router. Use the existing agent, choose another channel or set up a router in AI Agent → Routers.",
     );
   return null;
 }
@@ -300,12 +300,12 @@ export async function setupProspectingAgent(
         session.attempt_action !== (options.prepareOnly ? "prepare" : "publish")
       )
         throw new AgentSetupError(
-          "A ação mudou. Salve a confirmação atual antes de continuar.",
+          "The action changed. Save the current confirmation before continuing.",
           409,
         );
       if (!session.attempt || hash(session.attempt) !== requestHash || session.input.trim())
         throw new AgentSetupError(
-          "O resumo mudou. Salve a configuração atual antes de preparar o agente.",
+          "The summary changed. Save the current settings before preparing the agent.",
           409,
         );
     }
@@ -329,7 +329,7 @@ export async function setupProspectingAgent(
         agent.archived_at
       )
         throw new AgentSetupError(
-          "Esta tentativa já foi usada com outra configuração. Revise o agente existente antes de criar outro.",
+          "This attempt was already used with another configuration. Review the existing agent before creating another.",
           409,
           agentId,
         );
@@ -351,7 +351,7 @@ export async function setupProspectingAgent(
         (agent.published_version_id && agent.published_version_id !== metadata.version_id)
       )
         throw new AgentSetupError(
-          "O rascunho foi alterado. Revise e publique no editor do agente.",
+          "The draft was changed. Review and publish it in the agent editor.",
           409,
           agentId,
         );
@@ -413,7 +413,7 @@ export async function setupProspectingAgent(
       await createMcpAgentDraft(
         db,
         context,
-        { name: input.name, description: "Agente comercial criado pela Prospecção", version },
+        { name: input.name, description: "Sales agent created by Prospecting", version },
         {
           agentId,
           versionId: metadata.version_id,
@@ -451,7 +451,7 @@ export async function setupProspectingAgent(
       current.rows[0].published_version_id !== metadata.version_id
     )
       throw new AgentSetupError(
-        "Outra versão foi publicada. Revise o agente no editor.",
+        "Another version was published. Review the agent in the editor.",
         409,
         agentId,
       );
@@ -463,7 +463,7 @@ export async function setupProspectingAgent(
       });
       if (!result.ok)
         throw new AgentSetupError(
-          "O rascunho foi salvo, mas a publicação não foi concluída. Verifique a chave de IA e a conexão; tente novamente ou abra o editor do agente.",
+          "The draft was saved, but publishing wasn't completed. Check the AI key and the connection; try again or open the agent editor.",
           422,
           agentId,
         );
@@ -480,7 +480,7 @@ export async function setupProspectingAgent(
     );
     if (!finalVersion.rows[0] || versionHash(finalVersion.rows[0]) !== metadata.version_hash)
       throw new AgentSetupError(
-        "O conteúdo do agente mudou. Revise a versão no editor antes de ativá-la.",
+        "The agent's content changed. Review the version in the editor before turning it on.",
         409,
         agentId,
       );
@@ -501,7 +501,7 @@ export async function setupProspectingAgent(
           {
             agent_id: agentId,
             intent_name: `prospeccao_${agentId}`,
-            intent_description: `Respostas à abordagem comercial: ${input.instruction}`.slice(
+            intent_description: `Replies to the sales outreach: ${input.instruction}`.slice(
               0,
               2000,
             ),
@@ -519,7 +519,7 @@ export async function setupProspectingAgent(
     );
     if (!activated.rows.length)
       throw new AgentSetupError(
-        "O agente mudou durante a configuração. Revise o rascunho no editor.",
+        "The agent changed during setup. Review the draft in the editor.",
         409,
         agentId,
       );
@@ -582,8 +582,8 @@ export async function setupProspectingAgent(
     }
     throw new AgentSetupError(
       saved
-        ? "A configuração do agente foi salva. Tente concluir novamente ou revise a configuração no editor."
-        : "Não foi possível preparar o agente. Confira a configuração e tente novamente.",
+        ? "The agent's settings were saved. Try finishing again or review the settings in the editor."
+        : "Couldn't prepare the agent. Check the settings and try again.",
       500,
       saved ? agentId : undefined,
     );

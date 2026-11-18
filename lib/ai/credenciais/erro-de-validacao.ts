@@ -166,5 +166,5 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
     return { frase: REDE, chaveErrada: false, generico: false };
   }
 
-  return { frase: `Falha na validação (${codigo}).`, chaveErrada: false, generico: true };
+  return { frase: `Validation failed (${codigo}).`, chaveErrada: false, generico: true };
 }

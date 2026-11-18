@@ -75,7 +75,7 @@ export async function idiomaDaOrganizacaoDoTurno(
 
 /** O cabeçalho do bloco — a régua dos testes e do turno, num lugar só. */
 export const TITULO_DO_BLOCO_DE_PASSAGEM =
-  '## Passagem de atendimento — esta conversa ACABOU de chegar para você';
+  '## Conversation handoff — this conversation JUST came to you';
 
 /**
  * O bloco, ou '' quando NÃO houve troca (o controle positivo contra vacuidade:
@@ -97,22 +97,18 @@ export function montarBlocoDePassagemDoRoteador(
   // chamar o modelo). Dizer "ainda NÃO foi avisado" ali faria o agente novo se
   // apresentar DE NOVO, e o cliente leria duas passagens na mesma troca.
   const situacaoDoCliente = clienteAvisado
-    ? 'O cliente JÁ foi avisado da troca por uma mensagem automática deste número.'
-    : 'O cliente ainda NÃO foi avisado da troca.';
+    ? 'The customer was ALREADY told about the switch by an automatic message from this number.'
+    : 'The customer has NOT been told about the switch yet.';
   const primeiraInstrucao = clienteAvisado
-    ? '- NÃO se apresente de novo nem repita o aviso da troca: o cliente já o recebeu. Retome o ' +
-      'atendimento dizendo em que ponto vocês estão.'
-    : '- Apresente-se ao cliente pelo seu nome e diga, em uma frase, que você vai continuar o atendimento.';
+    ? "- DON'T introduce yourself again or repeat the switch notice: the customer already got it. Resume the conversation saying where things stand."
+    : '- Introduce yourself to the customer by your name and say, in one sentence, that you\'ll continue the conversation.';
   return [
     TITULO_DO_BLOCO_DE_PASSAGEM,
-    'O roteador deste número trocou quem atende esta conversa: até a mensagem anterior quem ' +
-      `respondia era ${deQuem}, e agora é você. ${situacaoDoCliente}`,
+    `This number's router changed who handles this conversation: up to the previous message it was ${deQuem} replying, and now it's you. ${situacaoDoCliente}`,
     '',
     primeiraInstrucao,
-    '- Continue do ponto em que a conversa está: NÃO recomece, NÃO repita perguntas que o histórico ' +
-      'já responde e não peça de novo dados que o cliente já deu. O que o atendimento anterior ' +
-      'combinou com o cliente continua valendo.',
-    `- Fale ${IDIOMA_DA_CONVERSA[idioma]} — o idioma desta organização.`,
+    "- Continue from where the conversation is: DON'T start over, DON'T repeat questions the history already answers and don't ask again for details the customer already gave. What the previous agent agreed with the customer still applies.",
+    `- Speak ${IDIOMA_DA_CONVERSA[idioma]} — this organization's language.`,
   ].join('\n');
 }
 

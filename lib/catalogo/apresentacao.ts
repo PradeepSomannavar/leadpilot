@@ -29,7 +29,7 @@ export const catalogProductPresentationPatchSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["text_content"],
-        message: "Escreva o texto antes de ativar a apresentação.",
+        message: "Write the text before turning on the presentation.",
       });
     }
   });

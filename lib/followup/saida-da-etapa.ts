@@ -70,7 +70,7 @@ import type { EnrollmentStatus } from "./node-handlers";
 export const EVENTO_DE_SAIDA = "cancelled_by_stage_change";
 
 /** Motivo curto no `cancel_reason` — o que a fila mostra ao operador. */
-export const MOTIVO_DA_SAIDA = "Lead saiu da etapa do follow-up";
+export const MOTIVO_DA_SAIDA = "Lead left the follow-up's stage";
 
 /**
  * O prefixo com que o PRÓPRIO fluxo se identifica quando move o card.

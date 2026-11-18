@@ -324,7 +324,7 @@ async function buscarPaginado<T>(
     try {
       json = JSON.parse(texto) as RespostaPaginada<T>;
     } catch {
-      return { ok: false, falha: "transitorio", detalhe: "resposta ilegível da plataforma" };
+      return { ok: false, falha: "transitorio", detalhe: "unreadable response from the platform" };
     }
 
     acumulado.push(...(json.data ?? []));
@@ -406,7 +406,7 @@ export async function lerCampanhas(
  * for investigar, está na linha de log que acompanha esta repetição.
  */
 export const AVISO_DO_CONNECT_RATE_AUSENTE =
-  "A plataforma não devolveu as métricas do Connect rate nesta leitura: a coluna ficou sem número (vazio não é zero) e o resto da tabela está completo.";
+  "The platform didn't return the Connect rate metrics in this reading: the column was left without a number (empty isn't zero) and the rest of the table is complete.";
 
 /**
  * Os insights do período, no nível de campanha.

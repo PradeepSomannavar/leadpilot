@@ -120,7 +120,6 @@ export function desfechoSemCandidato(s: SinaisDaPrevia): ImpedimentoDaPrevia | n
   return {
     code: 'no_candidate',
     message:
-      'O agente decidiu não responder: terminou sem propor uma resposta e sem nenhum impedimento no ' +
-      'caminho.',
+      "The agent decided not to reply: it finished without proposing a reply and without any obstacle in the way.",
   };
 }

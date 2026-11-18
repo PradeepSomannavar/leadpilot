@@ -454,7 +454,7 @@ export function mapLinha(
     if (birthdate === null) {
       return {
         contato: {},
-        motivo: `data de nascimento inválida: "${birthdateRaw}" (use AAAA-MM-DD ou DD/MM/AAAA)`,
+        motivo: `invalid date of birth: "${birthdateRaw}" (use YYYY-MM-DD or DD/MM/YYYY)`,
       };
     }
     contato.birthdate = birthdate;

@@ -42,10 +42,10 @@ export const CAMPOS_DA_LISTA = ["user_id", "role", "full_name", "display_label"]
  */
 export function motivoDaFalhaNaLista(status?: number): string {
   if (status === 401) {
-    return "Sua sessão expirou: entre de novo para ver a agenda da equipe.";
+    return "Your session expired: sign in again to see the team's calendar.";
   }
   if (status === 403) {
-    return "Ver a agenda de outra pessoa exige ler a lista da equipe (papel de atendente ou acima), e o seu papel não permite. A sua própria agenda continua funcionando.";
+    return "Seeing someone else's calendar requires reading the team list (agent role or above), and your role doesn't allow it. Your own calendar keeps working.";
   }
-  return "Não foi possível carregar a lista de pessoas da equipe. A sua própria agenda continua funcionando.";
+  return "Couldn't load the list of team members. Your own calendar keeps working.";
 }

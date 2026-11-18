@@ -196,7 +196,7 @@ export async function triggerSlaAlarm(
       // exercido"; o `??` cobre só perfil construído à mão em teste.
       const rotulo = perfil.lei?.rotuloNoDocumento ?? "Legal basis";
       const rodapeHtml = noBrasil
-        ? `${rotulo}: LGPD Lei nº 13.709/2018, Art. 18. SLA obrigatório conforme regulamentação vigente.`
+        ? `${rotulo}: LGPD Law No. 13,709/2018, Art. 18. Mandatory SLA under current regulations.`
         : rodapeForaDoBrasil;
       const rodapeTexto = noBrasil
         ? `${rotulo}: LGPD Lei nº 13.709/2018, Art. 18.`
@@ -223,7 +223,7 @@ export async function triggerSlaAlarm(
       // idioma desmontaria ("de" e "atingiu o limiar" soltos não são frase).
       const origemBruta = organizationName || marca.nome;
       const modeloDaFrase = noBrasil
-        ? "A solicitação LGPD {id} de {org} atingiu o limiar {limiar}."
+        ? "The LGPD request {id} from {org} reached the threshold {limiar}."
         : t("Request {id} from {org} reached the {limiar} threshold.");
       // O nome da organização entra por ÚLTIMO e por FUNÇÃO: é texto de quem
       // cadastrou, e como string de substituição um `$$`/`$&`/`$'` no nome

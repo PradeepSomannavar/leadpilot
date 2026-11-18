@@ -136,7 +136,7 @@ export const pacingKnobsUpdateSchema = z
     prospeccao_dias: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
     timezone: z
       .string()
-      .refine(isValidTimezone, "timezone IANA inválida (ex.: America/Sao_Paulo)")
+      .refine(isValidTimezone, "invalid IANA timezone (e.g.: America/New_York)")
       .nullable()
       .optional(),
     daily_message_limit: z
@@ -162,7 +162,7 @@ export const pacingKnobsUpdateSchema = z
       .datetime({ offset: true })
       .refine(
         (iso) => diaDeclaradoJaComecou(iso),
-        "a data é de um dia que ainda não começou em lugar nenhum do mundo",
+        "the date is from a day that hasn't started anywhere in the world yet",
       )
       .nullable()
       .optional(),

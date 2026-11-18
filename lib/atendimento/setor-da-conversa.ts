@@ -208,7 +208,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
     // nem para ler, nem para escrever. A IA e a automação recusam aqui, e não
     // tentam gravar uma coluna que ninguém usa.
     if (!(await moduloLigado(admin, "setores"))) {
-      return { ok: false, motivo: "setores_desligados", mensagem: "Setores estão desligados nesta instalação." };
+      return { ok: false, motivo: "setores_desligados", mensagem: "Departments are turned off on this installation." };
     }
   }
 
@@ -252,7 +252,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
       return {
         ok: false,
         motivo: "limpeza_nao_permitida",
-        mensagem: "Informe um setor existente: a IA e a automação não limpam o setor da conversa.",
+        mensagem: "Provide an existing department: the AI and automation don't clear the conversation's department.",
       };
     }
   } else {
@@ -300,7 +300,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
       ok: false,
       motivo: "setor_manual_preservado",
       mensagem:
-        "O setor desta conversa foi definido por uma pessoa e não é sobrescrito automaticamente.",
+        "This conversation's department was set by a person and isn't overwritten automatically.",
     };
   }
 
@@ -323,7 +323,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
   if (!atualizada) {
     // Sumiu entre a leitura e a escrita (ou a RLS de UPDATE não deixou): não é
     // sucesso, e não é 404 de leitura — é a escrita que não alcançou a linha.
-    return { ok: false, motivo: "falha_ao_gravar", mensagem: "Nenhuma linha foi atualizada." };
+    return { ok: false, motivo: "falha_ao_gravar", mensagem: "No row was updated." };
   }
 
   // Sem dono e em aberto: o vínculo novo pede distribuição. A RPC é a MESMA que

@@ -149,7 +149,7 @@ export async function telegramGetMe(token: string): Promise<TelegramBotInfo> {
     can_join_groups?: boolean;
   }>(token, "getMe");
   if (typeof me?.id !== "number") {
-    throw new Error("telegram_get_me_invalid: resposta sem id do bot");
+    throw new Error("telegram_get_me_invalid: response without the bot's id");
   }
   return {
     id: String(me.id),

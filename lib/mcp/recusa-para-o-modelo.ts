@@ -42,23 +42,23 @@ import { catalogEntry } from "@/lib/mcp/tools/catalog";
  */
 export function recusaDeCapacidadeParaOModelo(toolName: string): string {
   const entrada = catalogEntry(toolName);
-  const oQue = entrada?.rotulo ? `«${entrada.rotulo.toLowerCase()}»` : "essa alteração";
+  const oQue = entrada?.rotulo ? `«${entrada.rotulo.toLowerCase()}»` : "that change";
 
   if (entrada?.apenasHumano) {
     return [
-      `Esta ação (${oQue}) é operada por uma PESSOA do time com acesso de gestor — você não a executa.`,
-      "Não é falha sua nem falta de permissão de quem está falando com você:",
-      "é assim que o sistema foi configurado, e a tela de capacidades declara isso.",
-      "Explique em uma frase, sem citar cargos internos do sistema nem termos como",
-      '"agent", "manager", "papel" ou "permissão", e ofereça que alguém do time faça.',
-      "Se você já apurou algo útil (por exemplo, que o item ainda não existe), diga junto.",
+      `This action (${oQue}) is carried out by a PERSON on the team with manager access — you don't execute it.`,
+      "It's not your fault or a lack of permission for whoever is talking to you:",
+      "this is how the system was set up, and the capabilities screen states it.",
+      "Explain it in one sentence, without mentioning internal system roles or terms like",
+      '"agent", "manager", "role" or "permission", and offer for someone on the team to do it.',
+      "If you've already found out something useful (for example, that the item doesn't exist yet), say it too.",
     ].join(" ");
   }
 
   return [
-    `Você não consegue executar esta ação (${oQue}) neste momento.`,
-    "Isso é uma limitação da configuração do sistema, não um problema de quem está falando com você.",
-    "Diga que não conseguiu, sem citar cargos internos nem termos como",
-    '"agent", "manager", "papel" ou "permissão", e oriente a pessoa a falar com quem cuida do sistema.',
+    `You can't carry out this action (${oQue}) right now.`,
+    "This is a limitation of the system's configuration, not a problem with whoever is talking to you.",
+    "Say you couldn't do it, without mentioning internal roles or terms like",
+    '"agent", "manager", "role" or "permission", and point the person to whoever looks after the system.',
   ].join(" ");
 }

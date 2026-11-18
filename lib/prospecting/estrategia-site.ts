@@ -521,9 +521,9 @@ const MAX_BLOCO_ESTRATEGIA = 900;
  */
 export function blocoDeEstrategiaParaAgente(estrategia: EstrategiaDoLead): string {
   const partes: string[] = [
-    "Estratégia de abordagem definida para este lead (siga o ângulo):",
-    `Cenário: ${estrategia.cenario}`,
-    `Ângulo: ${estrategia.angulo}`,
+    "Outreach strategy defined for this lead (follow the angle):",
+    `Scenario: ${estrategia.cenario}`,
+    `Angle: ${estrategia.angulo}`,
   ];
   if (estrategia.ganchos.length > 0) {
     partes.push("Ganchos:", ...estrategia.ganchos.map((g) => `- ${g}`));
@@ -559,13 +559,10 @@ export function instrucaoDeAbordagemFria(
   soCumprimenta = false,
 ): string {
   const base =
-    `${instruction}\nFaça uma primeira abordagem curta e transparente. ` +
-    `Os dados vieram de pesquisa pública, não de um formulário preenchido pela pessoa. ` +
-    `Não invente familiaridade, resultados ou interesse. Uma pergunta por vez. ` +
-    `Critérios a confirmar durante a conversa: ${qualification}` +
-    (soCumprimenta
+    `${instruction}
+Make a short, transparent first approach. The data came from public research, not from a form the person filled in. Don't make up familiarity, results or interest. One question at a time. Criteria to confirm during the conversation: ${qualification}${(soCumprimenta
       ? "\nEsta primeira mensagem NÃO apresenta serviço, preço nem proposta: só cumprimenta e confirma se falou com a empresa certa."
-      : "");
+      : "")}`;
   // Voz do vendedor (settings da org): some à moldura, nunca aos dados.
   // Vazia = byte a byte igual ao sem-voz (o par tela×ferramenta não sente).
   const comVoz = voz ? `${base}\n${voz}` : base;

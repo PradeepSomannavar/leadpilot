@@ -283,7 +283,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
       createKey.current = null;
       setQr({ sessionId: res.data.id, title: t("Connect new WhatsApp") });
     } catch (err) {
-      toast.error(errMsg(err, "Não foi possível iniciar a conexão.", t));
+      toast.error(errMsg(err, "Couldn't start the connection.", t));
       if (err instanceof ApiError) setConnectionDetail(JSON.stringify({ code: err.code, request_id: err.requestId, ...err.details }, null, 2));
       invalidate();
     } finally {
@@ -304,7 +304,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
         invalidate();
         setQr({ sessionId: c.id, title: `${t("Reconnect")} ${channelLabel(c, t)}` });
       } catch (err) {
-        toast.error(errMsg(err, "Não foi possível reconectar.", t));
+        toast.error(errMsg(err, "Couldn't reconnect.", t));
       } finally {
         setBusyId(null);
       }
@@ -834,7 +834,7 @@ function ExcluirCanalDialog({
       );
       onDeleted();
     } catch (err) {
-      toast.error(errMsg(err, "Não foi possível excluir o canal.", t));
+      toast.error(errMsg(err, "Couldn't delete the channel.", t));
     } finally {
       setExcluindo(false);
     }
@@ -1010,7 +1010,7 @@ function QrDialog({
                     await onForcePair(sessionId);
                     setStatus("STARTING");
                   } catch (err) {
-                    toast.error(errMsg(err, "Não foi possível gerar um novo QR.", t));
+                    toast.error(errMsg(err, "Couldn't generate a new QR code.", t));
                   } finally {
                     setPairing(false);
                   }

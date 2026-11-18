@@ -10,12 +10,10 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
  * estado é degradação operacional, não perda de evento.
  */
 export const TITULO_LACO_EVENT_LOG_DEGRADADO =
-  "Processamento rápido de eventos está em modo degradado";
+  "Fast event processing is in degraded mode";
 
 const CORPO_LACO_EVENT_LOG_DEGRADADO =
-  "O processamento rápido do event_log não carregou neste worker. " +
-  "O cron de segurança continua processando a fila, mas automações e efeitos derivados podem levar até cerca de 1 minuto a mais. " +
-  "Quem administra a instalação deve revisar o worker.";
+  "Fast event_log processing didn't load on this worker. The safety cron keeps processing the queue, but automations and derived effects may take up to about 1 minute longer. Whoever administers the installation should review the worker.";
 
 type EstadoDoAviso = "degradado" | "saudavel";
 
@@ -50,7 +48,7 @@ export async function sincronizarAvisoDoLacoDeEventLog(
     const { data: organizacoes, error: erroOrganizacoes } = await admin
       .from("organizations")
       .select("id");
-    if (erroOrganizacoes) throw new Error(`listar organizações: ${erroOrganizacoes.message}`);
+    if (erroOrganizacoes) throw new Error(`list organizations: ${erroOrganizacoes.message}`);
 
     const ids = (organizacoes ?? []).map((o) => o.id as string).filter(Boolean);
     if (ids.length === 0) return;

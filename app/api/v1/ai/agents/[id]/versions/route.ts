@@ -49,7 +49,7 @@ async function assertAgentInOrg(
 export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "invalid id.", 400, { requestId });
 
   const authz = await resolveAuthDual(req, {
     requestId,
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "invalid id.", 400, { requestId });
 
   const authz = await resolveAuthDual(req, {
     requestId,
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (v.credential_id === null && lerAmbiente().chavesDeProvedor[v.provider] !== true) {
       return fail(
         "credential_required",
-        `Esta instalação não tem chave de ${v.provider} no ambiente. Cadastre uma chave em IA › Credenciais ou escolha outra empresa de inteligência artificial.`,
+        `This installation has no ${v.provider} key in its environment. Add a key in AI › Credentials or choose another AI company.`,
         422,
         { requestId },
       );

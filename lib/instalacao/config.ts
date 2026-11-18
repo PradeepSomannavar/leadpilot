@@ -113,7 +113,7 @@ function abrirEnvelope(linha: LinhaCrua): string | null {
       tag: byteaToBuffer(linha.tag),
     });
   } catch (erro) {
-    aviso(linha.chave, "o segredo guardado não abriu", erro);
+    aviso(linha.chave, "the stored secret didn't open", erro);
     return null;
   }
 }
@@ -145,7 +145,7 @@ async function lerLinha(chave: string): Promise<LinhaCrua | null | "erro"> {
     }
     return (data as LinhaCrua | null) ?? null;
   } catch (erro) {
-    aviso(chave, "a leitura do banco falhou", erro);
+    aviso(chave, "reading the database failed", erro);
     return "erro";
   }
 }
@@ -293,7 +293,7 @@ export async function gravarSeAusente(
       linha.tag = bufToBytea(envelope.tag);
       linha.last4 = envelope.last4;
     } catch (erro) {
-      aviso(chave, "sem chave de cifra, nada gravado", erro);
+      aviso(chave, "no encryption key, nothing saved", erro);
       return null;
     }
   } else {
@@ -304,11 +304,11 @@ export async function gravarSeAusente(
       .from("platform_config")
       .upsert(linha, { onConflict: "chave", ignoreDuplicates: true });
     if (error) {
-      aviso(chave, "o banco recusou a gravação", error.message);
+      aviso(chave, "the database refused the write", error.message);
       return null;
     }
   } catch (erro) {
-    aviso(chave, "a gravação falhou", erro);
+    aviso(chave, "the write failed", erro);
     return null;
   }
   const gravada = await lerLinha(chave);

@@ -26,7 +26,7 @@ import type { McpToolDefinition } from "../types";
 // ---------------------------------------------------------------------------
 
 const buscarInputShape = {
-  pergunta: z.string().trim().min(1).describe("O que se quer saber, em linguagem natural."),
+  pergunta: z.string().trim().min(1).describe("What you want to know, in natural language."),
   quantidade: z.number().int().min(1).max(10).optional().default(5),
   /**
    * So e necessario quando quem chama NAO e um agente (ex: cliente MCP externo
@@ -38,9 +38,7 @@ const buscarInputShape = {
 export const crmSearchKnowledge: McpToolDefinition<typeof buscarInputShape> = {
   name: "crm_search_knowledge",
   description:
-    "Busca semantica no acervo de conhecimento da organizacao (RAG). Devolve os trechos mais " +
-    "relevantes com a similaridade de cada um. Quando nada passa do limiar, devolve " +
-    "`melhor_similaridade` para distinguir 'nao ha nada sobre isso' de 'ha algo perto, mas fraco'.",
+    "Semantic search in the organization's knowledge library (RAG). Returns the most relevant excerpts with each one's similarity. When nothing passes the threshold, it returns `melhor_similaridade` to tell 'there's nothing about this' apart from 'there's something close, but weak'.",
   inputSchema: buscarInputShape,
   category: "read",
   requiresRole: "agent",
@@ -95,9 +93,7 @@ const listarMateriaisInputShape = {
 export const crmListKnowledgeSources: McpToolDefinition<typeof listarMateriaisInputShape> = {
   name: "crm_list_knowledge_sources",
   description:
-    "Lista os materiais que compoem o acervo de conhecimento da organizacao, com estado de " +
-    "indexacao e contagem de trechos. Util para saber se uma resposta faltou por ausencia de " +
-    "material ou por falha de indexacao.",
+    "Lists the materials that make up the organization's knowledge library, with indexing status and excerpt count. Useful to know whether an answer was missing because of absent material or an indexing failure.",
   inputSchema: listarMateriaisInputShape,
   category: "read",
   requiresRole: "agent",
@@ -133,8 +129,7 @@ const propostasInputShape = {
 export const crmListImprovementProposals: McpToolDefinition<typeof propostasInputShape> = {
   name: "crm_list_improvement_proposals",
   description:
-    "Lista as propostas de melhoria que o ciclo de aprendizado gerou, com tipo, alvo e a " +
-    "evidência que as motivou. LEITURA apenas: aprovar continua sendo decisão de uma pessoa.",
+    "Lists the improvement proposals the learning cycle generated, with type, target and the evidence that motivated them. READ only: approving is still a person's decision.",
   inputSchema: propostasInputShape,
   category: "read",
   requiresRole: "agent",
@@ -163,10 +158,7 @@ const lerMemoriaInputShape = {
 export const crmGetOrgMemory: McpToolDefinition<typeof lerMemoriaInputShape> = {
   name: "crm_get_org_memory",
   description:
-    "Lê o que a empresa registrou sobre si mesma — políticas, combinados e aprendizados que " +
-    "valem para todo atendimento. Use antes de inventar regra de negócio. " +
-    "Anotação com `valid_until` é a que tem prazo: fora dele ela nem aparece aqui, porque " +
-    "já venceu (programação da semana passada, promoção que acabou).",
+    "Reads what the company recorded about itself — policies, agreements and learnings that apply to every conversation. Use it before making up a business rule. A note with `valid_until` is the one with a deadline: outside it, it doesn't even appear here, because it has already expired (last week's schedule, a promotion that ended).",
   inputSchema: lerMemoriaInputShape,
   category: "read",
   requiresRole: "agent",
@@ -204,10 +196,7 @@ const gravarMemoriaInputShape = {
 export const crmSaveOrgMemory: McpToolDefinition<typeof gravarMemoriaInputShape> = {
   name: "crm_save_org_memory",
   description:
-    "Registra um aprendizado que vale para toda a operação, não para um cliente só. Nasce com " +
-    "origem 'agent' para o humano distinguir o que a IA anotou do que ele mesmo escreveu. " +
-    "Quando o conteúdo tem prazo (programação da semana, promoção do mês), mande `valido_ate`; " +
-    "depois dessa data ele deixa de ser lido sozinho.",
+    "Records a learning that applies to the whole operation, not to a single customer. It's created with origin 'agent' so the human can tell what the AI noted apart from what they wrote themselves. When the content has a deadline (the week's schedule, the month's promotion), send `valido_ate`; after that date it stops being read on its own.",
   inputSchema: gravarMemoriaInputShape,
   category: "write",
   // `ai_operator`: a rota equivalente (`ai/memory/entries` POST) exige `manager`

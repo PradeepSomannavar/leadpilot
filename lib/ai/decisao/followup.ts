@@ -44,7 +44,7 @@ import { decidirNoPonto, type DependenciasDoPonto } from "./ponto";
 import { saidasCabemNaPergunta, TAREFA_DO_FOLLOWUP } from "./tarefas";
 
 const INSTRUCAO =
-  "Em qual destas saídas do fluxo de follow-up se encaixa a resposta do cliente à mensagem do follow-up? Ela decide por onde o fluxo segue.";
+  "Which of these follow-up flow outcomes does the customer's reply to the follow-up message fit? It decides where the flow goes next.";
 
 /**
  * A pergunta, ou `null` quando as saídas não cabem (`saidasCabemNaPergunta`):

@@ -175,9 +175,9 @@ function limitarValor(valor: unknown): unknown {
   try {
     serializado = JSON.stringify(valor);
   } catch {
-    return "[valor não serializável]";
+    return "[non-serializable value]";
   }
-  if (serializado === undefined) return "[valor não serializável]";
+  if (serializado === undefined) return "[non-serializable value]";
   return serializado.length > MAX_TAMANHO_DE_VALOR
     ? `${serializado.slice(0, MAX_TAMANHO_DE_VALOR)}…`
     : valor;

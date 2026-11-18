@@ -204,8 +204,8 @@ export type RecusaDoTurno = CampoRecusado | RecusaDePadraoNoTurno;
 function mensagemDeErroDePadrao(recusa: RecusaDePadrao): string {
   const ordem =
     recusa.motivo === "padrao_invalido"
-      ? "O PADRÃO do campo está inválido na configuração do funil: não dá para conferir nem para gravar. Não tente preenchê-lo — avise a pessoa e siga com os outros campos."
-      : "O valor não confere com o PADRÃO do campo. Não grave assim: pergunte de novo à pessoa, citando a instrução acima, e só grave o que ela responder.";
+      ? "The field's PATTERN is invalid in the pipeline settings: it can't be checked or saved. Don't try to fill it in — tell the person and carry on with the other fields."
+      : "The value doesn't match the field's PATTERN. Don't save it like this: ask the person again, quoting the instruction above, and only save what they answer.";
   // O rótulo entra NA FRASE porque o modelo lê vários campos por vez: sem o
   // nome do campo, duas recusas seguidas viram duas instruções soltas.
   return `Campo «${recusa.rotulo}»: ${mensagemDaRecusa(recusa)} — ${ordem}`;

@@ -31,10 +31,10 @@ const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
  */
 const required = (name: string) =>
   isProd
-    ? z.string().min(1, `${name} é obrigatória em produção`)
+    ? z.string().min(1, `${name} is required in production`)
     : z.string().default("");
 
-const requiredAlways = (name: string) => z.string().min(1, `${name} é obrigatória`);
+const requiredAlways = (name: string) => z.string().min(1, `${name} is required`);
 
 /**
  * Knob de retenção em dias: NUNCA derruba o app.
@@ -272,7 +272,7 @@ const schema = z.object({
     .optional()
     .default("")
     .refine((v) => v.trim() === "" || /^https?:\/\/\S+$/i.test(v.trim()), {
-      message: "precisa ser uma URL http(s) como https://meet.jit.si",
+      message: "must be an http(s) URL like https://meet.jit.si",
     })
     .catch(({ error }) => {
       console.warn(
@@ -723,7 +723,7 @@ if (!parsed.success) {
   console.error("[env] Falha de validação de variáveis de ambiente:");
   console.error(parsed.error.flatten().fieldErrors);
   throw new Error(
-    "Variáveis de ambiente inválidas. Veja o erro acima e ajuste o .env da instalação (ou .env.local, em dev).",
+    "Invalid environment variables. See the error above and adjust the installation's .env (or .env.local, in dev).",
   );
 }
 

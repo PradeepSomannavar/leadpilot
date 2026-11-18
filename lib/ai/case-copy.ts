@@ -41,12 +41,12 @@ export type TipoDeCaso = keyof typeof TIPOS_DE_CASO;
 
 /** O que a IA lê para escolher. Uma frase por tipo, sem exemplo de nicho. */
 export const TIPOS_DE_CASO_PARA_A_IA: Record<TipoDeCaso, string> = {
-  agendamento: "marcar, remarcar ou cancelar um horário",
-  duvida: "uma pergunta que você não conseguiu responder",
-  problema: "algo deu errado, uma reclamação, um atendimento insatisfatório",
-  financeiro: "pagamento, cobrança, valor, reembolso",
+  agendamento: "book, reschedule or cancel a time",
+  duvida: "a question you couldn't answer",
+  problema: "something went wrong, a complaint, unsatisfactory service",
+  financeiro: "payment, billing, amount, refund",
   acesso: "liberar acesso, corrigir cadastro, senha",
-  outro: "não se encaixa em nenhum dos acima",
+  outro: "doesn't fit any of the above",
 };
 
 /**

@@ -148,7 +148,7 @@ export function createBrasilApiClient(
         return {
           ok: false,
           code: "invalid_cnpj",
-          message: "CNPJ deve ter 14 posições (12 alfanuméricas e 2 dígitos verificadores).",
+          message: "The CNPJ must have 14 positions (12 alphanumeric and 2 check digits).",
         };
       }
 
@@ -164,7 +164,7 @@ export function createBrasilApiClient(
           return {
             ok: false,
             code: "not_found",
-            message: "CNPJ não encontrado na BrasilAPI.",
+            message: "CNPJ not found in BrasilAPI.",
             status: 404,
           };
         }
@@ -182,14 +182,14 @@ export function createBrasilApiClient(
           return {
             ok: false,
             code: "incomplete",
-            message: "Resposta da BrasilAPI incompleta ou inválida.",
+            message: "Incomplete or invalid response from BrasilAPI.",
           };
         }
         if (!parsed.data.razao_social && !parsed.data.nome_fantasia) {
           return {
             ok: false,
             code: "incomplete",
-            message: "BrasilAPI sem razão social nem nome fantasia.",
+            message: "BrasilAPI with no legal name or trade name.",
           };
         }
         return { ok: true, data: parsed.data, raw };
@@ -199,8 +199,8 @@ export function createBrasilApiClient(
           ok: false,
           code: aborted ? "timeout" : "upstream_error",
           message: aborted
-            ? "Timeout ao consultar a BrasilAPI."
-            : "Falha de rede ao consultar a BrasilAPI.",
+            ? "Timeout while querying BrasilAPI."
+            : "Network failure while querying BrasilAPI.",
         };
       } finally {
         clearTimeout(timer);
@@ -238,7 +238,7 @@ export function createBrasilApiClient(
           return {
             ok: false,
             code: "not_found",
-            message: "CEP não encontrado na BrasilAPI.",
+            message: "Postal code not found in BrasilAPI.",
             status: 404,
           };
         }
@@ -256,7 +256,7 @@ export function createBrasilApiClient(
           return {
             ok: false,
             code: "incomplete",
-            message: "Resposta da BrasilAPI incompleta ou inválida.",
+            message: "Incomplete or invalid response from BrasilAPI.",
           };
         }
         // CEP de município inteiro (o "CEP geral" de cidade pequena) vem só com
@@ -265,7 +265,7 @@ export function createBrasilApiClient(
           return {
             ok: false,
             code: "incomplete",
-            message: "BrasilAPI sem cidade nem UF para este CEP.",
+            message: "BrasilAPI with no city or state for this postal code.",
           };
         }
         return { ok: true, data: parsed.data, raw };
@@ -275,8 +275,8 @@ export function createBrasilApiClient(
           ok: false,
           code: aborted ? "timeout" : "upstream_error",
           message: aborted
-            ? "Timeout ao consultar a BrasilAPI."
-            : "Falha de rede ao consultar a BrasilAPI.",
+            ? "Timeout while querying BrasilAPI."
+            : "Network failure while querying BrasilAPI.",
         };
       } finally {
         clearTimeout(timer);

@@ -131,7 +131,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     return fail(
       "token_required",
       t(
-        "Cole o token da página antes de ligar a busca dos leads. Sem ele, o aviso de formulário preenchido chega sem nome, telefone e e-mail e nenhum lead entra.",
+        "Paste the page token before turning on lead fetching. Without it, the filled-form notification arrives without name, phone and email and no lead comes in.",
       ),
       422,
       { requestId },
@@ -226,7 +226,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
         return fail(
           "encryption_unavailable",
           t(
-            "Não foi possível guardar o token da página com segurança: a chave de cifra desta instalação não está ativa. Quem administra o servidor resolve rodando o update.sh, que gera e ativa a chave.",
+            "Couldn't store the page token securely: this installation's encryption key isn't active. Whoever administers the server fixes it by running update.sh, which generates and activates the key.",
           ),
           422,
           { requestId },
@@ -257,7 +257,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       return fail(
         "conflict",
         t(
-          "Esta página já está ligada a outra fonte de captação. Desligue-a lá antes de ligar aqui — dois destinos para a mesma página escreveriam o lead na empresa errada.",
+          "This page is already linked to another lead source. Turn it off there before turning it on here — two destinations for the same page would write the lead into the wrong company.",
         ),
         409,
         { requestId },

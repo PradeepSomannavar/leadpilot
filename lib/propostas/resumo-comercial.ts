@@ -26,7 +26,7 @@ export function gerarResumoComercial(entrada: ResumoComercialEntrada): string {
     entrada.pricingStatus === "missing" ? "To be defined" : formatarMoeda(entrada.totalCents, entrada.moeda);
   const prazo =
     entrada.prazoDiasUteis !== null && entrada.prazoDiasUteis > 0
-      ? `${entrada.prazoDiasUteis} dias úteis`
+      ? `${entrada.prazoDiasUteis} business days`
       : "a combinar";
   const pagamento = entrada.pagamento ?? "a combinar";
   const validade = entrada.validUntil ? formatarData(entrada.validUntil) : "a combinar";

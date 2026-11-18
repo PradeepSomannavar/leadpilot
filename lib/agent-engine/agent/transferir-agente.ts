@@ -186,26 +186,26 @@ export async function roteadorDaPassagem(
   if (router === null) {
     throw new TransferenciaDeAgenteRecusada(
       'sem_roteador',
-      'O número desta conversa não tem roteador ativo — o agente do número é quem atende.',
+      'This conversation\'s number has no active router — the number\'s agent is the one who replies.',
     );
   }
   if (roteadorPorRemetente(router)) {
     throw new TransferenciaDeAgenteRecusada(
       'roteador_por_remetente',
-      'O roteador deste número escolhe o agente pelo telefone de quem escreve.',
+      'This number\'s router chooses the agent by the phone number of whoever writes.',
     );
   }
   const idDaCampanha = await agenteDaCampanhaDaConversa(db, organizationId, conversationId);
   if (idDaCampanha !== null && (await loadPublishedAgentConfigById(db, organizationId, idDaCampanha)) !== null) {
     throw new TransferenciaDeAgenteRecusada(
       'conversa_de_campanha',
-      'A conversa nasceu de uma campanha com agente próprio — é ele quem atende.',
+      'The conversation came from a campaign with its own agent — that agent is the one who replies.',
     );
   }
   if (!router.sticky) {
     throw new TransferenciaDeAgenteRecusada(
       'roteador_sem_sticky',
-      'O roteador deste número não mantém o agente da conversa (sticky desligado).',
+      'This number\'s router doesn\'t keep the conversation\'s agent (sticky off).',
     );
   }
   return router;
@@ -244,14 +244,14 @@ export async function transferirAgenteDaConversa(
   if (conversa === undefined) {
     throw new TransferenciaDeAgenteRecusada(
       'conversa_nao_encontrada',
-      'Conversa não encontrada nesta organização.',
+      'Conversation not found in this organization.',
     );
   }
 
   if (conversa.active_ai_agent_id === agenteDestinoId) {
     throw new TransferenciaDeAgenteRecusada(
       'ja_esta_no_agente',
-      'A conversa já está com este agente.',
+      'The conversation is already with this agent.',
     );
   }
 
@@ -266,13 +266,13 @@ export async function transferirAgenteDaConversa(
   if (destino === null) {
     throw new TransferenciaDeAgenteRecusada(
       'agente_inexistente',
-      'Agente de destino não existe nesta organização ou não tem versão publicada.',
+      'The destination agent doesn\'t exist in this organization or has no published version.',
     );
   }
   if (destino.pausedAt) {
     throw new TransferenciaDeAgenteRecusada(
       'agente_pausado',
-      'O agente de destino está pausado — com ele a conversa ficaria sem resposta.',
+      'The destination agent is paused — with it the conversation would get no reply.',
     );
   }
 
@@ -280,7 +280,7 @@ export async function transferirAgenteDaConversa(
   if (membro === undefined) {
     throw new TransferenciaDeAgenteRecusada(
       'agente_fora_do_roteador',
-      'O agente de destino não é membro do roteador deste número.',
+      'The destination agent isn\'t a member of this number\'s router.',
     );
   }
   const routerId = roteador.id;
@@ -324,7 +324,7 @@ export async function transferirAgenteDaConversa(
     // trilha não nasceu junto, então nada foi gravado.
     throw new TransferenciaDeAgenteRecusada(
       'conversa_nao_encontrada',
-      'Conversa não encontrada nesta organização.',
+      'Conversation not found in this organization.',
     );
   }
 
@@ -381,17 +381,15 @@ export async function ferramentaDePassagemEntreAgentes(
 
   return tool({
     description:
-      'Passa esta conversa para outro agente de IA deste número. A partir da próxima mensagem do ' +
-      'cliente, quem responde é o agente escolhido. Use só quando o assunto é claramente de outro ' +
-      'agente da lista, e avise o cliente antes. Agentes disponíveis:\n' +
-      destinos.map((m) => `- ${m.intentName}: ${m.intentDescription}`).join('\n'),
+      `Hands this conversation to another AI agent on this number. From the customer's next message on, the chosen agent is the one who replies. Use it only when the subject clearly belongs to another agent in the list, and tell the customer first. Available agents:
+${destinos.map((m) => `- ${m.intentName}: ${m.intentDescription}`).join('\n')}`,
     inputSchema: z.object({
-      destino: z.enum([primeiro, ...demais]).describe('a intenção do agente que deve assumir a conversa'),
+      destino: z.enum([primeiro, ...demais]).describe('the intent of the agent that should take over the conversation'),
     }),
     execute: async ({ destino }: { destino: string }) => {
       const membro = porIntencao.get(destino);
       if (membro === undefined) {
-        return { ok: false, error: { code: 'agente_fora_do_roteador', message: 'Destino fora da lista.' } };
+        return { ok: false, error: { code: 'agente_fora_do_roteador', message: 'Destination not in the list.' } };
       }
       try {
         await transferirAgenteDaConversa(db, {
@@ -406,8 +404,7 @@ export async function ferramentaDePassagemEntreAgentes(
           ok: true,
           status: 'transferida',
           message:
-            `Conversa passada para o agente "${destino}", que responde a partir da próxima mensagem ` +
-            'do cliente. Se ainda não avisou o cliente, avise agora e encerre o turno.',
+            `Conversation handed to the agent "${destino}", who replies from the customer's next message on. If you haven't told the customer yet, tell them now and end the turn.`,
         };
       } catch (err) {
         if (err instanceof TransferenciaDeAgenteRecusada) {
@@ -416,7 +413,7 @@ export async function ferramentaDePassagemEntreAgentes(
         ctx.noteRunError(err instanceof Error ? err : new Error(String(err)));
         return {
           ok: false,
-          error: { code: 'internal_error', message: 'erro interno ao passar a conversa — siga atendendo.' },
+          error: { code: 'internal_error', message: 'internal error handing over the conversation — keep serving.' },
         };
       }
     },

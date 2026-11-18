@@ -180,7 +180,7 @@ const camposDoTipo = {
         .max(10_080, { message: "The reminder can't go out more than 7 days (10080 minutes) in advance." }),
     )
     .max(TETO_DE_LEMBRETES_EXTRAS, {
-      message: `No máximo ${TETO_DE_LEMBRETES_EXTRAS} lembretes adicionais por tipo.`,
+      message: `At most ${TETO_DE_LEMBRETES_EXTRAS} additional reminders per type.`,
     })
     // Duplicata não é erro de quem preenche, é ruído: dois degraus iguais
     // produziriam o mesmo aviso duas vezes se algum dia alguém lesse a lista
@@ -435,7 +435,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (error) {
     // 23505 é o slug repetido — recusa esperada, não erro de sistema.
     if (error.code === "23505") {
-      return fail("conflict", `Já existe um tipo com o nome "${lido.data.name}".`, 409, {
+      return fail("conflict", `There's already a type named "${lido.data.name}".`, 409, {
         requestId,
       });
     }

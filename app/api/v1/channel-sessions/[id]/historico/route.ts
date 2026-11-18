@@ -57,7 +57,7 @@ async function sessaoOuFalha(
     return { sessao };
   } catch (err) {
     logger.error("[historico] leitura da sessão falhou", { requestId, detail: err instanceof Error ? err.message : "erro" });
-    return { resposta: fail("internal_error", "Não foi possível ler o canal.", 500, { requestId }) };
+    return { resposta: fail("internal_error", "Couldn't read the channel.", 500, { requestId }) };
   }
 }
 
@@ -148,7 +148,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: "leitura" });
   if (!auth.ok) return auth.response;
   const { id } = await params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Invalid channel.", 422, { requestId });
   const admin = createAdminClient();
   const lida = await sessaoOuFalha(admin, auth.org.orgId, id, requestId);
   if ("resposta" in lida) return lida.resposta;
@@ -165,7 +165,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error) return fail("internal_error", "Não foi possível ler a importação.", 500, { requestId });
+  if (error) return fail("internal_error", "Couldn't read the import.", 500, { requestId });
   const { data: daQueda, error: erroDaQueda } = await admin
     .from(TABELA)
     .select("*")
@@ -176,7 +176,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (erroDaQueda) return fail("internal_error", "Não foi possível ler a importação.", 500, { requestId });
+  if (erroDaQueda) return fail("internal_error", "Couldn't read the import.", 500, { requestId });
   let analise: Record<string, number> | null = null;
   let previaAnalise: PreviaDaAnaliseDoHistorico | null = null;
   if (data && (data as { status?: string }).status === "concluida") {
@@ -185,7 +185,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
       p_org: auth.org.orgId,
       p_importacao: importacaoId,
     });
-    if (erroDoResumo) return fail("internal_error", "Não foi possível ler a análise.", 500, { requestId });
+    if (erroDoResumo) return fail("internal_error", "Couldn't read the analysis.", 500, { requestId });
     analise = (resumo ?? null) as Record<string, number> | null;
     // A contagem e a estimativa que a tela mostra ANTES da confirmação. Durante
     // uma rodada a tela repete o GET a cada 10 s e não oferece rodada nova:
@@ -193,7 +193,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
     const analisando = (analise?.pending ?? 0) + (analise?.running ?? 0) > 0;
     if (!analisando) {
       const lida = await lerPreviaDaAnalise(admin, auth.org.orgId, importacaoId);
-      if ("erro" in lida) return fail("internal_error", "Não foi possível ler a análise.", 500, { requestId });
+      if ("erro" in lida) return fail("internal_error", "Couldn't read the analysis.", 500, { requestId });
       previaAnalise = lida.previa;
     }
   }
@@ -216,9 +216,9 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: true });
   if (!auth.ok) return auth.response;
   const { id } = await params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Canal inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Invalid channel.", 422, { requestId });
   const parsed = corpo.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", "Pedido de importação inválido.", 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", "Invalid import request.", 422, { requestId });
 
   const orgId = auth.org.orgId;
   const admin = createAdminClient();
@@ -242,14 +242,14 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
     // Com uma `rodando` (ou a da queda, `aguardando`) no número, a prévia nova
     // viraria a mais recente no GET e esconderia a que está andando. Duas abas.
     const andamento = await haImportacaoEmAndamento(admin, orgId, id);
-    if ("erro" in andamento) return fail("internal_error", "Não foi possível ler a importação.", 500, { requestId });
-    if (andamento.ocupado) return fail("state_conflict", "Já há uma importação em andamento neste número.", 409, { requestId });
+    if ("erro" in andamento) return fail("internal_error", "Couldn't read the import.", 500, { requestId });
+    if (andamento.ocupado) return fail("state_conflict", "There's already an import in progress on this number.", 409, { requestId });
     let previa;
     try {
       previa = await calcularPrevia(admin, orgId, pedido.escopo, sessao.nomeNoCanal, pedido.dias);
     } catch (err) {
       logger.warn("[historico] prévia falhou", { requestId, detail: err instanceof Error ? err.message : "erro" });
-      return fail("channel_unavailable", "O servidor do canal não respondeu. Tente de novo em instantes.", 502, { requestId });
+      return fail("channel_unavailable", "The channel's server didn't respond. Try again in a moment.", 502, { requestId });
     }
     const { data, error } = await admin
       .from(TABELA)
@@ -264,7 +264,7 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
       } as never)
       .select("*")
       .single();
-    if (error || !data) return fail("internal_error", "Não foi possível gravar a prévia.", 500, { requestId });
+    if (error || !data) return fail("internal_error", "Couldn't save the preview.", 500, { requestId });
     const importacao = data as { id: string };
     auditar("channel.historico_previa", { importacao_id: importacao.id, dias: pedido.dias, previa });
     return ok({ importacao }, { requestId });
@@ -278,27 +278,27 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
       .eq("organization_id", orgId)
       .eq("channel_session_id", id)
       .maybeSingle();
-    if (erroDaImportacao) return fail("internal_error", "Não foi possível ler a importação.", 500, { requestId });
-    if (!importacao) return fail("not_found", "Importação não encontrada.", 404, { requestId });
+    if (erroDaImportacao) return fail("internal_error", "Couldn't read the import.", 500, { requestId });
+    if (!importacao) return fail("not_found", "Import not found.", 404, { requestId });
     if (importacao.status !== "concluida" || importacao.origem !== "manual") {
-      return fail("invalid_state_transition", "Somente uma importação manual concluída pode ser analisada.", 409, { requestId });
+      return fail("invalid_state_transition", "Only a completed manual import can be analyzed.", 409, { requestId });
     }
     const lida = await lerPreviaDaAnalise(admin, orgId, pedido.importacaoId);
-    if ("erro" in lida) return fail("internal_error", "Não foi possível ler a análise.", 500, { requestId });
+    if ("erro" in lida) return fail("internal_error", "Couldn't read the analysis.", 500, { requestId });
     const { previa } = lida;
     // Uma rodada por vez: duas abas (ou dois cliques) somariam duas rodadas e
     // furariam o teto que o administrador confirmou.
     if (previa.em_andamento > 0) {
-      return fail("state_conflict", "Uma rodada de análise ainda está em andamento.", 409, { requestId });
+      return fail("state_conflict", "An analysis round is still in progress.", 409, { requestId });
     }
     if (previa.nesta_rodada === 0) {
-      return fail("state_conflict", "Não há clientes para analisar nesta importação.", 409, { requestId });
+      return fail("state_conflict", "There are no customers to analyze in this import.", 409, { requestId });
     }
     const { data: resumo, error: erroDoResumo } = await admin.rpc("fn_resumo_historico_analise", {
       p_org: orgId,
       p_importacao: pedido.importacaoId,
     });
-    if (erroDoResumo) return fail("internal_error", "Não foi possível ler a análise.", 500, { requestId });
+    if (erroDoResumo) return fail("internal_error", "Couldn't read the analysis.", 500, { requestId });
     // O limite é o que o administrador confirmou. Se a contagem cresceu desde a
     // tela, o excedente fica para a próxima rodada; se diminuiu, vai o que há.
     const { data: enfileiradas, error } = await admin.rpc("fn_enqueue_historico_analise", {
@@ -306,7 +306,7 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
       p_importacao: pedido.importacaoId,
       p_limite: pedido.clientesConfirmados,
     });
-    if (error) return fail("internal_error", "Não foi possível iniciar a análise.", 500, { requestId });
+    if (error) return fail("internal_error", "Couldn't start the analysis.", 500, { requestId });
     const clientesNaRodada = Number(enfileiradas ?? 0);
     auditar("channel.historico_analysis_started", {
       importacao_id: pedido.importacaoId,
@@ -333,15 +333,15 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
   // Com a recuperação da queda aberta, a manual espera: a da queda já tem a vez.
   if (pedido.acao === "importar") {
     const andamento = await haImportacaoEmAndamento(admin, orgId, id);
-    if ("erro" in andamento) return fail("internal_error", "Não foi possível ler a importação.", 500, { requestId });
-    if (andamento.ocupado) return fail("state_conflict", "Já há uma importação em andamento neste número.", 409, { requestId });
+    if ("erro" in andamento) return fail("internal_error", "Couldn't read the import.", 500, { requestId });
+    if (andamento.ocupado) return fail("state_conflict", "There's already an import in progress on this number.", 409, { requestId });
   }
   const daImportacao = () =>
     admin.from(TABELA).select("id, status").eq("id", pedido.importacaoId).eq("organization_id", orgId).eq("channel_session_id", id);
 
   const { data: atual, error: erroDeLeitura } = await daImportacao().maybeSingle();
-  if (erroDeLeitura) return fail("internal_error", "Não foi possível ler a importação.", 500, { requestId });
-  if (!atual) return fail("not_found", "Importação não encontrada.", 404, { requestId });
+  if (erroDeLeitura) return fail("internal_error", "Couldn't read the import.", 500, { requestId });
+  if (!atual) return fail("not_found", "Import not found.", 404, { requestId });
 
   const patch: Record<string, unknown> = { status: t.para, updated_at: new Date().toISOString() };
   if (pedido.acao === "retomar") patch.erro = null;
@@ -355,13 +355,13 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
     .select("*");
   if (error) {
     if ((error as { code?: string }).code === "23505") {
-      return fail("state_conflict", "Já há uma importação em andamento neste número.", 409, { requestId });
+      return fail("state_conflict", "There's already an import in progress on this number.", 409, { requestId });
     }
-    return fail("internal_error", "Não foi possível mudar a importação.", 500, { requestId });
+    return fail("internal_error", "Couldn't change the import.", 500, { requestId });
   }
   const importacao = (mudadas ?? [])[0] as { id: string; status: string } | undefined;
   if (!importacao) {
-    return fail("invalid_state_transition", "Esta importação não pode mais fazer isso.", 409, { requestId });
+    return fail("invalid_state_transition", "This import can no longer do that.", 409, { requestId });
   }
   auditar(t.acao, { importacao_id: importacao.id, de: (atual as { status: string }).status, para: t.para });
   return ok({ importacao }, { requestId });

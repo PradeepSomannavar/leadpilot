@@ -83,7 +83,7 @@ const patchSchema = z
       v.monthly_limit_cents !== undefined ||
       v.alarm_threshold_pct !== undefined ||
       v.enforcement_mode !== undefined,
-    { message: "Informe ao menos um campo: teto, limiar ou modo." },
+    { message: "Enter at least one field: cap, threshold or mode." },
   );
 
 export async function GET(_req: NextRequest): Promise<Response> {
@@ -181,8 +181,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (modoDepois !== "off" && tetoDepois < PISO_DE_TETO_CENTS) {
     return fail(
       "unprocessable_entity",
-      `Para avisar ou parar no limite, o limite precisa ser de pelo menos ${PISO_LEGIVEL} por mês. ` +
-        'Se você só quer acompanhar o gasto sem limite, escolha "Só acompanhar".',
+      `To warn or stop at the limit, the limit must be at least ${PISO_LEGIVEL} per month. If you only want to track spending with no limit, choose "Track only".`,
       422,
       {
         requestId,

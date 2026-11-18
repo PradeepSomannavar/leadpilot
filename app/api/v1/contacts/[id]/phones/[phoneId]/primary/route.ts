@@ -33,7 +33,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   const activeOrg = authz.org;
 
   if (!ehUuid(id) || !ehUuid(phoneId)) {
-    return fail("not_found", "Telefone não encontrado nesta ficha.", 404, { requestId });
+    return fail("not_found", "Phone number not found on this profile.", 404, { requestId });
   }
 
   const supabase = await createClient();

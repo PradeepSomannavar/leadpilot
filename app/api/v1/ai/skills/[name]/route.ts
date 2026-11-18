@@ -78,7 +78,7 @@ export async function GET(
     .eq("name", name)
     .maybeSingle();
   if (ptrErr) {
-    return fail("internal_error", "Erro ao carregar a skill.", 500, { requestId });
+    return fail("internal_error", "Error loading the skill.", 500, { requestId });
   }
   if (!pointer) {
     return fail("not_found", t("The skill isn't installed in this organization."), 404, { requestId });
@@ -90,7 +90,7 @@ export async function GET(
     .eq("id", pointer.version_id)
     .maybeSingle();
   if (verErr) {
-    return fail("internal_error", "Erro ao carregar o corpo da skill.", 500, { requestId });
+    return fail("internal_error", "Error loading the skill's body.", 500, { requestId });
   }
   if (!version) {
     return fail("not_found", t("Skill version not found."), 404, { requestId });
@@ -163,7 +163,7 @@ export async function PUT(
     .maybeSingle();
   if (ptrErr) {
     logger.error("ai.skills.put: falha ao ler o ponteiro", { requestId, error: ptrErr.message });
-    return fail("internal_error", "Erro ao carregar a skill.", 500, { requestId });
+    return fail("internal_error", "Error loading the skill.", 500, { requestId });
   }
   if (!pointer) {
     return fail("not_found", t("The skill isn't installed in this organization."), 404, { requestId });
@@ -178,7 +178,7 @@ export async function PUT(
     .maybeSingle();
   if (verErr) {
     logger.error("ai.skills.put: falha ao ler a versão atual", { requestId, error: verErr.message });
-    return fail("internal_error", "Erro ao carregar a skill.", 500, { requestId });
+    return fail("internal_error", "Error loading the skill.", 500, { requestId });
   }
   // Os arquivos do pacote moram no Storage sob o id da VERSÃO
   // (`skill-references.ts`). Uma versão nova nasce sem eles — por isso a edição
@@ -251,7 +251,7 @@ export async function PUT(
       requestId,
       error: err instanceof Error ? err.message : String(err),
     });
-    return fail("internal_error", "Erro ao salvar a skill.", 500, { requestId });
+    return fail("internal_error", "Error saving the skill.", 500, { requestId });
   }
 
   await audit({

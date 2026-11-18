@@ -62,7 +62,7 @@ export async function GET(): Promise<Response> {
     .order("label", { ascending: true });
 
   if (error) {
-    return fail("internal_error", "Erro ao listar conexões.", 500, { requestId });
+    return fail("internal_error", "Error listing connections.", 500, { requestId });
   }
   return ok(data ?? [], { requestId });
 }
@@ -108,8 +108,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail(
       dns ? "validation_failed" : "external_db_destino_bloqueado",
       dns
-        ? t("Não foi possível resolver o endereço informado. Confira o host.")
-        : t("O endereço informado não é um destino permitido pela política de rede."),
+        ? t("Couldn't resolve the given address. Check the host.")
+        : t("The given address isn't a destination allowed by the network policy."),
       422,
       { requestId, details: { motivo: alvo.motivo } },
     );
@@ -144,12 +144,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (error?.code === "23505") {
       return fail(
         "external_db_label_em_uso",
-        t("Já existe uma conexão com este nome."),
+        t("There's already a connection with this name."),
         409,
         { requestId },
       );
     }
-    return fail("internal_error", "Erro ao criar conexão.", 500, { requestId });
+    return fail("internal_error", "Error creating the connection.", 500, { requestId });
   }
 
   await audit({

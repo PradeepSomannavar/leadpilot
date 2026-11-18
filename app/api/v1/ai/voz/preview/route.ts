@@ -35,7 +35,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
 
 const FRASE_PADRAO =
-  "Olá! Esta é uma prévia de como o seu agente vai soar ao responder em áudio.";
+  "Hi! This is a preview of how your agent will sound when replying with audio.";
 const MODELO_PADRAO = "eleven_multilingual_v2";
 
 // O orçamento limita o GASTO do mês; o rate limit limita o RITMO. Generoso o
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!limite.allowed) {
     return fail(
       "rate_limited",
-      t("Muitas prévias em sequência. Espere um minuto e tente de novo."),
+      t("Too many previews in a row. Wait a minute and try again."),
       429,
       { requestId, headers: { "Retry-After": String(JANELA_SEGUNDOS) } },
     );
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (err instanceof LlmNotConfiguredError) {
       return fail(
         "credential_required",
-        t("Cadastre e valide uma chave do ElevenLabs em Agente de IA → Credenciais antes de ouvir a prévia."),
+        t("Add and validate an ElevenLabs key in AI Agent → Credentials before listening to the preview."),
         422,
         { requestId },
       );
@@ -111,12 +111,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (err instanceof LlmBudgetExceededError) {
       return fail(
         "budget_exceeded",
-        t("O orçamento de IA deste mês acabou, então a prévia não foi gerada. Ajuste o limite em Uso de IA › Orçamento."),
+        t("This month's AI budget has run out, so the preview wasn't generated. Adjust the limit in AI Usage › Budget."),
         402,
         { requestId },
       );
     }
-    return fail("internal_error", t("Falha ao ler a credencial do ElevenLabs."), 500, { requestId });
+    return fail("internal_error", t("Failed to read the ElevenLabs credential."), 500, { requestId });
   }
 
   try {
@@ -157,7 +157,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // `synthesis_401` = chave/voz inválida; qualquer outro = provedor fora —
     // nos dois casos a tela mostra "não consegui gerar a prévia", nunca um
     // áudio quebrado.
-    return fail("synthesis_failed", t("Não consegui gerar a prévia agora. Tente de novo."), 502, {
+    return fail("synthesis_failed", t("Couldn't generate the preview right now. Try again."), 502, {
       requestId,
       details: { error: msg.slice(0, 200) },
     });

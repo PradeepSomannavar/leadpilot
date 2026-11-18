@@ -68,7 +68,7 @@ async function handle(req: NextRequest): Promise<Response> {
       error: erro instanceof Error ? erro.message : String(erro),
       requestId,
     });
-    return fail("internal_error", "Falha ao gerar as tarefas recorrentes.", 500, { requestId });
+    return fail("internal_error", "Failed to generate the recurring tasks.", 500, { requestId });
   }
 }
 

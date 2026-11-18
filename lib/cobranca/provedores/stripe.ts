@@ -315,7 +315,7 @@ function lerEvento(corpoCru: string): SinalDoWebhook | null {
 
 export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobranca {
   const base = dep.baseUrl ?? STRIPE_API_BASE;
-  if (!baseAceita(base)) throw new Error("base da API da Stripe recusada: só a oficial ou loopback");
+  if (!baseAceita(base)) throw new Error("Stripe API base refused: only the official one or loopback");
   const buscar = dep.fetch ?? fetch;
   const esperar = dep.esperar ?? ((ms: number) => new Promise<void>((pronto) => setTimeout(pronto, ms)));
   const novaChave = dep.novaChaveDeIdempotencia ?? randomUUID;
@@ -678,7 +678,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
         url,
         enabled_events: [...EVENTOS_DO_WEBHOOK_STRIPE],
         api_version: STRIPE_VERSION,
-        description: "Cobrança do revendedor",
+        description: "Reseller billing",
         metadata: metadadosDaMarca,
       }),
     );

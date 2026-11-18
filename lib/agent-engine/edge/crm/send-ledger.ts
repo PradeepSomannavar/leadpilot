@@ -136,7 +136,7 @@ export async function sendWithLedger(
     key,
     status,
     message.id,
-    status === "failed" ? "handler marcou a mensagem como failed" : null,
+    status === "failed" ? "handler marked the message as failed" : null,
   );
   return status === "accepted"
     ? { kind: "sent", idempotencyKey: key, crmMessageId: message.id }
@@ -334,7 +334,7 @@ export const MOTIVO_DO_VETO_DA_TRAVA_DE_REPETICAO =
 
 /** O motivo de sempre, para toda causa de não-envio que não é a trava de repetição. */
 export const MOTIVO_DO_PASSO_SEM_ENVIO =
-  "O assistente concluiu este passo sem enviar uma mensagem. Revise o próximo passo.";
+  "The assistant finished this step without sending a message. Review the next step.";
 
 /**
  * A CONTAGEM de repetições de um trace de veto — `null` quando o trace não a tem.
@@ -404,7 +404,7 @@ export async function resultadoDoEnvioDoFollowup(
     };
   }
   if (rows.every((row) => row.status === "vetoed"))
-    return { kind: "skipped", reason: "O envio foi recusado pelas regras do atendimento." };
+    return { kind: "skipped", reason: "The sending was refused by the service rules." };
   if (rows.some((row) => row.status !== "accepted")) throw new Error("followup_message_not_sent");
   return { kind: "sent" };
 }

@@ -111,7 +111,7 @@ export async function restricaoComercialBarra(
   try {
     return await lerEscolha();
   } catch (err) {
-    avisar("restrição comercial não lida — tratada como ligada (falha fechada)", {
+    avisar("commercial restriction not read — treated as on (fail closed)", {
       error: err instanceof Error ? err.message.slice(0, 120) : "erro desconhecido",
     });
     return true;

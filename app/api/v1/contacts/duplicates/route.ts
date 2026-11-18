@@ -177,7 +177,7 @@ export async function GET(): Promise<Response> {
     varridos = await comHashDeCpf(admin, org.orgId, linhas.slice(0, TETO_DE_VARREDURA));
   } catch {
     // Sem o detalhe do erro na resposta: a mensagem do banco não é para quem opera a tela.
-    return fail("internal_error", "Não foi possível ler os dados de duplicados.", 500, {
+    return fail("internal_error", "Couldn't read the duplicates data.", 500, {
       requestId,
     });
   }

@@ -50,7 +50,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .order("ordem", { ascending: true })
     .order("name", { ascending: true })
     .order("id", { ascending: true });
-  if (error) return fail("internal_error", "Erro ao listar os grupos.", 500, { requestId });
+  if (error) return fail("internal_error", "Error listing the groups.", 500, { requestId });
   return ok(data ?? [], { requestId });
 }
 
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .order("ordem", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (erroUltima) return fail("internal_error", "Erro ao criar o grupo.", 500, { requestId });
+  if (erroUltima) return fail("internal_error", "Error creating the group.", 500, { requestId });
   const maior = (ultima as { ordem: number } | null)?.ordem ?? null;
   const ordem = posicaoEntre(maior, null);
 
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (error?.code === "23505") {
       return fail("conflict", t("A group with that name already exists."), 409, { requestId });
     }
-    return fail("internal_error", "Erro ao criar o grupo.", 500, { requestId });
+    return fail("internal_error", "Error creating the group.", 500, { requestId });
   }
 
   void audit({

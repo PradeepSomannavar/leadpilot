@@ -31,7 +31,7 @@ export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> 
       .eq("id", id)
       .maybeSingle();
     if (error) return fail("internal_error", error.message, 500, { requestId });
-    if (!batch) return fail("not_found", "Importação não encontrada.", 404, { requestId });
+    if (!batch) return fail("not_found", "Import not found.", 404, { requestId });
 
     const statusFilter = req.nextUrl.searchParams.get("status");
     let rowsQ = supabase

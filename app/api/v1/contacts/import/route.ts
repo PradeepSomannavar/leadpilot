@@ -90,7 +90,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     const form = await corpo.corpo.formData();
     const f = form.get("file");
-    if (!(f instanceof File)) throw new Error("sem arquivo");
+    if (!(f instanceof File)) throw new Error("no file");
     file = f;
   } catch {
     return fail(

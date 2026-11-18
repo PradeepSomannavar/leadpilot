@@ -61,8 +61,7 @@ function ressalvaDeFechamento(steps: string[]): string {
   if (fechamento.length === 0) return "";
   const nomes = fechamento.map((s) => `«${ROTULO_DO_PASSO[s as LeadStage]}»`).join(" e ");
   return (
-    ` ${nomes} ${plural(fechamento.length, "é exceção", "são exceção")}: ${plural(fechamento.length, "ele só pode apontar", "eles só podem apontar")} ` +
-    `para a etapa de fechamento ou de perda do funil. Se o seu funil não tem essas etapas, isso é com quem instalou o sistema.`
+    ` ${nomes} ${plural(fechamento.length, "é exceção", "são exceção")}: ${plural(fechamento.length, "ele só pode apontar", "eles só podem apontar")} for the closing or loss stage of the pipeline. If your pipeline doesn't have those stages, that's for whoever installed the system.`
   );
 }
 
@@ -79,15 +78,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
       // mandaria o dono da clínica arrumar um funil que já está certo. O texto conta
       // a CONSEQUÊNCIA e devolve a decisão para quem conhece o próprio negócio.
       texto:
-        `No funil "${p.pipeline_name}", ${p.steps.length} ${plural(p.steps.length, "passo do atendimento não tem", "passos do atendimento não têm")} ` +
-        // "card" e não "cartão": é o nome que a tela do conserto usa na opção
-        // «Não mover o card». Um objeto, um nome — senão o usuário lê sobre
-        // "cartão" aqui e procura essa palavra lá.
-        `etapa correspondente: ${nomeiaPassos(p.steps)}. Quando o agente chega em um desses passos, o card do cliente ` +
-        `não se move — ele fica onde está. Às vezes isso é proposital: nem todo funil precisa de uma etapa para cada passo. ` +
-        `Mas se você esperava ver esses clientes andarem sozinhos no quadro, é aqui que falta o vínculo — e você mesmo ` +
-        `escolhe, passo a passo, para qual etapa o card vai.` +
-        ressalvaDeFechamento(p.steps),
+        `In the "${p.pipeline_name}" pipeline, ${p.steps.length} ${plural(p.steps.length, "passo do atendimento não tem", "passos do atendimento não têm")} matching stage: ${nomeiaPassos(p.steps)}. When the agent reaches one of these steps, the customer's card doesn't move — it stays where it is. Sometimes that's intentional: not every pipeline needs a stage for every step. But if you expected to see these customers move on their own on the board, this is where the link is missing — and you choose, step by step, which stage the card goes to.${ressalvaDeFechamento(p.steps)}`,
       // ⚠️ ESTE LINK É O QUE FECHA O CICLO. Antes ele apontava para o quadro com o
       // verbo "Ver", porque não existia lugar nenhum no produto para escrever
       // `agent_stage_hint` — o painel relatava uma lacuna e parava aí. Agora leva
@@ -101,9 +92,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "knowledge-empty",
       texto:
-        `${gaps.knowledge_empty} ${plural(gaps.knowledge_empty, "pergunta de cliente não encontrou", "perguntas de clientes não encontraram")} ` +
-        `resposta nos seus materiais. São os assuntos que ainda faltam escrever — cada um deles é uma conversa em que o ` +
-        `agente teve que improvisar ou passar adiante.`,
+        `${gaps.knowledge_empty} ${plural(gaps.knowledge_empty, "pergunta de cliente não encontrou", "perguntas de clientes não encontraram")} an answer in your materials. These are the topics still to be written — each one is a conversation where the agent had to improvise or pass it on.`,
       href: "/app/ai/knowledge/sources",
       cta: "Abrir a base de conhecimento",
     });
@@ -113,10 +102,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "knowledge-near",
       texto:
-        `Destas, ${gaps.knowledge_near_misses} ${plural(gaps.knowledge_near_misses, "chegou perto", "chegaram perto")}: ` +
-        `havia material parecido, mas não parecido o bastante para o agente arriscar usar. Aqui o conteúdo provavelmente ` +
-        `já existe — só está escrito com palavras diferentes das que o cliente usa. Vale reescrever esses materiais com as ` +
-        `perguntas do jeito que chegam.`,
+        `Of these, ${gaps.knowledge_near_misses} ${plural(gaps.knowledge_near_misses, "chegou perto", "chegaram perto")}: there was similar material, but not similar enough for the agent to risk using it. Here the content probably already exists — it's just written in different words from the ones the customer uses. It's worth rewriting these materials with the questions the way they arrive.`,
       href: "/app/ai/knowledge/sources",
       cta: "Abrir a base de conhecimento",
     });
@@ -126,9 +112,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "router-no-match",
       texto:
-        `Em ${gaps.router_no_match} ${plural(gaps.router_no_match, "conversa", "conversas")} o agente não soube para qual ` +
-        `atendimento encaminhar e usou o atendimento padrão. Se isso se repete, falta cadastrar esse assunto no roteador ` +
-        `do seu número.`,
+        `In ${gaps.router_no_match} ${plural(gaps.router_no_match, "conversa", "conversas")} the agent didn't know which conversation to route to and used the default one. If this keeps happening, that topic needs to be added to your number's router.`,
       href: "/app/ai/routers",
       cta: "Open the routers",
     });
@@ -138,11 +122,9 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "router-failed",
       texto:
-        `Em ${gaps.router_failed} ${plural(gaps.router_failed, "conversa a leitura falhou", "conversas a leitura falhou")} ` +
-        `por problema técnico, e ela caiu no atendimento padrão. Isso não é configuração: é a IA que não respondeu na hora. ` +
-        `Se o número for alto, vale conferir a conexão com o provedor de IA.`,
+        `In ${gaps.router_failed} ${plural(gaps.router_failed, "conversa a leitura falhou", "conversas a leitura falhou")} because of a technical problem, and it fell into the default conversation. This isn't configuration: it's the AI that didn't answer in time. If the number is high, it's worth checking the connection to the AI provider.`,
       href: "/app/ai/credentials",
-      cta: "Conferir a conexão de IA",
+      cta: "Check the AI connection",
     });
   }
 
@@ -167,22 +149,22 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
 export function boaNoticia(buscas: number, decisoes: number, funis: number): string {
   const partes: string[] = [];
   if (buscas > 0) partes.push("toda pergunta encontrou resposta nos seus materiais");
-  if (decisoes > 0) partes.push("toda conversa achou para onde ir");
-  if (funis > 0) partes.push("todo passo do atendimento tem uma etapa do funil que o recebe");
+  if (decisoes > 0) partes.push("every conversation found where to go");
+  if (funis > 0) partes.push("every step of the conversation has a pipeline stage that receives it");
 
   const faltando: string[] = [];
-  if (buscas === 0) faltando.push("ninguém consultou sua base de conhecimento");
-  if (decisoes === 0) faltando.push("nenhuma conversa foi encaminhada");
-  if (funis === 0) faltando.push("você ainda não tem nenhum funil montado");
+  if (buscas === 0) faltando.push("nobody looked up your knowledge base");
+  if (decisoes === 0) faltando.push("no conversation was routed");
+  if (funis === 0) faltando.push("you don't have any pipeline set up yet");
 
   // Nenhuma evidência: a tela não tem o que elogiar, e dizer "nada travando"
   // seco seria elogio. Abre pelo motivo, não pela boa notícia.
   if (partes.length === 0) {
-    return `Ainda não dá para dizer se algo está travando: ${faltando.join(", ")}. Volte aqui depois que seu agente tiver atendido.`;
+    return `It's not possible to say yet whether anything is stuck: ${faltando.join(", ")}. Come back after your agent has handled conversations.`;
   }
-  const frase = `Nada travando neste período: ${partes.join(", ")}.`;
+  const frase = `Nothing stuck in this period: ${partes.join(", ")}.`;
   if (faltando.length === 0) return frase;
-  return `${frase} Uma ressalva: ${faltando.join(", ")} — sobre isso não dá para dizer nem que está bem nem que está mal.`;
+  return `${frase} One caveat: ${faltando.join(", ")} — about that it's not possible to say whether it's fine or not.`;
 }
 
 export function EvolutionGaps({

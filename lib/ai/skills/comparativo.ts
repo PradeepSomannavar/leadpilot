@@ -91,15 +91,15 @@ export function diffLinhas(base: string, alvo: string): { adicionadas: number; r
 }
 
 const CAMPO_ARTIGO: Record<ComparativoSkill["mudou_em"][number], string> = {
-  descricao: "a descrição",
-  matcher: "as palavras-chave de ativação",
+  descricao: "the description",
+  matcher: "the activation keywords",
   corpo: "o procedimento (corpo)",
 };
 
 /** Junta "a descrição" + "o procedimento (corpo)" → "a descrição e o procedimento (corpo)". */
 function montarResumo(mudouEm: ComparativoSkill["mudou_em"]): string {
-  if (mudouEm.length === 0) return "Nada mudou entre a cópia e o catálogo.";
-  if (mudouEm.length === 1) return `Mudou só ${CAMPO_ARTIGO[mudouEm[0]!]}`;
+  if (mudouEm.length === 0) return "Nothing changed between the copy and the catalog.";
+  if (mudouEm.length === 1) return `Only ${CAMPO_ARTIGO[mudouEm[0]!]} changed`;
   const ultimo = mudouEm[mudouEm.length - 1]!;
   const antes = mudouEm.slice(0, -1).map((campo) => CAMPO_ARTIGO[campo]);
   const texto = `${antes.join(", ")} e ${CAMPO_ARTIGO[ultimo]}`;

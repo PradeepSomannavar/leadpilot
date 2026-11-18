@@ -143,7 +143,7 @@ export function actorParaAtividade(actor: Actor): {
 
 /** "Movido de Avaliação para Proposta enviada" — o porquê legível do 2.2. */
 export function stageChangeReason(fromStageName: string | null, toStageName: string | null): string {
-  if (fromStageName && toStageName) return `Movido de ${fromStageName} para ${toStageName}`;
-  if (toStageName) return `Movido para ${toStageName}`;
+  if (fromStageName && toStageName) return `Moved from ${fromStageName} to ${toStageName}`;
+  if (toStageName) return `Moved to ${toStageName}`;
   return "Changed stage";
 }

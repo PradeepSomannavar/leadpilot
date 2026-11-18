@@ -34,9 +34,9 @@ export type Mudanca = z.infer<typeof mudancaSchema>;
 
 const respostaShape = {
   mudancas: z.array(mudancaSchema)
-    .describe("As mudanças pedidas pela instrução — SÓ elas, nada que não foi pedido."),
+    .describe("The changes the instruction asks for — ONLY those, nothing that wasn't asked."),
   nao_entendido: z.string().nullable()
-    .describe("Preenchido quando a instrução não descreve uma mudança nesta proposta."),
+    .describe("Filled in when the instruction doesn't describe a change in this proposal."),
 };
 
 export interface EstadoDaProposta {
@@ -80,9 +80,9 @@ function promptDoEstado(estado: EstadoDaProposta): string {
     .join("\n");
   return [
     `Proposta atual:`,
-    `Título: ${estado.titulo}`,
-    `Validade: ${estado.valid_until ?? "não definida"}`,
-    `Condições: ${estado.condicoes ?? "nenhuma"}`,
+    `Title: ${estado.titulo}`,
+    `Validade: ${estado.valid_until ?? "not defined"}`,
+    `Terms: ${estado.condicoes ?? "nenhuma"}`,
     `Briefing atual (jsonb): ${JSON.stringify(estado.briefing)}`,
     `Itens:`,
     itens,
@@ -99,7 +99,11 @@ export async function gerarMudancas(input: {
   const messages: ModelMessage[] = [
     {
       role: "user",
-      content: `${promptDoEstado(input.estado)}\n\nInstrução do usuário: ${input.instrucao}\n\nChame a ferramenta propor_mudancas SEMPRE, mesmo se a instrução não descrever nenhuma mudança válida — nesse caso, mudancas: [] e explique em nao_entendido.`,
+      content: `${promptDoEstado(input.estado)}
+
+User's instruction: ${input.instrucao}
+
+ALWAYS call the propor_mudancas tool, even if the instruction doesn't describe any valid change — in that case, mudancas: [] and explain in nao_entendido.`,
     },
   ];
 
@@ -107,13 +111,7 @@ export async function gerarMudancas(input: {
     tenantId: input.tenantId,
     purpose: "proposal_assistant",
     system:
-      "Você ajusta uma proposta comercial a partir de uma instrução curta, usando a ferramenta " +
-      "propor_mudancas. Devolva só as mudanças pedidas — nunca mexa em item ou campo que a " +
-      "instrução não mencionou. Para informação de briefing (segmento, serviço, estágio, " +
-      "identidade, público, objetivo do projeto), use tipo 'editar_briefing' com 'campo' em " +
-      "caminho pontuado (ex.: project.name, project.objective, client.company_or_name, " +
-      "scope.pages_list) — são os MESMOS nomes que o documento final usa, então o valor " +
-      "aparece direto na proposta.",
+      "You adjust a commercial proposal based on a short instruction, using the propor_mudancas tool. Return only the requested changes — never touch an item or field the instruction didn't mention. For briefing information (segment, service, stage, identity, audience, project goal), use type 'editar_briefing' with 'campo' as a dotted path (e.g.: project.name, project.objective, client.company_or_name, scope.pages_list) — they're the SAME names the final document uses, so the value shows up directly in the proposal.",
     messages,
     tools: {
       propor_mudancas: tool({
@@ -128,7 +126,7 @@ export async function gerarMudancas(input: {
   // (ver aviso em lib/agent-engine/agent/operator-turn.ts:154).
   const chamada = result.toolCalls?.find((c) => c.toolName === "propor_mudancas");
   if (!chamada) {
-    return { mudancas: [], nao_entendido: "O assistente não conseguiu interpretar esta instrução." };
+    return { mudancas: [], nao_entendido: "The assistant couldn't interpret this instruction." };
   }
   const parsed = z.object(respostaShape).safeParse(chamada.input);
   if (!parsed.success) {

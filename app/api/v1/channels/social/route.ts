@@ -61,7 +61,7 @@ const inputSchema = z.discriminatedUnion("action", [
 function publicBase(): string {
   const url = new URL(env.NEXT_PUBLIC_APP_URL);
   if (url.protocol !== "https:" || url.hostname === "placeholder.invalid")
-    throw new SocialError("Configure o endereço público da instalação.", 422);
+    throw new SocialError("Set the installation's public address.", 422);
   return url.origin;
 }
 function failure(error: unknown, requestId: string) {
@@ -69,7 +69,7 @@ function failure(error: unknown, requestId: string) {
     "social_unavailable",
     error instanceof SocialError
       ? error.message
-      : "Não foi possível concluir a operação nas redes sociais. Tente novamente.",
+      : "Couldn't complete the operation on social networks. Try again.",
     error instanceof SocialError ? error.status : 502,
     { requestId, headers },
   );
@@ -183,7 +183,7 @@ export async function POST(req: Request) {
       if (body.action === "health") {
         const accounts = await listSocialAccounts(config.key, config.profileId);
         if (!accounts.some((a) => a._id === body.account_id))
-          throw new SocialError("Conta não encontrada neste perfil.", 404);
+          throw new SocialError("Account not found in this profile.", 404);
         const health = z
           .object({
             status: z.string(),
@@ -215,7 +215,7 @@ export async function POST(req: Request) {
         .parse(await socialRequest(config.key, `connect/${body.platform}?${query}`));
       const url = new URL(connection.authUrl);
       if (url.protocol !== "https:" || url.username || url.password)
-        throw new SocialError("Endereço de autorização inválido.");
+        throw new SocialError("Invalid authorization address.");
       result = { auth_url: url.toString() };
     }
     void audit({

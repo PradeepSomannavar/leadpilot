@@ -52,7 +52,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -111,7 +111,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (message === "router_not_found")
       return fail("not_found", t("Router not found."), 404, { requestId });
     if (message === "member_agent_not_found")
-      return fail("validation_failed", t("Um dos agentes não existe nesta organização."), 422, {
+      return fail("validation_failed", t("One of the agents doesn't exist in this organization."), 422, {
         requestId,
       });
     if (message === "member_flow_not_found")

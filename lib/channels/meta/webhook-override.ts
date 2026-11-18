@@ -49,7 +49,7 @@ function motivoDoErro(res: RespostaDaGraph): string {
   return (
     b?.error?.error_data?.details ??
     b?.error?.message ??
-    (res.status === 0 ? "rede indisponível" : `http_${res.status}`)
+    (res.status === 0 ? "network unavailable" : `http_${res.status}`)
   );
 }
 
@@ -71,7 +71,7 @@ async function postNaGraph(url: string, token: string, corpo: unknown): Promise<
     return {
       ok: false,
       status: 0,
-      body: { error: { message: `rede indisponível: ${err instanceof Error ? err.message : "erro"}` } },
+      body: { error: { message: `network unavailable: ${err instanceof Error ? err.message : "erro"}` } },
     };
   }
 }

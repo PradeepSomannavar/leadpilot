@@ -70,5 +70,5 @@ export async function recusaDeMidiaForaDaJanela(
   const ultimoInbound = (conversa?.last_inbound_at as string | null | undefined) ?? null;
 
   if (canalAceitaTextoLivreAgora(provider, ultimoInbound, input.agora)) return null;
-  return "A janela de 24 horas deste canal está fechada: fora dela só um modelo aprovado pode sair, e mídia com legenda é mensagem livre. A mídia não foi enviada, e o texto não saiu sozinho.";
+  return "This channel's 24-hour window is closed: outside it only an approved template can go out, and media with a caption is a free-form message. The media wasn't sent, and the text didn't go out on its own.";
 }

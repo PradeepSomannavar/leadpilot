@@ -28,10 +28,7 @@ const pedidosInputShape = {
 export const crmListContactOrders: McpToolDefinition<typeof pedidosInputShape> = {
   name: "crm_list_contact_orders",
   description:
-    "Lista os pedidos de um contato, do mais recente para o mais antigo, com status, valor, " +
-    "forma de pagamento, situação de entrega e código de rastreio. Use antes de prometer prazo " +
-    "ou repetir oferta: o cliente pode já ter comprado." +
-    " Em conversa de atendimento, devolve apenas os pedidos do contato desta conversa.",
+    "Lists a contact's orders, from most recent to oldest, with status, amount, payment method, delivery status and tracking code. Use it before promising a time frame or repeating an offer: the customer may have already bought. In a support conversation, it returns only the orders of this conversation's contact.",
   inputSchema: pedidosInputShape,
   category: "read",
   requiresRole: "agent",
@@ -58,8 +55,7 @@ export const crmListContactOrders: McpToolDefinition<typeof pedidosInputShape> =
         permitido: false,
         motivo: "fora_da_conversa",
         mensagem:
-          "esta conversa é com outra pessoa — os pedidos de um cliente que não é o desta " +
-          "conversa não são seus para ver; siga a conversa com quem está falando.",
+          "this conversation is with another person — the orders of a customer who isn't this conversation's aren't yours to see; carry on the conversation with whoever is talking.",
       };
     }
     const { data, error } = await ctx.supabase
@@ -80,7 +76,7 @@ export const crmListContactOrders: McpToolDefinition<typeof pedidosInputShape> =
         // Pedido anonimizado por LGPD continua contando para histórico, mas o
         // conteúdo não volta: dizer isso é melhor que devolver campos vazios e
         // deixar o modelo concluir que o cliente nunca comprou.
-        ...(p.is_anonymized ? { aviso: "pedido anonimizado a pedido do titular" } : {}),
+        ...(p.is_anonymized ? { aviso: "order anonymized at the data subject's request" } : {}),
       })),
     };
   },
@@ -95,7 +91,7 @@ const produtosInputShape = {
     .string()
     .trim()
     .min(2)
-    .describe("o que a pessoa disse — pode ser o nome, a marca, o código ou tudo junto"),
+    .describe("what the person said — it can be the name, the brand, the code or all of them together"),
   limite: z.number().int().min(1).max(20).optional().default(8),
   somente_disponiveis: z.boolean().optional().default(true),
 };
@@ -139,17 +135,12 @@ export function avisosDaBusca(input: { empate: boolean; ignorados: readonly stri
   const avisos: string[] = [];
   if (input.ignorados.length > 0) {
     avisos.push(
-      `não há produto com ${input.ignorados.join(" nem ")} no catálogo desta loja. ` +
-        "O que está aqui foi encontrado IGNORANDO esse número. Se ele era a capacidade, o " +
-        "tamanho ou o modelo que a pessoa pediu, diga que a loja não tem essa opção — " +
-        "NÃO responda o preço destes como se fossem o que ela pediu. Se era quantidade ou " +
-        "orçamento, siga normalmente.",
+      `there's no product with ${input.ignorados.join(" nem ")} in this store's catalog. What's here was found IGNORING that number. If it was the capacity, size or model the person asked for, say the store doesn't have that option — DON'T reply with these prices as if they were what they asked for. If it was a quantity or budget, carry on normally.`,
     );
   }
   if (input.empate) {
     avisos.push(
-      "mais de um produto casa igualmente o que a pessoa disse, e o preço deles é diferente. " +
-        "Pergunte qual é antes de responder valor.",
+      "more than one product equally matches what the person said, and their prices are different. Ask which one before giving a price.",
     );
   }
   return avisos.join(" ");
@@ -185,20 +176,7 @@ export function motivoDoVazioDaBusca(resultado: unknown): string | null {
 export const crmSearchProducts: McpToolDefinition<typeof produtosInputShape> = {
   name: "crm_search_products",
   description:
-    "Busca no catálogo da loja e devolve o PREÇO EXATO, o que está disponível e o código de cada " +
-    "produto. Use SEMPRE que a pessoa perguntar preço, e responda com o valor que voltar aqui — " +
-    "nunca com um valor que você lembra ou estima: preço errado dito a um cliente é promessa que a " +
-    "loja terá de cumprir ou desfazer. " +
-    "Passe o que a pessoa escreveu, do jeito que ela escreveu: a busca entende erro de digitação " +
-    "('ifone') e acha por marca, categoria ou código. " +
-    "⚠️ SE VOLTAR MAIS DE UM produto com `empate: true`, NÃO escolha por conta própria — os dois " +
-    "casam igualmente o que ela disse, e a diferença entre eles é de preço. Pergunte qual é. " +
-    "Lista vazia só significa que a loja não tem esse item quando a busca conseguiu varrer o " +
-    "catálogo INTEIRO: se a resposta disser que a varredura foi parcial, não afirme que a loja não " +
-    "tem — diga que vai confirmar com a equipe. Em qualquer caso, não invente preço e nunca " +
-    "invente um valor que você lembra. " +
-    "Produto com `fotos` tem foto cadastrada: ao apresentá-lo, passe o `codigo` dele em " +
-    "`produto_codigo` no send_message, e a foto vai junto com o texto.",
+    "Searches the store's catalog and returns the EXACT PRICE, what's available and each product's code. Use it ALWAYS when the person asks for a price, and reply with the value that comes back here — never with a value you remember or estimate: a wrong price told to a customer is a promise the store will have to keep or undo. Pass what the person wrote, the way they wrote it: the search understands typos ('ifone') and finds by brand, category or code. ⚠️ IF MORE THAN ONE product comes back with `empate: true`, DON'T choose on your own — both equally match what they said, and the difference between them is the price. Ask which one. An empty list only means the store doesn't have the item when the search managed to scan the WHOLE catalog: if the response says the scan was partial, don't claim the store doesn't have it — say you'll confirm with the team. In any case, don't make up a price and never make up a value you remember. A product with `fotos` has a photo saved: when presenting it, pass its `codigo` in `produto_codigo` in send_message, and the photo goes along with the text.",
   inputSchema: produtosInputShape,
   category: "read",
   requiresRole: "agent",
@@ -325,7 +303,7 @@ export const crmSearchProducts: McpToolDefinition<typeof produtosInputShape> = {
           // declarado — "não achei um produto que dê para vender" —, não sucesso.
           motivo: "sem_estoque" satisfies MotivoDeVazio,
           mensagem:
-            "esse produto existe no catálogo, mas está sem estoque. Não prometa: ofereça avisar quando chegar.",
+            "that product exists in the catalog, but it's out of stock. Don't promise: offer to let them know when it arrives.",
         };
       }
       // Afirmar ausência exige ter varrido o catálogo inteiro. Sobre uma
@@ -345,14 +323,11 @@ export const crmSearchProducts: McpToolDefinition<typeof produtosInputShape> = {
         // varredura parcial é "não sei", ausência é "não tem" (#484).
         motivo: (varreduraParcial ? "varredura_parcial" : "nao_encontrado") satisfies MotivoDeVazio,
         mensagem: varreduraParcial
-          ? `não encontrei entre os ${linhas.length} produtos que consegui consultar, e ` +
-            (total === null
+          ? `I didn't find it among the ${linhas.length} products I was able to look up, and ${(total === null
               ? "o servidor não informou quantos produtos o catálogo desta loja tem ao todo: " +
                 "eu não sei. "
-              : `o catálogo desta loja tem ${total}. `) +
-            "NÃO diga que a loja não tem — diga que vai confirmar com a equipe. Se a pessoa souber " +
-            "o código ou o nome exato, peça: com ele a busca acha."
-          : "não há nada com esse nome no catálogo da loja. Não invente preço — diga que vai confirmar com a equipe.",
+              : `o catálogo desta loja tem ${total}. `)}DON'T say the store doesn't have it — say you'll confirm with the team. If the person knows the exact code or name, ask for it: with it the search finds it.`
+          : "there's nothing with that name in the store's catalog. Don't make up a price — say you'll confirm with the team.",
       };
     }
 

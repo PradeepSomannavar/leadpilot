@@ -42,10 +42,10 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 const ERRO: Record<string, string> = {
-  validation_failed: "Confira a lista: alguma etiqueta passou do tamanho ou do limite.",
+  validation_failed: "Check the list: some tag is over the size or the limit.",
   unauthenticated: "Your session expired. Sign in again.",
   forbidden_tenant: "You're not in any active organization.",
-  forbidden_role: "Só um gerente ou administrador pode mudar esta lista.",
+  forbidden_role: "Only a manager or administrator can change this list.",
   mfa_required: "Confirm your second factor to save this change.",
   erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };

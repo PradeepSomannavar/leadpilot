@@ -253,15 +253,13 @@ function derivarCorEscura(
     if (noHex) {
       return recusar(
         "semente_invalida",
-        "a cor do tema escuro não é um hex de cor (#rgb ou #rrggbb); " +
-          "o tema escuro continua derivando da cor principal",
+        "the dark theme color isn't a color hex (#rgb or #rrggbb); the dark theme keeps deriving from the main color",
       );
     }
     const campos = [...new Set(lido.error.issues.map((i) => i.path.join(".") || "(raiz)"))].sort();
     return recusar(
       "envelope_malformado",
-      `a cor do tema escuro está fora da forma esperada (${campos.join(", ")}); ` +
-        `o tema escuro continua derivando da cor principal`,
+      `the dark theme color is outside the expected form (${campos.join(", ")}); the dark theme keeps deriving from the main color`,
     );
   }
 
@@ -269,8 +267,7 @@ function derivarCorEscura(
   if (envelope.format !== FORMATO_ATUAL) {
     return recusar(
       "formato_desconhecido",
-      `formato ${envelope.format} não é o desta versão (${FORMATO_ATUAL}); ` +
-        `o tema escuro continua derivando da cor principal`,
+      `format ${envelope.format} isn't this version's (${FORMATO_ATUAL}); the dark theme keeps deriving from the main color`,
     );
   }
   if (envelope.algo !== ALGORITMO_ATUAL) {
@@ -282,15 +279,13 @@ function derivarCorEscura(
       origem,
       tema: "escuro",
       alvo: "--color-accent",
-      detalhe: `a cor do tema escuro veio gravada na versão ${envelope.algo}; ` +
-        `esta instalação deriva na ${ALGORITMO_ATUAL}`,
+      detalhe: `the dark theme color was saved in version ${envelope.algo}; this installation derives in ${ALGORITMO_ATUAL}`,
     });
   }
   if (!ehPapelConhecido(envelope.papel_da_semente) || envelope.papel_da_semente !== "accent") {
     return recusar(
       "papel_nao_pinta",
-      "a cor do tema escuro foi configurada só como identidade; " +
-        "o tema escuro continua derivando da cor principal",
+      "the dark theme color was set only as identity; the dark theme keeps deriving from the main color",
     );
   }
 
@@ -303,7 +298,7 @@ function derivarCorEscura(
         origem,
         tema: "escuro",
         alvo: "--color-accent",
-        detalhe: "a cor do tema escuro é neutra; o tema escuro pinta com a escala do produto",
+        detalhe: "the dark theme color is neutral; the dark theme paints with the product's scale",
       });
       return { semente, derivada };
     }
@@ -338,7 +333,7 @@ function resolverCor(
   // AUSENTE é a instalação de fábrica e não merece aviso nenhum — avisar sobre o
   // caso normal ensina o operador a ignorar avisos.
   if (cru === null || (typeof cru === "object" && Object.keys(cru).length === 0)) {
-    anotar("cor_ausente", "a camada declara cor, mas sem conteúdo");
+    anotar("cor_ausente", "the layer declares a color, but with no content");
     return { cor: null, motivos };
   }
   if (cru === undefined) return { cor: null, motivos };
@@ -353,12 +348,12 @@ function resolverCor(
     // cor mal digitada, e o operador iria procurar o erro no lugar errado.
     const noHex = lido.error.issues.some((i) => i.path[0] === "semente_hex" && i.code === "custom");
     if (noHex) {
-      anotar("semente_invalida", "semente_hex não é um hex de cor (#rgb ou #rrggbb)");
+      anotar("semente_invalida", "semente_hex isn't a color hex (#rgb or #rrggbb)");
     } else {
       const campos = [
         ...new Set(lido.error.issues.map((i) => i.path.join(".") || "(raiz)")),
       ].sort();
-      anotar("envelope_malformado", `campos fora da forma esperada: ${campos.join(", ")}`);
+      anotar("envelope_malformado", `fields outside the expected form: ${campos.join(", ")}`);
     }
     return { cor: null, motivos };
   }
@@ -371,8 +366,7 @@ function resolverCor(
   if (envelope.format !== FORMATO_ATUAL) {
     anotar(
       "formato_desconhecido",
-      `formato ${envelope.format} não é o desta versão (${FORMATO_ATUAL}); ` +
-        `a cor do produto permanece`,
+      `format ${envelope.format} isn't this version's (${FORMATO_ATUAL}); the product color stays`,
     );
     return { cor: null, motivos };
   }
@@ -383,8 +377,7 @@ function resolverCor(
   if (envelope.algo !== ALGORITMO_ATUAL) {
     anotar(
       "algoritmo_desconhecido",
-      `derivação gravada na versão ${envelope.algo}; esta instalação deriva na ` +
-        `${ALGORITMO_ATUAL} e usa a semente como entrada`,
+      `derivation saved in version ${envelope.algo}; this installation derives in ${ALGORITMO_ATUAL} and uses the seed as input`,
     );
   }
 
@@ -397,7 +390,7 @@ function resolverCor(
     // `--color-brand`, que é inerte: nenhum componente muda de cor por ela).
     anotar(
       "papel_desconhecido",
-      "papel da semente não é conhecido nesta versão; a cor não pinta a interface",
+      "the seed's role isn't known in this version; the color doesn't paint the interface",
       "--color-brand",
     );
     return { cor: { semente, papel: "desconhecido", derivada: null }, motivos };
@@ -406,7 +399,7 @@ function resolverCor(
   if (papel !== "accent") {
     anotar(
       "papel_nao_pinta",
-      "a semente foi configurada só como identidade; a interface segue com a cor do produto",
+      "the seed was set only as identity; the interface keeps the product color",
       "--color-brand",
     );
     return { cor: { semente, papel, derivada: null }, motivos };

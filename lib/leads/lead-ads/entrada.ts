@@ -251,7 +251,7 @@ function tituloDoCard(lead: LeadDoFormulario): string {
   // "Novo contato pelo …".
   if (lead.telefone) return lead.telefone;
   if (lead.email) return lead.email;
-  return "Lead do formulário da Meta";
+  return "Lead from the Meta form";
 }
 
 /**

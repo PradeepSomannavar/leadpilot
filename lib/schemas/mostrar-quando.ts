@@ -124,8 +124,8 @@ const valorDaCondicao = z.union([
   z
     .string()
     .max(200)
-    .refine((s) => s.trim().length > 0, { message: "O valor da condição não pode ficar vazio" }),
-  z.number().refine(Number.isFinite, { message: "Número inválido na condição" }),
+    .refine((s) => s.trim().length > 0, { message: "The condition's value can't be empty" }),
+  z.number().refine(Number.isFinite, { message: "Invalid number in the condition" }),
   z.boolean(),
 ]);
 
@@ -149,7 +149,7 @@ export const condicaoDeMostraSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["valor"],
-        message: "A condição precisa de um valor ao lado do operador",
+        message: "The condition needs a value next to the operator",
       });
       return;
     }
@@ -157,7 +157,7 @@ export const condicaoDeMostraSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["operador"],
-        message: "A condição precisa de um operador: igual, contem ou maior_que",
+        message: "The condition needs an operator: igual, contem or maior_que",
       });
     }
   });

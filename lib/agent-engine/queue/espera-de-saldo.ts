@@ -49,7 +49,7 @@ import { rescheduleJob, type JobRow, type Queryable } from './queue';
 export const JANELA_DA_ESPERA_MS = 6 * 60 * 60_000;
 
 /** Marca no `last_error` do job que está esperando saldo (é o que o distingue na volta). */
-export const PREFIXO_DA_ESPERA = 'aguardando saldo do provedor de IA: ';
+export const PREFIXO_DA_ESPERA = 'waiting for AI provider credit: ';
 
 /** Título do aviso na Central, em português — a chave do dicionário. */
 export const TITULO_DO_AVISO = 'The AI is out of balance with the provider';

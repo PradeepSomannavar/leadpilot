@@ -84,7 +84,7 @@ export async function PATCH(
       .eq("organization_id", authz.org.orgId)
       .eq("id", id)
       .maybeSingle();
-    if (erroDaLeitura) return fail("internal_error", "Erro ao salvar o produto.", 500, { requestId });
+    if (erroDaLeitura) return fail("internal_error", "Error saving the product.", 500, { requestId });
     if (!atual) return fail("not_found", t("Product not found."), 404, { requestId });
     antigas = ((atual as { fotos: string[] | null }).fotos ?? []).slice();
 
@@ -112,7 +112,7 @@ export async function PATCH(
     if (error.code === "23505") {
       return fail("conflict", t("A product with that code already exists."), 409, { requestId });
     }
-    return fail("internal_error", "Erro ao salvar o produto.", 500, { requestId });
+    return fail("internal_error", "Error saving the product.", 500, { requestId });
   }
   // `maybeSingle` devolve null quando a RLS barrou ou o id não é desta org — os
   // dois são "não existe para você", e 404 é a resposta honesta.
@@ -170,7 +170,7 @@ export async function DELETE(
     .select("id, fotos")
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao remover o produto.", 500, { requestId });
+  if (error) return fail("internal_error", "Error removing the product.", 500, { requestId });
   if (!data) return fail("not_found", t("Product not found."), 404, { requestId });
   // As fotos saem junto: a linha era a única referência a elas.
   await apagarDoBucket(authz.org.orgId, id, (data as { fotos: string[] | null }).fotos ?? [], requestId);

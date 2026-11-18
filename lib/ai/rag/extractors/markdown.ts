@@ -38,7 +38,7 @@ export class ArquivoBinarioError extends Error {
 export function extractMarkdownText(buffer: Buffer): string {
   const decodificado = decodificarBytesDeTexto(buffer);
   if ("binario" in decodificado) {
-    throw new ArquivoBinarioError("os bytes não formam Markdown nem texto puro");
+    throw new ArquivoBinarioError("the bytes don't form Markdown or plain text");
   }
   const raw = decodificado.texto;
 

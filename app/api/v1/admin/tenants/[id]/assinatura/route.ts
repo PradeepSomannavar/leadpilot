@@ -96,12 +96,12 @@ export async function POST(req: NextRequest, rota: Rota) {
     return fail("validation_failed", "Informe o plano", 400, { requestId, details: corpo.error.flatten() });
   }
   const org = await lerOrgDoTenant(admin, tenantId);
-  if (org === "erro") return fail("internal_error", "Não foi possível ler a empresa", 500, { requestId });
+  if (org === "erro") return fail("internal_error", "Couldn't read the company", 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
   const plano = await lerPlano(admin, corpo.data.plano_id);
-  if (plano === "erro") return fail("internal_error", "Não foi possível ler o plano", 500, { requestId });
+  if (plano === "erro") return fail("internal_error", "Couldn't read the plan", 500, { requestId });
   if (!plano || plano.arquivado_em !== null) {
-    return fail("plano_invalido", "Plano não encontrado ou arquivado.", 422, { requestId });
+    return fail("plano_invalido", "Plan not found or archived.", 422, { requestId });
   }
 
   const { data: linha, error } = await admin
@@ -115,9 +115,9 @@ export async function POST(req: NextRequest, rota: Rota) {
     .select(COLUNAS)
     .single();
   if (error?.code === "23505") {
-    return fail("state_conflict", "Esta empresa já tem assinatura. Use Trocar plano.", 409, { requestId });
+    return fail("state_conflict", "This company already has a subscription. Use Change plan.", 409, { requestId });
   }
-  if (error || !linha) return fail("internal_error", "Não foi possível atribuir o plano", 500, { requestId });
+  if (error || !linha) return fail("internal_error", "Couldn't assign the plan", 500, { requestId });
 
   auditar(a, "cobranca.plano_trocado", { de: null, para: plano.id, quando: "atribuido" });
   return ok(linha, { status: 201, requestId });
@@ -153,7 +153,7 @@ export async function DELETE(_req: NextRequest, rota: Rota) {
   const { admin, ator, tenantId, requestId } = a;
 
   const org = await lerOrgDoTenant(admin, tenantId);
-  if (org === "erro") return fail("internal_error", "Não foi possível ler a empresa", 500, { requestId });
+  if (org === "erro") return fail("internal_error", "Couldn't read the company", 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
 
   const { data: lida, error: erroDeLeitura } = await admin
@@ -161,7 +161,7 @@ export async function DELETE(_req: NextRequest, rota: Rota) {
     .select("plano_id, provedor, provedor_cliente_id")
     .eq("organization_id", tenantId)
     .maybeSingle();
-  if (erroDeLeitura) return fail("internal_error", "Não foi possível ler a assinatura", 500, { requestId });
+  if (erroDeLeitura) return fail("internal_error", "Couldn't read the subscription", 500, { requestId });
   const linha = lida as { plano_id: string; provedor: ProvedorDeCobranca | null; provedor_cliente_id: string | null } | null;
 
   let apagada: { plano_id: string } | null = null;
@@ -176,7 +176,7 @@ export async function DELETE(_req: NextRequest, rota: Rota) {
         logger.warn("cobranca.isencao_sem_leitura", { organization_id: tenantId, erro: e instanceof Error ? e.message : "desconhecido" });
         return fail(
           "provedor_indisponivel",
-          "Não foi possível confirmar com o provedor de pagamento se ainda há cobrança. Nada foi apagado; tente de novo.",
+          "Couldn't confirm with the payment provider whether there are still charges. Nothing was deleted; try again.",
           503,
           { requestId },
         );
@@ -184,7 +184,7 @@ export async function DELETE(_req: NextRequest, rota: Rota) {
       if (vivas > 0) {
         return fail(
           "assinatura_viva_no_provedor",
-          "Esta empresa ainda tem assinatura ativa no provedor de pagamento. Cancele lá antes de isentar.",
+          "This company still has an active subscription with the payment provider. Cancel it there before exempting.",
           409,
           { requestId },
         );
@@ -195,9 +195,9 @@ export async function DELETE(_req: NextRequest, rota: Rota) {
     const { data, error } = await (alvo ? base.eq("provedor", alvo.provedor).eq("provedor_cliente_id", alvo.clienteId) : base.is("provedor", null))
       .select("plano_id")
       .maybeSingle();
-    if (error) return fail("internal_error", "Não foi possível tornar a empresa isenta", 500, { requestId });
+    if (error) return fail("internal_error", "Couldn't make the company exempt", 500, { requestId });
     if (!data) {
-      return fail("state_conflict", "A assinatura mudou enquanto você isentava. Recarregue e tente de novo.", 409, { requestId });
+      return fail("state_conflict", "The subscription changed while you were exempting it. Reload and try again.", 409, { requestId });
     }
     apagada = data as { plano_id: string };
   }
@@ -209,7 +209,7 @@ export async function DELETE(_req: NextRequest, rota: Rota) {
     // Como no PR 2: a linha já foi apagada, a remoção é mutação bem-sucedida e
     // audita aqui, senão o plano que a empresa tinha se perde na nova tentativa.
     if (apagada) auditar(a, "cobranca.isencao_definida", { plano_id: apagada.plano_id, reativada: false });
-    return fail("internal_error", "A reativação da empresa falhou. Tente de novo.", 500, { requestId });
+    return fail("internal_error", "The company's reactivation failed. Try again.", 500, { requestId });
   }
   const changed = !!apagada || reativacao.reativada;
   if (changed) {

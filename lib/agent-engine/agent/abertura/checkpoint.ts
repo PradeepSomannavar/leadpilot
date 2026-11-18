@@ -186,8 +186,8 @@ export function parseCheckpointText(text: string): CheckpointContent {
   const bruto = extrairJsonDoTexto(text);
   if (bruto === null) {
     throw new FechamentoRecusado(
-      'fechamento do turno sem JSON de checkpoint — run re-tentado pela fila',
-      'a resposta não tinha um objeto JSON válido',
+      'turn closing without checkpoint JSON — run retried by the queue',
+      'the response didn\'t have a valid JSON object',
     );
   }
   const parsed = checkpointContentSchema.safeParse(bruto);
@@ -196,11 +196,11 @@ export function parseCheckpointText(text: string): CheckpointContent {
     const issues = parsed.error.issues.map(onde).join('; ');
     const paraOModelo = parsed.error.issues
       .map((i) =>
-        i.code === 'unrecognized_keys' ? `${onde(i)} (campos que não existem: ${i.keys.join(', ')})` : onde(i),
+        i.code === 'unrecognized_keys' ? `${onde(i)} (fields that don't exist: ${i.keys.join(', ')})` : onde(i),
       )
       .join('; ');
     throw new FechamentoRecusado(
-      `checkpoint do fechamento com shape inválido (${issues}) — run re-tentado pela fila`,
+      `closing checkpoint with invalid shape (${issues}) — run retried by the queue`,
       issues,
       paraOModelo,
     );
@@ -235,12 +235,9 @@ export function correcaoDoFechamento(problemas: string): string {
     promessas: campos(promessaSchema),
   };
   const dentro = declaracao
-    .map((c) => (itens[c] ? `${c} (cada item com ${lista(itens[c])})` : c));
+    .map((c) => (itens[c] ? `${c} (each item with ${lista(itens[c])})` : c));
   return (
-    `O JSON do fechamento foi recusado: ${problemas}. ` +
-    'Os nomes dos campos são fixos e ficam em português, exatamente assim: ' +
-    `${lista(campos(checkpointContentSchema))}; dentro de declaracao: ${lista(dentro)}. ` +
-    'Responda de novo SOMENTE com o JSON, com estes nomes e nenhum outro. Sem texto fora do JSON.'
+    `The closing JSON was refused: ${problemas}. The field names are fixed and stay exactly like this: ${lista(campos(checkpointContentSchema))}; inside declaracao: ${lista(dentro)}. Reply again with ONLY the JSON, with these names and no others. No text outside the JSON.`
   );
 }
 

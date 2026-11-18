@@ -66,7 +66,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!enderecoValido(address)) {
     return fail(
       "validation_failed",
-      t("Telefone fora do formato de envio — use o número com DDI e DDD."),
+      t("Phone number not in a sendable format — use the number with the country and area code."),
       422,
       { requestId },
     );

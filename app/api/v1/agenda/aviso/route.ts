@@ -72,7 +72,7 @@ const corpo = z
   })
   .strict()
   .refine((d) => d.usa_numero_do_aviso_de_caso || (!!d.channel_session_id && !!d.telefone), {
-    message: "channel_session_id e telefone são obrigatórios sem o número do aviso de caso",
+    message: "channel_session_id and phone are required without the case notification number",
   });
 
 /** O que cada exceção do RPC vira no wire. Os nomes são contrato da 0753. */

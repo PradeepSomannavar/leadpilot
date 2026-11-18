@@ -68,7 +68,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .eq("id", etapaId)
     .eq("organization_id", row.organization_id)
     .maybeSingle();
-  if (error) return falhou(`leitura da etapa falhou: ${error.message}`);
+  if (error) return falhou(`reading the stage failed: ${error.message}`);
   const lida = etapa as { name: string; avisar_na_central: boolean | null } | null;
   if (!lida?.avisar_na_central) return resultado("skipped", "etapa_sem_aviso");
 
@@ -104,7 +104,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     ref_kind: "lead",
     ref_id: leadId,
   });
-  if (erroDoInsert) return falhou(`aviso não entrou na Central: ${erroDoInsert.message}`);
+  if (erroDoInsert) return falhou(`notification didn't reach the Hub: ${erroDoInsert.message}`);
   return resultado("ok", "aviso_aberto");
 }
 

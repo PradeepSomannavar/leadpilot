@@ -100,7 +100,7 @@ export async function telefoniaEmUso(db: SupabaseClient, organizationId: string)
           .eq("organization_id", organizationId)
           .eq("is_active", true)
           .limit(1),
-      "número ativo",
+      "active number",
       organizationId,
     ),
     temLinha(
@@ -111,7 +111,7 @@ export async function telefoniaEmUso(db: SupabaseClient, organizationId: string)
           .eq("organization_id", organizationId)
           .eq("provider", "sip")
           .limit(1),
-      "ligação SIP registrada",
+      "SIP call registered",
       organizationId,
     ),
   ]);

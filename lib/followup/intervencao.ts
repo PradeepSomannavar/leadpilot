@@ -370,7 +370,7 @@ async function registraNaTimeline(
         organizationId: deps.orgId,
         leadId: alvo.contact_id,
         tipo,
-        origem: "lib/followup/intervencao (sem negócio aberto para ancorar)",
+        origem: "lib/followup/intervencao (no open deal to anchor it)",
         erro: undefined,
         requestId: deps.requestId,
       });
@@ -455,7 +455,7 @@ export async function pausaEnrollment(
     deps,
     alvo,
     "followup_paused",
-    "O fluxo automático não vai mandar mensagens até alguém retomar",
+    "The automatic flow won't send messages until someone resumes it",
     { enrollment_id: alvo.id, restante_ms: restante },
   );
 
@@ -496,7 +496,7 @@ export async function retomaEnrollment(
     status: volta.status,
     next_eval_at: volta.next_eval_at,
   });
-  await registraNaTimeline(deps, alvo, "followup_resumed", "O fluxo automático voltou a andar", {
+  await registraNaTimeline(deps, alvo, "followup_resumed", "The automatic flow is moving again", {
     enrollment_id: alvo.id,
     next_eval_at: volta.next_eval_at,
   });
@@ -545,7 +545,7 @@ export async function adiaEnrollment(
     de: alvo.next_eval_at,
     next_eval_at: novo,
   });
-  await registraNaTimeline(deps, alvo, "followup_snoozed", "O próximo passo do fluxo foi remarcado", {
+  await registraNaTimeline(deps, alvo, "followup_snoozed", "The flow's next step was rescheduled", {
     enrollment_id: alvo.id,
     de: alvo.next_eval_at,
     para: novo,
@@ -578,7 +578,7 @@ export async function pulaPassoDoEnrollment(
     .maybeSingle();
   if (versaoErr) return { ok: false, codigo: "erro_interno", mensagem: versaoErr.message };
   if (!versao) {
-    return { ok: false, codigo: "erro_interno", mensagem: "A versão do fluxo em que este follow-up anda sumiu." };
+    return { ok: false, codigo: "erro_interno", mensagem: "The flow version this follow-up runs on is gone." };
   }
 
   const grafo = flowGraphSchema.safeParse(versao.graph);
@@ -586,7 +586,7 @@ export async function pulaPassoDoEnrollment(
     return {
       ok: false,
       codigo: "erro_interno",
-      mensagem: "A versão do fluxo em que este follow-up anda não pôde ser lida.",
+      mensagem: "The flow version this follow-up runs on couldn't be read.",
     };
   }
 
@@ -644,7 +644,7 @@ export async function pulaPassoDoEnrollment(
     deps,
     alvo,
     "followup_step_skipped",
-    "O fluxo seguiu direto para o passo seguinte",
+    "The flow went straight to the next step",
     { enrollment_id: alvo.id, de: alvo.current_node_id, para: destino },
   );
 

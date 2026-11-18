@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 // ---------------------------------------------------------------------------
 
 const T04_MESSAGE =
-  "platform_admins é gerenciado exclusivamente via DBA (Spec 01 §3.4 T-04)";
+  "platform_admins is managed only through the DBA (Spec 01 §3.4 T-04)";
 
 // ---------------------------------------------------------------------------
 // GET /api/v1/admin/platform-admins

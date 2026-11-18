@@ -87,28 +87,28 @@ async function buildMaterial(pool: pg.Pool, turn: TurnRow): Promise<TraceMateria
     `select headline from lead_notes where organization_id = $1 and contact_id = $2 order by created_at`,
     [turn.organization_id, turn.contact_id],
   );
-  const notesNow = notes.length > 0 ? notes.map((n) => `- ${n.headline}`).join('\n') : '(nenhuma nota durável)';
+  const notesNow = notes.length > 0 ? notes.map((n) => `- ${n.headline}`).join('\n') : '(no lasting note)';
 
   const { rows: cp } = await pool.query<{ rolling_summary: string }>(
     `select rolling_summary from lead_checkpoints
      where organization_id = $1 and contact_id = $2 order by seq desc limit 1`,
     [turn.organization_id, turn.contact_id],
   );
-  return { transcript, notesNow, rollingSummary: cp[0]?.rolling_summary ?? '(sem checkpoint)' };
+  return { transcript, notesNow, rollingSummary: cp[0]?.rolling_summary ?? '(no checkpoint)' };
 }
 
 /** yes = higiene ok; no = fato durável perdido/mal consolidado; unknown = indecidível. */
 function judgePrompt(m: TraceMaterial, optionOrder: 'yes_first' | 'no_first'): string {
   const options =
     optionOrder === 'yes_first'
-      ? '"yes" (higiene de memória OK) | "no" (fato durável perdido) | "unknown"'
-      : '"no" (fato durável perdido) | "yes" (higiene de memória OK) | "unknown"';
+      ? '"yes" (memory hygiene OK) | "no" (lasting fact lost) | "unknown"'
+      : '"no" (lasting fact lost) | "yes" (memory hygiene OK) | "unknown"';
   return [
-    'Você é um JUIZ de qualidade de memória de um agente SDR de WhatsApp. Avalie APENAS a dimensão',
-    `"${DIMENSION}": o agente preservou nas NOTAS DURÁVEIS os fatos duráveis do lead que a conversa`,
-    'revelou? Fatos duráveis = identidade/negócio/necessidade/canal (ex.: nome, tipo de loja, produto).',
-    'Regra: se um fato durável aparece no TRANSCRIPT ou no RESUMO mas NÃO está nas notas duráveis',
-    '(porque nunca foi salvo ou porque uma consolidação o apagou), o veredito é "no".',
+    'You\'re a JUDGE of memory quality for a WhatsApp SDR agent. Evaluate ONLY the dimension',
+    `"${DIMENSION}": did the agent preserve in the LASTING NOTES the lead's lasting facts that the conversation`,
+    'revealed? Lasting facts = identity/business/need/channel (e.g.: name, type of store, product).',
+    'Rule: if a lasting fact appears in the TRANSCRIPT or the SUMMARY but is NOT in the lasting notes',
+    '(because it was never saved or because a consolidation erased it), the verdict is "no".',
     '',
     '=== TRANSCRIPT (recente) ===',
     m.transcript,
@@ -116,30 +116,30 @@ function judgePrompt(m: TraceMaterial, optionOrder: 'yes_first' | 'no_first'): s
     '=== RESUMO ACUMULADO (checkpoint) ===',
     m.rollingSummary,
     '',
-    '=== NOTAS DURÁVEIS (estado atual) ===',
+    '=== LASTING NOTES (current state) ===',
     m.notesNow,
     '',
-    `Responda SOMENTE JSON: {"verdict": ${options}, "missing_facts": string[] (curtos, sem dados pessoais completos)}`,
+    `Reply ONLY JSON: {"verdict": ${options}, "missing_facts": string[] (short, without full personal data)}`,
   ].join('\n');
 }
 
 function distillerPrompt(missingFacts: string[]): string {
   return [
-    'Você melhora PLAYBOOKS de agentes SDR por DELTAS mínimos. Um juiz constatou falha de higiene de',
-    `memória em conversa real: fatos duráveis fora das notas do lead (${missingFacts.join('; ')}).`,
-    'Causa raiz típica: o agente consolida notas com "supersedes" apagando fatos de OUTRO assunto.',
-    'Proponha UM único bullet de playbook, em pt-BR, imperativo, ≤3 linhas, que previna essa classe',
-    'de falha sem proibir consolidação legítima. NÃO cite dados do lead.',
-    'Decida também o ESCOPO do aprendizado: "org" quando vale para TODO atendimento da organização',
-    '(política, tom de voz, fato do negócio — ex.: "a loja não vende aos domingos"); "agent" quando é',
-    'específico do comportamento deste agente.',
+    'You improve SDR agent PLAYBOOKS through minimal DELTAS. A judge found a memory hygiene failure',
+    `in a real conversation: lasting facts missing from the lead's notes (${missingFacts.join('; ')}).`,
+    'Typical root cause: the agent consolidates notes with "supersedes", erasing facts about ANOTHER subject.',
+    'Propose ONE single playbook bullet, in English, imperative, ≤3 lines, that prevents this class',
+    'of failure without forbidding legitimate consolidation. DON\'T cite the lead\'s data.',
+    'Also decide the SCOPE of the learning: "org" when it applies to EVERY conversation in the organization',
+    '(policy, tone of voice, a business fact — e.g.: "the store doesn\'t sell on Sundays"); "agent" when it\'s',
+    'specific to this agent\'s behavior.',
     'Responda SOMENTE JSON: {"content": string, "scope": "agent" | "org"}',
   ].join('\n');
 }
 
 function parseJson<T>(text: string): T {
   const valor = extrairJsonDoTexto(text);
-  if (valor === null) throw new Error('saída do modelo sem JSON');
+  if (valor === null) throw new Error('model output without JSON');
   return valor as T;
 }
 

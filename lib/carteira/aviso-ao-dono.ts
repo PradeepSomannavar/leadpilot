@@ -114,7 +114,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .eq("id", contactId)
     .eq("organization_id", row.organization_id)
     .maybeSingle();
-  if (erroDoContato) return falhou(`leitura do contato falhou: ${erroDoContato.message}`);
+  if (erroDoContato) return falhou(`reading the contact failed: ${erroDoContato.message}`);
   const cliente = contato as ClienteLido | null;
   if (!cliente) return resultado("skipped", "contato_nao_encontrado");
 
@@ -124,7 +124,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .eq("id", conversationId)
     .eq("organization_id", row.organization_id)
     .maybeSingle();
-  if (erroDaConversa) return falhou(`leitura da conversa falhou: ${erroDaConversa.message}`);
+  if (erroDaConversa) return falhou(`reading the conversation failed: ${erroDaConversa.message}`);
 
   // Regra 5: dono que virou `viewer` ou saiu da equipe não conta — a mesma
   // régua do gatilho e da rota de negócio, senão a tarefa vai para quem saiu.
@@ -174,7 +174,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   });
   if (!criada.ok) {
     return criada.codigo === "falha"
-      ? falhou(`tarefa não entrou: ${criada.erro ?? "sem detalhe"}`)
+      ? falhou(`task didn't go in: ${criada.erro ?? "sem detalhe"}`)
       : resultado("skipped", `tarefa_${criada.codigo}`);
   }
   return resultado("ok", `tarefa_criada:${criada.tarefa_id}`);

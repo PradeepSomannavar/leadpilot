@@ -96,11 +96,11 @@ function ehLinkPublico(valor: string): boolean {
 export function rotuloDaVariavel(slot: ParamSlot): string {
   switch (slot.address.kind) {
     case "header":
-      return MIDIA.has(slot.expects) ? "a mídia do cabeçalho" : `{{${slot.key}}} do cabeçalho`;
+      return MIDIA.has(slot.expects) ? "the header media" : `{{${slot.key}}} in the header`;
     case "button":
-      return `{{${slot.key}}} do botão ${slot.address.index + 1}`;
+      return `{{${slot.key}}} in button ${slot.address.index + 1}`;
     case "card":
-      return `{{${slot.key}}} do cartão ${slot.address.cardIndex + 1}`;
+      return `{{${slot.key}}} in card ${slot.address.cardIndex + 1}`;
     default:
       return `{{${slot.key}}}`;
   }
@@ -117,20 +117,20 @@ export function problemasDoMapa(contrato: TemplateContract, variaveis: Variaveis
     const rotulo = rotuloDaVariavel(slot);
     const permitidas = origensPermitidas(slot);
     if (permitidas.length === 0) {
-      problemas.push(`${rotulo}: este tipo de variável ainda não pode ser preenchido por campanha`);
+      problemas.push(`${rotulo}: this type of variable can't be filled in by a campaign yet`);
       continue;
     }
     const fonte = variaveis[slotKey(slot.address, slot.key)];
     if (!fonte) {
-      problemas.push(`${rotulo}: escolha de onde sai o valor`);
+      problemas.push(`${rotulo}: choose where the value comes from`);
       continue;
     }
     if (!permitidas.includes(fonte.kind)) {
-      problemas.push(`${rotulo}: esta origem não serve para este tipo de variável`);
+      problemas.push(`${rotulo}: this source doesn't work for this type of variable`);
       continue;
     }
     if (tipoDaVariavel(slot) === "midia" && fonte.kind === "fixed" && !ehLinkPublico(fonte.value)) {
-      problemas.push(`${rotulo}: use um link público que comece com https://`);
+      problemas.push(`${rotulo}: use a public link that starts with https://`);
     }
   }
   return problemas;
@@ -165,7 +165,7 @@ export function resolverValoresDaCampanha(
     const chave = slotKey(slot.address, slot.key);
     const fonte = variaveis[chave];
     if (!fonte || !origensPermitidas(slot).includes(fonte.kind)) {
-      problemas.push(`${rotulo} sem origem válida`);
+      problemas.push(`${rotulo} without a valid source`);
       continue;
     }
     const bruto = valorDaFonte(fonte, dados);

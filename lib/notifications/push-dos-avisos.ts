@@ -144,7 +144,7 @@ export async function pushDoAvisoDaCentral(
     .maybeSingle();
   // Ainda não enviamos nada: falha de leitura deve chegar ao dispatcher para
   // a retentativa do dreno. Retornar null consumiria o aviso como skipped.
-  if (error) throw new Error(`Não foi possível ler o aviso da Central: ${error.message}`);
+  if (error) throw new Error(`Couldn't read the Hub notification: ${error.message}`);
   const item = data as Aviso | null;
   if (!item) return null;
   const montagem = await montarPush(admin, orgId, item);
@@ -188,7 +188,7 @@ async function responsaveisDaPassagem(admin: SupabaseClient, orgId: string, item
     .eq("organization_id", orgId)
     .eq("id", item.ref_id)
     .maybeSingle();
-  if (error) throw new Error(`Não foi possível ler a conversa do aviso: ${error.message}`);
+  if (error) throw new Error(`Couldn't read the notification's conversation: ${error.message}`);
   const conversa = data as {
     assigned_to_user_id: string | null;
     contact_id: string | null;
@@ -204,7 +204,7 @@ async function responsaveisDaPassagem(admin: SupabaseClient, orgId: string, item
     .eq("organization_id", orgId)
     .eq("contact_id", conversa.contact_id)
     .eq("status", "open");
-  if (erroDosNegocios) throw new Error(`Não foi possível ler os negócios do aviso: ${erroDosNegocios.message}`);
+  if (erroDosNegocios) throw new Error(`Couldn't read the notification's deals: ${erroDosNegocios.message}`);
   return responsaveisDaConversa({
     atribuidoA: null,
     donosDeNegocioAberto: ((negocios ?? []) as Array<{ owner_user_id: string | null }>).map((n) => n.owner_user_id),

@@ -21,7 +21,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ user_id: 
     .strict()
     .safeParse(await req.json().catch(() => null));
   if (!z.string().uuid().safeParse(user_id).success || !parsed.success)
-    return fail("validation_error", "Confira a seleção de áreas.", 400, { requestId });
+    return fail("validation_error", "Check the selected areas.", 400, { requestId });
   const db = await createClient();
   const { data: member, error: readError } = await db
     .from("user_organizations")
@@ -32,10 +32,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ user_id: 
     .not("accepted_at", "is", null)
     .maybeSingle();
   if (readError)
-    return fail("internal_error", "Não foi possível ler o membro.", 500, { requestId });
-  if (!member) return fail("not_found", "Membro ativo não encontrado.", 404, { requestId });
+    return fail("internal_error", "Couldn't read the member.", 500, { requestId });
+  if (!member) return fail("not_found", "Active member not found.", 404, { requestId });
   if (!interfaceTemDestino(parsed.data.interface_settings, member.role as Role))
-    return fail("validation_error", "Selecione ao menos uma área permitida ao papel.", 400, {
+    return fail("validation_error", "Select at least one area allowed for the role.", 400, {
       requestId,
     });
   // #3696: derrubar o snapshot ANTES da escrita fecha a janela em que uma tela
@@ -55,9 +55,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ user_id: 
     .select("id, user_id, interface_settings")
     .maybeSingle();
   if (error)
-    return fail("internal_error", "Não foi possível salvar a interface.", 500, { requestId });
+    return fail("internal_error", "Couldn't save the interface.", 500, { requestId });
   if (!data)
-    return fail("conflict", "O vínculo mudou. Atualize e tente novamente.", 409, { requestId });
+    return fail("conflict", "The membership changed. Refresh and try again.", 409, { requestId });
 
   // #3696: `interface_settings` viaja DENTRO do snapshot de permissões (a tela
   // inteira depende dele), então a escrita aqui também derruba o cache.

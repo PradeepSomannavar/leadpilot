@@ -177,7 +177,7 @@ export async function urlDaPaginaDeConexao(chave: string, p: PaginaDeConexao): P
     .object({ authUrl: z.string().url() })
     .parse(await pedirAoProvedor(chave, `connect/whatsapp?${query.toString()}`));
   if (!enderecoSeguro(authUrl))
-    throw new ErroDoProvedor("O provedor devolveu um endereço inseguro.");
+    throw new ErroDoProvedor("The provider returned an insecure address.");
   return authUrl;
 }
 

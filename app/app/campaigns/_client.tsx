@@ -141,7 +141,7 @@ function rotulo(status: string): string {
   const mapa: Record<string, string> = {
     draft: "Draft",
     preparing: "Montando a lista",
-    ready: "Pronta para iniciar",
+    ready: "Ready to start",
     scheduled: "Scheduled",
     running: "Sending",
     paused: "Paused",

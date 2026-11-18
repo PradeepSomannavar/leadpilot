@@ -111,7 +111,7 @@ export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
         .select(COLUNAS)
         .single();
       if (error || !data) {
-        throw new Error(`retorno_insert_failed: ${error?.message ?? "sem linha"}`);
+        throw new Error(`retorno_insert_failed: ${error?.message ?? "no row"}`);
       }
       return paraRetorno(data as unknown as LinhaDeCron);
     },
@@ -295,7 +295,7 @@ async function registraAtividade(
       // para o alerta não sair mudo sobre QUEM ficou sem rastro.
       leadId: input.alvo.contactId,
       tipo: input.tipo,
-      origem: `${input.origem} (sem negócio aberto para ancorar)`,
+      origem: `${input.origem} (no open deal to anchor it)`,
       erro: undefined,
       ...(input.requestId ? { requestId: input.requestId } : {}),
     });

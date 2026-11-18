@@ -74,22 +74,7 @@ export type LeituraDaResposta =
   | { resultado: 'indefinido' };
 
 const INSTRUCAO =
-  'Você é um validador auxiliar de um sistema de vendas (NÃO fala com o cliente). ' +
-  'Recebe as PERGUNTAS pendentes (pode haver várias), os DADOS já preenchidos (que podem ser ' +
-  'corrigidos) e as ÚLTIMAS mensagens da conversa. Sua tarefa: decidir QUAIS perguntas pendentes a ' +
-  'mensagem mais recente do CLIENTE responde E/OU quais dados já preenchidos ela corrige. ' +
-  'IMPORTANTE: o cliente pode responder a MAIS DE UMA pergunta na MESMA mensagem, e em QUALQUER ' +
-  'ordem — devolva TODAS as que ele respondeu, cada uma com sua chave. ' +
-  'Responda SOMENTE com JSON: {"respostas":[{"campo":"<chave>","valor":"<dado>"}]}. ' +
-  'Se não respondeu a nenhuma e não corrigiu nenhuma, devolva {"respostas":[]}. ' +
-  'Use a CHAVE do campo em `campo`. ' +
-  'Regras do `valor`: sim/não → "true"/"false"; número → só os dígitos (sem "km", "ano", "R$"); ' +
-  'data → "AAAA-MM-DD"; escolha → exatamente uma das opções; texto livre → o trecho sucinto. ' +
-  'NÃO trate INTENÇÃO genérica como resposta: se a mensagem só diz que quer dar/ver/trocar algo ' +
-  '("quero dar uma moto na troca", "quero trocar de moto", "tenho interesse") SEM dizer QUAL, o ' +
-  'campo que espera um dado específico (um modelo, um ano, um valor) NÃO foi respondido — ' +
-  'devolva {"respostas":[]}. Só responda se a mensagem trouxer o DADO específico. ' +
-  'NÃO invente, NÃO complete e NÃO responda por conta própria.';
+  "You're an auxiliary validator for a sales system (you DON'T talk to the customer). You receive the pending QUESTIONS (there may be several), the DATA already filled in (which may be corrected) and the LATEST messages of the conversation. Your task: decide WHICH pending questions the CUSTOMER's most recent message answers AND/OR which data already filled in it corrects. IMPORTANT: the customer may answer MORE THAN ONE question in the SAME message, and in ANY order — return ALL the ones they answered, each with its key. Reply ONLY with JSON: {\"respostas\":[{\"campo\":\"<key>\",\"valor\":\"<data>\"}]}. If they didn't answer any and didn't correct any, return {\"respostas\":[]}. Use the field's KEY in `campo`. Rules for `valor`: yes/no → \"true\"/\"false\"; number → digits only (no \"km\", \"year\", \"$\"); date → \"YYYY-MM-DD\"; choice → exactly one of the options; free text → the concise excerpt. DON'T treat a generic INTENTION as an answer: if the message only says they want to give/see/trade something (\"I want to trade in a motorcycle\", \"I want to change motorcycles\", \"I'm interested\") WITHOUT saying WHICH, the field that expects specific data (a model, a year, an amount) was NOT answered — return {\"respostas\":[]}. Only answer if the message brings the specific DATA. DON'T make things up, DON'T complete and DON'T answer on your own.";
 
 /** Monta a mensagem do modelo. Puro — coberto por teste. */
 export function montarMensagemDoValidador(
@@ -100,7 +85,7 @@ export function montarMensagemDoValidador(
 ): string {
   const campos = (p: PerguntaDoFluxo): string => {
     const opcoes =
-      p.type === 'select' && (p.options?.length ?? 0) > 0 ? ` (uma de: ${p.options!.join(', ')})` : '';
+      p.type === 'select' && (p.options?.length ?? 0) > 0 ? ` (one of: ${p.options!.join(', ')})` : '';
     return `${p.question?.trim() || p.label} (chave: ${p.key}, tipo: ${p.type}${opcoes})`;
   };
   const conversa = mensagens
@@ -110,10 +95,10 @@ export function montarMensagemDoValidador(
   return [
     INSTRUCAO,
     '',
-    '## Perguntas pendentes (as que ainda não foram respondidas)',
+    '## Pending questions (the ones not answered yet)',
     perguntas.length === 0 ? '(nenhuma)' : perguntas.map((p) => `- ${campos(p)}`).join('\n'),
     '',
-    '## Dados já preenchidos (corrigíveis)',
+    '## Data already filled in (correctable)',
     preenchidos.length === 0
       ? '(nenhum)'
       : preenchidos.map((p) => `- ${p.label} (chave: ${p.key}): ${p.valor}`).join('\n'),
@@ -124,12 +109,12 @@ export function montarMensagemDoValidador(
     ...(esgotados.length > 0
       ? [
           '',
-          '## Campos encerrados por não resposta (SÓ inclua se a mensagem os informar)',
+          '## Fields closed for no answer (ONLY include them if the message provides them)',
           esgotados.map((p) => `- ${campos(p)}`).join('\n'),
         ]
       : []),
     '',
-    '## Últimas mensagens (a mais recente é a que importa)',
+    '## Latest messages (the most recent is the one that matters)',
     conversa,
   ].join('\n');
 }

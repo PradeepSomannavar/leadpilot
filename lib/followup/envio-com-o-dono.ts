@@ -159,7 +159,7 @@ export async function lerOpcaoDaInscricaoViaSupabase(
     .eq("organization_id", p.organizationId)
     .eq("id", p.enrollmentId)
     .maybeSingle();
-  if (error) throw new Error(`envio-com-dono: leitura da inscrição falhou — ${error.message}`);
+  if (error) throw new Error(`owned sending: reading the enrollment failed — ${error.message}`);
   const pointerId = (inscricao as { pointer_id?: string | null } | null)?.pointer_id ?? null;
   if (!pointerId) return false;
 
@@ -169,7 +169,7 @@ export async function lerOpcaoDaInscricaoViaSupabase(
     .eq("organization_id", p.organizationId)
     .eq("id", pointerId)
     .maybeSingle();
-  if (erroDoFluxo) throw new Error(`envio-com-dono: leitura do fluxo falhou — ${erroDoFluxo.message}`);
+  if (erroDoFluxo) throw new Error(`owned sending: reading the flow failed — ${erroDoFluxo.message}`);
   return (fluxo as { send_when_assigned?: boolean } | null)?.send_when_assigned === true;
 }
 
@@ -185,7 +185,7 @@ export async function lerEstadoDoComandoViaSupabase(
     .eq("id", p.contactId)
     .maybeSingle();
   if (erroDoContato) {
-    throw new Error(`envio-com-dono: leitura do contato falhou — ${erroDoContato.message}`);
+    throw new Error(`owned sending: reading the contact failed — ${erroDoContato.message}`);
   }
   if (!contato) return null;
 
@@ -203,7 +203,7 @@ export async function lerEstadoDoComandoViaSupabase(
     .eq("organization_id", p.organizationId)
     .eq("contact_id", p.contactId);
   if (erroDasConversas) {
-    throw new Error(`envio-com-dono: leitura das conversas falhou — ${erroDasConversas.message}`);
+    throw new Error(`owned sending: reading the conversations failed — ${erroDasConversas.message}`);
   }
 
   const agora = Date.now();

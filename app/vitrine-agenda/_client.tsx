@@ -63,10 +63,9 @@ export function VitrineDaAgenda() {
     <div className="mx-auto max-w-6xl space-y-10 p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Kit visual da Agenda</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Calendar visual kit</h1>
           <p className="text-sm text-muted-foreground">
-            Componentes puros, alimentados por dados de mentira. Sem banco, sem rota — o desenho
-            decidido antes de haver o que exibir.
+            Pure components, fed with fake data. No database, no route — the design decided before there was anything to show.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -86,7 +85,7 @@ export function VitrineDaAgenda() {
       <Secao
         id="paleta"
         titulo="As oito trilhas de cor"
-        descricao="Oito matizes espalhados e nomeáveis, derivados por cálculo: cada par passa em contraste (mínimo 3:1) e nenhum encosta no verde da marca. O par mais próximo fica a 0,119 no claro e 0,116 no escuro — a paleta de referência para daltonismo faz 0,156 com sete cores. Cor nunca vem sozinha: a inicial acompanha sempre."
+        descricao="Eight spread-out, nameable hues, derived by calculation: every pair passes contrast (at least 3:1) and none comes close to the brand green. The closest pair is 0.119 apart in light mode and 0.116 in dark — the reference palette for color blindness gets 0.156 with seven colors. Color never comes alone: the initial always goes with it."
       >
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {TRILHAS.map(({ trilha, nome }) => (
@@ -113,7 +112,7 @@ export function VitrineDaAgenda() {
       <Secao
         id="grade"
         titulo="A grade"
-        descricao="Dia, semana e mês. A régua do agora, os blocos com a faixa na cor de quem atende, e a ocupação vinda do Google — hachurada, esmaecida e sem ações."
+        descricao="Day, week and month. The now line, the blocks with a stripe in the color of who's handling them, and busy time from Google — hatched, faded and with no actions."
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -185,7 +184,7 @@ export function VitrineDaAgenda() {
       <Secao
         id="marcacao"
         titulo="O painel de marcar"
-        descricao="Três tempos: escolher o dia, escolher o horário, confirmar. A coluna de horários não está lá no começo — ela entra pela direita quando o dia é escolhido, e o painel cresce junto."
+        descricao="Three steps: choose the day, choose the time, confirm. The time column isn't there at first — it slides in from the right when the day is chosen, and the panel grows with it."
       >
         <PainelDeMarcacao
           ancora={ANCORA}
@@ -198,8 +197,8 @@ export function VitrineDaAgenda() {
 
       <Secao
         id="sem-lembrete"
-        titulo="Quando a pessoa pediu para não receber mensagens"
-        descricao="Marcar continua permitido — opt-out é vontade sobre o canal, não sobre o atendimento. O que muda é o lembrete, e a tela diz isso ANTES de confirmar: o produto não mandar é uma decisão, o produto não avisar que não ia mandar é um bug."
+        titulo="When the person asked not to receive messages"
+        descricao="Booking is still allowed — opt-out is a wish about the channel, not about the service. What changes is the reminder, and the screen says so BEFORE confirming: the product not sending is a decision, the product not warning that it wouldn't send is a bug."
       >
         <PainelDeMarcacao
           ancora={ANCORA}
@@ -212,8 +211,8 @@ export function VitrineDaAgenda() {
 
       <Secao
         id="historico"
-        titulo="O histórico"
-        descricao="Lista, não grade: a grade responde “como está meu dia”, a lista responde “o que aconteceu com esta pessoa”. Quatro divisões na ordem em que quem atende precisa delas, e ações só onde fazem sentido — remarcar o que já passou seria oferta falsa."
+        titulo="The history"
+        descricao="A list, not a grid: the grid answers “how is my day going”, the list answers “what happened with this person”. Four sections in the order the person handling it needs them, and actions only where they make sense — rescheduling what already happened would be a false offer."
       >
         <HistoricoDaAgenda
           agendamentos={AGENDAMENTOS}
@@ -226,8 +225,8 @@ export function VitrineDaAgenda() {
 
       <Secao
         id="nao-configurado"
-        titulo="Quando ninguém publicou horário — e o que a rota conta além dos slots"
-        descricao="“Não publiquei meus horários” e “não tenho vaga” chegariam como a mesma lista vazia se a API não os separasse. A rota separa, e a tela usa: aqui aparecem os três avisos que ela devolve além dos horários — jornada não publicada, fuso suposto por ninguém ter escolhido, e agenda conectada que parou de atualizar."
+        titulo="When nobody published hours — and what the route tells besides the slots"
+        descricao="“I didn't publish my hours” and “I have no openings” would arrive as the same empty list if the API didn't separate them. The route separates them, and the screen uses it: here are the three warnings it returns besides the hours — schedule not published, time zone assumed because nobody chose one, and a connected calendar that stopped updating."
       >
         <PainelDeMarcacao
           ancora={ANCORA}
@@ -236,14 +235,14 @@ export function VitrineDaAgenda() {
           horariosPorDia={{}}
           publicouHorarios={false}
           fusoSuposto
-          fontesDefasadas={[{ nome: "Google · ana@clinica.com", desde: "ontem às 18h" }]}
+          fontesDefasadas={[{ nome: "Google · ana@clinic.com", desde: "yesterday at 6pm" }]}
         />
       </Secao>
 
       <Secao
         id="estados"
         titulo="Os estados"
-        descricao="Vazio, carregando e erro — os três que aparecem antes de qualquer dado existir, e que decidem a primeira impressão de quem acabou de instalar."
+        descricao="Empty, loading and error — the three that show up before any data exists, and that decide the first impression of someone who just installed it."
       >
         <div className="rounded-lg border border-border bg-surface">
           <EmptyAgenda primary={{ label: "Criar um tipo de agendamento", onClick: () => {} }} />
@@ -253,7 +252,7 @@ export function VitrineDaAgenda() {
         </div>
         <div className="flex h-[200px]">
           <AgendaComErro
-            motivo="A agenda do Google de Ana Prado desconectou — o Google recusou a credencial guardada. Reconectar resolve; até lá, os agendamentos dela vindos de fora não aparecem."
+            motivo="Ana Prado's Google calendar disconnected — Google refused the stored credential. Reconnecting fixes it; until then, her appointments from outside don't show up."
             onTentarDeNovo={() => {}}
           />
         </div>

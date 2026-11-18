@@ -152,7 +152,7 @@ export async function comandaDoGanho(
       .limit(1)
       .maybeSingle();
     if (erroItemLeitura) {
-      return { estado: "falhou", erro: `item (revisão): ${erroItemLeitura.message}` };
+      return { estado: "falhou", erro: `item (revision): ${erroItemLeitura.message}` };
     }
     if (item) return { estado: "ja_existia", comandaId: comandaVinculada };
 
@@ -167,7 +167,7 @@ export async function comandaDoGanho(
     if (erroComandaLeitura || !linhaDaComanda) {
       return {
         estado: "falhou",
-        erro: `comanda (revisão): ${erroComandaLeitura?.message ?? "linha não devolvida"}`,
+        erro: `tab (revision): ${erroComandaLeitura?.message ?? "linha não devolvida"}`,
       };
     }
     // Só uma comanda ABERTA recebe o item. Se o operador já finalizou ou
@@ -209,7 +209,7 @@ export async function comandaDoGanho(
     p_org: entrada.organizationId,
   });
   if (erroNumero || numero === null || numero === undefined) {
-    return { estado: "falhou", erro: `numeração: ${erroNumero?.message ?? "sem número"}` };
+    return { estado: "falhou", erro: `numeração: ${erroNumero?.message ?? "no number"}` };
   }
 
   // A MOEDA VEM DA ORGANIZAÇÃO, nunca do corpo (#2160) — mesma fonte da rota de
@@ -230,7 +230,7 @@ export async function comandaDoGanho(
     .select("id, number")
     .single();
   if (erroComanda || !comanda) {
-    return { estado: "falhou", erro: `comanda: ${erroComanda?.message ?? "linha não devolvida"}` };
+    return { estado: "falhou", erro: `comanda: ${erroComanda?.message ?? "row not returned"}` };
   }
   const comandaId = String((comanda as { id: string }).id);
   const numeroDaComanda = Number((comanda as { number: number }).number);
@@ -290,7 +290,7 @@ export async function comandaDoGanho(
         // acha o vínculo da vencedora e converge para `ja_existia`.
         return {
           estado: "falhou",
-          erro: `corrida perdida; comanda vazia ${comandaId} não cancelada: ${erroCancelamento.message}`,
+          erro: `race lost; empty tab ${comandaId} not canceled: ${erroCancelamento.message}`,
         };
       }
       const { data: vencedora } = await supabase

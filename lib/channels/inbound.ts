@@ -233,7 +233,7 @@ export async function handleInboundWebhook(
     default:
       // Token de um canal que não entra por aqui. É configuração trocada, não
       // ataque — mas processar seria ler o payload com o parser errado.
-      return { ok: false, code: "provider_mismatch", message: "canal não recebe por esta rota" };
+      return { ok: false, code: "provider_mismatch", message: "channel doesn't receive through this route" };
   }
 }
 
@@ -310,7 +310,7 @@ export async function processarEventoAceito(
   input: { session: InboundWebhookInput["session"]; rawBody: string; retomada?: boolean },
 ): Promise<InboundWebhookOutcome> {
   if (!CANAIS_QUE_RESPONDEM_ANTES.includes(input.session.provider)) {
-    return { ok: false, code: "provider_mismatch", message: "canal não responde antes de processar" };
+    return { ok: false, code: "provider_mismatch", message: "channel doesn't reply before processing" };
   }
   return zernioEventoConferido(admin, input.session, input.rawBody, input.retomada);
 }
@@ -376,7 +376,7 @@ async function zernioEventoConferido(
     return {
       ok: false,
       code: "contrato_violado",
-      message: `payload fora do contrato do canal: ${leitura.campos.join(", ")}`,
+      message: `payload outside the channel's contract: ${leitura.campos.join(", ")}`,
     };
   }
   const payload = leitura.envelope;
@@ -509,7 +509,7 @@ async function datafyInbound(
     return {
       ok: false,
       code: "contrato_violado",
-      message: `payload fora do contrato do canal: ${leitura.campos.join(", ")}`,
+      message: `payload outside the channel's contract: ${leitura.campos.join(", ")}`,
     };
   }
 

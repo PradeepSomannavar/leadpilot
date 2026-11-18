@@ -39,7 +39,7 @@ export const DERIVACAO_TERMINADA: ReadonlySet<string> = new Set(["ready", "faile
  * como se fosse a transcrição. Por isso ele mora aqui, num módulo sem import
  * que pode ir para o cliente, e não no worker.
  */
-export const MARCADOR_NAO_LIDA = "[o cliente enviou uma mídia que não consegui interpretar]";
+export const MARCADOR_NAO_LIDA = "[the customer sent media I couldn't interpret]";
 
 /**
  * Teto de quanto uma resposta pode ESPERAR a derivação terminar.

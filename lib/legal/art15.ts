@@ -92,7 +92,7 @@ export function alineasDoArt15Visiveis(pais: string | null): boolean {
 }
 
 /** O que o relatório imprime onde o responsável deixou a alínea em branco. */
-export const NAO_INFORMADO_PELO_CONTROLADOR = "não informado pelo controlador";
+export const NAO_INFORMADO_PELO_CONTROLADOR = "not provided by the controller";
 
 /**
  * A mesma frase no vocabulário do PAÍS: recebe `perfil.papel.controlador`
@@ -101,7 +101,7 @@ export const NAO_INFORMADO_PELO_CONTROLADOR = "não informado pelo controlador";
  * função, para a tela não prometer um texto que o documento não imprime.
  */
 export function naoInformadoPelo(papelDoControlador: string): string {
-  return `não informado pelo ${papelDoControlador.toLocaleLowerCase("pt-BR")}`;
+  return `not provided by the ${papelDoControlador.toLocaleLowerCase("pt-BR")}`;
 }
 
 /**
@@ -111,9 +111,7 @@ export function naoInformadoPelo(papelDoControlador: string): string {
  * (art. 21.º), que este relatório acaba de exercer.
  */
 export const DIREITOS_DA_ALINEA_E =
-  "Direito de requerer ao responsável a retificação ou o apagamento dos seus dados " +
-  "pessoais e a limitação do tratamento que lhe diz respeito, bem como o direito de " +
-  "se opor a esse tratamento (artigos 16.º, 17.º, 18.º e 21.º do RGPD).";
+  "The right to ask the controller to rectify or erase your personal data and to restrict the processing concerning you, as well as the right to object to that processing (Articles 16, 17, 18 and 21 of the GDPR).";
 
 /**
  * A linha do n.º 3 que o relatório promete e que o worker cumpre: o `data.json`
@@ -129,7 +127,4 @@ export const DIREITOS_DA_ALINEA_E =
  * teto de linhas, e as que o atingiram vêm listadas em `secoes_no_limite`.
  */
 export const COPIA_DO_NUMERO_3 =
-  "Cópia dos seus dados pessoais em fase de tratamento, em formato eletrónico de " +
-  "uso corrente, no ficheiro data.json que acompanha este relatório (art. 15.º, " +
-  "n.º 3). Cada secção do ficheiro tem um número máximo de registos; as que o " +
-  "atingiram, e podem ter mais, vêm listadas em secoes_no_limite.";
+  "A copy of your personal data being processed, in a commonly used electronic format, in the data.json file that accompanies this report (Art. 15(3)). Each section of the file has a maximum number of records; those that reached it, and may have more, are listed in secoes_no_limite.";

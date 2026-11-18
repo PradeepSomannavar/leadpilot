@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     corpo = corpoSchema.parse(await req.json());
   } catch {
-    return fail("validation_failed", t("Escolha uma conversa de destino."), 422, { requestId });
+    return fail("validation_failed", t("Choose a destination conversation."), 422, { requestId });
   }
 
   // O `apiClient` carimba Idempotency-Key em todo POST — mas sorteia uma chave

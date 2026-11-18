@@ -45,7 +45,7 @@ export async function acceptInviteAction(token: string): Promise<AcceptInviteRes
     return {
       ok: false,
       error: "internal_error",
-      message: "Saia do acompanhamento antes de aceitar o convite.",
+      message: "Leave the support session before accepting the invite.",
     };
   const userEmail = (user.email ?? "").trim().toLowerCase();
   const inviteEmail = payload.email.trim().toLowerCase();

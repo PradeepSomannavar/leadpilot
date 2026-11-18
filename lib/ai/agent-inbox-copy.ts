@@ -24,8 +24,8 @@ export const KIND_LABEL = {
   // 24h" descreve a tabela; do lado de lá existe uma pessoa que pediu algo e
   // não teve resposta, e é isso que faz quem lê a Central abrir o item.
   case_stale: "A conversation is waiting for the team's decision",
-  appointment_outcome_required:"Confirme a presença no compromisso",
-  appointment_recovery_review:"A recuperação precisa de uma decisão da equipe",
+  appointment_outcome_required:"Confirm attendance at the appointment",
+  appointment_recovery_review:"The recovery needs a decision from the team",
   routing_unassigned: "Conversation waiting for an owner",
   // Diz o que ACONTECEU com o atendimento, não o nome do ajuste: a IA ficou com
   // a conversa o prazo inteiro e não chamou ninguém.
@@ -91,9 +91,9 @@ export const KIND_LABEL = {
   // conseguiu. O motivo cru do upstream (`user_ended`, `do_not_disturb`) nunca
   // chega à tela — vira frase de gente no corpo do aviso, escrito pelo worker.
   voice_call_missed: "Someone called and no one answered",
-  proposal_expired_notice: "Uma proposta venceu sem decisão",
+  proposal_expired_notice: "A proposal expired without a decision",
   proposal_acceptance_rate_drop: "A taxa de aceite de propostas caiu",
-  proposal_promised_not_created: "Uma proposta prometida não foi criada",
+  proposal_promised_not_created: "A promised proposal wasn't created",
   // Diz o que NÃO aconteceu do ponto de vista de quem opera — "não chegou ao
   // WhatsApp da equipe" —, e nunca "a entrega falhou": quem lê precisa entender
   // que o caso continua aberto e que ninguém foi avisado por fora do CRM. O
@@ -234,13 +234,13 @@ export interface DadosDoResumoDaRecuperacao {
 }
 
 const TITULO_DO_RESUMO: Record<MotivoDoResumoDaRecuperacao, string> = {
-  concluida: "Conversas da queda recuperadas",
-  erro: "A recuperação das conversas da queda parou",
+  concluida: "Conversations from the outage recovered",
+  erro: "The recovery of conversations from the outage stopped",
   // Os três motivos que não recuperaram nada dizem o mesmo fato ao administrador.
   // O que muda é o porquê, e esse vai no corpo.
-  numero_mudou: "As conversas da queda não foram recuperadas",
-  numero_nao_confirmado: "As conversas da queda não foram recuperadas",
-  acervo_desligado: "As conversas da queda não foram recuperadas",
+  numero_mudou: "The conversations from the outage weren't recovered",
+  numero_nao_confirmado: "The conversations from the outage weren't recovered",
+  acervo_desligado: "The conversations from the outage weren't recovered",
 };
 
 /**
@@ -256,23 +256,23 @@ export function copyDoResumoDaRecuperacao(
 ): { title: string; body: string } {
   const CORPO: Record<MotivoDoResumoDaRecuperacao, string> = {
     concluida:
-      `Recuperamos ${dados.mensagens ?? 0} mensagens de ${dados.conversas ?? 0} conversas do período em que o número ficou fora (${dados.desde ?? ""} a ${dados.ate ?? ""}).`,
+      `We recovered ${dados.mensagens ?? 0} messages from ${dados.conversas ?? 0} conversations from the period the number was down (${dados.desde ?? ""} to ${dados.ate ?? ""}).`,
     erro:
-      `A recuperação das conversas da queda parou: ${dados.erro ?? "motivo não registrado"}. Veja em Conexões.`,
+      `The recovery of conversations from the outage stopped: ${dados.erro ?? "motivo não registrado"}. See Connections.`,
     numero_mudou:
-      "O número da conexão mudou na reconexão. As conversas do período fora do ar não foram recuperadas, para não trazer mensagens de outro aparelho.",
+      "The connection's number changed on reconnection. The conversations from the downtime weren't recovered, so as not to bring in messages from another device.",
     numero_nao_confirmado:
-      "Não conseguimos confirmar o número da conexão depois da volta. As conversas do período fora do ar não foram recuperadas.",
+      "We couldn't confirm the connection's number after it came back. The conversations from the downtime weren't recovered.",
     acervo_desligado:
-      "A conexão voltou, mas \"Guardar o histórico\" está desligado nela: não há como recuperar as conversas do período fora do ar.",
+      "The connection came back, but \"Keep history\" is turned off on it: there's no way to recover the conversations from the downtime.",
   };
   return { title: TITULO_DO_RESUMO[motivo], body: CORPO[motivo] };
 }
 
 /** O título do aviso por cliente sem resposta: a conversa é a referência, e o nome do cliente não entra (sem PII). */
 export const TITULO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA =
-  "Cliente escreveu na queda e ainda não teve resposta";
+  "Customer wrote during the outage and hasn't had a reply yet";
 
 /** O corpo do mesmo aviso. Não traz nome, número nem trecho de mensagem. */
 export const CORPO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA =
-  "Este cliente escreveu enquanto o número estava fora do ar e ainda não teve resposta.";
+  "This customer wrote while the number was down and hasn't had a reply yet.";

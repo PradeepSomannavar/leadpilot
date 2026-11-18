@@ -101,7 +101,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const admin = createAdminClient();
 
   const proposta = await buscarProposta(admin, authz.org.orgId, id);
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
   const base = {
     status: proposta.status,
@@ -170,7 +170,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const admin = createAdminClient();
   const proposta = await buscarProposta(admin, authz.org.orgId, id);
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
   // Achado do plano M6 que ficou sem dono: editar uma proposta já enviada
   // mudava a tela sem mudar o que o cliente recebeu.
   if (proposta.status !== "rascunho") {

@@ -100,7 +100,7 @@ export async function exigirVozLigada(
     // é a recusa AFIRMAR uma causa que ninguém mediu.
     return fail(
       "voice_estado_indeterminado",
-      "Não foi possível confirmar se a chamada de voz está ligada nesta organização.",
+      "Couldn't confirm whether voice calling is turned on in this organization.",
       503,
       { requestId: opts.requestId },
     );
@@ -115,7 +115,7 @@ export async function exigirVozLigada(
   if (estado.motivo === "instalacao_nao_oferece") {
     return fail(
       "voice_indisponivel_na_instalacao",
-      "A chamada de voz não está disponível neste servidor.",
+      "Voice calling isn't available on this server.",
       503,
       { requestId: opts.requestId },
     );
@@ -123,7 +123,7 @@ export async function exigirVozLigada(
 
   return fail(
     "voice_desligada_na_organizacao",
-    "A chamada de voz está desligada nesta organização. Um administrador pode ligá-la em Configurações › Segurança.",
+    "Voice calling is turned off in this organization. An administrator can turn it on in Settings › Security.",
     422,
     { requestId: opts.requestId },
   );

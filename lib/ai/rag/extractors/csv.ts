@@ -58,8 +58,7 @@ export function extractCsvText(buffer: Buffer): string {
   }
   if (dados.length > CSV_MAX_LINHAS_DE_DADOS) {
     throw new CsvExtractError(
-      `a planilha tem ${dados.length} linhas de dado — o limite para material de conhecimento ` +
-        `é ${CSV_MAX_LINHAS_DE_DADOS}. Divida em arquivos menores ou use o catálogo de produtos.`,
+      `the spreadsheet has ${dados.length} rows of data — the limit for knowledge material is ${CSV_MAX_LINHAS_DE_DADOS}. Split it into smaller files or use the product catalog.`,
     );
   }
 

@@ -39,7 +39,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await requireRole("manager", { requestId, resource: "followup_promises" });
@@ -60,7 +60,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     id,
     // Motivo fixo e legível: quem cancela pela fila não escreve texto, e o que
     // importa para o agente é QUEM desmarcou, não uma justificativa inventada.
-    { motivo: "desmarcado por uma pessoa da equipe" },
+    { motivo: "unmarked by a team member" },
   );
 
   if (!resultado.ok) {

@@ -34,11 +34,11 @@ export async function DELETE(
   const { user, org: activeOrg } = authz;
 
   const wacalls = getWacallsClient();
-  if (!wacalls) return fail("wacalls_not_configured", "Chamada de voz não configurada.", 503, { requestId });
+  if (!wacalls) return fail("wacalls_not_configured", "Voice calls aren't set up.", 503, { requestId });
 
   const supabase = await createClient();
   const call = await resolveVoiceCall(supabase, activeOrg.orgId, id);
-  if (!call) return fail("not_found", "Chamada não encontrada.", 404, { requestId });
+  if (!call) return fail("not_found", "Call not found.", 404, { requestId });
 
   // SÓ QUEM ESTÁ NA LINHA DESLIGA.
   //
@@ -50,7 +50,7 @@ export async function DELETE(
   if (!podeEncerrar(call, user.id)) {
     return fail(
       "voice_call_not_yours",
-      "Esta chamada é de outra pessoa. Só quem está na linha pode encerrá-la.",
+      "This call belongs to someone else. Only whoever is on the line can end it.",
       403,
       { requestId },
     );

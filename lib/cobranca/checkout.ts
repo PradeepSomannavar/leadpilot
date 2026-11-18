@@ -238,7 +238,7 @@ async function gerarCheckout(
     admin.from("organizations").select("legal_name, display_name").eq("id", orgId).maybeSingle(),
     admin.from("cobranca_planos").select("id, nome, preco_cents, moeda, intervalo").eq("id", lida.plano_id).maybeSingle(),
   ]);
-  if (org.error || plano.error || !plano.data) throw new Error("cobranca: empresa ou plano ilegível no checkout");
+  if (org.error || plano.error || !plano.data) throw new Error("cobranca: unreadable company or plan at checkout");
   const nomes = org.data as { legal_name: string | null; display_name: string } | null;
   const p = plano.data as { id: string; nome: string; preco_cents: number; moeda: Moeda; intervalo: Intervalo };
   const clienteRef =
@@ -257,7 +257,7 @@ async function gerarCheckout(
       .is("checkout_url", null)
       .select("organization_id")
       .maybeSingle();
-    if (erroDoCliente || !comCliente) throw new Error(`cobranca: cliente do Asaas não gravado (${erroDoCliente?.code ?? "reserva_perdida"})`);
+    if (erroDoCliente || !comCliente) throw new Error(`cobranca: Asaas customer not saved (${erroDoCliente?.code ?? "reserva_perdida"})`);
   }
   const inicio = await ad.iniciarAssinatura({
     clienteRef,
@@ -292,7 +292,7 @@ async function gerarCheckout(
     .eq("plano_id", lida.plano_id)
     .select("organization_id")
     .maybeSingle();
-  if (error || !gravada) throw new Error(`cobranca: link de pagamento não gravado (${error?.code ?? "reserva_perdida"})`);
+  if (error || !gravada) throw new Error(`cobranca: payment link not saved (${error?.code ?? "reserva_perdida"})`);
   void audit({
     action: "cobranca.checkout_iniciado",
     actorUserId: quem.actorUserId,

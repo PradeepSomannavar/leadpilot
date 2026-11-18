@@ -67,13 +67,13 @@ export type DecisaoDoAvisoDaAssinatura =
  */
 const MOTIVO_LEGIVEL: Record<string, string> = {
   refresh_token_revoked:
-    "a OpenAI revogou o acesso da conta — alguém desconectou, ou o token foi trocado fora daqui",
-  invalid_grant: "a OpenAI recusou o pedido de renovação do login",
-  token_expired: "o login venceu e a renovação não foi aceita",
-  fetch_failed: "não foi possível falar com a OpenAI para renovar o login",
-  timeout: "a OpenAI não respondeu a tempo de renovar o login",
-  recusado: "a OpenAI recusou a renovação do login",
-  desconhecido: "a renovação do login falhou sem motivo identificado",
+    "OpenAI revoked the account's access — someone disconnected, or the token was changed outside of here",
+  invalid_grant: "OpenAI refused the login renewal request",
+  token_expired: "the login expired and the renewal wasn't accepted",
+  fetch_failed: "couldn't reach OpenAI to renew the login",
+  timeout: "OpenAI didn't respond in time to renew the login",
+  recusado: "OpenAI refused the login renewal",
+  desconhecido: "the login renewal failed for no identified reason",
 };
 
 /**
@@ -95,16 +95,17 @@ export function motivoLegivelDaAssinatura(recusa: string): string {
  */
 export function corpoDoAvisoDeAssinatura(recusa: string): string {
   return (
-    `A conta do ChatGPT que atende esta empresa foi recusada: ${motivoLegivelDaAssinatura(recusa)}.\n\n` +
-    "Enquanto isso, a IA não responde aos clientes que escrevem — as mensagens chegam e ficam sem resposta. " +
-    "A cota da assinatura NÃO é o problema.\n\n" +
-    "Para voltar: reconecte a conta em IA › Credenciais. Este aviso se fecha sozinho quando o login voltar."
+    `The ChatGPT account that serves this company was refused: ${motivoLegivelDaAssinatura(recusa)}.
+
+Meanwhile, the AI doesn't reply to customers who write — the messages arrive and go unanswered. The subscription quota is NOT the problem.
+
+To get back: reconnect the account in AI › Credentials. This warning closes itself when the login comes back.`
   );
 }
 
 /** A frase do fechamento, para "o login voltou" não ficar igual a "alguém fechou". */
 export const CORPO_DA_RESOLUCAO_DA_ASSINATURA =
-  "Resolvido pelo sistema: o login da conta foi renovado e a IA voltou a responder.";
+  "Resolved by the system: the account's login was renewed and the AI is replying again.";
 
 /**
  * A decisão, para UMA organização, num instante.

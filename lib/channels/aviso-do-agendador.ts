@@ -44,13 +44,10 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
  * incidente no dia em que a falha deixa de valer (o fechamento filtra por ele).
  */
 export const TITULO_DO_AVISO_DO_AGENDADOR =
-  "A pausa agendada de conexões não está sendo aplicada";
+  "The scheduled connection pause isn't being applied";
 
 export const CORPO_DO_AVISO_DO_AGENDADOR =
-  "O agendador das janelas de manutenção não conseguiu aplicar uma batida: " +
-  "uma janela pode ter deixado de pausar ou de retomar no horário marcado. " +
-  "A próxima tentativa é automática; se este aviso continuar aberto, verifique " +
-  "o log do agendador.";
+  "The maintenance window scheduler couldn't apply a tick: a window may have failed to pause or resume at the set time. The next attempt is automatic; if this warning stays open, check the scheduler log.";
 
 /**
  * O `kind` do aviso em `agent_inbox_items` (vocabulário fechado por CHECK).
@@ -116,7 +113,7 @@ export async function sincronizarAvisoDoAgendador(
     const { data: organizacoes, error: erroOrganizacoes } = await admin
       .from("organizations")
       .select("id");
-    if (erroOrganizacoes) throw new Error(`listar organizações: ${erroOrganizacoes.message}`);
+    if (erroOrganizacoes) throw new Error(`list organizations: ${erroOrganizacoes.message}`);
 
     const ids = (organizacoes ?? []).map((o) => o.id as string).filter(Boolean);
     if (ids.length === 0) return;

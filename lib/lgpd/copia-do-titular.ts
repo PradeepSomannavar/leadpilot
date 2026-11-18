@@ -56,10 +56,10 @@ import type { ExportPayload } from "@/lib/lgpd/export-collector";
 /** Seções que não vão no arquivo. */
 export const SECOES_DA_EQUIPE = {
   conversation_notes:
-    "nota interna: o que a equipe anotou para a equipe na conversa, com o nome de quem escreveu e o caminho do anexo no armazenamento (em Portugal, o texto e a data voltam: `NOTAS_SOBRE_O_TITULAR`)",
-  case_chat_messages: "a conversa interna da equipe com a IA sobre o caso",
+    "internal note: what the team noted for the team in the conversation, with the name of whoever wrote it and the attachment's path in storage (in Portugal, the text and the date come back: `NOTAS_SOBRE_O_TITULAR`)",
+  case_chat_messages: "the team's internal conversation with the AI about the case",
   appointment_notices:
-    "aviso da Central PARA a equipe sobre o compromisso (registrar desfecho, revisar recuperação): tarefa interna, não dado dele",
+    "Hub notification TO the team about the appointment (record outcome, review recovery): an internal task, not their data",
 } as const satisfies Partial<Record<keyof ExportPayload, string>>;
 
 /**
@@ -67,78 +67,78 @@ export const SECOES_DA_EQUIPE = {
  * `CAMPOS_DA_EQUIPE` vai sem eles.
  */
 export const O_QUE_FICA = {
-  request_id: "o protocolo do pedido dele (o e-mail cita o começo)",
-  organization_id: "o \"ID interno\" que o PDF já imprime para o suporte",
+  request_id: "their request's reference number (the email quotes the beginning)",
+  organization_id: "the \"internal ID\" the PDF already prints for support",
   organization_legal_name: "o controlador: quem responde pelos dados",
-  organization_display_name: "o nome com que o controlador se apresenta a ele",
+  organization_display_name: "the name the controller presents itself to them with",
   dpo_email: "o encarregado a quem ele se dirige",
-  lei_citada: "a lei que fundamenta a resposta",
-  lei_rotulo: "o rótulo dessa lei no país dele",
+  lei_citada: "the law that grounds the reply",
+  lei_rotulo: "that law's label in their country",
   papel_controlador:
-    "como o documento chama quem responde pelos dados no país dele (issue #2344)",
+    "what the document calls whoever is responsible for the data in their country (issue #2344)",
   papel_encarregado:
-    "como o documento chama o contato dele para pedidos de dados no país dele (issue #2344)",
-  fuso: "o fuso das datas do documento",
-  art15: "as informações do art. 15.º do RGPD devidas a ele",
-  messages_completas: "todas as mensagens dele, sem o recorte de 100 (doc 110, 2A: também no Brasil)",
-  secoes_no_limite: "a ressalva de que pode haver mais registros do que os entregues",
-  documento_rotulo: "o nome do documento dele no país (\"CPF\")",
-  generated_at: "quando a cópia foi gerada",
-  no_local_footprint: "se a instalação tem ou não dado dele",
-  contact: "a ficha dele, inclusive os campos personalizados e a origem do anúncio",
-  consents: "os consentimentos que ele deu ou negou",
+    "what the document calls their contact for data requests in their country (issue #2344)",
+  fuso: "the time zone of the document's dates",
+  art15: "the information under Art. 15 of the GDPR owed to them",
+  messages_completas: "all their messages, without the cut at 100 (doc 110, 2A: also in Brazil)",
+  secoes_no_limite: "the caveat that there may be more records than those delivered",
+  documento_rotulo: "the name of their document in the country (\"CPF\")",
+  generated_at: "when the copy was generated",
+  no_local_footprint: "whether or not the installation has data about them",
+  contact: "their profile, including custom fields and the ad origin",
+  consents: "the consents they gave or denied",
   conversations: "as conversas dele: canal, estado e datas",
   messages_count_total: "quantas mensagens ele trocou",
-  messages_recent: "as 100 mensagens mais recentes dele",
-  leads: "as oportunidades abertas para ele: título, estado e valor",
-  honorarios_contratos: "o contrato de honorários dele (sem a divisão interna do escritório)",
-  honorarios_parcelas: "as parcelas que ele paga",
-  cadencias_inscricoes: "as sequências de e-mail nas quais foi inscrito, autorização de abertura e descadastro",
-  cadencias_eventos: "os envios, aberturas e paradas registrados sobre ele, sem metadados internos do provedor",
+  messages_recent: "their 100 most recent messages",
+  leads: "the opportunities open for them: title, status and value",
+  honorarios_contratos: "their fee contract (without the firm's internal split)",
+  honorarios_parcelas: "the installments they pay",
+  cadencias_inscricoes: "the email sequences they were enrolled in, open authorization and unsubscribe",
+  cadencias_eventos: "the sends, opens and stops recorded about them, without the provider's internal metadata",
   lead_field_proposals:
-    "os campos que a IA leu num documento do negocio dele e propos para o card (o documento e os valores ficam no anexo)",
+    "the fields the AI read in a document of their deal and proposed for the card (the document and the values stay in the attachment)",
   orders: "os pedidos dele na loja",
-  activities: "o que foi registrado sobre ele e quando",
-  checkpoints: "o resumo que a máquina fez da conversa com ele (LGPD art. 20)",
-  mcp_pedidos_de_acesso: "os links de autorização gerados para ele acessar sistemas externos, e quando foram usados",
-  mcp_acessos: "os sistemas externos que ele autorizou o agente a acessar, com os escopos e as datas (nunca o token)",
-  appointments: "os compromissos dele, com o link da reunião e a anotação que o PDF já imprime",
+  activities: "what was recorded about them and when",
+  checkpoints: "the summary the machine made of the conversation with them (LGPD art. 20)",
+  mcp_pedidos_de_acesso: "the authorization links generated for them to access external systems, and when they were used",
+  mcp_acessos: "the external systems they authorized the agent to access, with the scopes and dates (never the token)",
+  appointments: "their appointments, with the meeting link and the note the PDF already prints",
   calendar_waitlist:
-    "a inscrição dele na lista de espera de encaixe: o serviço, as janelas que ele pediu, a urgência, a oferta que recebeu e a observação da recepção que a anonimização apaga (seção só do data.json, como `activities`)",
-  sales: "as compras dele e por que foram canceladas ou estornadas",
+    "their enrollment on the slot waiting list: the service, the windows they asked for, the urgency, the offer they received and the front desk note that anonymization erases (section only in data.json, like `activities`)",
+  sales: "their purchases and why they were canceled or reversed",
   proposals: "as propostas comerciais enviadas a ele",
-  tasks: "o que se combinou fazer para ele",
-  scheduled_messages: "as mensagens agendadas para ele: o texto, o horário e se saíram",
+  tasks: "what was agreed to do for them",
+  scheduled_messages: "the messages scheduled for them: the text, the time and whether they went out",
   webhook_captures:
-    "o que ele enviou num formulário, com o IP e o navegador de onde enviou: dado dele, origem do contato (art. 19, II)",
-  audit_log_extract: "o registro de quem acessou e mudou os dados dele (o PDF já entrega)",
-  meeting_deliveries: "o envio do link da reunião a ele, e em que estado ficou",
-  voice_calls: "as chamadas de voz dele: número, duração e como terminaram",
+    "what they sent in a form, with the IP and browser they sent it from: their data, origin of the contact (art. 19, II)",
+  audit_log_extract: "the record of who accessed and changed their data (the PDF already delivers it)",
+  meeting_deliveries: "the sending of the meeting link to them, and what state it ended up in",
+  voice_calls: "their voice calls: number, duration and how they ended",
   prospecting_candidates:
-    "o dado público do negócio dele que originou a abordagem (origem dos dados, art. 19, II)",
+    "the public data about their business that started the outreach (data origin, art. 19, II)",
   meta_ctwa_click_dispatches:
-    "os cliques dele em anúncios que abriram uma conversa, quando foram recebidos e o resultado do envio à plataforma",
+    "their clicks on ads that opened a conversation, when they were received and the result of sending them to the platform",
   cases:
-    "que o atendimento dele parou e foi para a equipe: quando, por qual caminho e como terminou (o texto que a IA digitou ao abrir sai: `CAMPOS_DA_EQUIPE`)",
+    "that their conversation stopped and went to the team: when, through which path and how it ended (the text the AI typed when opening it is left out: `CAMPOS_DA_EQUIPE`)",
   case_events:
-    "a linha do tempo do caso dele: cada passo, quando, e o que ele informou (sem o texto escrito para a equipe)",
-  demandas: "o pedido dele: estado, se quem cuida é a IA ou uma pessoa, próximo passo e desfecho",
+    "their case's timeline: each step, when, and what they provided (without the text written for the team)",
+  demandas: "their request: status, whether the AI or a person handles it, next step and outcome",
   passagens:
-    "a passagem do atendimento dele a uma pessoa: o motivo, quando, se ele foi avisado, as últimas palavras dele e — quando não foi a IA quem digitou — o pedido em uma linha",
-  avisos_de_caso: "que a equipe foi avisada do caso dele, e quando",
-  campaign_recipients: "as mensagens de campanha que ele recebeu, e por que foi ou não incluído",
-  campaign_suppressions: "a exclusão dele das campanhas",
+    "the handoff of their conversation to a person: the reason, when, whether they were told, their last words and — when it wasn't the AI that typed it — the request in one line",
+  avisos_de_caso: "that the team was notified of their case, and when",
+  campaign_recipients: "the campaign messages they received, and why they were or weren't included",
+  campaign_suppressions: "their exclusion from campaigns",
   channel_session_groups: "os grupos de WhatsApp ligados a ele",
-  group_messages_authored: "o que ele escreveu em grupos",
-  conversation_drafts: "o texto escrito PARA ele por outro sistema",
-  contact_field_proposals: "o dado dele que a IA ouviu na conversa e propôs gravar, e o que se decidiu",
-  lead_attachments: "os documentos anexados aos negócios dele: nome, tipo, tamanho e data (o arquivo não vai no relatório)",
-  lead_notes: "a memória que a IA guarda sobre ele (LGPD art. 20)",
+  group_messages_authored: "what they wrote in groups",
+  conversation_drafts: "the text written TO them by another system",
+  contact_field_proposals: "their data the AI heard in the conversation and proposed to save, and what was decided",
+  lead_attachments: "the documents attached to their deals: name, type, size and date (the file doesn't go in the report)",
+  lead_notes: "the memory the AI keeps about them (LGPD art. 20)",
   ai_agent_runs:
-    "o que a IA fez na conversa com ele e quando: o nome de cada ação, sem o que ela digitou (#1965, revisto no doc 110, 1A)",
-  lead_state: "o próximo passo e a qualificação dele, por máquina (LGPD art. 20)",
-  b2b: "a pessoa para quem a ficha dele aponta, os vínculos com empresas e as linhas de planilha sobre ele",
-  reply_drafts: "as respostas sugeridas a ele e a revisão (o PDF já entrega)",
+    "what the AI did in the conversation with them and when: the name of each action, without what it typed (#1965, revised in doc 110, 1A)",
+  lead_state: "their next step and qualification, by machine (LGPD art. 20)",
+  b2b: "the person their profile points to, the links to companies and the spreadsheet rows about them",
+  reply_drafts: "the replies suggested to them and the review (the PDF already delivers it)",
 } as const;
 
 /** Toda seção do payload decidida: a que falta não compila. */
@@ -154,23 +154,23 @@ void _todaSecaoDecidida;
  * país: a 3A devolve a opinião de uma PESSOA da equipe, não o texto da IA.
  */
 const TEXTO_DA_IA_NO_CASO =
-  "o que a IA (ou o sistema, no fail-safe) digitou ao abrir o caso, para a fila da equipe (doc 110, 1A)";
+  "what the AI (or the system, in the fail-safe) typed when opening the case, for the team's queue (doc 110, 1A)";
 
 /** Campos que saem de cada linha da seção (ou do objeto, quando a seção é um só). */
 export const CAMPOS_DA_EQUIPE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   honorarios_contratos: {
-    repasse_advogado_pct: "quanto o escritório repassa ao advogado: divisão interna, não dado dele",
+    repasse_advogado_pct: "how much the firm passes on to the lawyer: internal split, not their data",
   },
-  meeting_deliveries: { run_after: "quando a fila interna vai tentar de novo" },
-  activities: { source_module: "telemetria: qual módulo do sistema registrou a atividade" },
+  meeting_deliveries: { run_after: "when the internal queue will try again" },
+  activities: { source_module: "telemetry: which system module recorded the activity" },
   appointments: {
-    google_base_projection: "estado da sincronização com o Google Agenda",
-    google_conflict: "estado da sincronização com o Google Agenda",
-    google_pending_write: "estado da sincronização com o Google Agenda",
-    meeting_state: "estado interno da criação do link da reunião (o link em si fica)",
+    google_base_projection: "Google Calendar sync state",
+    google_conflict: "Google Calendar sync state",
+    google_pending_write: "Google Calendar sync state",
+    meeting_state: "internal state of the meeting link creation (the link itself stays)",
   },
   case_events: {
-    metadata: "metadado do motor do caso: guarda o telefone (mascarado) do plantão avisado e chaves internas",
+    metadata: "case engine metadata: stores the (masked) phone of the notified on-call person and internal keys",
   },
   cases: {
     title: TEXTO_DA_IA_NO_CASO,
@@ -179,21 +179,21 @@ export const CAMPOS_DA_EQUIPE: Readonly<Record<string, Readonly<Record<string, s
   },
   demandas: {
     assunto:
-      "só é preenchido nas demandas criadas da fila de casos antiga (migration 0280, R1), e é cópia do `title` do caso: sairia por uma porta e voltaria por esta",
+      "only filled in on requests created from the old case queue (migration 0280, R1), and it's a copy of the case's `title`: it would leave through one door and come back through this one",
   },
   passagens: {
-    motor: "qual dos dois motores do sistema passou a conversa",
-    origem: "o caminho de código por onde a passagem entrou (o motivo, `motivo_codigo`, fica)",
+    motor: "which of the system's two engines handed over the conversation",
+    origem: "the code path the handoff came in through (the reason, `motivo_codigo`, stays)",
     body:
-      "a narrativa montada PARA quem vai atender (`montarBriefingDaPassagem`): repete o texto livre de quem passou — o `por_que`, o `cliente_quer` e o `o_que_tentei` da IA (doc 110, 1A) e a razão de quem escalou — e o resto já vai em `title`, `notes`, `tentativas` e `motivo_codigo`",
+      "the narrative put together FOR whoever will serve them (`montarBriefingDaPassagem`): it repeats the free text of whoever handed over — the AI's `por_que`, `cliente_quer` and `o_que_tentei` (doc 110, 1A) and the reason of whoever escalated — and the rest already goes in `title`, `notes`, `tentativas` and `motivo_codigo`",
   },
   avisos_de_caso: {
-    destino_mascarado: "telefone, mesmo mascarado, do FUNCIONÁRIO avisado: dado de terceiro",
-    erro_codigo: "código de erro da entrega do aviso à equipe",
-    tentativas: "contagem de reenvio do aviso à equipe",
+    destino_mascarado: "phone, even masked, of the notified EMPLOYEE: third-party data",
+    erro_codigo: "error code of the team notification delivery",
+    tentativas: "team notification resend count",
   },
-  prospecting_candidates: { error: "mensagem de erro interna da abordagem" },
-  "b2b.linhas_importadas": { error: "erro interno da importação da planilha" },
+  prospecting_candidates: { error: "internal error message of the outreach" },
+  "b2b.linhas_importadas": { error: "internal error of the spreadsheet import" },
 };
 
 /**
@@ -204,13 +204,13 @@ export const CAMPOS_DA_EQUIPE: Readonly<Record<string, Readonly<Record<string, s
  * `agent` não é nota de pessoa: sai em todo país (`ATORES_DO_CASO_QUE_ESCREVEM_PARA_A_EQUIPE`).
  */
 export const NOTAS_SOBRE_O_TITULAR: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  sales: { notes: "anotação que o atendente escreveu na comanda" },
-  "b2b.pessoa": { notes: "anotação da equipe sobre a pessoa na base de empresas" },
-  "b2b.vinculos": { notes: "anotação da equipe sobre o vínculo com a empresa" },
-  contact_field_proposals: { motivo_recusa: "por que a equipe recusou a proposta de gravar um dado dele" },
+  sales: { notes: "note the agent wrote on the tab" },
+  "b2b.pessoa": { notes: "team note about the person in the company base" },
+  "b2b.vinculos": { notes: "team note about the link to the company" },
+  contact_field_proposals: { motivo_recusa: "why the team declined the proposal to save their data" },
   passagens: {
     content:
-      "a razão que a pessoa da equipe escreveu ao escalar o caso (origem `caso_escalado`). Nas outras origens ele sai em todo país: ver `ORIGENS_DIGITADAS_PELA_IA`",
+      "the reason the team member wrote when escalating the case (origin `caso_escalado`). In the other origins it's left out in every country: see `ORIGENS_DIGITADAS_PELA_IA`",
   },
 };
 

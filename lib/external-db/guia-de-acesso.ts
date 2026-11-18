@@ -12,7 +12,7 @@ export const SQL_MYSQL_CRIAR_USUARIO =
 export const SQL_MYSQL_CRIAR_E_LIBERAR_VIEW = [
   "CREATE VIEW NOME_DO_BANCO.vitrine_do_assistente AS",
   "  SELECT id, nome, preco",
-  "  FROM NOME_DO_BANCO.TABELA_DE_PRODUTOS",
+  "  FROM DATABASE_NAME.PRODUCTS_TABLE",
   "  WHERE status = 'ativo';",
   "",
   "GRANT SELECT ON NOME_DO_BANCO.vitrine_do_assistente TO 'crm_leitura'@'%';",

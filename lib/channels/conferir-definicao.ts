@@ -74,7 +74,7 @@ export async function conferirDefinicao(
   pedido: PedidoDeDefinicao,
 ): Promise<TemplateContract | null> {
   if (!pedido.name || !pedido.language) {
-    throw new Error("template_incompleto: nome e idioma são obrigatórios em type=template");
+    throw new Error("template_incompleto: name and language are required in type=template");
   }
 
   // A linha desta conexão, ou a do canal oficial (gravada sem conexão). Sem o
@@ -119,8 +119,7 @@ export async function conferirDefinicao(
 
   if (estado === "not_approved") {
     throw new Error(
-      `template_not_approved: "${pedido.name}" (${pedido.language}) está ${linha.status} — ` +
-        `a plataforma só entrega definição APROVADA.`,
+      `template_not_approved: "${pedido.name}" (${pedido.language}) is ${linha.status} — the platform only delivers an APPROVED definition.`,
     );
   }
 

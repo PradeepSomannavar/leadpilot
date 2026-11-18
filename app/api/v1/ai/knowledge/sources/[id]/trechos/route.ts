@@ -49,7 +49,7 @@ export async function GET(
 
   if (fonteErr) {
     console.error("[conhecimento-trechos] leitura da fonte falhou:", fonteErr.message);
-    return fail("internal_error", "Erro ao ler o material.", 500, { requestId });
+    return fail("internal_error", "Error reading the material.", 500, { requestId });
   }
   if (!fonte) {
     return fail("not_found", t("Material not found."), 404, { requestId });
@@ -73,7 +73,7 @@ export async function GET(
 
   if (trechosErr) {
     console.error("[conhecimento-trechos] leitura dos trechos falhou:", trechosErr.message);
-    return fail("internal_error", "Erro ao ler os trechos.", 500, { requestId });
+    return fail("internal_error", "Error reading the excerpts.", 500, { requestId });
   }
 
   return ok(

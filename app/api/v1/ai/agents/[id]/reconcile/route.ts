@@ -37,7 +37,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     .eq("id", id)
     .maybeSingle();
   if (!agent || agent.kind === "mcp_agent" || agent.archived_at)
-    return fail("not_found", "Agente legado indisponível.", 404, { requestId });
+    return fail("not_found", "Legacy agent unavailable.", 404, { requestId });
   if (agent.published_version_id) {
     await recordLegacyNotice(admin,auth.org.orgId,id,'pronto');
     return ok({ published: true }, { requestId });
@@ -49,14 +49,14 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     .eq("agent_id", id)
     .limit(2);
   if (error)
-    return fail("internal_error", "Não foi possível conferir as versões.", 500, { requestId });
+    return fail("internal_error", "Couldn't check the versions.", 500, { requestId });
   if (
     versions?.length &&
     !(versions.length === 1 && versions[0]?.provisioning_origin === "legacy_reconciliation")
   )
     return fail(
       "existing_version_requires_review",
-      "Já existe uma versão. Revise e publique essa versão no editor.",
+      "A version already exists. Review and publish that version in the editor.",
       409,
       { requestId },
     );

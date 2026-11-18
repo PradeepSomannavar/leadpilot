@@ -36,7 +36,7 @@ const QUALIDADE_DO_JPEG = 0.92;
 
 async function abrir(arquivo: File): Promise<ImageBitmap> {
   if (typeof createImageBitmap !== "function") {
-    throw new Error("createImageBitmap indisponível neste ambiente");
+    throw new Error("createImageBitmap unavailable in this environment");
   }
   return createImageBitmap(arquivo);
 }
@@ -54,7 +54,7 @@ function superficie(largura: number, altura: number): Superficie {
   // `null` é o jsdom (e navegador com canvas desativado): mesma saída do
   // `createImageBitmap` ausente — falha técnica, que o chamador transforma em
   // "manda o original".
-  if (!ctx) throw new Error("getContext(2d) indisponível neste ambiente");
+  if (!ctx) throw new Error("getContext(2d) unavailable in this environment");
   return { canvas, ctx };
 }
 
@@ -70,7 +70,7 @@ async function codificar(
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, tipo, tipo === "image/jpeg" ? QUALIDADE_DO_JPEG : undefined),
   );
-  if (!blob) throw new Error(`toBlob não devolveu ${tipo}`);
+  if (!blob) throw new Error(`toBlob didn't return ${tipo}`);
   return new Uint8Array(await blob.arrayBuffer());
 }
 

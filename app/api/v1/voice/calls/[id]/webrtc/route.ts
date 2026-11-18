@@ -44,14 +44,14 @@ export async function POST(
   const { user, org: activeOrg } = authz;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("invalid_body", "sdpOffer é obrigatório.", 400, { requestId });
+  if (!parsed.success) return fail("invalid_body", "sdpOffer is required.", 400, { requestId });
 
   const wacalls = getWacallsClient();
-  if (!wacalls) return fail("wacalls_not_configured", "Chamada de voz não configurada.", 503, { requestId });
+  if (!wacalls) return fail("wacalls_not_configured", "Voice calls aren't set up.", 503, { requestId });
 
   const supabase = await createClient();
   const call = await resolveVoiceCall(supabase, activeOrg.orgId, id);
-  if (!call) return fail("not_found", "Chamada não encontrada.", 404, { requestId });
+  if (!call) return fail("not_found", "Call not found.", 404, { requestId });
 
   // Trocar SDP é ABRIR O ÁUDIO desta ligação para um navegador. A mesma regra
   // de quem pode desligar vale, e por um motivo mais forte: sem ela, qualquer
@@ -60,7 +60,7 @@ export async function POST(
   if (!podeEncerrar(call, user.id)) {
     return fail(
       "voice_call_not_yours",
-      "Esta chamada é de outra pessoa.",
+      "This call belongs to someone else.",
       403,
       { requestId },
     );

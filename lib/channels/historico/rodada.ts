@@ -725,7 +725,7 @@ async function titularApagadoNaPagina(
     } as never);
     if (error) throw new Error(`fn_titular_apagado_a_pedido: ${mensagemDeErro(error)}`);
     // Resposta que não é sim/não também para a rodada: na dúvida, não importa.
-    if (typeof apagado !== "boolean") throw new Error("fn_titular_apagado_a_pedido: resposta sem booleano");
+    if (typeof apagado !== "boolean") throw new Error("fn_titular_apagado_a_pedido: response without a boolean");
     if (apagado) return true;
     conferidas.add(chave);
   }
@@ -791,7 +791,7 @@ async function garantirConversaDoContato(
     } as never,
   );
   if (erroDaConversa) throw new Error(`fn_upsert_wa_conversation_importada: ${mensagemDeErro(erroDaConversa)}`);
-  if (!conversationId) throw new Error("fn_upsert_wa_conversation_importada: sem id");
+  if (!conversationId) throw new Error("fn_upsert_wa_conversation_importada: no id");
   return conversationId as string;
 }
 

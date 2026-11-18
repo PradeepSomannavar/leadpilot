@@ -51,7 +51,7 @@ export async function updatePipelineConfig(
     .maybeSingle();
   if (readErr) {
     return respostaParaOperador(readErr, {
-      contexto: "[pipeline.config] falha ao ler o pipeline",
+      contexto: "[pipeline.config] failed to read the pipeline",
       idioma: authUser.idioma,
       campos: { pipeline_id: pipelineId },
     });
@@ -138,7 +138,7 @@ export async function updatePipelineConfig(
   // #3747: a frase da tela vem do mapeador; o texto do Postgres fica no log.
   if (error) {
     return respostaParaOperador(error, {
-      contexto: "[pipeline.config] falha ao gravar a configuração do pipeline",
+      contexto: "[pipeline.config] failed to save the pipeline settings",
       idioma: authUser.idioma,
       campos: { pipeline_id: pipelineId },
     });

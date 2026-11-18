@@ -509,7 +509,7 @@ async function markDead(
   await db.insertDeadInboxItem({
     organization_id: enrollment.organization_id,
     title: "A follow-up flow stopped retrying",
-    body: `O fluxo "${flowName}" (enrollment ${enrollment.id}) foi marcado como "dead": ${sanitized}`,
+    body: `The flow "${flowName}" (enrollment ${enrollment.id}) was marked as "dead": ${sanitized}`,
     ref_id: enrollment.id,
   });
 
@@ -611,11 +611,9 @@ async function adiarPelaVagaOcupada(
       enrollment.pointer_id;
     await db.insertDeadInboxItem({
       organization_id: enrollment.organization_id,
-      title: "Um retorno programado não pôde ser enviado",
+      title: "A scheduled follow-up couldn't be sent",
       body:
-        `O fluxo "${nome}" esperou 7 dias o outro acompanhamento deste contato terminar, ` +
-        `e o envio foi cancelado (enrollment ${enrollment.id}). ` +
-        `Fale com o contato por outro caminho se ainda fizer sentido.`,
+        `The flow "${nome}" waited 7 days for this contact's other follow-up to finish, and the sending was canceled (enrollment ${enrollment.id}). Reach the contact another way if it still makes sense.`,
       ref_id: enrollment.id,
     });
     await db.insertEnrollmentEvent({
@@ -959,13 +957,13 @@ export async function avancarEnrollmentAtivo(
  * distinguir as duas.
  */
 const MOTIVO_DA_FRONTEIRA_VENCIDA = {
-  curto: "Atendimento encerrado ou substituído",
-  explica: "o atendimento que o originou foi encerrado ou substituído",
+  curto: "Conversation closed or replaced",
+  explica: "the conversation that started it was closed or replaced",
 } as const;
 
 const MOTIVO_DA_AGENDA_VENCIDA = {
-  curto: "Agenda do acompanhamento vencida",
-  explica: "a agenda do acompanhamento deixou de valer",
+  curto: "Follow-up schedule expired",
+  explica: "the follow-up schedule is no longer valid",
 } as const;
 
 async function processEnrollment(
@@ -1035,11 +1033,9 @@ async function processEnrollment(
         enrollment.pointer_id;
       await db.insertDeadInboxItem({
         organization_id: enrollment.organization_id,
-        title: "Um retorno programado não pôde ser enviado",
+        title: "A scheduled follow-up couldn't be sent",
         body:
-          `O fluxo "${nome}" esperava a data do retorno, mas ${causa.explica} ` +
-          `no meio da espera, e o envio foi cancelado ` +
-          `(enrollment ${enrollment.id}). Fale com o contato por outro caminho se ainda fizer sentido.`,
+          `The flow "${nome}" was waiting for the follow-up date, but ${causa.explica} in the middle of the wait, and the sending was canceled (enrollment ${enrollment.id}). Reach the contact another way if it still makes sense.`,
         ref_id: enrollment.id,
       });
     }
@@ -1773,10 +1769,9 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         // Central já sabe renderizar `ref_kind='appointment'`.
         kind: "appointment_recovery_review",
         severity: "warn",
-        title: "Cliente faltou e não respondeu à recuperação",
+        title: "Customer missed the appointment and didn't reply to the recovery",
         body:
-          "As mensagens de reengajamento pós-falta foram enviadas e o cliente não respondeu. " +
-          "Decida o próximo passo e mova o card no funil.",
+          "The re-engagement messages after the no-show were sent and the customer didn't reply. Decide the next step and move the card in the pipeline.",
         ref_kind: "appointment",
         ref_id: item.appointment_id,
         appointment_revision: item.appointment_revision,

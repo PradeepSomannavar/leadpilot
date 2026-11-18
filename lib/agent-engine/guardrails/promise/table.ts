@@ -35,7 +35,7 @@ export interface LoadedPromiseTable {
 /** Valida o shape do jsonb antes de publicar: só números finitos ≥ 0 nos campos conhecidos. */
 export function validatePromiseTable(values: unknown): PromiseTable {
   if (typeof values !== 'object' || values === null || Array.isArray(values)) {
-    throw new Error('tabela de promessa inválida: esperado objeto de valores permitidos');
+    throw new Error('invalid promise table: expected an object of allowed values');
   }
   const o = values as Record<string, unknown>;
   const table: PromiseTable = {};
@@ -43,7 +43,7 @@ export function validatePromiseTable(values: unknown): PromiseTable {
     const v = o[key];
     if (v === undefined) continue;
     if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) {
-      throw new Error(`tabela de promessa inválida: '${key}' deve ser número finito ≥ 0`);
+      throw new Error(`invalid promise table: '${key}' must be a finite number ≥ 0`);
     }
     table[key] = v;
   }
@@ -84,7 +84,7 @@ export async function setPromiseTablePointer(
     [input.versionId, input.tenantId],
   );
   if (rowCount === 0) {
-    throw new Error('versão de tabela de promessa não encontrada para a org — ponteiro não movido');
+    throw new Error('promise table version not found for the org — pointer not moved');
   }
 }
 

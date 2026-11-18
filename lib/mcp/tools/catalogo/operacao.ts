@@ -60,7 +60,7 @@ export const TOOLS_OPERACAO = declararTools([
     category: "read",
     rotulo: "View the stages of a pipeline",
     explicacao:
-      "Mostra as colunas de um funil na ordem em que aparecem no quadro, com a chance de fechamento e a janela de esfriando de cada uma, para o agente saber onde pode colocar cada negócio e quanto tempo sem movimento ainda é normal.",
+      "Shows a pipeline's columns in the order they appear on the board, with each one's win probability and cooling window, so the agent knows where it can put each deal and how long without movement is still normal.",
     oQueToca: "Sales pipeline",
     risco: "seguro",
     pacotes: ["organizar", "vender"],
@@ -81,7 +81,7 @@ export const TOOLS_OPERACAO = declararTools([
     category: "write",
     rotulo: "Rename or reorder a stage",
     explicacao:
-      "Troca o nome de uma coluna do funil, muda o lugar dela na ordem, define em qual delas o negócio é dado como fechado ou perdido, ajusta a chance de fechamento que a previsão do funil usa e define há quanto tempo sem movimento a etapa é considerada esfriando.",
+      "Renames a pipeline column, changes its place in the order, sets which of them a deal is considered closed or lost in, adjusts the win probability the pipeline forecast uses and sets how long without movement the stage is considered cooling.",
     oQueToca: "Sales pipeline",
     risco: "atencao",
     pacotes: ["organizar"],

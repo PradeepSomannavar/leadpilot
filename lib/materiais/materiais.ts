@@ -143,17 +143,14 @@ export function tipoDeMaterial(
     return {
       ok: false,
       motivo:
-        'Este material não tem tipo identificável (nem MIME reconhecido, nem extensão conhecida), ' +
-        'e não é enviado: mandá-lo como "arquivo genérico" faria o cliente receber algo que ninguém ' +
-        'sabe o que é. Suba o material em PDF ou imagem.',
+        "This material has no identifiable type (no recognized MIME or known extension), and isn't sent: sending it as a \"generic file\" would make the customer receive something nobody knows what it is. Upload the material as a PDF or image.",
     };
   }
   if (classificada.type !== 'document' && classificada.type !== 'image') {
     return {
       ok: false,
       motivo:
-        `Este material é ${classificada.type} — material da empresa é enviado como DOCUMENTO ` +
-        '(PDF, planilha, apresentação) ou IMAGEM. Converta o arquivo antes de cadastrá-lo.',
+        `This material is ${classificada.type} — company material is sent as a DOCUMENT (PDF, spreadsheet, presentation) or IMAGE. Convert the file before adding it.`,
     };
   }
   return { ok: true, type: classificada.type, mime: classificada.mime };
@@ -178,9 +175,7 @@ export function materialCompativelComCanal(
 /** O motivo, em texto que o MODELO lê, de o canal não aceitar este material. */
 export function motivoIncompativelComCanal(canal: string): string {
   return (
-    `O canal desta conversa é ${canal}, que só entrega PDF e imagem. ` +
-    'Este material não pode ser enviado aqui — ofereça o conteúdo em texto ou diga que ' +
-    'a empresa envia o arquivo por outro canal.'
+    `This conversation's channel is ${canal}, which only delivers PDFs and images. This material can't be sent here — offer the content as text or say the company sends the file through another channel.`
   );
 }
 

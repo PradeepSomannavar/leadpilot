@@ -55,14 +55,12 @@ export type SaveLeadNoteResult =
     };
 
 const PAYLOAD_TEACHING =
-  'Campos aceitos: headline (linha curta do índice, sempre visível), body (corpo completo, ' +
-  'lido sob demanda por get_lead_note) e supersedes (ids de notas que esta substitui) — nada além. ' +
-  'Lead e organização vêm do runtime, nunca do payload da tool.';
+  "Accepted fields: headline (short index line, always visible), body (full body, read on demand by get_lead_note) and supersedes (ids of notes this one replaces) — nothing else. Lead and organization come from the runtime, never from the tool payload.";
 
 function teachInvalidPayload(issues: string): SaveLeadNoteResult {
   return {
     ok: false,
-    error: { code: 'invalid_payload', message: `payload inválido em save_lead_note (${issues}). ${PAYLOAD_TEACHING}` },
+    error: { code: 'invalid_payload', message: `invalid payload in save_lead_note (${issues}). ${PAYLOAD_TEACHING}` },
   };
 }
 
@@ -72,7 +70,7 @@ function teachInvalidPayload(issues: string): SaveLeadNoteResult {
  */
 export function renderNotesIndex(entries: LeadNoteIndexEntry[]): string {
   if (entries.length === 0) {
-    return '— sem notas registradas para este lead.';
+    return '— no notes recorded for this lead.';
   }
   return entries.map((e) => `- [${e.id}] ${e.headline}`).join('\n');
 }
@@ -136,9 +134,8 @@ export function renderNotesIndexBlock(entries: LeadNoteIndexEntry[], budgetToken
   const rendered = renderNotesIndex(entries);
   if (entries.length > 0 && estimateIndexTokens(entries) > budgetTokens) {
     return (
-      'ATENÇÃO: o índice de notas excedeu o orçamento de tokens. Consolide as notas ' +
-      '(use save_lead_note com supersedes para fundir/substituir as antigas) antes de adicionar novas.\n' +
-      rendered
+      `WARNING: the note index exceeded the token budget. Consolidate the notes (use save_lead_note with supersedes to merge/replace the old ones) before adding new ones.
+${rendered}`
     );
   }
   return rendered;
@@ -160,7 +157,7 @@ export async function applySaveLeadNote(
 ): Promise<SaveLeadNoteResult> {
   const forbidden = findForbiddenKey(rawInput);
   if (forbidden !== null) {
-    return teachInvalidPayload(`campos não reconhecidos: ${forbidden}`);
+    return teachInvalidPayload(`unrecognized fields: ${forbidden}`);
   }
   const parsed = saveLeadNoteInputSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -188,9 +185,7 @@ export async function applySaveLeadNote(
       error: {
         code: 'index_budget_exceeded',
         message:
-          `o índice de notas deste lead excederia o orçamento de ${cfg.budgetTokens} tokens. ` +
-          'Consolide antes de adicionar: escreva UMA nota que resuma as antigas e liste os ids delas em ' +
-          '"supersedes" (para removê-las), ou deixe de fora o que não é essencial. Não é possível apenas acumular.',
+          `this lead's note index would exceed the budget of ${cfg.budgetTokens} tokens. Consolidate before adding: write ONE note that summarizes the old ones and list their ids in "supersedes" (to remove them), or leave out what isn't essential. You can't just keep adding.`,
       },
     };
   }
@@ -220,6 +215,6 @@ export async function applySaveLeadNote(
     message:
       supersededCount > 0
         ? `nota salva; ${supersededCount} nota(s) antiga(s) consolidada(s)/removida(s).`
-        : 'nota salva na memória do lead.',
+        : 'note saved in the lead\'s memory.',
   };
 }

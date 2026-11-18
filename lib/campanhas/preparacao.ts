@@ -214,7 +214,7 @@ export async function prepararCampanha(
 ): Promise<ResumoDoSnapshot> {
   const filtro = filtroDeAudienciaSchema.safeParse(entrada.filtro);
   if (!filtro.success) {
-    throw new Error(`Filtro de audiência inválido: ${filtro.error.issues[0]?.message ?? "sem critério"}`);
+    throw new Error(`Invalid audience filter: ${filtro.error.issues[0]?.message ?? "sem critério"}`);
   }
 
   const { linhas, valoresDoModelo } = await classificar(admin, {
@@ -234,7 +234,7 @@ export async function prepararCampanha(
     .delete()
     .eq("organization_id", entrada.organizationId)
     .eq("campaign_id", entrada.campanhaId);
-  if (erroLimpeza) throw new Error(`preparação: limpeza — ${erroLimpeza.message}`);
+  if (erroLimpeza) throw new Error(`preparation: cleanup — ${erroLimpeza.message}`);
 
   const agoraIso = entrada.agora.toISOString();
   const registros = linhas.map((l) => ({
@@ -267,7 +267,7 @@ export async function prepararCampanha(
     const { error } = await admin
       .from("campaign_recipients")
       .insert(registros.slice(i, i + LOTE_DE_INSERT));
-    if (error) throw new Error(`preparação: gravação — ${error.message}`);
+    if (error) throw new Error(`preparation: write — ${error.message}`);
   }
 
   const elegiveis = linhas.filter((l) => l.elegivel).length;

@@ -101,8 +101,8 @@ export async function lerEstadoDoPacing(
   // vez de virar silêncio.
   for (const [qual, erro] of [
     ["ultimo envio", ultimo.error],
-    ["contagem do dia", doDia.error],
-    ["knobs do numero", knobs.error],
+    ["day's count", doDia.error],
+    ["number knobs", knobs.error],
   ] as const) {
     if (erro) {
       logger.warn("[pacing] leitura do ledger falhou — seguindo com o que foi lido", {

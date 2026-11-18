@@ -61,7 +61,7 @@ export function fichaDoGoogle(dados: DadosDaFicha): string | null {
     typeof dados.reviews === "number" && Number.isFinite(dados.reviews)
       ? avaliacoesEmTexto(dados.reviews)
       : null;
-  if (nota && total) return `nota ${nota} com ${total}`;
+  if (nota && total) return `rating ${nota} with ${total}`;
   if (nota) return `nota ${nota}`;
   if (total) return total;
   return null;
@@ -136,7 +136,7 @@ export function linhaDoTelefone(dados: DadosDaFicha): string | null {
   const veredito = dados.whatsapp;
   if (!veredito) return tipo;
   const quando = dataLegivel(veredito.verificado_em);
-  return `${tipo} — ${veredito.existe ? "com WhatsApp" : "sem WhatsApp"} (conferido em ${quando})`;
+  return `${tipo} — ${veredito.existe ? "with WhatsApp" : "without WhatsApp"} (conferido em ${quando})`;
 }
 
 /**

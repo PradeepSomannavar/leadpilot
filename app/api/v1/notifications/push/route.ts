@@ -23,7 +23,7 @@ import { NOTIFY_UI_CATEGORIES } from "@/lib/notifications/prefs";
 export const dynamic = "force-dynamic";
 
 const subSchema = z.object({
-  endpoint: z.string().url().refine(ehServicoDePushConhecido, "Serviço de push não reconhecido."),
+  endpoint: z.string().url().refine(ehServicoDePushConhecido, "Push service not recognized."),
   keys: z.object({
     p256dh: z.string().min(1),
     auth: z.string().min(1),

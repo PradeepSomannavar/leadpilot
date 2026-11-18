@@ -148,7 +148,7 @@ export async function confirmarPagamento(
       provedor: recebimento.provedor,
       codigo: erroDoUpdate.code ?? null,
     });
-    return { ok: false, code: "internal_error", message: "Não foi possível marcar o pagamento.", status: 500 };
+    return { ok: false, code: "internal_error", message: "Couldn't mark the payment.", status: 500 };
   }
   if ((atualizadas ?? []).length === 0) {
     // Outra entrega do MESMO evento ganhou a corrida entre a leitura e a
@@ -244,9 +244,9 @@ async function registrarNaTimeline(
     ? NOME_DO_PROVEDOR[recebimento.provedor]
     : recebimento.provedor;
   const sufixo = movido.moveu
-    ? " · negócio marcado como ganho"
+    ? " · deal marked as won"
     : movido.motivo === "campos_obrigatorios" && movido.detalhe
-      ? ` · negócio não movido: ${movido.detalhe}`
+      ? ` · deal not moved: ${movido.detalhe}`
       : "";
   const r = await emitLeadActivity(admin, {
     organizationId: recebimento.organization_id,
@@ -256,7 +256,7 @@ async function registrarNaTimeline(
     sourceId: recebimento.id,
     actor: { type: "webhook_source", id: "pagamentos" },
     // Diz QUEM confirmou: o aviso do provedor, não uma conferência no extrato.
-    reason: `Pagamento confirmado pelo aviso da ${nomeDoProvedor} — ${valor}${sufixo}`,
+    reason: `Payment confirmed by the ${nomeDoProvedor} notification — ${valor}${sufixo}`,
     payload: {
       recebimento_id: recebimento.id,
       provedor: recebimento.provedor,

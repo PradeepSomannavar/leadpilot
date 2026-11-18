@@ -22,27 +22,27 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
     "sections": [
       {
         "id": "summary",
-        "title": "Resumo da proposta",
+        "title": "Proposal summary",
         "titleEs": null,
-        "body": "Esta proposta apresenta o planejamento, design e desenvolvimento do projeto {{project.name}} para {{client.company_or_name}}.",
+        "body": "This proposal presents the planning, design and development of the {{project.name}} project for {{client.company_or_name}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "objectives",
-        "title": "Objetivos do projeto",
+        "title": "Project goals",
         "titleEs": null,
-        "body": "O projeto tem como objetivo {{project.objective}}. A solução será estruturada de acordo com o público e os objetivos comerciais definidos.",
+        "body": "The project's goal is {{project.objective}}. The solution will be structured according to the defined audience and business goals.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "structure",
-        "title": "Estrutura do site",
+        "title": "Site structure",
         "titleEs": null,
-        "body": "O site contemplará: {{scope.pages_list}}.",
+        "body": "The site will include: {{scope.pages_list}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -51,16 +51,16 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "content",
         "title": "Content",
         "titleEs": null,
-        "body": "Materiais do cliente: {{scope.content.client_provided_list}}. Conteúdos do fornecedor: {{scope.content.provider_provided_list}}.",
+        "body": "Customer's materials: {{scope.content.client_provided_list}}. Provider's content: {{scope.content.provider_provided_list}}.",
         "bodyEs": null,
         "required": false,
         "conditional": true
       },
       {
         "id": "design",
-        "title": "Design e experiência",
+        "title": "Design and experience",
         "titleEs": null,
-        "body": "A interface será desenvolvida de forma personalizada, considerando identidade visual, hierarquia, legibilidade, navegação e experiência em diferentes dispositivos.",
+        "body": "The interface will be custom-built, taking into account visual identity, hierarchy, readability, navigation and experience on different devices.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -69,7 +69,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "responsive",
         "title": "Responsividade",
         "titleEs": null,
-        "body": "O projeto será desenvolvido para computadores, notebooks, tablets e smartphones.",
+        "body": "The project will be built for desktops, laptops, tablets and smartphones.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -78,7 +78,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "development",
         "title": "Desenvolvimento",
         "titleEs": null,
-        "body": "O projeto será implementado com tecnologia adequada ao escopo e testado antes da publicação.",
+        "body": "The project will be implemented with technology suited to the scope and tested before going live.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -87,7 +87,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "integrations",
         "title": "Integrations",
         "titleEs": null,
-        "body": "Integrações previstas: {{scope.integrations_list}}.",
+        "body": "Planned integrations: {{scope.integrations_list}}.",
         "bodyEs": null,
         "required": false,
         "conditional": true
@@ -96,16 +96,16 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "seo",
         "title": "SEO",
         "titleEs": null,
-        "body": "Será aplicada estrutura técnica inicial favorável aos mecanismos de busca. Isso não representa garantia de posicionamento, tráfego ou quantidade de leads.",
+        "body": "An initial technical structure favorable to search engines will be applied. This doesn't guarantee ranking, traffic or number of leads.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "process",
-        "title": "Etapas do projeto",
+        "title": "Project stages",
         "titleEs": null,
-        "body": "O projeto seguirá briefing e planejamento, arquitetura, design, desenvolvimento, configuração, testes, ajustes e publicação.",
+        "body": "The project will follow briefing and planning, architecture, design, development, configuration, testing, adjustments and launch.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -114,7 +114,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "schedule",
         "title": "Deadline",
         "titleEs": null,
-        "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
+        "body": "The estimated time frame is {{schedule.estimated_days}} business days, subject to approval, initial payment when applicable and receipt of the necessary materials.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -123,7 +123,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "investment",
         "title": "Investimento",
         "titleEs": null,
-        "body": "O investimento total para o escopo é de {{investment.total_formatted}}. As condições de pagamento estão na seção comercial.",
+        "body": "The total investment for the scope is {{investment.total_formatted}}. The payment terms are in the commercial section.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -148,9 +148,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "responsibilities",
-        "title": "Responsabilidades do cliente",
+        "title": "Customer responsibilities",
         "titleEs": null,
-        "body": "O cliente deverá fornecer materiais, informações, acessos e aprovações. Atrasos podem alterar o cronograma.",
+        "body": "The customer must provide materials, information, access and approvals. Delays may change the schedule.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -159,25 +159,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "support",
         "title": "Garantia e suporte",
         "titleEs": null,
-        "body": "Correções diretamente relacionadas ao desenvolvimento serão avaliadas dentro da garantia definida. Novas funcionalidades, alterações de escopo e problemas de terceiros não fazem parte da garantia.",
+        "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "terms",
-        "title": "Condições comerciais",
+        "title": "Commercial terms",
         "titleEs": null,
-        "body": "A proposta possui validade de {{commercial_terms.validity_days}} dias. Alterações posteriores no escopo poderão revisar prazo e investimento.",
+        "body": "This proposal is valid for {{commercial_terms.validity_days}} days. Later changes to the scope may revise the time frame and investment.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "approval",
-        "title": "Aprovação",
+        "title": "Approval",
         "titleEs": null,
-        "body": "Ao aprovar esta proposta, o cliente declara concordância com escopo, investimento e condições. Cliente: {{client.name}} | Empresa: {{client.company}} | Data: {{approval.date}} | Assinatura: ____________________",
+        "body": "By approving this proposal, the customer declares agreement with the scope, investment and terms. Customer: {{client.name}} | Company: {{client.company}} | Date: {{approval.date}} | Signature: ____________________",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -210,27 +210,27 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
     "sections": [
       {
         "id": "summary",
-        "title": "Resumo da proposta",
+        "title": "Proposal summary",
         "titleEs": null,
-        "body": "Esta proposta apresenta o planejamento, design e desenvolvimento do projeto {{project.name}} para {{client.company_or_name}}.",
+        "body": "This proposal presents the planning, design and development of the {{project.name}} project for {{client.company_or_name}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "objective",
-        "title": "Objetivo e conversão",
+        "title": "Goal and conversion",
         "titleEs": null,
-        "body": "A página será planejada para {{project.objective}}.",
+        "body": "The page will be planned to {{project.objective}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "strategy",
-        "title": "Estratégia",
+        "title": "Strategy",
         "titleEs": null,
-        "body": "A estrutura conduzirá o visitante até {{project.primary_conversion_action}}.",
+        "body": "The structure will lead the visitor to {{project.primary_conversion_action}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -239,25 +239,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "structure",
         "title": "Estrutura",
         "titleEs": null,
-        "body": "A página poderá contemplar hero, benefícios, prova social, oferta, FAQ e CTA conforme o briefing.",
+        "body": "The page may include a hero, benefits, social proof, offer, FAQ and CTA according to the briefing.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "copy",
-        "title": "Conteúdo e copy",
+        "title": "Content and copy",
         "titleEs": null,
-        "body": "Conteúdo do cliente: {{scope.content.client_provided_list}}. Conteúdo do fornecedor: {{scope.content.provider_provided_list}}.",
+        "body": "Customer's content: {{scope.content.client_provided_list}}. Provider's content: {{scope.content.provider_provided_list}}.",
         "bodyEs": null,
         "required": false,
         "conditional": true
       },
       {
         "id": "design",
-        "title": "Design e experiência",
+        "title": "Design and experience",
         "titleEs": null,
-        "body": "A interface será desenvolvida de forma personalizada, considerando identidade visual, hierarquia, legibilidade, navegação e experiência em diferentes dispositivos.",
+        "body": "The interface will be custom-built, taking into account visual identity, hierarchy, readability, navigation and experience on different devices.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -266,7 +266,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "responsive",
         "title": "Responsividade",
         "titleEs": null,
-        "body": "O projeto será desenvolvido para computadores, notebooks, tablets e smartphones.",
+        "body": "The project will be built for desktops, laptops, tablets and smartphones.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -275,7 +275,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "seo",
         "title": "SEO",
         "titleEs": null,
-        "body": "Será aplicada estrutura técnica inicial favorável aos mecanismos de busca. Isso não representa garantia de posicionamento, tráfego ou quantidade de leads.",
+        "body": "An initial technical structure favorable to search engines will be applied. This doesn't guarantee ranking, traffic or number of leads.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -284,25 +284,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "conversion",
         "title": "Conversion",
         "titleEs": null,
-        "body": "Elementos de conversão: {{scope.features_conversion_list}}.",
+        "body": "Conversion elements: {{scope.features_conversion_list}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "tracking",
-        "title": "Mensuração",
+        "title": "Measurement",
         "titleEs": null,
-        "body": "Quando previsto, serão configurados recursos de mensuração.",
+        "body": "When planned, measurement features will be set up.",
         "bodyEs": null,
         "required": false,
         "conditional": true
       },
       {
         "id": "process",
-        "title": "Etapas do projeto",
+        "title": "Project stages",
         "titleEs": null,
-        "body": "O projeto seguirá briefing e planejamento, arquitetura, design, desenvolvimento, configuração, testes, ajustes e publicação.",
+        "body": "The project will follow briefing and planning, architecture, design, development, configuration, testing, adjustments and launch.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -311,7 +311,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "schedule",
         "title": "Deadline",
         "titleEs": null,
-        "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
+        "body": "The estimated time frame is {{schedule.estimated_days}} business days, subject to approval, initial payment when applicable and receipt of the necessary materials.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -320,7 +320,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "investment",
         "title": "Investimento",
         "titleEs": null,
-        "body": "O investimento total para o escopo é de {{investment.total_formatted}}. As condições de pagamento estão na seção comercial.",
+        "body": "The total investment for the scope is {{investment.total_formatted}}. The payment terms are in the commercial section.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -347,25 +347,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "support",
         "title": "Garantia e suporte",
         "titleEs": null,
-        "body": "Correções diretamente relacionadas ao desenvolvimento serão avaliadas dentro da garantia definida. Novas funcionalidades, alterações de escopo e problemas de terceiros não fazem parte da garantia.",
+        "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "terms",
-        "title": "Condições comerciais",
+        "title": "Commercial terms",
         "titleEs": null,
-        "body": "A proposta possui validade de {{commercial_terms.validity_days}} dias. Alterações posteriores no escopo poderão revisar prazo e investimento.",
+        "body": "This proposal is valid for {{commercial_terms.validity_days}} days. Later changes to the scope may revise the time frame and investment.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "approval",
-        "title": "Aprovação",
+        "title": "Approval",
         "titleEs": null,
-        "body": "Ao aprovar esta proposta, o cliente declara concordância com escopo, investimento e condições. Cliente: {{client.name}} | Empresa: {{client.company}} | Data: {{approval.date}} | Assinatura: ____________________",
+        "body": "By approving this proposal, the customer declares agreement with the scope, investment and terms. Customer: {{client.name}} | Company: {{client.company}} | Date: {{approval.date}} | Signature: ____________________",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -398,27 +398,27 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
     "sections": [
       {
         "id": "summary",
-        "title": "Resumo da proposta",
+        "title": "Proposal summary",
         "titleEs": null,
-        "body": "Esta proposta apresenta o planejamento, design e desenvolvimento do projeto {{project.name}} para {{client.company_or_name}}.",
+        "body": "This proposal presents the planning, design and development of the {{project.name}} project for {{client.company_or_name}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "objectives",
-        "title": "Objetivos do projeto",
+        "title": "Project goals",
         "titleEs": null,
-        "body": "O projeto tem como objetivo {{project.objective}}. A solução será estruturada de acordo com o público e os objetivos comerciais definidos.",
+        "body": "The project's goal is {{project.objective}}. The solution will be structured according to the defined audience and business goals.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "store_structure",
-        "title": "Estrutura da loja",
+        "title": "Store structure",
         "titleEs": null,
-        "body": "Categorias e páginas: {{scope.pages_list}}.",
+        "body": "Categories and pages: {{scope.pages_list}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -436,7 +436,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "cart_checkout",
         "title": "Carrinho e checkout",
         "titleEs": null,
-        "body": "O fluxo contemplará carrinho e checkout conforme a plataforma escolhida.",
+        "body": "The flow will include cart and checkout according to the chosen platform.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -445,7 +445,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "payments",
         "title": "Pagamentos",
         "titleEs": null,
-        "body": "Meios de pagamento: {{scope.payment_methods}}. Taxas das operadoras são do cliente.",
+        "body": "Payment methods: {{scope.payment_methods}}. Payment processor fees are the customer's responsibility.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -461,9 +461,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "admin",
-        "title": "Gestão",
+        "title": "Management",
         "titleEs": null,
-        "body": "A gestão seguirá os recursos da plataforma adotada.",
+        "body": "Management will follow the features of the adopted platform.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -481,7 +481,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "seo",
         "title": "SEO",
         "titleEs": null,
-        "body": "Será aplicada estrutura técnica inicial favorável aos mecanismos de busca. Isso não representa garantia de posicionamento, tráfego ou quantidade de leads.",
+        "body": "An initial technical structure favorable to search engines will be applied. This doesn't guarantee ranking, traffic or number of leads.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -490,7 +490,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "responsive",
         "title": "Responsividade",
         "titleEs": null,
-        "body": "O projeto será desenvolvido para computadores, notebooks, tablets e smartphones.",
+        "body": "The project will be built for desktops, laptops, tablets and smartphones.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -499,16 +499,16 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "security",
         "title": "Security",
         "titleEs": null,
-        "body": "Serão aplicadas as práticas de segurança disponíveis na tecnologia escolhida.",
+        "body": "The security practices available in the chosen technology will be applied.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "process",
-        "title": "Etapas do projeto",
+        "title": "Project stages",
         "titleEs": null,
-        "body": "O projeto seguirá briefing e planejamento, arquitetura, design, desenvolvimento, configuração, testes, ajustes e publicação.",
+        "body": "The project will follow briefing and planning, architecture, design, development, configuration, testing, adjustments and launch.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -517,7 +517,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "schedule",
         "title": "Deadline",
         "titleEs": null,
-        "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
+        "body": "The estimated time frame is {{schedule.estimated_days}} business days, subject to approval, initial payment when applicable and receipt of the necessary materials.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -526,7 +526,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "investment",
         "title": "Investimento",
         "titleEs": null,
-        "body": "O investimento total para o escopo é de {{investment.total_formatted}}. As condições de pagamento estão na seção comercial.",
+        "body": "The total investment for the scope is {{investment.total_formatted}}. The payment terms are in the commercial section.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -553,7 +553,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "third_party_costs",
         "title": "Custos de terceiros",
         "titleEs": null,
-        "body": "Plataforma, gateway, plugins, frete e serviços externos podem ter custos separados.",
+        "body": "Platform, gateway, plugins, shipping and external services may have separate costs.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -562,25 +562,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "support",
         "title": "Garantia e suporte",
         "titleEs": null,
-        "body": "Correções diretamente relacionadas ao desenvolvimento serão avaliadas dentro da garantia definida. Novas funcionalidades, alterações de escopo e problemas de terceiros não fazem parte da garantia.",
+        "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "terms",
-        "title": "Condições comerciais",
+        "title": "Commercial terms",
         "titleEs": null,
-        "body": "A proposta possui validade de {{commercial_terms.validity_days}} dias. Alterações posteriores no escopo poderão revisar prazo e investimento.",
+        "body": "This proposal is valid for {{commercial_terms.validity_days}} days. Later changes to the scope may revise the time frame and investment.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "approval",
-        "title": "Aprovação",
+        "title": "Approval",
         "titleEs": null,
-        "body": "Ao aprovar esta proposta, o cliente declara concordância com escopo, investimento e condições. Cliente: {{client.name}} | Empresa: {{client.company}} | Data: {{approval.date}} | Assinatura: ____________________",
+        "body": "By approving this proposal, the customer declares agreement with the scope, investment and terms. Customer: {{client.name}} | Company: {{client.company}} | Date: {{approval.date}} | Signature: ____________________",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -616,9 +616,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
     "sections": [
       {
         "id": "summary",
-        "title": "Resumo da proposta",
+        "title": "Proposal summary",
         "titleEs": null,
-        "body": "Esta proposta apresenta o planejamento, design e desenvolvimento do projeto {{project.name}} para {{client.company_or_name}}.",
+        "body": "This proposal presents the planning, design and development of the {{project.name}} project for {{client.company_or_name}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -627,7 +627,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "objectives",
         "title": "Objetivos",
         "titleEs": null,
-        "body": "Criar presença digital profissional, facilitar busca e apresentação de imóveis e gerar contatos.",
+        "body": "Create a professional digital presence, make it easier to search and present properties and generate contacts.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -636,16 +636,16 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "site_structure",
         "title": "Estrutura",
         "titleEs": null,
-        "body": "Home, catálogo, imóvel individual, institucional e contato, conforme {{scope.pages_list}}.",
+        "body": "Home, catalog, individual property, about and contact, according to {{scope.pages_list}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "property_catalog",
-        "title": "Catálogo de imóveis",
+        "title": "Property catalog",
         "titleEs": null,
-        "body": "Cada imóvel poderá apresentar título, código, finalidade, preço, localização, área, quartos, suítes, banheiros, vagas, fotos, descrição e características.",
+        "body": "Each property may show title, code, purpose, price, location, area, bedrooms, suites, bathrooms, parking spaces, photos, description and features.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -661,9 +661,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "property_detail",
-        "title": "Página do imóvel",
+        "title": "Property page",
         "titleEs": null,
-        "body": "Cada imóvel poderá ter página própria com galeria, dados, localização e contato.",
+        "body": "Each property may have its own page with gallery, details, location and contact.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -672,7 +672,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "admin_panel",
         "title": "Painel administrativo",
         "titleEs": null,
-        "body": "Quando incluído, permitirá cadastrar, editar, publicar e organizar imóveis.",
+        "body": "When included, it will allow adding, editing, publishing and organizing properties.",
         "bodyEs": null,
         "required": false,
         "conditional": true
@@ -681,7 +681,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "whatsapp",
         "title": "WhatsApp",
         "titleEs": null,
-        "body": "Quando incluído, o visitante poderá iniciar contato relacionado ao imóvel.",
+        "body": "When included, the visitor will be able to start a contact about the property.",
         "bodyEs": null,
         "required": false,
         "conditional": true
@@ -690,7 +690,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "integrations",
         "title": "Integrations",
         "titleEs": null,
-        "body": "{{scope.integrations_list}}. Integrações com portais ou CRMs só entram quando expressamente previstas.",
+        "body": "{{scope.integrations_list}}. Integrations with portals or CRMs are only included when expressly planned.",
         "bodyEs": null,
         "required": false,
         "conditional": true
@@ -708,7 +708,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "seo",
         "title": "SEO",
         "titleEs": null,
-        "body": "Será aplicada estrutura técnica inicial favorável aos mecanismos de busca. Isso não representa garantia de posicionamento, tráfego ou quantidade de leads.",
+        "body": "An initial technical structure favorable to search engines will be applied. This doesn't guarantee ranking, traffic or number of leads.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -717,16 +717,16 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "responsive",
         "title": "Responsividade",
         "titleEs": null,
-        "body": "O projeto será desenvolvido para computadores, notebooks, tablets e smartphones.",
+        "body": "The project will be built for desktops, laptops, tablets and smartphones.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "process",
-        "title": "Etapas do projeto",
+        "title": "Project stages",
         "titleEs": null,
-        "body": "O projeto seguirá briefing e planejamento, arquitetura, design, desenvolvimento, configuração, testes, ajustes e publicação.",
+        "body": "The project will follow briefing and planning, architecture, design, development, configuration, testing, adjustments and launch.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -735,7 +735,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "schedule",
         "title": "Deadline",
         "titleEs": null,
-        "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
+        "body": "The estimated time frame is {{schedule.estimated_days}} business days, subject to approval, initial payment when applicable and receipt of the necessary materials.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -744,7 +744,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "investment",
         "title": "Investimento",
         "titleEs": null,
-        "body": "O investimento total para o escopo é de {{investment.total_formatted}}. As condições de pagamento estão na seção comercial.",
+        "body": "The total investment for the scope is {{investment.total_formatted}}. The payment terms are in the commercial section.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -771,7 +771,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "responsibilities",
         "title": "Responsabilidades",
         "titleEs": null,
-        "body": "A imobiliária fornecerá dados, fotos, informações comerciais, identidade visual e acessos. A atualização dos dados depende da imobiliária.",
+        "body": "The real estate agency will provide data, photos, commercial information, visual identity and access. Keeping the data up to date depends on the agency.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -780,25 +780,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "support",
         "title": "Garantia e suporte",
         "titleEs": null,
-        "body": "Correções diretamente relacionadas ao desenvolvimento serão avaliadas dentro da garantia definida. Novas funcionalidades, alterações de escopo e problemas de terceiros não fazem parte da garantia.",
+        "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "terms",
-        "title": "Condições comerciais",
+        "title": "Commercial terms",
         "titleEs": null,
-        "body": "A proposta possui validade de {{commercial_terms.validity_days}} dias. Alterações posteriores no escopo poderão revisar prazo e investimento.",
+        "body": "This proposal is valid for {{commercial_terms.validity_days}} days. Later changes to the scope may revise the time frame and investment.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "approval",
-        "title": "Aprovação",
+        "title": "Approval",
         "titleEs": null,
-        "body": "Ao aprovar esta proposta, o cliente declara concordância com escopo, investimento e condições. Cliente: {{client.name}} | Empresa: {{client.company}} | Data: {{approval.date}} | Assinatura: ____________________",
+        "body": "By approving this proposal, the customer declares agreement with the scope, investment and terms. Customer: {{client.name}} | Company: {{client.company}} | Date: {{approval.date}} | Signature: ____________________",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -834,9 +834,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
     "sections": [
       {
         "id": "summary",
-        "title": "Resumo da proposta",
+        "title": "Proposal summary",
         "titleEs": null,
-        "body": "Esta proposta apresenta o planejamento, design e desenvolvimento do projeto {{project.name}} para {{client.company_or_name}}.",
+        "body": "This proposal presents the planning, design and development of the {{project.name}} project for {{client.company_or_name}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -845,25 +845,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "objectives",
         "title": "Objetivos",
         "titleEs": null,
-        "body": "Apresentar o profissional, serviços, diferenciais e facilitar contato.",
+        "body": "Present the professional, services, differentiators and make contact easier.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "professional_presentation",
-        "title": "Apresentação",
+        "title": "Introduction",
         "titleEs": null,
-        "body": "Serão apresentados trajetória, experiência, formação e informações fornecidas.",
+        "body": "Background, experience, education and the information provided will be presented.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "services",
-        "title": "Serviços",
+        "title": "Services",
         "titleEs": null,
-        "body": "Serviços/especialidades: {{scope.services_list}}.",
+        "body": "Services/specialties: {{scope.services_list}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -872,7 +872,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "authority",
         "title": "Credibilidade",
         "titleEs": null,
-        "body": "Podem ser apresentados formação, certificações, experiência e diferenciais.",
+        "body": "Education, certifications, experience and differentiators may be presented.",
         "bodyEs": null,
         "required": false,
         "conditional": true
@@ -881,7 +881,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "testimonials",
         "title": "Depoimentos",
         "titleEs": null,
-        "body": "Depoimentos autorizados poderão ser apresentados.",
+        "body": "Authorized testimonials may be presented.",
         "bodyEs": null,
         "required": false,
         "conditional": true
@@ -897,18 +897,18 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "localization",
-        "title": "Localização",
+        "title": "Location",
         "titleEs": null,
-        "body": "Quando aplicável, endereço, mapa e regiões atendidas.",
+        "body": "When applicable, address, map and areas served.",
         "bodyEs": null,
         "required": false,
         "conditional": true
       },
       {
         "id": "design",
-        "title": "Design e experiência",
+        "title": "Design and experience",
         "titleEs": null,
-        "body": "A interface será desenvolvida de forma personalizada, considerando identidade visual, hierarquia, legibilidade, navegação e experiência em diferentes dispositivos.",
+        "body": "The interface will be custom-built, taking into account visual identity, hierarchy, readability, navigation and experience on different devices.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -917,7 +917,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "responsive",
         "title": "Responsividade",
         "titleEs": null,
-        "body": "O projeto será desenvolvido para computadores, notebooks, tablets e smartphones.",
+        "body": "The project will be built for desktops, laptops, tablets and smartphones.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -926,7 +926,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "seo",
         "title": "SEO",
         "titleEs": null,
-        "body": "Será aplicada estrutura técnica inicial favorável aos mecanismos de busca. Isso não representa garantia de posicionamento, tráfego ou quantidade de leads.",
+        "body": "An initial technical structure favorable to search engines will be applied. This doesn't guarantee ranking, traffic or number of leads.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -942,9 +942,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "process",
-        "title": "Etapas do projeto",
+        "title": "Project stages",
         "titleEs": null,
-        "body": "O projeto seguirá briefing e planejamento, arquitetura, design, desenvolvimento, configuração, testes, ajustes e publicação.",
+        "body": "The project will follow briefing and planning, architecture, design, development, configuration, testing, adjustments and launch.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -953,7 +953,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "schedule",
         "title": "Deadline",
         "titleEs": null,
-        "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
+        "body": "The estimated time frame is {{schedule.estimated_days}} business days, subject to approval, initial payment when applicable and receipt of the necessary materials.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -962,7 +962,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "investment",
         "title": "Investimento",
         "titleEs": null,
-        "body": "O investimento total para o escopo é de {{investment.total_formatted}}. As condições de pagamento estão na seção comercial.",
+        "body": "The total investment for the scope is {{investment.total_formatted}}. The payment terms are in the commercial section.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -987,9 +987,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "responsibilities",
-        "title": "Responsabilidades do cliente",
+        "title": "Customer responsibilities",
         "titleEs": null,
-        "body": "O cliente deverá fornecer materiais, informações, acessos e aprovações. Atrasos podem alterar o cronograma.",
+        "body": "The customer must provide materials, information, access and approvals. Delays may change the schedule.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -998,25 +998,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "support",
         "title": "Garantia e suporte",
         "titleEs": null,
-        "body": "Correções diretamente relacionadas ao desenvolvimento serão avaliadas dentro da garantia definida. Novas funcionalidades, alterações de escopo e problemas de terceiros não fazem parte da garantia.",
+        "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "terms",
-        "title": "Condições comerciais",
+        "title": "Commercial terms",
         "titleEs": null,
-        "body": "A proposta possui validade de {{commercial_terms.validity_days}} dias. Alterações posteriores no escopo poderão revisar prazo e investimento.",
+        "body": "This proposal is valid for {{commercial_terms.validity_days}} days. Later changes to the scope may revise the time frame and investment.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "approval",
-        "title": "Aprovação",
+        "title": "Approval",
         "titleEs": null,
-        "body": "Ao aprovar esta proposta, o cliente declara concordância com escopo, investimento e condições. Cliente: {{client.name}} | Empresa: {{client.company}} | Data: {{approval.date}} | Assinatura: ____________________",
+        "body": "By approving this proposal, the customer declares agreement with the scope, investment and terms. Customer: {{client.name}} | Company: {{client.company}} | Date: {{approval.date}} | Signature: ____________________",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1052,9 +1052,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
     "sections": [
       {
         "id": "summary",
-        "title": "Resumo da proposta",
+        "title": "Proposal summary",
         "titleEs": null,
-        "body": "Esta proposta apresenta o planejamento, design e desenvolvimento do projeto {{project.name}} para {{client.company_or_name}}.",
+        "body": "This proposal presents the planning, design and development of the {{project.name}} project for {{client.company_or_name}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1072,7 +1072,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "objectives",
         "title": "Objetivos",
         "titleEs": null,
-        "body": "O projeto tem como objetivo {{project.objective}}. A solução será estruturada de acordo com o público e os objetivos comerciais definidos.",
+        "body": "The project's goal is {{project.objective}}. The solution will be structured according to the defined audience and business goals.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1088,7 +1088,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "users_roles",
-        "title": "Usuários e permissões",
+        "title": "Users and permissions",
         "titleEs": null,
         "body": "Perfis: {{scope.user_roles}}.",
         "bodyEs": null,
@@ -1106,7 +1106,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "admin",
-        "title": "Área administrativa",
+        "title": "Admin area",
         "titleEs": null,
         "body": "Recursos administrativos: {{scope.admin_features}}.",
         "bodyEs": null,
@@ -1126,7 +1126,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "security",
         "title": "Security",
         "titleEs": null,
-        "body": "Serão aplicadas práticas compatíveis com a arquitetura escolhida.",
+        "body": "Practices compatible with the chosen architecture will be applied.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1135,7 +1135,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "architecture",
         "title": "Arquitetura",
         "titleEs": null,
-        "body": "A arquitetura será definida conforme os requisitos aprovados.",
+        "body": "The architecture will be defined according to the approved requirements.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1144,25 +1144,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "testing",
         "title": "Testes",
         "titleEs": null,
-        "body": "Serão testadas funcionalidades, fluxos e integrações incluídas.",
+        "body": "The included features, flows and integrations will be tested.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "deployment",
-        "title": "Publicação",
+        "title": "Launch",
         "titleEs": null,
-        "body": "A publicação ocorrerá no ambiente definido, com infraestrutura disponível.",
+        "body": "Launch will take place in the defined environment, with the available infrastructure.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "process",
-        "title": "Etapas do projeto",
+        "title": "Project stages",
         "titleEs": null,
-        "body": "O projeto seguirá briefing e planejamento, arquitetura, design, desenvolvimento, configuração, testes, ajustes e publicação.",
+        "body": "The project will follow briefing and planning, architecture, design, development, configuration, testing, adjustments and launch.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1171,7 +1171,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "schedule",
         "title": "Deadline",
         "titleEs": null,
-        "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
+        "body": "The estimated time frame is {{schedule.estimated_days}} business days, subject to approval, initial payment when applicable and receipt of the necessary materials.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1180,7 +1180,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "investment",
         "title": "Investimento",
         "titleEs": null,
-        "body": "O investimento total para o escopo é de {{investment.total_formatted}}. As condições de pagamento estão na seção comercial.",
+        "body": "The total investment for the scope is {{investment.total_formatted}}. The payment terms are in the commercial section.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1207,25 +1207,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "support",
         "title": "Garantia e suporte",
         "titleEs": null,
-        "body": "Correções diretamente relacionadas ao desenvolvimento serão avaliadas dentro da garantia definida. Novas funcionalidades, alterações de escopo e problemas de terceiros não fazem parte da garantia.",
+        "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "terms",
-        "title": "Condições comerciais",
+        "title": "Commercial terms",
         "titleEs": null,
-        "body": "A proposta possui validade de {{commercial_terms.validity_days}} dias. Alterações posteriores no escopo poderão revisar prazo e investimento.",
+        "body": "This proposal is valid for {{commercial_terms.validity_days}} days. Later changes to the scope may revise the time frame and investment.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "approval",
-        "title": "Aprovação",
+        "title": "Approval",
         "titleEs": null,
-        "body": "Ao aprovar esta proposta, o cliente declara concordância com escopo, investimento e condições. Cliente: {{client.name}} | Empresa: {{client.company}} | Data: {{approval.date}} | Assinatura: ____________________",
+        "body": "By approving this proposal, the customer declares agreement with the scope, investment and terms. Customer: {{client.name}} | Company: {{client.company}} | Date: {{approval.date}} | Signature: ____________________",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1260,9 +1260,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
     "sections": [
       {
         "id": "summary",
-        "title": "Resumo da proposta",
+        "title": "Proposal summary",
         "titleEs": null,
-        "body": "Esta proposta apresenta o planejamento, design e desenvolvimento do projeto {{project.name}} para {{client.company_or_name}}.",
+        "body": "This proposal presents the planning, design and development of the {{project.name}} project for {{client.company_or_name}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1271,7 +1271,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "problem",
         "title": "Contexto",
         "titleEs": null,
-        "body": "A automação tratará {{project.business_context}}.",
+        "body": "The automation will handle {{project.business_context}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1280,7 +1280,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "objectives",
         "title": "Objetivos",
         "titleEs": null,
-        "body": "O projeto tem como objetivo {{project.objective}}. A solução será estruturada de acordo com o público e os objetivos comerciais definidos.",
+        "body": "The project's goal is {{project.objective}}. The solution will be structured according to the defined audience and business goals.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1323,9 +1323,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "exceptions",
-        "title": "Exceções",
+        "title": "Exceptions",
         "titleEs": null,
-        "body": "Serão considerados os cenários identificados no briefing.",
+        "body": "The scenarios identified in the briefing will be considered.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1334,7 +1334,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "monitoring",
         "title": "Monitoramento",
         "titleEs": null,
-        "body": "Quando previsto, haverá acompanhamento das execuções.",
+        "body": "When planned, the runs will be monitored.",
         "bodyEs": null,
         "required": false,
         "conditional": true
@@ -1343,16 +1343,16 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "testing",
         "title": "Testes",
         "titleEs": null,
-        "body": "A automação será testada nos cenários definidos.",
+        "body": "The automation will be tested in the defined scenarios.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "process",
-        "title": "Etapas do projeto",
+        "title": "Project stages",
         "titleEs": null,
-        "body": "O projeto seguirá briefing e planejamento, arquitetura, design, desenvolvimento, configuração, testes, ajustes e publicação.",
+        "body": "The project will follow briefing and planning, architecture, design, development, configuration, testing, adjustments and launch.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1361,7 +1361,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "schedule",
         "title": "Deadline",
         "titleEs": null,
-        "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
+        "body": "The estimated time frame is {{schedule.estimated_days}} business days, subject to approval, initial payment when applicable and receipt of the necessary materials.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1370,7 +1370,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "investment",
         "title": "Investimento",
         "titleEs": null,
-        "body": "O investimento total para o escopo é de {{investment.total_formatted}}. As condições de pagamento estão na seção comercial.",
+        "body": "The total investment for the scope is {{investment.total_formatted}}. The payment terms are in the commercial section.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1395,9 +1395,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "maintenance",
-        "title": "Manutenção",
+        "title": "Maintenance",
         "titleEs": null,
-        "body": "Manutenção contínua e alterações futuras serão contratadas separadamente salvo indicação expressa.",
+        "body": "Ongoing maintenance and future changes will be contracted separately unless expressly stated.",
         "bodyEs": null,
         "required": false,
         "conditional": true
@@ -1406,7 +1406,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "third_party",
         "title": "Terceiros",
         "titleEs": null,
-        "body": "APIs, plataformas e serviços externos podem ter limites e custos próprios.",
+        "body": "APIs, platforms and external services may have their own limits and costs.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1415,25 +1415,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "support",
         "title": "Garantia e suporte",
         "titleEs": null,
-        "body": "Correções diretamente relacionadas ao desenvolvimento serão avaliadas dentro da garantia definida. Novas funcionalidades, alterações de escopo e problemas de terceiros não fazem parte da garantia.",
+        "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "terms",
-        "title": "Condições comerciais",
+        "title": "Commercial terms",
         "titleEs": null,
-        "body": "A proposta possui validade de {{commercial_terms.validity_days}} dias. Alterações posteriores no escopo poderão revisar prazo e investimento.",
+        "body": "This proposal is valid for {{commercial_terms.validity_days}} days. Later changes to the scope may revise the time frame and investment.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "approval",
-        "title": "Aprovação",
+        "title": "Approval",
         "titleEs": null,
-        "body": "Ao aprovar esta proposta, o cliente declara concordância com escopo, investimento e condições. Cliente: {{client.name}} | Empresa: {{client.company}} | Data: {{approval.date}} | Assinatura: ____________________",
+        "body": "By approving this proposal, the customer declares agreement with the scope, investment and terms. Customer: {{client.name}} | Company: {{client.company}} | Date: {{approval.date}} | Signature: ____________________",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1468,9 +1468,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
     "sections": [
       {
         "id": "summary",
-        "title": "Resumo da proposta",
+        "title": "Proposal summary",
         "titleEs": null,
-        "body": "Esta proposta apresenta o planejamento, design e desenvolvimento do projeto {{project.name}} para {{client.company_or_name}}.",
+        "body": "This proposal presents the planning, design and development of the {{project.name}} project for {{client.company_or_name}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1488,16 +1488,16 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "objectives",
         "title": "Objetivos",
         "titleEs": null,
-        "body": "O projeto tem como objetivo {{project.objective}}. A solução será estruturada de acordo com o público e os objetivos comerciais definidos.",
+        "body": "The project's goal is {{project.objective}}. The solution will be structured according to the defined audience and business goals.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "solution",
-        "title": "Solução",
+        "title": "Solution",
         "titleEs": null,
-        "body": "A solução proposta consiste em {{project.description}}.",
+        "body": "The proposed solution consists of {{project.description}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1513,9 +1513,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "technical_scope",
-        "title": "Escopo técnico",
+        "title": "Technical scope",
         "titleEs": null,
-        "body": "O escopo técnico contempla os componentes necessários para entregar as funcionalidades aprovadas.",
+        "body": "The technical scope covers the components needed to deliver the approved features.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1540,7 +1540,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "limitations",
-        "title": "Limitações",
+        "title": "Limitations",
         "titleEs": null,
         "body": "{{excluded.list}}.",
         "bodyEs": null,
@@ -1551,7 +1551,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "content",
         "title": "Materiais",
         "titleEs": null,
-        "body": "Materiais do cliente: {{scope.content.client_provided_list}}.",
+        "body": "Customer's materials: {{scope.content.client_provided_list}}.",
         "bodyEs": null,
         "required": false,
         "conditional": true
@@ -1560,16 +1560,16 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "testing",
         "title": "Testes",
         "titleEs": null,
-        "body": "Serão realizados testes compatíveis com o escopo.",
+        "body": "Tests compatible with the scope will be carried out.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "process",
-        "title": "Etapas do projeto",
+        "title": "Project stages",
         "titleEs": null,
-        "body": "O projeto seguirá briefing e planejamento, arquitetura, design, desenvolvimento, configuração, testes, ajustes e publicação.",
+        "body": "The project will follow briefing and planning, architecture, design, development, configuration, testing, adjustments and launch.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1578,7 +1578,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "schedule",
         "title": "Deadline",
         "titleEs": null,
-        "body": "O prazo estimado é de {{schedule.estimated_days}} dias úteis, condicionado à aprovação, pagamento inicial quando aplicável e recebimento dos materiais necessários.",
+        "body": "The estimated time frame is {{schedule.estimated_days}} business days, subject to approval, initial payment when applicable and receipt of the necessary materials.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1587,7 +1587,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "investment",
         "title": "Investimento",
         "titleEs": null,
-        "body": "O investimento total para o escopo é de {{investment.total_formatted}}. As condições de pagamento estão na seção comercial.",
+        "body": "The total investment for the scope is {{investment.total_formatted}}. The payment terms are in the commercial section.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1612,9 +1612,9 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "responsibilities",
-        "title": "Responsabilidades do cliente",
+        "title": "Customer responsibilities",
         "titleEs": null,
-        "body": "O cliente deverá fornecer materiais, informações, acessos e aprovações. Atrasos podem alterar o cronograma.",
+        "body": "The customer must provide materials, information, access and approvals. Delays may change the schedule.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1623,25 +1623,25 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "support",
         "title": "Garantia e suporte",
         "titleEs": null,
-        "body": "Correções diretamente relacionadas ao desenvolvimento serão avaliadas dentro da garantia definida. Novas funcionalidades, alterações de escopo e problemas de terceiros não fazem parte da garantia.",
+        "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "terms",
-        "title": "Condições comerciais",
+        "title": "Commercial terms",
         "titleEs": null,
-        "body": "A proposta possui validade de {{commercial_terms.validity_days}} dias. Alterações posteriores no escopo poderão revisar prazo e investimento.",
+        "body": "This proposal is valid for {{commercial_terms.validity_days}} days. Later changes to the scope may revise the time frame and investment.",
         "bodyEs": null,
         "required": true,
         "conditional": false
       },
       {
         "id": "approval",
-        "title": "Aprovação",
+        "title": "Approval",
         "titleEs": null,
-        "body": "Ao aprovar esta proposta, o cliente declara concordância com escopo, investimento e condições. Cliente: {{client.name}} | Empresa: {{client.company}} | Data: {{approval.date}} | Assinatura: ____________________",
+        "body": "By approving this proposal, the customer declares agreement with the scope, investment and terms. Customer: {{client.name}} | Company: {{client.company}} | Date: {{approval.date}} | Signature: ____________________",
         "bodyEs": null,
         "required": true,
         "conditional": false

@@ -6,11 +6,7 @@
 import type { FinishReason } from 'ai';
 
 export const INSTRUCAO_DO_PEDIDO_HUMANO =
-  'Uma pessoa da equipe clicou em "Sugerir resposta" e pediu um texto para esta conversa. ' +
-  'O turno automático poderia ficar em silêncio, mas agora há um pedido humano de uma proposta. ' +
-  'Chame send_message uma vez, no idioma da conversa, com somente a mensagem destinada ao cliente. ' +
-  'As regras de conteúdo e a cadeia de envio continuam valendo: nada chega ao cliente sem a ' +
-  'aprovação de quem pediu.';
+  "A team member clicked \"Suggest reply\" and asked for a text for this conversation. The automatic turn could stay silent, but now there's a human request for a proposal. Call send_message once, in the conversation's language, with only the message meant for the customer. The content rules and the sending chain still apply: nothing reaches the customer without the approval of whoever asked.";
 
 /** Sinais do primeiro turno, antes de ocupar a única recuperação disponível. */
 export interface SinaisDoPedidoHumano {

@@ -78,7 +78,7 @@ export const MODELO_IMOVEIS: ModeloDeReceita = {
   id: "imoveis",
   rotulo: "Properties",
   descricao:
-    "Código, preço, aluguel, condomínio, quartos, suítes, banheiros, vagas e área; bairro, cidade, tipo e finalidade.",
+    "Code, price, rent, HOA fee, bedrooms, suites, bathrooms, parking spaces and area; neighborhood, city, type and purpose.",
   post_type: "imovel",
   campos: [
     { chave: "codigo", rotulo: "Code", meta_key: "codigo", tipo: "texto", filtro: "nenhum" },
@@ -111,7 +111,7 @@ export const MODELO_IMOVEIS: ModeloDeReceita = {
 export const MODELO_EM_BRANCO: ModeloDeReceita = {
   id: "em-branco",
   rotulo: "Blank",
-  descricao: "Comece do zero: escreva o tipo de post e mapeie os dados que o site guarda.",
+  descricao: "Start from scratch: write the post type and map the data the site stores.",
   post_type: "",
   campos: [],
   categorias: [],

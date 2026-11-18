@@ -99,7 +99,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
   if (ate.getTime() - de.getTime() > MAXIMO_DE_DIAS * 86_400_000) {
-    return fail("validation_failed", t(`O período não pode passar de ${MAXIMO_DE_DIAS} dias.`), 422, {
+    return fail("validation_failed", t(`The period can't be longer than ${MAXIMO_DE_DIAS} days.`), 422, {
       requestId,
     });
   }

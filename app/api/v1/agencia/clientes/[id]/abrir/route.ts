@@ -15,7 +15,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     .string()
     .uuid()
     .safeParse((await params).id);
-  if (!id.success) return fail("validation_error", "Organização inválida.", 422, { requestId });
+  if (!id.success) return fail("validation_error", "Invalid organization.", 422, { requestId });
   const clienteId = id.data;
   const denied = await requireSupportWrite();
   if (denied) return denied;
@@ -28,7 +28,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (error)
     return fail(
       "forbidden",
-      "Não foi possível abrir este cliente. Confira o vínculo, o estado e sua autorização.",
+      "Couldn't open this client. Check the link, the status and your authorization.",
       403,
       { requestId },
     );

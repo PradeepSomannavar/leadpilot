@@ -95,7 +95,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   if (error) {
     console.error("[ai-knowledge-sources] GET falhou:", error.message);
-    return fail("internal_error", "Erro ao listar os materiais.", 500, { requestId });
+    return fail("internal_error", "Error listing the materials.", 500, { requestId });
   }
 
   // `ok()` já embrulha em `{ data }`. Com `{ data: data ?? [] }` o corpo saía
@@ -152,8 +152,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (temConteudo && !aceitaTextoColado(tipo)) {
     return fail(
       "unprocessable_entity",
-      `Material de ${rotuloDoTipo(tipo).toLowerCase()} não recebe conteúdo colado — ` +
-        "ele é preenchido automaticamente.",
+      `${rotuloDoTipo(tipo).toLowerCase()} material doesn't accept pasted content — it's filled automatically.`,
       422,
       { requestId },
     );
@@ -208,7 +207,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   } else if (tipo === "documento" && !input.markdown_blob?.trim()) {
     return fail(
       "invalid_request",
-      "Cole o texto do documento, ou envie o arquivo em /api/v1/ai/knowledge/sources/upload.",
+      "Paste the document's text, or upload the file at /api/v1/ai/knowledge/sources/upload.",
       400,
       { requestId },
     );
@@ -263,13 +262,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (ksErr?.code === "23505") {
       return fail(
         "knowledge_source_name_in_use",
-        `Já existe um material chamado "${input.name}". Escolha outro nome.`,
+        `There's already a material named "${input.name}". Choose another name.`,
         409,
         { requestId },
       );
     }
     console.error("[ai-knowledge-sources] insert falhou:", ksErr?.message);
-    return fail("internal_error", "Erro ao criar o material.", 500, { requestId });
+    return fail("internal_error", "Error creating the material.", 500, { requestId });
   }
 
   const ksId: string = (ks as { id: string }).id;

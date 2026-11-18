@@ -195,7 +195,7 @@ async function assertHarnessSchema(pool: pg.Pool): Promise<void> {
   );
   if (rows.length > 0) {
     throw new Error(
-      `schema do harness ausente no banco (tabelas: ${rows.map((r) => r.missing).join(", ")}) — aplique a migration 0050_agent_harness antes de subir o worker`,
+      `harness schema missing from the database (tables: ${rows.map((r) => r.missing).join(", ")}) — apply migration 0050_agent_harness before starting the worker`,
     );
   }
 }
@@ -418,7 +418,7 @@ export async function startWorker(
     try {
       const handler = handlers.get(job.kind);
       if (!handler) {
-        throw new Error(`nenhum handler registrado para kind=${job.kind}`);
+        throw new Error(`no handler registered for kind=${job.kind}`);
       }
       // Entrega transacional liquida estado do compromisso + job na mesma RPC cercada.
       if (job.kind === "transactional_delivery" || job.kind === "approved_reply") {

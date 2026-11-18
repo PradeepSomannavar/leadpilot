@@ -339,7 +339,7 @@ export async function completeJob<T = void>(
     );
     if (done.rowCount !== 1) {
       throw new Error(
-        `lease do job ${jobId} perdido no complete (re-claim pós visibility timeout?) — efeitos descartados`,
+        `lease of job ${jobId} lost on complete (re-claim after visibility timeout?) — effects discarded`,
       );
     }
     await client.query('commit');
@@ -547,7 +547,7 @@ function normalizeError(error: unknown): string {
 function mustRow<T>(rows: T[], what: string): T {
   const row = rows[0];
   if (row === undefined) {
-    throw new Error(`esperava uma linha de ${what}, veio nenhuma`);
+    throw new Error(`expected one row from ${what}, got none`);
   }
   return row;
 }
@@ -558,7 +558,7 @@ async function rollback(client: PoolClient, cause: unknown): Promise<void> {
   } catch (rollbackErr) {
     throw new AggregateError(
       [cause, rollbackErr],
-      'rollback falhou após erro na transação da fila',
+      'rollback failed after an error in the queue transaction',
     );
   }
 }

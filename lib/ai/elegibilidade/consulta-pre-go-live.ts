@@ -23,8 +23,8 @@ export async function decidirPreGoLiveDoCanalViaSupabase(
     .eq("id", input.channelSessionId)
     .maybeSingle();
 
-  if (error) throw new Error(`pre-go-live: leitura do canal falhou — ${error.message}`);
-  if (!data) throw new Error("pre-go-live: canal não encontrado");
+  if (error) throw new Error(`pre-go-live: reading the channel failed — ${error.message}`);
+  if (!data) throw new Error("pre-go-live: channel not found");
 
   const metadata = (data as { metadata: unknown }).metadata;
   if (!preGoLiveAtivo(metadata)) {

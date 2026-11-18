@@ -158,7 +158,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
           transactional: {
             granted: true,
             granted_at: new Date().toISOString(),
-            source: `informado pelo titular em atendimento; confirmado por usuário ${userId}`,
+            source: `provided by the data subject in a conversation; confirmed by user ${userId}`,
           },
         },
       } as never,
@@ -190,7 +190,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       // mudado no meio do caminho.
       old_value: p.valor_anterior,
       new_value: p.valor_proposto,
-      legal_basis: "L-05 transactional (dado informado pelo titular em atendimento iniciado por ele)",
+      legal_basis: "L-05 transactional (data provided by the data subject in a conversation they started)",
     },
   });
 

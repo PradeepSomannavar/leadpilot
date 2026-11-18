@@ -74,7 +74,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const modelo = modeloPorId(parsed.data.model_id);
   if (!modelo) {
-    return fail("not_found", t("Este modelo não existe mais."), 404, { requestId });
+    return fail("not_found", t("This template no longer exists."), 404, { requestId });
   }
 
   // A etapa é conferida AQUI, com alguém na tela — e não só no publish. Etapa de
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (!parsed.data.stage_id) {
       return fail(
         "trigger_stage_missing",
-        t("Escolha a etapa do funil que dispara este fluxo."),
+        t("Choose the pipeline stage that triggers this flow."),
         422,
         { requestId },
       );
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (!etapa) {
       return fail(
         "trigger_stage_not_found",
-        t("A etapa escolhida não existe neste funil — escolha outra."),
+        t("The chosen stage doesn't exist in this pipeline — choose another."),
         422,
         { requestId },
       );
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (etapa.is_archived) {
       return fail(
         "trigger_stage_archived",
-        `A etapa «${etapa.name}» está arquivada e nunca receberia um negócio — escolha uma etapa ativa.`,
+        `The «${etapa.name}» stage is archived and would never receive a deal — choose an active stage.`,
         422,
         { requestId },
       );
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (insErr?.code === "23505") {
       return fail(
         "conflict",
-        `Você já tem um fluxo chamado «${nome}». Abra esse ou instale com outro nome.`,
+        `You already have a flow named «${nome}». Open that one or install it with another name.`,
         409,
         { requestId },
       );

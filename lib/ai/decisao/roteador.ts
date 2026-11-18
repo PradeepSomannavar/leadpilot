@@ -77,7 +77,7 @@ export { MEMBROS_NO_MAXIMO } from "./tarefas";
 const NENHUMA = "none";
 
 const INSTRUCAO =
-  "Qual destas intenções descreve a ÚLTIMA mensagem do cliente? Ela decide qual área da empresa vai atendê-lo.";
+  "Which of these intents describes the customer's LAST message? It decides which area of the company will serve them.";
 
 /**
  * A pergunta, ou `null` quando não há o que perguntar: sem membro nenhum, ou
@@ -109,7 +109,7 @@ export function perguntaDoRoteador(
     const exemplos = m.examples.length > 0 ? ` Exemplos: ${m.examples.join("; ")}.` : "";
     criterios[m.intentName] = `${m.intentDescription}.${exemplos}`;
   }
-  criterios[NENHUMA] = "Nenhuma das intenções acima se aplica.";
+  criterios[NENHUMA] = "None of the intents above applies.";
   // Cada nome já sai mascarado de `normalizarNome` (scrub ANTES do corte). O
   // scrub do bloco aqui é a borda de quem envia: idempotente e barato, cobre um
   // `FatosDoCrm` montado sem passar por `montarFatosDoCrm`. Fica na instrução,

@@ -37,7 +37,7 @@ export async function issueInvite(input: {
     input.interfaceSettings ?? INTERFACE_COMPLETA,
   );
   if (!interfaceTemDestino(interfaceSettings, input.role))
-    throw new Error("Selecione ao menos uma área permitida ao papel.");
+    throw new Error("Select at least one area allowed for the role.");
   const email = input.email.trim().toLowerCase();
   const inviteId = input.inviteId ?? randomUUID();
   const iat = input.issuedAt ?? Math.floor(Date.now() / 1000);

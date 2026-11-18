@@ -193,7 +193,7 @@ export const replySaveToSchema = z.discriminatedUnion('kind', [
       .string()
       .min(1)
       .max(60)
-      .regex(/^[a-z][a-z0-9_{}]*$/i, 'Use letras, números, underscore ou {{volta}}'),
+      .regex(/^[a-z][a-z0-9_{}]*$/i, 'Use letters, numbers, underscore or {{volta}}'),
   }),
 ]);
 export type ReplySaveTo = z.infer<typeof replySaveToSchema>;
@@ -379,8 +379,8 @@ export const moveLeadConfigSchema = z.strictObject({
  */
 export const editLeadTagConfigSchema = z.strictObject({
   tags: z
-    .array(z.string().max(60, "Tag muito longa: máximo de 60 caracteres."))
-    .max(10, "No máximo 10 tags por caixa."),
+    .array(z.string().max(60, "Tag too long: at most 60 characters."))
+    .max(10, "At most 10 tags per box."),
 });
 
 /**
@@ -412,7 +412,7 @@ export const conditionCheckSchema = z
      * que responde sempre `false` sem dizer por quê. Aqui, no rascunho, a
      * chave VAZIA passa — ver o aviso logo abaixo.
      */
-    key: z.string().max(60, 'Nome do campo muito longo: máximo de 60 caracteres.').optional(),
+    key: z.string().max(60, 'Field name too long: at most 60 characters.').optional(),
   })
   // ⚠️ `key` VAZIA PASSA AQUI, de propósito, e isso foi achado pela prova de
   // tela. O rascunho é validado SÓ estruturalmente — a mesma razão pela qual
@@ -428,11 +428,11 @@ export const conditionCheckSchema = z
   // campo para redigitar passa por um valor vazio, e o publish é que recusa
   // (`check_value_not_number`).
   .refine((c) => c.field !== 'lead_date' || ehOpDeData(c.op), {
-    message: `uma regra de data usa ${OPS_DE_DATA.join(' ou ')}`,
+    message: `a date rule uses ${OPS_DE_DATA.join(' ou ')}`,
     path: ['op'],
   })
   .refine((c) => c.field === 'lead_date' || !ehOpDeData(c.op), {
-    message: 'passou_ha e falta_para existem só para regra de data',
+    message: 'passou_ha and falta_para only exist for date rules',
     path: ['op'],
   });
 
@@ -490,7 +490,7 @@ export const collectConfigSchema = z
       .string()
       .min(1)
       .max(60)
-      .regex(/^[a-z][a-z0-9_]*$/, 'Use letras minúsculas, números e underscore'),
+      .regex(/^[a-z][a-z0-9_]*$/, 'Use lowercase letters, numbers and underscore'),
     label: z.string().min(1).max(80),
     type: contactFlowFieldTypeSchema.default('text'),
     required: z.boolean().default(true),
@@ -522,7 +522,7 @@ export const collectConfigSchema = z
     destino: z.enum(['contato', 'negocio']).optional(),
   })
   .refine((c) => c.type !== 'select' || (c.options?.length ?? 0) > 0, {
-    message: 'tipo "select" exige ao menos uma opção',
+    message: 'type "select" requires at least one option',
     path: ['options'],
   });
 
@@ -844,7 +844,7 @@ export const flowGraphSchema = z
       if (idsDeNo.has(no.id)) {
         ctx.addIssue({
           code: 'custom',
-          message: `id de nó repetido: "${no.id}"`,
+          message: `repeated node id: "${no.id}"`,
           path: ['nodes', i],
         });
       }
@@ -865,14 +865,14 @@ export const flowGraphSchema = z
       if (!idsDeNo.has(aresta.source)) {
         ctx.addIssue({
           code: 'custom',
-          message: `aresta "${aresta.id}" aponta para nó inexistente: "${aresta.source}"`,
+          message: `edge "${aresta.id}" points to a nonexistent node: "${aresta.source}"`,
           path: ['edges', i],
         });
       }
       if (!idsDeNo.has(aresta.target)) {
         ctx.addIssue({
           code: 'custom',
-          message: `aresta "${aresta.id}" aponta para nó inexistente: "${aresta.target}"`,
+          message: `edge "${aresta.id}" points to a nonexistent node: "${aresta.target}"`,
           path: ['edges', i],
         });
       }

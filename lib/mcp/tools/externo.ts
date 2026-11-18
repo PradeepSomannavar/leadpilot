@@ -301,18 +301,14 @@ export function definirFerramentasDoServidorDoAgente(
             }
             return {
               texto:
-                `O acesso do cliente a "${servidor.nome}" não vale mais. Use a ferramenta ` +
-                `${nomeDaFerramentaDeAcesso(servidor.slug)} para gerar um novo link de autorização e envie ao cliente.`,
+                `The customer's access to "${servidor.nome}" is no longer valid. Use the tool ${nomeDaFerramentaDeAcesso(servidor.slug)} to generate a new authorization link and send it to the customer.`,
             };
           }
           if (oauth && recusa?.status === 403 && parametroDoDesafio(recusa.texto, "error") === "insufficient_scope") {
             const escopos = parametroDoDesafio(recusa.texto, "scope") ?? "";
             return {
               texto:
-                `O acesso que o cliente deu a "${servidor.nome}" não cobre esta ação. Use a ferramenta ` +
-                `${nomeDaFerramentaDeAcesso(servidor.slug)}` +
-                (escopos ? ` com escopos ["${escopos.split(/\s+/).join('", "')}"]` : "") +
-                " para pedir o acesso ampliado e envie o link ao cliente.",
+                `The access the customer gave to "${servidor.nome}" doesn't cover this action. Use the tool ${nomeDaFerramentaDeAcesso(servidor.slug)}${(escopos ? ` com escopos ["${escopos.split(/\s+/).join('", "')}"]` : "")} to ask for broader access and send the link to the customer.`,
             };
           }
           throw err;
@@ -344,8 +340,8 @@ export function ferramentaDeSolicitarAcesso(
   return {
     name: nomeDaFerramentaDeAcesso(servidor.slug),
     description: jaAutorizado
-      ? `Gera um link para o cliente AMPLIAR o acesso que deu a "${servidor.nome}" (use só quando uma ferramenta desse servidor disser que o acesso não cobre a ação). Envie o link ao cliente e explique que ele vai entrar na conta dele em "${servidor.nome}".`
-      : `O cliente ainda não autorizou o acesso à conta dele em "${servidor.nome}", e por isso as ferramentas desse servidor não estão disponíveis. Esta ferramenta gera um link de autorização (vale 10 minutos, uso único). Envie o link ao cliente, explique que ele vai entrar na conta dele em "${servidor.nome}" para autorizar, e que depois ele pode voltar a esta conversa.`,
+      ? `Generates a link for the customer to BROADEN the access they gave to "${servidor.nome}" (use it only when a tool from that server says the access doesn't cover the action). Send the link to the customer and explain they'll sign in to their account at "${servidor.nome}".`
+      : `The customer hasn't authorized access to their account at "${servidor.nome}" yet, so that server's tools aren't available. This tool generates an authorization link (valid for 10 minutes, single use). Send the link to the customer, explain they'll sign in to their account at "${servidor.nome}" to authorize it, and that afterwards they can come back to this conversation.`,
     inputSchema: {
       escopos: z.array(z.string().max(128)).max(20).optional(),
     },
@@ -356,10 +352,10 @@ export function ferramentaDeSolicitarAcesso(
       const escopos = (input as { escopos?: string[] } | undefined)?.escopos;
       const pedido = await pedirAcesso(escopos);
       if (!pedido) {
-        return { texto: `Não foi possível gerar o link de autorização de "${servidor.nome}" agora. Siga a conversa sem esse acesso.` };
+        return { texto: `Couldn't generate the authorization link for "${servidor.nome}" right now. Carry on the conversation without that access.` };
       }
       return {
-        texto: `Link de autorização (vale 10 minutos, uso único): ${pedido.link}`,
+        texto: `Authorization link (valid for 10 minutes, single use): ${pedido.link}`,
         dados: { link: pedido.link, expira_em: pedido.expiraEm.toISOString() },
       };
     },

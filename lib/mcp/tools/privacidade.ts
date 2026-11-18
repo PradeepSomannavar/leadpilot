@@ -23,17 +23,14 @@ const inputShape = {
     .string()
     .uuid()
     .optional()
-    .describe("Filtra por um contato. Sem ele, devolve os pedidos abertos da organização."),
+    .describe("Filters by a contact. Without it, it returns the organization's open requests."),
   limite: z.number().int().min(1).max(50).optional().default(20),
 };
 
 export const crmListPrivacyRequests: McpToolDefinition<typeof inputShape> = {
   name: "crm_list_privacy_requests",
   description:
-    "Lista pedidos de privacidade (LGPD) da organização — exportação ou exclusão de dados — com " +
-    "tipo, situação, quando chegou e o prazo. NÃO executa nada: é leitura. Use para não insistir " +
-    "com quem pediu exclusão e para explicar o prazo a quem perguntar pelo próprio pedido." +
-    " Em conversa de atendimento, devolve apenas os pedidos do contato desta conversa.",
+    "Lists the organization's privacy requests (LGPD) — data export or deletion — with type, status, when it arrived and the deadline. It does NOT execute anything: it's a read. Use it so you don't insist with someone who asked for deletion and to explain the deadline to anyone asking about their own request. In a support conversation, it returns only the requests of this conversation's contact.",
   inputSchema: inputShape,
   category: "read",
   requiresRole: "agent",
@@ -64,8 +61,7 @@ export const crmListPrivacyRequests: McpToolDefinition<typeof inputShape> = {
         permitido: false,
         motivo: "fora_da_conversa",
         mensagem:
-          "esta conversa é com outra pessoa — o pedido de privacidade de um cliente que não é " +
-          "o desta conversa não é seu para ver; siga a conversa com quem está falando.",
+          "this conversation is with another person — the privacy request of a customer who isn't this conversation's isn't yours to see; carry on the conversation with whoever is talking.",
       };
     }
 
@@ -97,7 +93,7 @@ export const crmListPrivacyRequests: McpToolDefinition<typeof inputShape> = {
       ...(exclusaoAberta
         ? {
             atencao:
-              "há pedido de exclusão em aberto: não envie campanha nem retorno para este contato, e não peça dados novos.",
+              "there's an open deletion request: don't send campaigns or follow-ups to this contact, and don't ask for new data.",
           }
         : {}),
     };

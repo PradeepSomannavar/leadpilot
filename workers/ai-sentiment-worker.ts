@@ -78,7 +78,7 @@ const sentimentSchema = z.object({
   reasoning_short: z
     .string()
     .max(280)
-    .describe("Justificativa curta da nota, em NO MÁXIMO 100 caracteres"),
+    .describe("Short justification for the score, in AT MOST 100 characters"),
 });
 
 export interface SentimentResult {

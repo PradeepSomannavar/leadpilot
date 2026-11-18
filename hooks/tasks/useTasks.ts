@@ -115,7 +115,7 @@ export function useTasks(filtros: FiltrosDeTarefa = {}, opcoes: OpcoesDeTarefas 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(entrada),
       });
-      return leJson<{ task: Tarefa }>(res, "Não foi possível criar a tarefa.");
+      return leJson<{ task: Tarefa }>(res, "Couldn't create the task.");
     },
     onSuccess: invalidar,
   });
@@ -135,7 +135,7 @@ export function useTasks(filtros: FiltrosDeTarefa = {}, opcoes: OpcoesDeTarefas 
   const apagar = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`${BASE}/${id}`, { method: "DELETE" });
-      return leJson<{ deleted: boolean }>(res, "Não foi possível apagar a tarefa.");
+      return leJson<{ deleted: boolean }>(res, "Couldn't delete the task.");
     },
     onSuccess: invalidar,
   });

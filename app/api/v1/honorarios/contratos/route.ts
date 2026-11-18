@@ -22,8 +22,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 const MODULO_NAO_INSTALADO =
-  "O módulo de honorários não está instalado nesta instalação. Peça ao administrador para " +
-  "instalar em Configurações da instalação › Módulos.";
+  "The fees module isn't installed on this installation. Ask the administrator to install it in Installation settings › Modules.";
 
 function moduloNaoInstalado(error: { code?: string } | null): boolean {
   return error?.code === "42P01";
@@ -102,7 +101,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("organization_id", authz.org.orgId)
       .maybeSingle();
     if (!lead) {
-      return fail("validation_failed", "Lead inválido para esta organização.", 422, {
+      return fail("validation_failed", "Invalid lead for this organization.", 422, {
         requestId,
       });
     }
@@ -126,7 +125,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("module_not_installed", MODULO_NAO_INSTALADO, 409, { requestId });
     }
     if (error.code === "23503") {
-      return fail("validation_failed", "Lead inválido para esta organização.", 422, {
+      return fail("validation_failed", "Invalid lead for this organization.", 422, {
         requestId,
       });
     }

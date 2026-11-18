@@ -167,29 +167,27 @@ function teachInvalidTransition(current: LeadStage, to: LeadStage): LeadStateUpd
   const valid = LEAD_STAGE_TRANSITIONS[current];
   const options =
     valid.length > 0
-      ? `A partir de "${current}" os avanços válidos são: ${valid.map((s) => `"${s}"`).join(', ')}.`
-      : `"${current}" é estágio terminal — não há transições possíveis.`;
+      ? `From "${current}" the valid moves are: ${valid.map((s) => `"${s}"`).join(', ')}.`
+      : `"${current}" is a terminal stage — there are no possible transitions.`;
   return {
     ok: false,
     error: {
       code: 'invalid_transition',
       message:
-        `transição de estágio inválida: o lead está em "${current}" e "${to}" não é um avanço permitido ` +
-        `(regressão ou salto no funil é proibido). ${options} Marque apenas o próximo avanço real.`,
+        `invalid stage transition: the lead is in "${current}" and "${to}" isn't an allowed move (going back or skipping in the pipeline is forbidden). ${options} Mark only the next real move.`,
     },
   };
 }
 
 const PAYLOAD_TEACHING =
-  'Campos aceitos: stage, qualification {budget, authority, need, timeline}, next_action, reason — ' +
-  'nada além. Lead e organização vêm do runtime, nunca do payload da tool.';
+  "Accepted fields: stage, qualification {budget, authority, need, timeline}, next_action, reason — nothing else. Lead and organization come from the runtime, never from the tool payload.";
 
 function teachInvalidPayload(issues: string): LeadStateUpdateResult {
   return {
     ok: false,
     error: {
       code: 'invalid_payload',
-      message: `payload inválido em update_lead_state (${issues}). ${PAYLOAD_TEACHING}`,
+      message: `invalid payload in update_lead_state (${issues}). ${PAYLOAD_TEACHING}`,
     },
   };
 }
@@ -199,7 +197,7 @@ export function zodIssuesSummary(error: z.ZodError): string {
   return error.issues
     .map((i) =>
       i.code === 'unrecognized_keys'
-        ? `campos não reconhecidos: ${i.keys.join(', ')}`
+        ? `unrecognized fields: ${i.keys.join(', ')}`
         : `${i.path.join('.') || '(raiz)'}: ${i.code}`,
     )
     .join('; ');
@@ -255,7 +253,7 @@ export async function applyLeadStateUpdate(
 ): Promise<LeadStateUpdateResult> {
   const forbidden = findForbiddenKey(rawInput);
   if (forbidden !== null) {
-    return teachInvalidPayload(`campos não reconhecidos: ${forbidden}`);
+    return teachInvalidPayload(`unrecognized fields: ${forbidden}`);
   }
   const parsed = updateLeadStateInputSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -336,17 +334,15 @@ export async function applyLeadStateUpdate(
   }
 
   const message = transition
-    ? `estado atualizado: o lead avançou de "${transition.from}" para "${transition.to}".`
+    ? `state updated: the lead moved from "${transition.from}" to "${transition.to}".`
     : noop
-      ? `o lead já está em "${currentStage}" — nada a alterar no estágio.`
-      : `estado atualizado (estágio permanece "${currentStage}").`;
+      ? `the lead is already in "${currentStage}" — nothing to change in the stage.`
+      : `state updated (stage stays "${currentStage}").`;
   // O aviso vai na `message`, que é de onde o modelo lê o desfecho da
   // ferramenta. Recusar a chamada inteira seria pior: o avanço de estágio que
   // veio junto é legítimo e se perderia por causa de um campo de texto.
   const avisoDaGenerica = generica
-    ? ' A próxima ação NÃO foi gravada: responder o cliente é o que você já faz a cada ' +
-      'mensagem. Grave next_action só quando houver uma ação concreta (o que, e até ' +
-      'quando); sem ela, não envie o campo.'
+    ? " The next action was NOT saved: replying to the customer is what you already do with every message. Save next_action only when there's a concrete action (what, and by when); without one, don't send the field."
     : '';
   return { ok: true, state, transition, message: message + avisoDaGenerica };
 }

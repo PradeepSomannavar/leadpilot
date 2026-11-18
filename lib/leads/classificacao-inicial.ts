@@ -88,7 +88,7 @@ export interface EntradaClassificacaoInicial {
 }
 
 /** A frase exata que sinaliza "sem capacidade de investimento agora" — sinal forte pra D, não desqualificação. */
-const FRASE_SEM_CAPACIDADE = "ainda não posso investir";
+const FRASE_SEM_CAPACIDADE = "I can't invest yet";
 
 function normalizaTexto(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim().toLowerCase() : null;

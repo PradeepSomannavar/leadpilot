@@ -74,7 +74,7 @@ export function TenantSwitcher() {
           disabled={isPending || !!user.support}
           className="gap-2"
           aria-label={`${t("Organization")}: ${active?.name ?? t("Select org")}`}
-          title={user.support ? "Saia do acompanhamento para trocar de organização" : undefined}
+          title={user.support ? "Leave the support session to switch organizations" : undefined}
           data-testid="tenant-switcher"
         >
           <Storefront size={16} weight="duotone" aria-hidden />

@@ -35,7 +35,7 @@ export const agentSessionWriteSchema = z
   .strict()
   .refine(
     (s) => s.messages.reduce((total, message) => total + message.content.length, 0) <= 80000,
-    "O histórico atingiu o limite. Continue a partir do resumo.",
+    "The history reached the limit. Continue from the summary.",
   );
 
 /** Configuration belongs to its campaign, never to customer conversations. */
@@ -71,7 +71,7 @@ export const agentSessionPatchSchema = z
     )
       ctx.addIssue({
         code: "custom",
-        message: "A tentativa deve corresponder ao resumo e à campanha.",
+        message: "The attempt must match the summary and the campaign.",
         path: ["session", "attempt"],
       });
   });

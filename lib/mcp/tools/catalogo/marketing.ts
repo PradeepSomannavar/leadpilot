@@ -13,11 +13,10 @@ export const TOOLS_MARKETING = declararTools([
   {
     name: "crm_publish_whatsapp_status",
     category: "write",
-    rotulo: "Publicar imagem no Status do WhatsApp",
+    rotulo: "Post an image to WhatsApp Status",
     explicacao:
-      "Publica uma imagem no Status de um número conectado do CRM, visível para os " +
-      "contatos escolhidos ou para todos. A peça sai de verdade, no celular de quem vê, e some em 24 horas — não dá para apagar antes.",
-    oQueToca: "Status do WhatsApp",
+      "Posts an image to the Status of a number connected to the CRM, visible to the chosen contacts or to everyone. The post goes out for real, on the viewer's phone, and disappears in 24 hours — it can't be deleted before that.",
+    oQueToca: "WhatsApp Status",
     risco: "critico",
     modulo: "status_whatsapp",
     // "vender", não "atender": Status é peça de divulgação, não de conversa.

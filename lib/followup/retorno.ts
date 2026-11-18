@@ -301,5 +301,5 @@ export function statusDaPromessaNaFila(row: {
   const situacao = situacaoDoRetorno(row);
   if (situacao === "cancelado") return "cancelada";
   if (situacao === "agendado") return "agendada";
-  return situacao === "nao_disparado" ? "não disparada" : "concluída";
+  return situacao === "nao_disparado" ? "not triggered" : "concluída";
 }

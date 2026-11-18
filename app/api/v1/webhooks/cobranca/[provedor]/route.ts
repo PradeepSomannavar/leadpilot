@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, { params }: Rota) {
       status: "error",
       error_message: motivo,
     });
-    return fail("unauthorized", "Assinatura inválida.", 401, { requestId });
+    return fail("unauthorized", "Invalid signature.", 401, { requestId });
   }
 
   const agora = new Date().toISOString();
@@ -143,11 +143,11 @@ export async function POST(req: NextRequest, { params }: Rota) {
     // ignorar", e aqui a empresa pode existir. A reentrega fecha a mesma linha.
     logger.error("cobranca.empresa_nao_identificada", { provedor, codigo: erroDaDona.code ?? null });
     await gravarPonteiro(admin, provedor, sinal, assinatura, "falha_ao_identificar_empresa");
-    return fail("internal_error", "Não foi possível identificar a empresa.", 500, { requestId });
+    return fail("internal_error", "Couldn't identify the company.", 500, { requestId });
   }
 
   const linha = await gravarPonteiro(admin, provedor, sinal, assinatura);
-  if (linha === "erro") return fail("internal_error", "Não foi possível registrar o aviso.", 500, { requestId });
+  if (linha === "erro") return fail("internal_error", "Couldn't record the notification.", 500, { requestId });
   if (linha.status === "processed") return ok({ duplicado: true }, { requestId });
   if (!org) {
     await admin

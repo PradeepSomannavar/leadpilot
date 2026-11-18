@@ -92,8 +92,7 @@ export function TiraDeTons({ tons, legenda }: Props) {
             key={`escala-${e}`}
             role="img"
             aria-label={
-              `Escala de ${escala.length} tons gerada a partir da sua cor, do mais claro ao mais ` +
-              `escuro. Os tons em uso estão descritos na lista abaixo.`
+              `Scale of ${escala.length} shades generated from your color, from lightest to darkest. The shades in use are described in the list below.`
             }
             className="flex overflow-hidden rounded-md border border-border"
           >

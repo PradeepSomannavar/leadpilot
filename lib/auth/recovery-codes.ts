@@ -52,7 +52,7 @@ export function normalizeRecoveryCode(input: string): string {
  */
 export function hashRecoveryCode(code: string): string {
   const segredo = process.env.INTERNAL_SECRET?.trim();
-  if (!segredo) throw new Error("INTERNAL_SECRET ausente: códigos de recuperação indisponíveis");
+  if (!segredo) throw new Error("INTERNAL_SECRET missing: recovery codes unavailable");
   const mac = createHmac("sha256", segredo).update(`recovery-code:v2:${normalizeRecoveryCode(code)}`).digest("hex");
   return `\\x${mac}`;
 }

@@ -17,7 +17,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
   if (!auth.ok) return auth.response;
   const { id } = await context.params;
   if (!z.uuid().safeParse(id).success)
-    return fail("not_found", "Compromisso indisponível.", 404, { requestId });
+    return fail("not_found", "Appointment unavailable.", 404, { requestId });
   const db = await createClient();
   const org = auth.org.orgId;
   const { data, error } = await db
@@ -29,7 +29,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     .eq("id", id)
     .maybeSingle();
   if (error)
-    return fail("internal_error", "Não foi possível carregar o compromisso.", 500, { requestId });
+    return fail("internal_error", "Couldn't load the appointment.", 500, { requestId });
   if (!data)
     return fail("not_found", "This appointment isn't available to you.", 404, { requestId });
   // Só depois de provar a entidade pela sessão. Recibo privado não é listável.
@@ -41,10 +41,10 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     .eq("appointment_revision", data.revision)
     .maybeSingle();
   if (recovery.error)
-    return fail("internal_error", "Não foi possível carregar o próximo passo.", 500, { requestId });
+    return fail("internal_error", "Couldn't load the next step.", 500, { requestId });
   const enrollment=recovery.data?.enrollment_id ? await createAdminClient().from("followup_enrollments")
     .select("status,cancel_reason").eq("organization_id",org).eq("id",recovery.data.enrollment_id).maybeSingle() : {data:null,error:null};
-  if(enrollment.error) return fail("internal_error","Não foi possível carregar o acompanhamento.",500,{requestId});
+  if(enrollment.error) return fail("internal_error","Couldn't load the follow-up.",500,{requestId});
   const messages = data.contact_id
     ? await db
         .from("messages")
@@ -58,22 +58,22 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
         .limit(20)
     : { data: [], error: null };
   if (messages.error)
-    return fail("internal_error", "Não foi possível carregar as mensagens de confirmação.", 500, {
+    return fail("internal_error", "Couldn't load the confirmation messages.", 500, {
       requestId,
     });
   const delivery = meetingDeliverySchema.safeParse(data.meeting_delivery);
   const deliveryJob = delivery.success && delivery.data.state === "queued" && data.meeting_delivery_job_id
     ? await db.from("job_queue").select("status").eq("organization_id",org).eq("id",data.meeting_delivery_job_id).maybeSingle()
     : {data:null,error:null};
-  if (deliveryJob.error) return fail("internal_error","Não foi possível conferir o envio do link.",500,{requestId});
+  if (deliveryJob.error) return fail("internal_error","Couldn't check whether the link was sent.",500,{requestId});
   const deliveryState = delivery.success ? delivery.data.state === "queued" && !["pending","running"].includes(deliveryJob.data?.status ?? "") ? "failed" : delivery.data.state : "none";
   const destinations = data.contact_id && data.owner_user_id === auth.user.id ? await db.from("conversations").select("id,created_at,channel_session_id,contacts(name,phone_number)").eq("organization_id",org).eq("contact_id",data.contact_id).eq("is_group",false).not("status","in","(closed,resolved,archived)").order("created_at",{ascending:false}).limit(20) : {data:[],error:null};
-  if (destinations.error) return fail("internal_error","Não foi possível carregar as conversas de destino.",500,{requestId});
+  if (destinations.error) return fail("internal_error","Couldn't load the destination conversations.",500,{requestId});
   const originalBoundary = delivery.success ? delivery.data.service_boundary ?? null : null;
   let authorizationCurrent = false;
   if (originalBoundary && destinations.data?.some(d => d.id === originalBoundary.conversation_id && delivery.success && d.channel_session_id === delivery.data.channel_session_id)) {
     try { authorizationCurrent = meetingAuthorizationCurrent(originalBoundary, await readServiceBoundarySupabase(createAdminClient(), org, originalBoundary.conversation_id)); }
-    catch { return fail("internal_error", "Não foi possível conferir o atendimento do envio.", 500, { requestId }); }
+    catch { return fail("internal_error", "Couldn't check how the sending was handled.", 500, { requestId }); }
   }
   // O BLOCO DE ENVIO DEIXA DE SER SÓ DO MEET. Ele era `null` para qualquer
   // outro local, e é por isso que a seção nem aparecia na tela de um

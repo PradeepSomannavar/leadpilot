@@ -37,8 +37,7 @@ const respostaShape = {
   sugestoes: z
     .array(z.object({ campo: z.string(), valor: z.string() }))
     .describe(
-      "Só os campos da lista recebida que a conversa REALMENTE respondeu. Não invente valor " +
-        "para o que não foi dito, e não sugira campo fora da lista.",
+      "Only the fields from the received list that the conversation REALLY answered. Don't make up a value for what wasn't said, and don't suggest a field outside the list.",
     ),
 };
 
@@ -63,10 +62,10 @@ export async function sugerirValoresDaConversa(input: {
     {
       role: "user",
       content: [
-        "Campos que faltam preencher nesta proposta — responda SÓ os que a conversa abaixo respondeu de verdade:",
+        "Fields still to be filled in on this proposal — answer ONLY the ones the conversation below truly answered:",
         ...input.campos.map((c) => `- ${c.caminho}: ${c.rotulo}`),
         "",
-        "Conversa com o cliente:",
+        "Conversation with the customer:",
         input.transcricao,
       ].join("\n"),
     },
@@ -76,11 +75,7 @@ export async function sugerirValoresDaConversa(input: {
     tenantId: input.tenantId,
     purpose: "proposal_fill_from_conversation",
     system:
-      "Você lê uma conversa de atendimento e sugere valores só para os campos que a lista pede, " +
-      "chamando a ferramenta sugerir_valores. Regras: (1) só sugira campo que está na lista recebida — " +
-      "nunca invente um caminho novo; (2) só sugira valor que a conversa realmente disse — nunca deduza " +
-      "ou complete por conta própria; (3) campo sem resposta clara na conversa fica de fora da lista, " +
-      "nunca com valor vazio ou chutado.",
+      "You read a support conversation and suggest values only for the fields the list asks for, calling the sugerir_valores tool. Rules: (1) only suggest a field that's in the received list — never make up a new path; (2) only suggest a value the conversation really stated — never infer or complete on your own; (3) a field without a clear answer in the conversation stays out of the list, never with an empty or guessed value.",
     messages,
     tools: {
       sugerir_valores: tool({ inputSchema: z.object(respostaShape), execute: async (args) => args }),

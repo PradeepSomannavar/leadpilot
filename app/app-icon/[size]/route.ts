@@ -25,11 +25,11 @@ const DESENHO = {
 /** Leitura pública da mesma marca que o login mostra; nenhum dado de tenant. */
 export async function GET(request: Request, { params }: { params: Promise<{ size: string }> }) {
   const lido = tamanho.safeParse((await params).size);
-  if (!lido.success) return fail("invalid_request", "Tamanho de ícone inválido.", 400);
+  if (!lido.success) return fail("invalid_request", "Invalid icon size.", 400);
   const ip = ipDoCliente(request.headers) ?? "local";
   const chave = createHash("sha256").update(ip).digest("hex");
   const limite = await checkRateLimit(`app-icon:${chave}`, 60, 60);
-  if (!limite.allowed) return fail("rate_limited", "Muitas leituras de ícone.", 429);
+  if (!limite.allowed) return fail("rate_limited", "Too many icon reads.", 429);
   const marca = await marcaDaSaida(null);
   const linha = await marcaDaInstalacao();
   const arquivo = await lerArquivoDoIcone(linha?.favicon_path);

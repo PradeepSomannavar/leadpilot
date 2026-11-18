@@ -5,8 +5,8 @@
 export type TaskSourceKind = "promised_proposal" | "promised_followup";
 
 export const TASK_SOURCE_LABELS: Record<TaskSourceKind, string> = {
-  promised_proposal: "Promessa de proposta detectada pelo assistente",
-  promised_followup: "Compromisso detectado pelo assistente",
+  promised_proposal: "Proposal promise detected by the assistant",
+  promised_followup: "Commitment detected by the assistant",
 };
 
 /**

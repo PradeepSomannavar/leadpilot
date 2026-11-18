@@ -105,15 +105,13 @@ export function decidePacing(input: PacingInput): PacingDecision {
       ? `, dias ${diasParaTexto(knobs.prospeccaoDias)}`
       : knobs.allowSunday
         ? ''
-        : ', sem domingo';
+        : ', no Sunday';
     return {
       allow: false,
       code: 'outside_window',
       nextAllowedAt,
       reason:
-        `fora da janela de ${nome} (${janela.start}h-${janela.end}h` +
-        `${dias}, ${knobs.timezone}); ` +
-        `agende para ${formatInTz(nextAllowedAt, knobs.timezone)} (abertura da janela + jitter)`,
+        `outside the ${nome} window (${janela.start}h-${janela.end}h${dias}, ${knobs.timezone}); schedule for ${formatInTz(nextAllowedAt, knobs.timezone)} (window opening + jitter)`,
     };
   }
 
@@ -149,10 +147,8 @@ export function decidePacing(input: PacingInput): PacingDecision {
       code: isWarmup ? 'warmup_cap' : 'daily_cap',
       nextAllowedAt,
       reason: isWarmup
-        ? `cap de warm-up atingido (${wCap}/dia para número com ${ageDays} dia(s) de idade); ` +
-          `agende para ${formatInTz(nextAllowedAt, knobs.timezone)} (próxima abertura + jitter)`
-        : `cap diário do número atingido (${effectiveCap}/dia, limite do CRM); ` +
-          `agende para ${formatInTz(nextAllowedAt, knobs.timezone)} (próxima abertura + jitter)`,
+        ? `warm-up cap reached (${wCap}/day for a number ${ageDays} day(s) old); schedule for ${formatInTz(nextAllowedAt, knobs.timezone)} (next opening + jitter)`
+        : `the number's daily cap reached (${effectiveCap}/day, CRM limit); schedule for ${formatInTz(nextAllowedAt, knobs.timezone)} (next opening + jitter)`,
     };
   }
 

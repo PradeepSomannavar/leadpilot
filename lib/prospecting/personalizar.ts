@@ -34,9 +34,9 @@ export function lerPersonalizacao(settings: unknown): PersonalizacaoProspeccao {
  */
 export function blocoVozVendedor(p: PersonalizacaoProspeccao): string {
   const linhas: string[] = [];
-  if (p.vendedor_nome) linhas.push(`- Nome: ${p.vendedor_nome} (apresente-se pelo nome quando soar natural)`);
-  if (p.vendedor_apresentacao) linhas.push(`- O que faz: ${p.vendedor_apresentacao}`);
-  if (p.vendedor_diferencial) linhas.push(`- Diferencial a destacar quando couber: ${p.vendedor_diferencial}`);
+  if (p.vendedor_nome) linhas.push(`- Name: ${p.vendedor_nome} (introduce yourself by name when it sounds natural)`);
+  if (p.vendedor_apresentacao) linhas.push(`- What it does: ${p.vendedor_apresentacao}`);
+  if (p.vendedor_diferencial) linhas.push(`- Differentiator to highlight when it fits: ${p.vendedor_diferencial}`);
   if (linhas.length === 0) return "";
   return `Quem envia as mensagens (escreva na voz dessa pessoa):\n${linhas.join("\n")}`;
 }

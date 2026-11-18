@@ -68,7 +68,7 @@ import type { MetaWebhookSession } from "./session";
 export const MOTIVO_DO_CONTRATO_VIOLADO = "contrato_violado";
 
 /** Título estável: é ele que deduplica a abertura do aviso entre entregas. */
-export const TITULO_DO_AVISO_DE_CONTRATO = "O webhook da Meta recebeu um payload fora do contrato";
+export const TITULO_DO_AVISO_DE_CONTRATO = "Meta's webhook received a payload outside the contract";
 
 /**
  * Corpo FIXO, e de propósito: o motivo técnico (com os nomes dos campos) fica no
@@ -76,10 +76,7 @@ export const TITULO_DO_AVISO_DE_CONTRATO = "O webhook da Meta recebeu um payload
  * é, não deduplicaria — e ainda levaria dado do payload para a Central.
  */
 export const CORPO_DO_AVISO_DE_CONTRATO =
-  "A Cloud API entregou um corpo que não segue o contrato do canal. " +
-  "O evento foi arquivado como erro e a Meta recebeu 200, então não há reentrega: " +
-  "se isto se repetir, o formato do webhook mudou e mensagens podem estar deixando de entrar. " +
-  "Confira os eventos com status de erro em webhook_events_log e o log da rota do webhook da Meta.";
+  "The Cloud API delivered a body that doesn't follow the channel's contract. The event was filed as an error and Meta got a 200, so there's no redelivery: if this repeats, the webhook format changed and messages may be failing to come in. Check the events with error status in webhook_events_log and the Meta webhook route's log.";
 
 /** `kind` fechado por CHECK; `other` = degradação operacional, como nos outros avisos da casa. */
 const KIND_DO_AVISO = "other";

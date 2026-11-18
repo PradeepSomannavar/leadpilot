@@ -1130,7 +1130,7 @@ export function ProspectingClient() {
                   id="prospecting-location"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder={t("E.g.: São Paulo, SP")}
+                  placeholder={t("E.g.: Austin, TX")}
                   minLength={2}
                   maxLength={160}
                   required

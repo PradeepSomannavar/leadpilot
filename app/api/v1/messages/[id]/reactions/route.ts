@@ -15,7 +15,7 @@ const schema = z.object({ emoji: z.string().min(1).max(32).refine((emoji) => {
   const graphemes = [...new Intl.Segmenter("pt", { granularity: "grapheme" }).segment(emoji)];
   return graphemes.length === 1 && /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(emoji)
     && !/[\p{Cc}\u200B\u200C\u2060]/u.test(emoji);
-}, "Emoji inválido") });
+}, "Invalid emoji") });
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   const denied = await requireSupportWrite();

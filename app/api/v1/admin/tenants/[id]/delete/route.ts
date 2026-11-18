@@ -41,8 +41,8 @@ const bodySchema = z.object({
   motivo: z
     .string()
     .trim()
-    .min(10, "Motivo deve ter ao menos 10 caracteres")
-    .max(500, "Motivo deve ter no máximo 500 caracteres"),
+    .min(10, "The reason must have at least 10 characters")
+    .max(500, "The reason must have at most 500 characters"),
 });
 
 const STATUS_DA_RECUSA: Record<ExclusaoRecusada["codigo"], number> = {
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } catch {
     return fail(
       "validation_failed",
-      "Informe a confirmação e o motivo (mínimo 10 caracteres).",
+      "Enter the confirmation and the reason (at least 10 characters).",
       400,
       {
         requestId,
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       });
       return fail(
         "internal_error",
-        "A exclusão pode já ter sido confirmada no banco, mas a limpeza (WhatsApp, arquivos, logins) não terminou. Tente de novo com o mesmo identificador: a nova tentativa retoma de onde parou.",
+        "The deletion may already be confirmed in the database, but the cleanup (WhatsApp, files, logins) didn't finish. Try again with the same identifier: the new attempt picks up where it stopped.",
         500,
         { requestId },
       );
@@ -119,7 +119,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     });
     return fail(
       "internal_error",
-      "A exclusão não foi concluída. Nada foi apagado do banco — tente novamente.",
+      "The deletion wasn't completed. Nothing was deleted from the database — try again.",
       500,
       { requestId },
     );

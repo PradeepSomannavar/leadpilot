@@ -11,9 +11,9 @@ export const TOOLS_RECEITAS_EXTERNAS = declararTools([
   {
     name: "crm_consultar_receita",
     category: "read",
-    rotulo: "Consultar receitas prontas do banco conectado",
+    rotulo: "Look up ready-made recipes from the connected database",
     explicacao:
-      "Lista as receitas prontas da conexão (ex.: produtos do WooCommerce, ou o conteúdo de qualquer tipo de post de um site WordPress) e executa uma delas com filtros, para o assistente responder ao cliente com o dado real do banco de origem — só leitura.",
+      "Lists the connection's ready-made recipes (e.g.: WooCommerce products, or the content of any post type on a WordPress site) and runs one of them with filters, so the assistant answers the customer with the real data from the source database — read only.",
     oQueToca: "Connected database",
     risco: "seguro",
     pacotes: ["organizar"],

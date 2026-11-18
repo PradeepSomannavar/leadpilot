@@ -103,7 +103,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (!bearerConfere(req, esperado)) {
     if (balde !== null) await checkRateLimit(balde, FALHAS_POR_MINUTO, 60);
-    return fail("unauthenticated", "Credencial inválida.", 401, {
+    return fail("unauthenticated", "Invalid credential.", 401, {
       requestId,
       headers: cabecalhosDoLimite,
     });
@@ -153,7 +153,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (err instanceof EmailJaTemContaError) {
       return fail(
         "owner_email_ja_tem_conta",
-        "Esse e-mail já tem conta nesta instalação — convide a pessoa pela tela da empresa.",
+        "That email already has an account on this installation — invite the person through the company's screen.",
         409,
         { requestId },
       );
@@ -161,7 +161,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (err instanceof ProvisionConflictError) {
       return fail(
         "provisioning_conflict",
-        "Já existe uma organização com este identificador que não nasceu deste provisionamento.",
+        "There's already an organization with this identifier that wasn't created by this provisioning.",
         409,
         { requestId },
       );
@@ -173,7 +173,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (err instanceof Error && err.message.includes("plano_obrigatorio")) {
       return fail(
         "plano_obrigatorio",
-        "Esta instalação cobra por plano e ainda não tem um plano padrão para empresas novas. Peça a quem administra para definir um.",
+        "This installation charges per plan and doesn't have a default plan for new companies yet. Ask whoever administers it to set one.",
         409,
         { requestId },
       );
@@ -182,6 +182,6 @@ export async function POST(req: NextRequest): Promise<Response> {
       requestId,
       erro: err instanceof Error ? err.message : String(err),
     });
-    return fail("internal_error", "Não foi possível provisionar a organização.", 500, { requestId });
+    return fail("internal_error", "Couldn't provision the organization.", 500, { requestId });
   }
 }

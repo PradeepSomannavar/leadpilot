@@ -174,7 +174,7 @@ export async function oferecerVagaQueAbriu(
       };
     }
     // Vaga segurada para quem não foi avisado é vaga presa: solta e segue a fila.
-    await porta.soltar(organizationId, desfecho.compromissoId, "O aviso da vaga não saiu.");
+    await porta.soltar(organizationId, desfecho.compromissoId, "The slot notification didn't go out.");
     await porta.situar(organizationId, inscricao.id, "waiting");
   }
   return { ofertada: false, motivo: "sem_candidato" };
@@ -255,8 +255,8 @@ export async function recusarEncaixe(
     organizationId,
     oferta.compromissoId,
     definitivo
-      ? "Encaixe recusado: a pessoa não quer mais entrar na lista."
-      : "Encaixe recusado: a pessoa não pôde neste horário.",
+      ? "Slot declined: the person no longer wants to be on the list."
+      : "Slot declined: the person couldn't make this time.",
   );
   const proximo = await oferecerVagaQueAbriu(porta, {
     organizationId,
@@ -292,7 +292,7 @@ export async function vencerOfertas(
       await porta.situar(organizationId, oferta.esperaId, "booked");
       continue;
     }
-    await porta.soltar(organizationId, oferta.compromissoId, "Oferta de encaixe venceu sem resposta.");
+    await porta.soltar(organizationId, oferta.compromissoId, "Slot offer expired without a reply.");
     const proximo = await oferecerVagaQueAbriu(porta, {
       organizationId,
       appointmentId: oferta.compromissoId,

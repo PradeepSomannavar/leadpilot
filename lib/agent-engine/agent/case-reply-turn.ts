@@ -118,21 +118,20 @@ export function buildCaseReplyOpeningMessage(
   const note = body?.trim() ?? '';
   const instructionBlock =
     action === 'resolved'
-      ? `O responsável concluiu o caso #${caseIdShort} com a nota: "${note}". Repasse essa conclusão ao lead de forma natural e encerre o assunto.`
-      : `Para avançar no caso #${caseIdShort}, o responsável interno precisa que você obtenha do cliente: "${note}". ` +
-        `Pergunte ao lead de forma natural. Assim que tiver a resposta, chame a tool provide_case_update com case_id "${caseId}".`;
+      ? `The person responsible closed case #${caseIdShort} with the note: "${note}". Pass this conclusion on to the lead naturally and close the subject.`
+      : `To move case #${caseIdShort} forward, the internal person responsible needs you to get from the customer: "${note}". Ask the lead naturally. As soon as you have the answer, call the provide_case_update tool with case_id "${caseId}".`;
   return [
-    'Resposta do responsável interno sobre um caso que você abriu.',
+    'Reply from the internal person responsible about a case you opened.',
     '',
-    '## Instrução do responsável sobre o caso',
+    '## Instruction from the person responsible for the case',
     instructionBlock,
     '',
     ...ritualBlocks(previous, leadState, context, notesIndexBlock, projeta),
     '',
-    'Repasse ao lead usando a tool send_message — NUNCA escreva a resposta como texto direto',
-    '(texto fora de tool é descartado pelo runtime). Use get_lead_context se precisar reler o contexto.',
-    'Houve avanço REAL no funil neste turno? Marque-o com update_lead_state (só o próximo estágio válido).',
-    'Aprendeu algo durável sobre o lead? Salve com save_lead_note (a headline entra no índice de memória).',
+    'Pass it on to the lead using the send_message tool — NEVER write the reply as direct text',
+    '(text outside a tool is discarded by the runtime). Use get_lead_context if you need to reread the context.',
+    'Was there REAL progress in the pipeline this turn? Mark it with update_lead_state (only the next valid stage).',
+    'Did you learn something lasting about the lead? Save it with save_lead_note (the headline goes into the memory index).',
   ].join('\n');
 }
 
@@ -147,7 +146,7 @@ export function createCaseReplyTurnHandler(deps: InboundTurnDeps) {
     const tenantId = job.organization_id;
     const leadId = job.contact_id;
     if (leadId === null) {
-      throw new Error('job case_reply_turn sem contact_id — o CHECK da fila deveria impedir');
+      throw new Error('case_reply_turn job without contact_id — the queue\'s CHECK should prevent it');
     }
     const payload = caseReplyTurnPayloadSchema.parse(job.payload);
     const runLog = withFields(deps.log, { job_id: job.id, tenant_id: tenantId, lead_id: leadId, case_id: payload.case_id });

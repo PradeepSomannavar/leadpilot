@@ -89,7 +89,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       meta: { total: agora ?? null, pagina, por_pagina: PRODUTOS_POR_PAGINA, has_more: false },
     });
   }
-  if (error) return fail("internal_error", "Erro ao listar os produtos.", 500, { requestId });
+  if (error) return fail("internal_error", "Error listing the products.", 500, { requestId });
   if (!paginado) return ok(data ?? [], { requestId });
   const total = count ?? null;
   return ok(data ?? [], {
@@ -190,7 +190,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (error.code === "23505") {
       return fail("conflict", t("A product with that code already exists."), 409, { requestId });
     }
-    return fail("internal_error", "Erro ao salvar o produto.", 500, { requestId });
+    return fail("internal_error", "Error saving the product.", 500, { requestId });
   }
 
   await audit({

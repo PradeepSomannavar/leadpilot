@@ -229,19 +229,19 @@ export function codigoCurto(codigo: string): string {
 export function textoDaDeclaracao(d: DadosDoAtestado): string {
   const escopo =
     d.escopo === "tenant"
-      ? "os dados pessoais de todos os titulares da base desta organização"
-      : "os dados pessoais do titular deste pedido";
+      ? "the personal data of all data subjects in this organization's base"
+      : "the personal data of the data subject of this request";
   const executor = d.evidencia.executor
     ? `${d.evidencia.executor.nome}${d.evidencia.executor.email ? ` (${d.evidencia.executor.email})` : ""}`
-    : "execução automática do sistema";
-  const origem = d.evidencia.ip ? `, a partir do IP ${d.evidencia.ip}` : ", sem ato humano de origem (execução automática)";
+    : "automatic system execution";
+  const origem = d.evidencia.ip ? `, from IP ${d.evidencia.ip}` : ", without an originating human act (automatic execution)";
   return [
-    `Declaramos, na condição de controlador, que em cumprimento ao pedido de exclusão protocolado sob o número ${d.request_id},`,
-    `${escopo} foram ANONIMIZADOS nos sistemas desta organização,`,
-    `com a eliminação dos campos identificáveis, em ${dataHoraNoFuso(d.evidencia.em, d.fuso)}, por ${executor}${origem}.`,
-    "Este documento não reproduz nome, documento nem contato do titular — o vínculo com o pedido é o protocolo acima.",
-    "O registro desta execução é mantido em trilha de auditoria imutável para demonstração, e este documento é a prova",
-    "que o requerente pode guardar. O código de autenticidade abaixo amarra este conjunto de informações ao registro.",
+    `We declare, as the controller, that in compliance with the deletion request filed under number ${d.request_id},`,
+    `${escopo} were ANONYMIZED in this organization's systems,`,
+    `with the removal of identifiable fields, on ${dataHoraNoFuso(d.evidencia.em, d.fuso)}, by ${executor}${origem}.`,
+    "This document doesn't reproduce the data subject's name, document or contact — the link to the request is the reference number above.",
+    "The record of this execution is kept in an immutable audit trail for demonstration, and this document is the proof",
+    "the requester can keep. The authenticity code below ties this set of information to the record.",
   ].join(" ");
 }
 

@@ -230,7 +230,7 @@ export async function enviarTextoFixoPendente(
           organization_id: organizacao,
           enrollment_id: enrollmentId,
         });
-        await completeTurnForEnrollment(ponte, organizacao, enrollmentId, nodeId, { kind: "skipped", reason: "O envio foi recusado pelas regras do atendimento." }, undefined, job.id, jobClaim);
+        await completeTurnForEnrollment(ponte, organizacao, enrollmentId, nodeId, { kind: "skipped", reason: "The sending was refused by the service rules." }, undefined, job.id, jobClaim);
         await settle(organizacao, job.id, jobClaim.acquired_at, true, "commercial_requires_human");
         continue;
       }

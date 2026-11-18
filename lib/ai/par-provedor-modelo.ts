@@ -122,10 +122,10 @@ export function validarParProvedorModelo(provider: unknown, modelId: unknown): R
   const modelo = String(modelId ?? "").trim();
 
   if (provedor === "") {
-    return { valido: false, motivo: "o provedor da chamada ficou vazio — não há endereço para onde ir" };
+    return { valido: false, motivo: "the call's provider was empty — there's no address to go to" };
   }
   if (modelo === "") {
-    return { valido: false, motivo: `o provedor "${provedor}" não recebeu modelo nenhum` };
+    return { valido: false, motivo: `the provider "${provedor}" received no model` };
   }
   // Agregador serve id de qualquer fabricante — o prefixo é endereço lá.
   if (AGREGADORES.has(provedor)) return { valido: true };
@@ -151,14 +151,12 @@ export function validarParProvedorModelo(provider: unknown, modelId: unknown): R
   }
   const familia = provedorDaFamilia(nome);
   if (familia === null || familia === rotulo) return { valido: true };
-  return { valido: false, motivo: `a rota "${rotulo}" anuncia o modelo "${nome}", mas o nome é da família "${familia}"` };
+  return { valido: false, motivo: `the route "${rotulo}" announces the model "${nome}", but the name belongs to the "${familia}" family` };
 }
 
 function parErrado(modelo: string, provedorDoModelo: string, provedorDaChamada: string): string {
   return (
-    `o modelo "${modelo}" pertence ao provedor "${provedorDoModelo}", ` +
-    `e o endereço da chamada é "${provedorDaChamada}" — enviá-lo assim seria entregar ` +
-    `um id que aquele provedor não conhece`
+    `the model "${modelo}" belongs to the provider "${provedorDoModelo}", and the call's address is "${provedorDaChamada}" — sending it like this would hand over an id that provider doesn't know`
   );
 }
 
@@ -338,9 +336,7 @@ export async function resolverParEfetivo(
     provider: provedorDoEndereco,
     model: "",
     motivo:
-      `esta instalação está no provedor "${provedorDoEndereco}"` +
-      (gravado === "" ? "" : ` e o modelo padrão gravado ("${gravado}") não é dele`) +
-      " — não há modelo deste provedor para gravar. Escolha o modelo em Agente de IA › Provedores",
+      `this installation is on the provider "${provedorDoEndereco}"${(gravado === "" ? "" : ` e o modelo padrão gravado ("${gravado}") não é dele`)} — there's no model from this provider to save. Choose the model in AI Agent › Providers`,
   };
 }
 
@@ -355,9 +351,7 @@ export class ParProvedorModeloInvalidoError extends Error {
     readonly purpose?: string,
   ) {
     super(
-      `Par provedor/modelo inválido${purpose ? ` no ponto "${purpose}"` : ""}: ${motivo}. ` +
-        `Corrija o modelo deste ponto em Agente de IA → Provedores ` +
-        `(o par tem de ser do mesmo provedor). Nenhuma chamada foi feita.`,
+      `Invalid provider/model pair${purpose ? ` no ponto "${purpose}"` : ""}: ${motivo}. Fix this point's model in AI Agent → Providers (the pair has to be from the same provider). No call was made.`,
     );
   }
 }

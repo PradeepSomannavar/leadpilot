@@ -113,19 +113,19 @@ const PERGUNTAS: Record<IdDoPedido, Pergunta> = {
   humano: {
     tipo: "noul",
     instrucao:
-      "A ÚLTIMA mensagem do cliente pede para ser atendido por uma pessoa, e não pelo assistente automático, em qualquer idioma?",
+      "Does the customer's LAST message ask to be served by a person, not by the automated assistant, in any language?",
     criterios: {
-      true: "Pede para falar com uma pessoa, um atendente, o dono, o gerente ou alguém de verdade, ou diz que não quer falar com robô.",
-      false: "Qualquer outra coisa: pergunta, pedido, reclamação ou elogio, sem pedir para falar com uma pessoa.",
+      true: "Asks to talk to a person, an agent, the owner, the manager or someone real, or says they don't want to talk to a robot.",
+      false: "Anything else: a question, request, complaint or compliment, without asking to talk to a person.",
     },
   },
   opt_out: {
     tipo: "noul",
-    instrucao: "A ÚLTIMA mensagem do cliente pede para parar de receber mensagens desta empresa, em qualquer idioma?",
+    instrucao: "Does the customer's LAST message ask to stop receiving messages from this company, in any language?",
     criterios: {
-      true: "Pede para não ser mais contatado: parar de mandar mensagens, sair da lista, descadastrar, não receber mais nada.",
+      true: "Asks not to be contacted anymore: stop sending messages, leave the list, unsubscribe, receive nothing else.",
       false:
-        "Qualquer outra coisa — inclusive parar ou sair em outro sentido, como parar uma dor, sair mais cedo ou dar baixa num pedido.",
+        "Anything else — including stopping or leaving in another sense, like stopping a pain, leaving early or canceling an order.",
     },
   },
 };

@@ -170,7 +170,7 @@ export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha |
         causa: "the conversation was with the team, with automatic replies paused",
         acionavel: true,
         texto:
-          "A conversa está com a equipe: o atendimento automático está pausado. Use “Devolver ao automático” para a IA voltar a responder.",
+          "The conversation is with the team: automated support is paused. Use “Return to automation” for the AI to start replying again.",
       };
     case "lgpd_anonymized":
       return {
@@ -243,7 +243,7 @@ export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha |
         causa: "said the customer's interest was recorded, but nothing was saved in this turn",
         acionavel: true,
         texto:
-          "A resposta dizia que o interesse do cliente foi registrado, mas a ferramenta de registro não gravou nada neste turno. Nada foi enviado — ligue a criação de negócio no agente ou gere de novo com o registro de fato.",
+          "The reply said the customer's interest was recorded, but the recording tool didn't save anything this turn. Nothing was sent — turn on deal creation in the agent or generate again with the actual recording.",
       };
     case "disclosure_required":
       return {

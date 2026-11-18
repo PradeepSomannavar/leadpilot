@@ -136,7 +136,7 @@ export function agregarGanhos(
   fuso: string,
 ): BaldeDeGanhos[] {
   if (!granularidadeValida(granularidade)) {
-    throw new Error(`Granularidade inválida: ${String(granularidade)}`);
+    throw new Error(`Invalid granularity: ${String(granularidade)}`);
   }
 
   const inicio = new Date(janela.from);

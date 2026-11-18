@@ -411,7 +411,7 @@ export async function getLeadContext(
   if (!contact) {
     return teach(
       'lead_not_found',
-      'não encontrei esse lead nesta organização — confira o lead antes de continuar; se o problema persistir, peça handoff humano.',
+      'I couldn\'t find that lead in this organization — check the lead before continuing; if the problem persists, ask for a human handoff.',
     );
   }
 
@@ -550,7 +550,7 @@ export async function getLeadContext(
 
   const context = fitToBudget(
     {
-      previous_service: { label: 'Histórico encerrado. Desfechos anteriores não são tarefas ou compromissos pendentes.', outcomes: previousOutcomes.map((d) => d.desfecho) },
+      previous_service: { label: 'History closed. Previous outcomes aren\'t pending tasks or appointments.', outcomes: previousOutcomes.map((d) => d.desfecho) },
       // ⚠️ `lead_id` aqui é, e sempre foi, o id do CONTATO (ver o comentário da
       // consulta acima e `inbound-turn.ts:1121`). O nome mente, e o modelo
       // acreditava: passava este valor ao parâmetro `lead_id` das ferramentas
@@ -621,7 +621,8 @@ export function corpoDaMensagem(m: CorpoDaMensagemRow, verImagens = true): strin
   // rotulá-la "do cliente" atribuiria a ele o que dissemos.
   if (!verImagens && m.type === 'image' && m.direction !== 'outbound') {
     const legenda = (m.body ?? '').trim();
-    return legenda === '' ? MARCADOR_IMAGEM_NAO_VISTA : `${MARCADOR_IMAGEM_NAO_VISTA}\nLegenda do cliente: ${legenda}`;
+    return legenda === '' ? MARCADOR_IMAGEM_NAO_VISTA : `${MARCADOR_IMAGEM_NAO_VISTA}
+Customer's caption: ${legenda}`;
   }
   const hasMedia = Boolean(m.media_storage_path || m.media_url);
   const derived = m.media_derived_text;

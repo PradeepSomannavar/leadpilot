@@ -53,11 +53,11 @@ async function credencial(escopo: Escopo): Promise<CredencialDosModelos> {
     phoneNumberId: escopo.sessionRef,
   });
   if (!c) {
-    throw new Error("meta_modelo_sem_credencial: a conexão não tem token para gerenciar modelos.");
+    throw new Error("meta_modelo_sem_credencial: the connection has no token to manage templates.");
   }
   const wabaId = await metaWabaDoNumero(escopo.organizationId, escopo.sessionRef);
   if (!wabaId) {
-    throw new Error("meta_modelo_sem_waba: a conexão não tem conta (WABA) gravada.");
+    throw new Error("meta_modelo_sem_waba: the connection has no account (WABA) saved.");
   }
   return { wabaId, token: c.token };
 }

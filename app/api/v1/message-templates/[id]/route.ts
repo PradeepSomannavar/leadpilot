@@ -95,7 +95,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
         });
       }
     } catch {
-      return fail("internal_error", "Erro ao atualizar template.", 500, { requestId });
+      return fail("internal_error", "Error updating the template.", 500, { requestId });
     }
   }
 
@@ -109,7 +109,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
     .maybeSingle();
   if (erroLeitura) {
     logger.error("[message-templates] falha ao ler midias", { detalhe: erroLeitura.message, requestId });
-    return fail("internal_error", "Erro ao atualizar template.", 500, { requestId });
+    return fail("internal_error", "Error updating the template.", 500, { requestId });
   }
   if (!linha) return fail("not_found", t("Template not found."), 404, { requestId });
 
@@ -125,7 +125,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
     if (novas.some((m) => !midiaPertenceAoTemplate(m.storage_path, org.orgId, id))) {
       return fail("validation_failed", t("Invalid data."), 422, {
         requestId,
-        details: { midias: ["Imagem que não pertence a este template."] },
+        details: { midias: ["Image that doesn't belong to this template."] },
       });
     }
     const conferida = conferirMidias(atuais, novas);

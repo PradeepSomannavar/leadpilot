@@ -5,7 +5,7 @@ export class LlmConteudoBloqueadoError extends Error {
   override readonly name = 'llm_conteudo_bloqueado';
   readonly statusCode: number | undefined;
   constructor(readonly motivo: string, status: number | undefined) {
-    super(`O provedor de IA bloqueou o conteúdo (${motivo}); isso não é veto do revisor de promessas nem falta de saldo. A causa específica do bloqueio não foi informada. A resposta não foi gerada; revise esta execução antes de tentar novamente.`);
+    super(`The AI provider blocked the content (${motivo}); this isn't a veto from the promise reviewer or a lack of credit. The specific cause of the block wasn't reported. The reply wasn't generated; review this run before trying again.`);
     this.statusCode = status;
   }
 }

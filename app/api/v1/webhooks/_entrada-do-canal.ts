@@ -159,7 +159,7 @@ export async function processarEntradaDoCanal(
         channel_session_id: sessao.id,
         request_id: requestId,
       });
-      return fail("upstream_unavailable", "arquivo indisponível — reentregue o evento", 503, {
+      return fail("upstream_unavailable", "file unavailable — redeliver the event", 503, {
         requestId,
         headers: { "Retry-After": String(REENTREGA_EM_SEGUNDOS) },
       });

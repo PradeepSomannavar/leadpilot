@@ -318,7 +318,7 @@ export class WahaClient {
     } catch (e) {
       const nome = e instanceof Error ? e.name : "";
       if (nome === "TimeoutError" || nome === "AbortError") {
-        throw new Error(`waha_timeout: o WAHA não respondeu em ${teto}ms (${url})`);
+        throw new Error(`waha_timeout: WAHA didn't respond within ${teto}ms (${url})`);
       }
       throw e;
     }
@@ -734,7 +734,7 @@ export class WahaClient {
     } catch (e) {
       const nome = e instanceof Error ? e.name : "";
       if (nome === "TimeoutError" || nome === "AbortError") {
-        throw new Error(`waha_timeout: o WAHA não terminou de responder em ${opts.tetoMs ?? this.tetoMs}ms (mídia)`);
+        throw new Error(`waha_timeout: WAHA didn't finish responding within ${opts.tetoMs ?? this.tetoMs}ms (media)`);
       }
       throw e;
     }
@@ -1287,7 +1287,7 @@ export function wahaFriendlyError(erro: unknown): string {
     return explicarFalhaDeAlcance(falha, "o WhatsApp (WAHA)");
   }
   const msg = erro instanceof Error ? erro.message : String(erro ?? "unknown");
-  return `Falha na comunicação com o WhatsApp (WAHA): ${msg}`;
+  return `Failure communicating with WhatsApp (WAHA): ${msg}`;
 }
 
 /**

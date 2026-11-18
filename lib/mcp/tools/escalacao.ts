@@ -62,12 +62,7 @@ const atendentesInputShape = {
 export const crmListAvailableAttendants: McpToolDefinition<typeof atendentesInputShape> = {
   name: "crm_list_available_attendants",
   description:
-    "Atendentes da org com is_available, capacity, current_load e can_take_now (disponível ∧ " +
-    "com folga ∧ dentro do horário — mesmo predicado do worker de roteamento), mais `present` " +
-    "e `last_signal_at`: se a pessoa está com a tela do CRM aberta agora. Presença é SÓ " +
-    "informação — quem pode receber é o can_take_now. Use ANTES de escalar: com zero elegíveis " +
-    "a conversa vai para a fila e pode não ser puxada. Cada linha traz `nome` (só o full_name, " +
-    "mínimo LGPD) para a regra de roteamento citar gente e não UUID (issue #1539); sem e-mail nem telefone.",
+    "The org's agents with is_available, capacity, current_load and can_take_now (available ∧ with spare capacity ∧ within hours — the same predicate as the routing worker), plus `present` and `last_signal_at`: whether the person has the CRM screen open right now. Presence is ONLY information — who can receive is can_take_now. Use it BEFORE escalating: with zero eligible the conversation goes to the queue and may not be picked up. Each row brings `nome` (only the full_name, LGPD minimum) so the routing rule cites people and not UUIDs (issue #1539); no email or phone.",
   inputSchema: atendentesInputShape,
   category: "read",
   requiresRole: "agent",
@@ -115,10 +110,10 @@ export const crmListAvailableAttendants: McpToolDefinition<typeof atendentesInpu
       total_count: linhas.length,
       next_action:
         elegiveis.length === 0
-          ? "Ninguém pode assumir agora. Avise o cliente do prazo real em vez de prometer atendimento imediato."
+          ? "Nobody can take over now. Tell the customer the real time frame instead of promising immediate service."
           : presentes === 0
-            ? "Há gente elegível, mas ninguém com a tela aberta agora: passe o atendimento se o prazo puder ser maior, e não prometa resposta imediata."
-            : "Há gente disponível e com a tela aberta: pode passar o atendimento.",
+            ? "There are eligible people, but nobody with the screen open right now: hand over the conversation if the time frame can be longer, and don't promise an immediate reply."
+            : "There are people available with the screen open: you can hand over the conversation.",
     };
   },
 };
@@ -152,10 +147,7 @@ const listaChamadosInputShape = {
 export const crmListHumanCases: McpToolDefinition<typeof listaChamadosInputShape> = {
   name: "crm_list_human_cases",
   description:
-    "Casos humanos da org por estado. 'abertos' = awaiting_human|awaiting_lead; 'fechados' = " +
-    "resolved|escalated|cancelled. Devolve title, blocker, status, conversation_id e o nome do " +
-    "contato. open_count é sempre o total de abertos, independente do filtro." +
-    " Em conversa de atendimento, só os casos do contato desta conversa (open_count também).",
+    "The org's human cases by status. 'abertos' = awaiting_human|awaiting_lead; 'fechados' = resolved|escalated|cancelled. Returns title, blocker, status, conversation_id and the contact's name. open_count is always the total of open ones, regardless of the filter. In a support conversation, only the cases of this conversation's contact (open_count too).",
   inputSchema: listaChamadosInputShape,
   category: "read",
   requiresRole: "agent",
@@ -189,10 +181,7 @@ const chamadoInputShape = {
 export const crmGetHumanCase: McpToolDefinition<typeof chamadoInputShape> = {
   name: "crm_get_human_case",
   description:
-    "Detalhe de um caso humano + timeline completa (eventos com actor_kind, human_action e o " +
-    "texto escrito). Inclui `human_continuity`: o resumo pronto do que a pessoa decidiu nesta " +
-    "conversa — use ele para retomar sem pedir de novo o que já foi combinado." +
-    " Em conversa de atendimento, só abre caso do contato desta conversa.",
+    "Details of a human case + full timeline (events with actor_kind, human_action and the written text). Includes `human_continuity`: the ready summary of what the person decided in this conversation — use it to resume without asking again for what was already agreed. In a support conversation, it only opens cases of this conversation's contact.",
   inputSchema: chamadoInputShape,
   category: "read",
   requiresRole: "agent",
@@ -211,8 +200,7 @@ export const crmGetHumanCase: McpToolDefinition<typeof chamadoInputShape> = {
         permitido: false,
         motivo: "fora_da_conversa",
         mensagem:
-          "esta conversa é com outra pessoa — um caso que não é deste cliente não é seu para ver; " +
-          "siga a conversa com quem está falando.",
+          "this conversation is with another person — a case that isn't this customer's isn't yours to see; carry on the conversation with whoever is talking.",
       };
     }
     if (!chamado) throw new Error("case_not_found");
@@ -246,9 +234,7 @@ const notaInputShape = {
 export const crmAddCaseNote: McpToolDefinition<typeof notaInputShape> = {
   name: "crm_add_case_note",
   description:
-    "Registra no caso ABERTO o que aconteceu depois da abertura (kind='agent_noted', " +
-    "actor_kind='agent'). Recusa caso já fechado ou de outra org. Escreva o FATO novo, não a " +
-    "repetição do bloqueio — quem lê é o próximo atendente.",
+    "Records in the OPEN case what happened after it was opened (kind='agent_noted', actor_kind='agent'). Refuses a case already closed or from another org. Write the new FACT, not a repeat of the blocker — whoever reads it is the next agent.",
   inputSchema: notaInputShape,
   category: "write",
   requiresRole: "agent",
@@ -277,7 +263,7 @@ export const crmAddCaseNote: McpToolDefinition<typeof notaInputShape> = {
     return {
       case_id: input.case_id,
       recorded: true,
-      next_action: "Registro salvo no chamado; o próximo atendente vai ler isto.",
+      next_action: "Record saved in the ticket; the next agent will read this.",
     };
   },
 };
@@ -296,9 +282,7 @@ const encerrarInputShape = {
 export const crmCloseHumanCase: McpToolDefinition<typeof encerrarInputShape> = {
   name: "crm_close_human_case",
   description:
-    "Encerra um caso ABERTO com o desfecho registrado: 'resolvido' (status resolved) ou " +
-    "'sem_necessidade' (status cancelled). Grava actor_kind='agent' — nunca se passa por " +
-    "decisão de pessoa. Recusa caso já fechado. Não há reabertura por esta capacidade.",
+    "Closes an OPEN case with the recorded outcome: 'resolvido' (status resolved) or 'sem_necessidade' (status cancelled). Saves actor_kind='agent' — it never poses as a person's decision. Refuses a case already closed. There's no reopening through this capability.",
   inputSchema: encerrarInputShape,
   category: "write",
   requiresRole: "agent",
@@ -344,11 +328,7 @@ const retomarInputShape = {
 export const crmResumeAiAttendance: McpToolDefinition<typeof retomarInputShape> = {
   name: "crm_resume_ai_attendance",
   description:
-    "Devolve o atendimento da conversa ao agente: solta o dono humano, limpa " +
-    "contacts.force_human e bot_silenced_until, e grava no checkpoint do lead o que a pessoa " +
-    "decidiu — o próximo turno abre já sabendo. Devolve `human_continuity` com o resumo. " +
-    "Idempotente. SÓ uma pessoa pode chamar: um agente de IA recebe " +
-    "`resume_requires_person`. Erros: conversation_not_found, assignment_conflict.",
+    "Returns the conversation to the agent: releases the human owner, clears contacts.force_human and bot_silenced_until, and saves in the lead's checkpoint what the person decided — the next turn opens already knowing it. Returns `human_continuity` with the summary. Idempotent. ONLY a person can call it: an AI agent gets `resume_requires_person`. Errors: conversation_not_found, assignment_conflict.",
   inputSchema: retomarInputShape,
   category: "write",
   /**
@@ -370,8 +350,7 @@ export const crmResumeAiAttendance: McpToolDefinition<typeof retomarInputShape> 
     // seria devolvê-lo à automação contra o que ele pediu.
     if (ctx.actor.type === "ai_agent") {
       throw new Error(
-        "resume_requires_person: devolver o atendimento é decisão de uma pessoa. " +
-          "Você não desfaz a própria passagem — use crm_get_human_case para ler o que foi decidido.",
+        "resume_requires_person: returning the conversation is a person's decision. You don't undo your own handoff — use crm_get_human_case to read what was decided.",
       );
     }
 
@@ -399,8 +378,8 @@ export const crmResumeAiAttendance: McpToolDefinition<typeof retomarInputShape> 
         notes: resultado.continuidade.notas,
       },
       next_action: resultado.continuidade.houveAtendimentoHumano
-        ? "Retome citando o que a pessoa combinou com o cliente — o resumo já está no contexto do próximo turno."
-        : "Atendimento devolvido; não houve registro humano nesta conversa.",
+        ? "Resume by citing what the person agreed with the customer — the summary is already in the next turn's context."
+        : "Conversation returned; there was no human record in this conversation.",
     };
   },
 };

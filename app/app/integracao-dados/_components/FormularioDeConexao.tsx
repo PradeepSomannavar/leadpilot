@@ -68,25 +68,25 @@ const KB_MAX = Math.floor(LIMITE_RESPOSTA_BYTES.maximo / KB);
 const schema = z.object({
   label: z.string().trim().min(1, "Required").max(80),
   host: z.string().trim().min(1, "Required").max(255),
-  port: z.coerce.number().int().min(1, "Porta inválida").max(65535, "Porta inválida"),
+  port: z.coerce.number().int().min(1, "Invalid port").max(65535, "Invalid port"),
   database_name: z.string().trim().min(1, "Required").max(128),
   username: z.string().trim().min(1, "Required").max(128),
   password: z.string().max(2048),
   max_rows: z.coerce
     .number()
     .int()
-    .min(LIMITE_LINHAS.minimo, "Fora do limite permitido")
-    .max(LIMITE_LINHAS.maximo, "Fora do limite permitido"),
+    .min(LIMITE_LINHAS.minimo, "Outside the allowed limit")
+    .max(LIMITE_LINHAS.maximo, "Outside the allowed limit"),
   max_filters: z.coerce
     .number()
     .int()
-    .min(LIMITE_FILTROS.minimo, "Fora do limite permitido")
-    .max(LIMITE_FILTROS.maximo, "Fora do limite permitido"),
+    .min(LIMITE_FILTROS.minimo, "Outside the allowed limit")
+    .max(LIMITE_FILTROS.maximo, "Outside the allowed limit"),
   max_response_kb: z.coerce
     .number()
     .int()
-    .min(KB_MIN, "Fora do limite permitido")
-    .max(KB_MAX, "Fora do limite permitido"),
+    .min(KB_MIN, "Outside the allowed limit")
+    .max(KB_MAX, "Outside the allowed limit"),
   customer_key_column: z.string().trim().max(128),
 });
 

@@ -237,7 +237,7 @@ export function buildModel(
     case "custom":
       if (!baseUrl) {
         throw new Error(
-          "custom_provider_sem_base_url: cadastre o endereço (base URL) na credencial do provedor personalizado",
+          "custom_provider_sem_base_url: add the address (base URL) to the custom provider's credential",
         );
       }
       // Endereço escolhido pela empresa: mesma régua de destino do turno do
@@ -429,7 +429,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
           return await failRun(
             run,
             "credential_invalid",
-            `sem linha de login nem chave de reserva para ${version.provider}: conecte a assinatura do ChatGPT em IA › Credenciais`,
+            `no login row or fallback key for ${version.provider}: connect the ChatGPT subscription in AI › Credentials`,
             startedAt,
           );
         }
@@ -451,7 +451,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
         return await failRun(
           run,
           "credential_invalid",
-          `sem chave para ${version.provider}: cadastre em IA › Credenciais ou configure a chave desta instalação`,
+          `no key for ${version.provider}: add one in AI › Credentials or set up this installation's key`,
           startedAt,
         );
       }

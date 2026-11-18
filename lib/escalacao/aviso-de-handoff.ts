@@ -49,17 +49,21 @@ export function textoDoAvisoHandoff(urlPublica: string, conversa: string): strin
   if (origem.protocol !== 'https:' || origem.username || origem.password) return null;
   const link = new URL('/app/inbox', origem.origin);
   link.searchParams.set('id', conversa);
-  return `Um atendimento precisa de uma pessoa da equipe.\n\nAbrir conversa: ${link.href}\n\nResponda pelo CRM; responder a este aviso não chega ao cliente.`;
+  return `A conversation needs a person from the team.
+
+Open conversation: ${link.href}
+
+Reply through the CRM; replying to this notification doesn't reach the customer.`;
 }
 
 /** Um recibo por episódio na Central; CAS no adapter preserva adendos concorrentes. */
 export function corpoComResultadoHandoff(corpo: string, eventoId: string, estado: EstadoEnvioHandoff): string {
-  const prefixo = `Aviso à equipe (${eventoId}): `;
+  const prefixo = `Team notification (${eventoId}): `;
   const mensagem = estado.estado === 'enviado'
-    ? 'aceito pelo canal de WhatsApp.'
+    ? 'accepted by the WhatsApp channel.'
     : estado.estado === 'incerto' || estado.estado === 'reservado'
-      ? 'entrega não confirmada; confira o WhatsApp. Não haverá reenvio automático.'
-      : 'não enviado; acompanhe este atendimento pelo CRM.';
+      ? 'delivery not confirmed; check WhatsApp. There will be no automatic resend.'
+      : 'not sent; follow this conversation through the CRM.';
   return [...corpo.split('\n').filter((linha) => !linha.startsWith(prefixo)), `${prefixo}${mensagem}`].join('\n');
 }
 

@@ -38,8 +38,7 @@ const NEGOCIO_FORA_DA_CONVERSA = {
   permitido: false,
   motivo: "fora_da_conversa",
   mensagem:
-    "esta conversa é com outra pessoa — um negócio que não é deste cliente não é seu para ver; " +
-    "siga a conversa com quem está falando.",
+    "this conversation is with another person — a deal that isn't this customer's isn't yours to see; carry on the conversation with whoever is talking.",
 } as const;
 
 /**
@@ -53,8 +52,7 @@ const NEGOCIO_CONTATO_PESSOAL = {
   permitido: false,
   motivo: "contato_pessoal",
   mensagem:
-    "este negócio é de um contato marcado como pessoal — fora da operação: não leia " +
-    "nem escreva aqui; siga a conversa com quem está falando.",
+    "this deal belongs to a contact marked as personal — outside the operation: don't read or write here; carry on the conversation with whoever is talking.",
 } as const;
 
 async function recusaSeLeadDePessoal(
@@ -88,8 +86,7 @@ async function recusaSeLeadDePessoal(
  * cada organização, e um prompt que esquecesse gravava o pedido cem vezes menor.
  */
 const VALOR_DO_NEGOCIO =
-  "valor do negócio × 100, em QUALQUER moeda (também guarani): R$ 249,90 → 24990; ₲125.000 → 12500000. " +
-  "O preço do catálogo (preco_cents) NÃO segue esta régua em moeda sem centavos: multiplique por 100.";
+  "deal value × 100, in ANY currency (guarani too): R$ 249.90 → 24990; ₲125,000 → 12500000. The catalog price (preco_cents) does NOT follow this rule in a currency without cents: multiply by 100.";
 
 /**
  * A MENSALIDADE, e por que ela NÃO é o `value_cents` (fatia 1 da #3602).
@@ -101,7 +98,7 @@ const VALOR_DO_NEGOCIO =
  * único — é dinheiro de negócio, ×100 em qualquer moeda.
  */
 const VALOR_RECORRENTE =
-  "mensalidade × 100, separada do valor único (setup NUNCA entra aqui): R$ 500/mês → 50000.";
+  "monthly fee × 100, separate from the one-time value (setup NEVER goes here): R$ 500/month → 50000.";
 
 /** Os três campos que o agente pode escrever — e que a leitura devolve. */
 const RECORRENCIA = {
@@ -114,14 +111,14 @@ const RECORRENCIA = {
   recurring_period: z
     .literal("monthly")
     .optional()
-    .describe("Periodicidade da recorrência: hoje só 'monthly'. Omitida com mensalidade presente, nasce mensal."),
+    .describe("Recurrence frequency: only 'monthly' for now. Left out with a monthly fee present, it's created as monthly."),
   recurring_months: z
     .number()
     .int()
     .min(1)
     .max(600)
     .optional()
-    .describe("Duração do contrato em meses. Omitida = sem prazo (não é 12)."),
+    .describe("Contract duration in months. Left out = no end date (it isn't 12)."),
 };
 
 /**
@@ -191,9 +188,7 @@ const listInputShape = {
 export const crmListLeads: McpToolDefinition<typeof listInputShape> = {
   name: "crm_list_leads",
   description:
-    "Lista leads do CRM filtrando por pipeline, stage, status e owner. Cursor base64 para paginação. " +
-    "Governança por lead: owner_user_id + owner_user_name (só o nome do dono, sem email/telefone), stage ({ id, name } legível além do stage_id) e tags[]." +
-    " Em conversa de atendimento, lista apenas os negócios do contato desta conversa.",
+    "Lists CRM leads filtering by pipeline, stage, status and owner. Base64 cursor for pagination. Governance per lead: owner_user_id + owner_user_name (only the owner's name, without email/phone), stage ({ id, name } readable besides stage_id) and tags[]. In a support conversation, it lists only the deals of this conversation's contact.",
   inputSchema: listInputShape,
   category: "read",
   requiresRole: "agent",
@@ -239,9 +234,7 @@ const getInputShape = {
 export const crmGetLead: McpToolDefinition<typeof getInputShape> = {
   name: "crm_get_lead",
   description:
-    "Retorna um lead pelo UUID. Inclui pipeline_id, stage_id, status, owner. " +
-    "Governança: owner_user_id + owner_user_name (só o nome, sem email/telefone), stage ({ id, name } legível) e tags[]." +
-    " Em conversa de atendimento, só abre negócio do contato desta conversa.",
+    "Returns a lead by UUID. Includes pipeline_id, stage_id, status, owner. Governance: owner_user_id + owner_user_name (only the name, without email/phone), stage ({ id, name } readable) and tags[]. In a support conversation, it only opens deals of this conversation's contact.",
   inputSchema: getInputShape,
   category: "read",
   requiresRole: "agent",
@@ -319,7 +312,7 @@ const createInputShape = {
 export const crmCreateLead: McpToolDefinition<typeof createInputShape> = {
   name: "crm_create_lead",
   description:
-    "Cria um lead no pipeline informado. Use após qualificar um contato. Position é gerenciado pelo servidor.",
+    "Creates a lead in the given pipeline. Use it after qualifying a contact. Position is managed by the server.",
   inputSchema: createInputShape,
   category: "write",
   requiresRole: "agent",
@@ -429,7 +422,7 @@ const updateInputShape = {
 export const crmUpdateLead: McpToolDefinition<typeof updateInputShape> = {
   name: "crm_update_lead",
   description:
-    "Atualiza campos editáveis de um lead. Stage transitions são via crm_move_lead_stage; status é gerenciado por triggers.",
+    "Updates a lead's editable fields. Stage transitions are via crm_move_lead_stage; status is managed by triggers.",
   inputSchema: updateInputShape,
   category: "write",
   requiresRole: "agent",
@@ -499,15 +492,7 @@ const moveInputShape = {
 export const crmMoveLeadStage: McpToolDefinition<typeof moveInputShape> = {
   name: "crm_move_lead_stage",
   description:
-    "Move um lead para outro stage dentro do MESMO pipeline. Audit registra from/to stage e reason. " +
-    "Mover para uma etapa de perda exige lost_reason, com um motivo do vocabulário do funil. " +
-    // "use clone" apontava para uma porta que o agente NÃO tem: não existe tool
-    // de clone em lib/mcp/tools/, e ele não faz HTTP autenticado por cookie de
-    // sessão. Instrução que não pode ser cumprida faz o modelo prometer ao
-    // cliente uma ação que nunca acontece — o mesmo defeito da #922, do outro
-    // lado. A tool de clone é fatia própria; até lá, a saída honesta é o humano.
-    "Levar o negócio para OUTRO funil é proibido aqui e ainda não é uma ferramenta sua: " +
-    "não prometa ao cliente que você vai mudar o funil — diga que vai passar para a equipe.",
+    "Moves a lead to another stage within the SAME pipeline. Audit records the from/to stage and reason. Moving to a loss stage requires lost_reason, with a reason from the pipeline's vocabulary. Taking the deal to ANOTHER pipeline is forbidden here and isn't one of your tools yet: don't promise the customer you'll change the pipeline — say you'll pass it to the team.",
   inputSchema: moveInputShape,
   category: "write",
   requiresRole: "agent",
@@ -550,11 +535,7 @@ const retomarInputShape = {
 export const crmRetomarLead: McpToolDefinition<typeof retomarInputShape> = {
   name: "crm_retomar_lead",
   description:
-    "Retoma um negócio ENCERRADO (perdido ou ganho) como um negócio NOVO no mesmo funil, com o mesmo contato, " +
-    "source='retomada' e retomado_de_lead_id apontando para o original — que NÃO é alterado (status e motivo ficam intactos). " +
-    "É o que fazer quando o cliente volta depois de uma venda fechada e a equipe quer uma nova tentativa registrada: " +
-    "em funis com reabertura 'novo_negocio', o crm_move_lead_stage devolve 409 reabertura_cria_novo e esta é a porta que resolve. " +
-    "O negócio original precisa estar encerrado; um negócio ABERTO é recusado (reabertura_lead_aberto).",
+    "Reopens a CLOSED deal (lost or won) as a NEW deal in the same pipeline, with the same contact, source='retomada' and retomado_de_lead_id pointing to the original — which is NOT changed (status and reason stay intact). It's what to do when the customer comes back after a closed sale and the team wants a new attempt recorded: in pipelines with reopening 'novo_negocio', crm_move_lead_stage returns 409 reabertura_cria_novo and this is the door that solves it. The original deal must be closed; an OPEN deal is refused (reabertura_lead_aberto).",
   inputSchema: retomarInputShape,
   category: "write",
   requiresRole: "agent",
@@ -594,13 +575,13 @@ const camposDoDocumentoShape = {
           .string()
           .min(1)
           .max(40)
-          .describe("A chave do campo NO FUNIL do negócio (pipeline.settings.fields)."),
-        valor: z.string().min(1).max(2000).describe("O valor lido no documento, como texto."),
+          .describe("The field's key IN THE deal's PIPELINE (pipeline.settings.fields)."),
+        valor: z.string().min(1).max(2000).describe("The value read in the document, as text."),
         trecho: z
           .string()
           .max(500)
           .optional()
-          .describe("O trecho do documento de onde o valor veio. SEM trecho a proposta é recusada."),
+          .describe("The document excerpt the value came from. WITHOUT an excerpt the proposal is refused."),
       }),
     )
     .min(1)
@@ -623,14 +604,7 @@ const camposDoDocumentoShape = {
 export const crmProposeLeadFieldsFromDocument: McpToolDefinition<typeof camposDoDocumentoShape> = {
   name: "crm_propose_lead_fields_from_document",
   description:
-    "Registra, a partir de um DOCUMENTO que você leu (voucher, bilhete, apólice, confirmação de hotel), valores " +
-    "PROPOSTOS para os campos do card de um negócio — a proposta espera que uma PESSOA confira e confirme campo a " +
-    "campo numa tela de revisão, com o valor atual, o proposto e o trecho do documento à vista. NADA é gravado no " +
-    "card por esta chamada: nunca diga ao cliente que o cadastro foi atualizado — diga que os dados do documento " +
-    "foram separados para a equipe conferir. Passe SÓ campos que existem no funil do negócio (pipeline.settings.fields, " +
-    "os campos do CARD), cada valor COM o trecho de onde veio (sem trecho a proposta é recusada). Recusa campo fora " +
-    "do funil, campo de ficha de contato, valor igual ao que já está no card, valor fora da lista de opções ou fora do " +
-    "padrão do campo, e proposta repetida do mesmo campo enquanto outra aguarda decisão.",
+    "Records, from a DOCUMENT you read (voucher, ticket, policy, hotel confirmation), PROPOSED values for a deal card's fields — the proposal waits for a PERSON to check and confirm field by field on a review screen, with the current value, the proposed one and the document excerpt in view. NOTHING is saved on the card by this call: never tell the customer the profile was updated — say the document's data was set aside for the team to check. Pass ONLY fields that exist in the deal's pipeline (pipeline.settings.fields, the CARD's fields), each value WITH the excerpt it came from (without an excerpt the proposal is refused). Refuses a field outside the pipeline, a contact profile field, a value equal to what's already on the card, a value outside the option list or outside the field's pattern, and a repeated proposal for the same field while another is waiting for a decision.",
   inputSchema: camposDoDocumentoShape,
   category: "write",
   requiresRole: "agent",
@@ -677,8 +651,7 @@ export const crmProposeLeadFieldsFromDocument: McpToolDefinition<typeof camposDo
       propostas_criadas: r.criadas,
       recusadas: r.recusadas,
       mensagem:
-        "As propostas entraram na FILA de revisão do negócio; ninguém gravou o card ainda. Diga ao cliente que os " +
-        "dados do documento foram separados para a equipe conferir — não diga que o cadastro foi atualizado.",
+        "The proposals went into the deal's review QUEUE; nobody saved the card yet. Tell the customer the document's data was set aside for the team to check — don't say the profile was updated.",
     };
   },
 };

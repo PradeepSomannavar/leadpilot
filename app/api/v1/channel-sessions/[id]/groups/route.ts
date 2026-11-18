@@ -34,7 +34,7 @@ const corpoSchema = z
     message: "o body precisa trazer enabled ou ia_responde",
   })
   .refine((c) => !(c.enabled !== undefined && c.ia_responde !== undefined), {
-    message: "troque uma chave por vez",
+    message: "change one key at a time",
   });
 
 const STATUS: Record<GrupoError["code"], number> = {
@@ -70,7 +70,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   const authz = await requireRole("manager", { requestId, resource: "channel_session_groups" });
   if (!authz.ok) return authz.response;
   const id = idSchema.safeParse((await ctx.params).id);
-  if (!id.success) return fail("validation_error", "id inválido", 400, { requestId });
+  if (!id.success) return fail("validation_error", "invalid id", 400, { requestId });
   try {
     const grupos = await listarGruposDoNumero(criarDepsDeGrupos(createAdminClient()), {
       organizationId: authz.org.orgId,

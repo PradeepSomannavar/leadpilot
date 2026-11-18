@@ -122,7 +122,7 @@ export async function aplicarRespostaNaCampanha(
     .eq("organization_id", organizationId)
     .eq("id", contactId)
     .maybeSingle();
-  if (contatoErro) throw new Error(`resposta de campanha: leitura do contato — ${contatoErro.message}`);
+  if (contatoErro) throw new Error(`campaign reply: reading the contact — ${contatoErro.message}`);
   if ((contato as { is_personal?: boolean } | null)?.is_personal === true) {
     return { atribuiu: false, optOut: 0 };
   }

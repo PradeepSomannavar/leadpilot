@@ -45,9 +45,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
+  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
   if ((proposta as { status: string }).status !== "rascunho") {
-    return fail("proposal_context_stale", t("Só é possível trocar o modelo de uma proposta em rascunho."), 409, { requestId });
+    return fail("proposal_context_stale", t("You can only change the template of a draft proposal."), 409, { requestId });
   }
 
   if (parsed.data.template_slug === null) {
@@ -56,7 +56,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       .update({ template_slug: null, template_version: null })
       .eq("organization_id", authz.org.orgId)
       .eq("id", id);
-    if (error) return fail("internal_error", t("Falha ao remover o modelo."), 500, { requestId });
+    if (error) return fail("internal_error", t("Failed to remove the template."), 500, { requestId });
     return ok({ template_slug: null }, { requestId });
   }
 
@@ -87,7 +87,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     })
     .eq("organization_id", authz.org.orgId)
     .eq("id", id);
-  if (error) return fail("internal_error", t("Falha ao confirmar o modelo."), 500, { requestId });
+  if (error) return fail("internal_error", t("Failed to confirm the template."), 500, { requestId });
 
   void resolverAvisoDeRevisaoSeProntaOuEncerrada(admin, authz.org.orgId, id);
 

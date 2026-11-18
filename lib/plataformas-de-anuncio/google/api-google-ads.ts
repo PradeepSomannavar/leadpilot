@@ -53,7 +53,7 @@ export async function lerConexaoGoogleParaApi(
     .eq("organization_id", organizationId)
     .eq("platform", "google_ads")
     .maybeSingle();
-  if (error) return { ok: false, falha: "transitorio", detalhe: "Leitura da conexão falhou." };
+  if (error) return { ok: false, falha: "transitorio", detalhe: "Reading the connection failed." };
   const linha = data as {
     google_refresh_token_encrypted: string | null;
     google_customer_id: string | null;
@@ -63,14 +63,14 @@ export async function lerConexaoGoogleParaApi(
     return {
       ok: false,
       falha: "sem_conexao",
-      detalhe: "Conecte o Google e informe a conta de anúncios primeiro.",
+      detalhe: "Connect Google and provide the ad account first.",
     };
   const refreshToken = await decryptWebhookSecret(admin, linha.google_refresh_token_encrypted);
   if (!refreshToken)
     return {
       ok: false,
       falha: "cifra_indisponivel",
-      detalhe: "A instalação está sem a chave mestra de criptografia.",
+      detalhe: "The installation is missing the master encryption key.",
     };
   return {
     ok: true,
@@ -106,25 +106,25 @@ export function classificarRecusa(
   if (status === 429 || status >= 500)
     return {
       falha: "transitorio",
-      detalhe: `Google indisponível agora (HTTP ${status}). Tente de novo.`,
+      detalhe: `Google unavailable right now (HTTP ${status}). Try again.`,
     };
   if (/SCOPE_INSUFFICIENT|insufficient authentication scopes/i.test(bruto))
     return {
       falha: "reconectar",
       detalhe:
-        "A autorização do Google não inclui o Google Ads. Clique em Reconectar e autorize de novo.",
+        "The Google authorization doesn't include Google Ads. Click Reconnect and authorize again.",
     };
   if (/DEVELOPER_TOKEN_NOT_APPROVED|DEVELOPER_TOKEN_PROHIBITED/.test(bruto))
     return {
       falha: "sem_developer_token",
       detalhe:
-        "O developer token desta instalação ainda não foi aprovado pelo Google para contas reais.",
+        "This installation's developer token hasn't been approved by Google for real accounts yet.",
     };
   if (status === 401 || status === 403 || /USER_PERMISSION_DENIED|CUSTOMER_NOT_ENABLED/.test(bruto))
     return {
       falha: "sem_permissao",
       detalhe:
-        "O Google recusou o acesso a esta conta. Confira o Customer ID, a conta de gerente (MCC) e se a conta autorizada tem acesso a ela.",
+        "Google refused access to this account. Check the Customer ID, the manager account (MCC) and whether the authorized account has access to it.",
     };
   return {
     falha: "recusado",
@@ -143,14 +143,14 @@ async function chamar(
       ok: false,
       falha: "sem_developer_token",
       detalhe:
-        "Esta instalação não tem GOOGLE_ADS_DEVELOPER_TOKEN. Sem ele, só é possível informar o ID da ação à mão.",
+        "This installation doesn't have GOOGLE_ADS_DEVELOPER_TOKEN. Without it, the action ID can only be entered by hand.",
     };
   const token = await renovarToken(app, conexao.refreshToken, { agora: new Date() });
   if (!token.ok)
     return {
       ok: false,
       falha: token.motivo === "resposta_invalida" ? "transitorio" : "reconectar",
-      detalhe: "Não foi possível renovar a autorização do Google. Tente de novo ou reconecte.",
+      detalhe: "Couldn't renew the Google authorization. Try again or reconnect.",
     };
   const headers: Record<string, string> = {
     "content-type": "application/json",
@@ -171,7 +171,7 @@ async function chamar(
       },
     );
   } catch {
-    return { ok: false, falha: "transitorio", detalhe: "Sem resposta do Google. Tente de novo." };
+    return { ok: false, falha: "transitorio", detalhe: "No response from Google. Try again." };
   }
   const json = await resposta.json().catch(() => null);
   if (!resposta.ok) {
@@ -279,7 +279,7 @@ export async function criarAcaoDeConversao(
     return {
       ok: false,
       falha: "transitorio",
-      detalhe: "O Google não devolveu o ID da ação criada.",
+      detalhe: "Google didn't return the ID of the created action.",
     };
   return { ok: true, dados: { id, nome } };
 }

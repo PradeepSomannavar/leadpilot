@@ -223,7 +223,7 @@ function passadasPorExtenso(passada: number): string {
 }
 
 function retentativasPorExtenso(retentativas: number): string {
-  return retentativas === 1 ? "uma retentativa" : `${retentativas} retentativas`;
+  return retentativas === 1 ? "one retry" : `${retentativas} retentativas`;
 }
 
 /**
@@ -245,14 +245,14 @@ export function textoDaRodadaDoBanco(rodada: RodadaDoBanco | null | undefined): 
 
   if (retentativas === 0) {
     return disputa
-      ? "Houve disputa com o sistema usando o banco, mas a primeira passada fechou."
-      : "O banco atualizou de uma vez, na primeira passada, sem disputa com o sistema no ar.";
+      ? "There was contention with the system using the database, but the first pass closed."
+      : "The database updated in one go, on the first pass, without contention with the live system.";
   }
 
   if (disputa) {
-    return `O banco estava em disputa com o sistema no ar: foram ${passadasPorExtenso(
+    return `The database was in contention with the live system: it took ${passadasPorExtenso(
       passada,
-    )} e ${retentativasPorExtenso(retentativas)} até a atualização do banco fechar.`;
+    )} and ${retentativasPorExtenso(retentativas)} until the database update closed.`;
   }
 
   // `retentativas >= 1` com `disputa: false` é um estado que NINGUÉM produz: quem
