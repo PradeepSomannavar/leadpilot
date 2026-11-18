@@ -133,7 +133,7 @@ describe("(b) folga e jornada inexistente pedem coisas diferentes", () => {
   it("a folga DENTRO da jornada diz que o dia está fora dela", () => {
     const folga = mensagemDoDiaSemJanela(true);
 
-    expect(folga).toContain("fora da jornada publicada");
+    expect(folga).toContain("This day is outside the published schedule (day off or no office hours).");
     // A frase antiga dizia as duas coisas com as mesmas palavras; era ela que
     // fazia a folga parecer jornada que nunca foi configurada.
     expect(folga).not.toBe(MENSAGEM_UNICA_QUE_NAO_DISTINGUIA);
@@ -142,7 +142,7 @@ describe("(b) folga e jornada inexistente pedem coisas diferentes", () => {
   it("quem nunca publicou jornada ouve o outro caso, não o da folga", () => {
     const semJornada = mensagemDoDiaSemJanela(false);
 
-    expect(semJornada).toContain("Nenhuma jornada publicada ainda");
+    expect(semJornada).toContain("No schedule published yet — no day opens.");
     expect(semJornada).not.toContain("fora da jornada publicada");
     expect(semJornada).not.toBe(mensagemDoDiaSemJanela(true));
   });
@@ -237,7 +237,7 @@ describe("(c) o Atendente lê a lista de pessoas da agenda", () => {
   it("quando a lista não vem, a tela diz de QUE permissão se trata", () => {
     const aviso = motivoDaFalhaNaLista(403);
 
-    expect(aviso).toContain("lista da equipe");
+    expect(aviso).toContain("Seeing someone else's calendar requires reading the team list (agent role or above), and your role doesn't allow it.");
     expect(aviso).toContain("atendente");
     // A frase genérica do aviso de 403 é o que a issue chama de "sem motivo".
     expect(aviso).not.toBe("You don't have permission for this action.");

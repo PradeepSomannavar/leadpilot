@@ -108,7 +108,7 @@ describe("listagem que falhou não vira 'primeira instalação'", () => {
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByText("Couldn't load your numbers.")).toBeInTheDocument();
-    expect(screen.getByText(/esta lista não está mostrando o que existe/)).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't load your numbers — this list isn't showing what actually exists\./)).toBeInTheDocument();
     expect(screen.queryByText(/Conecte seu primeiro número/)).not.toBeInTheDocument();
     expect(screen.queryByText(/No numbers connected yet/)).not.toBeInTheDocument();
   });
@@ -118,7 +118,7 @@ describe("listagem que falhou não vira 'primeira instalação'", () => {
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
-    expect(screen.getByText(/Conecte seu primeiro número/)).toBeInTheDocument();
+    expect(screen.getByText(/Connect your first WhatsApp number to start handling conversations\./)).toBeInTheDocument();
   });
 
   it("banco sem a migration: avisa que canal excluído volta à lista", () => {

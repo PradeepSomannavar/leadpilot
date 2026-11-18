@@ -33,7 +33,7 @@ describe("blocos de agenda residentes", () => {
     // vai para a consulta, no MESMO turno.
     expect(cadeia).toContain(FIND);
     expect(cadeia).toContain("slug");
-    expect(cadeia).toContain("MESMO TURNO");
+    expect(cadeia).toContain("If the lead asked for a time and you don't have the type's `slug` yet (or don't know which type they mean), call `crm_list_event_types` IN THIS turn, pick the type based on what the lead described and call `crm_find_free_slots` with that `slug` IN THE SAME TURN, before replying.");
   });
 
   it("quem só consulta (listar + horários, sem marcar) também recebe a cadeia", () => {

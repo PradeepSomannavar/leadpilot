@@ -115,7 +115,7 @@ describe("recusa e prorrogação exigem o motivo escrito", () => {
     );
     expect(t.html).toContain("a identidade não ficou comprovada nos autos");
     expect(t.text).toContain("a identidade não ficou comprovada nos autos");
-    expect(t.html).toContain("prazo de um mês");
+    expect(t.html).toContain("<p>This notice follows the one-month period from receipt (by 10/10/2026, UTC), as the law requires for a refusal.</p>");
     expect(t.subject).toContain("#abcd1234");
   });
 
@@ -128,7 +128,7 @@ describe("recusa e prorrogação exigem o motivo escrito", () => {
       }),
     );
     expect(t.html).toContain("a terceira pessoa envolvida ainda não respondeu");
-    expect(t.html).toContain("Motivo da prorrogação");
+    expect(t.html).toContain("<p><strong>Reason for the extension:</strong> a terceira pessoa envolvida ainda não respondeu</p>");
     expect(t.html).toContain("10/11/2026");
   });
 
@@ -147,7 +147,7 @@ describe("o e-mail de apagamento é honesto quanto ao prazo", () => {
   it("dentro do prazo: afirma o cumprimento, com a data-limite", () => {
     const t = montarAvisoArt12(aviso({ agora: new Date("2026-09-20T12:00:00Z") }));
 
-    expect(t.html).toContain("dentro do prazo de um mês");
+    expect(t.html).toContain("<p>Fulfilled within one month of receipt (by 10/10/2026, UTC), as the law requires for erasure.</p>");
     expect(t.text).toContain("dentro do prazo de um mês");
   });
 
@@ -158,7 +158,7 @@ describe("o e-mail de apagamento é honesto quanto ao prazo", () => {
     expect(t.html, "o e-mail afirmou um prazo que ele não cumpriu").not.toContain(
       "dentro do prazo",
     );
-    expect(t.html).toContain("terminou em");
+    expect(t.html).toContain("The one-month period from receipt ended on 10/10/2026, UTC; this notice follows the fulfillment of the request.");
     expect(t.text).not.toContain("dentro do prazo");
     expect(t.text).toContain("terminou em");
   });

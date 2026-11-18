@@ -195,7 +195,7 @@ describe("POST /api/v1/conversations/[id]/pagamentos", () => {
     const mensagem = async (r: Response) => ((await r.json()) as { error: { message: string } }).error.message;
 
     h.leituraDaSessao = { data: null };
-    expect(await mensagem(await pedir())).toBe("Conversación no encontrada.");
+    expect(await mensagem(await pedir())).toBe("Conversation not found.");
 
     h.leituraDaSessao = { data: { id: CONV } };
     expect(await mensagem(await pedir({ provedor: "infinitepay", valor_cents: 15000, moeda: "USD" }))).toBe("Solicitud inválida.");

@@ -233,7 +233,7 @@ describe("registro do servidor externo na conferência de promessa", () => {
     const evidencia = {
       origem: "servidor_externo" as const,
       referencia: "consultar_agendamentos:1",
-      titulo: "Consulta ao sistema externo: consultar_agendamentos",
+      titulo: "Lookup in the external system: consultar_agendamentos",
       conteudo: "Exame em 30/11/2026 às 17:50.",
     };
     await classifyPromise(

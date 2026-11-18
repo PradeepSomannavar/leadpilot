@@ -157,7 +157,7 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
 
     // E a frase é a do PRÓPRIO número, não a de outra pessoa.
     expect(screen.getByTestId("conversa-continua-em-outro-numero")).toHaveTextContent(
-      "no seu número",
+      "This conversation continues on your number, in another conversation with the same contact.",
     );
   });
 

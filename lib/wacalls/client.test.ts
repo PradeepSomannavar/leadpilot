@@ -25,7 +25,7 @@ describe("wacallsSemConexao", () => {
 describe("wacallsFriendlyError", () => {
   it("socket caído diz que é passageiro e o que fazer, em vez do genérico", () => {
     const texto = wacallsFriendlyError(SOCKET_CAIDO);
-    expect(texto).not.toBe("Não foi possível completar a chamada. Tente novamente em instantes.");
+    expect(texto).not.toBe("Couldn't complete the call. Try again in a moment.");
     expect(texto).toContain("sem conexão com o WhatsApp");
     expect(texto).toContain("Aguarde alguns segundos");
     expect(texto).toContain("Configurações › Canais");
@@ -33,31 +33,31 @@ describe("wacallsFriendlyError", () => {
 
   it("traduz operator already on a call para mensagem amigável", () => {
     expect(wacallsFriendlyError(new Error("operator already on a call"))).toBe(
-      "Você já está em outra chamada. Encerre-a antes de iniciar uma nova.",
+      "You're already on another call. End it before starting a new one.",
     );
   });
 
   it("traduz not paired para orientação de pareamento", () => {
     expect(wacallsFriendlyError(new Error("session not paired"))).toBe(
-      "O número de chamada de voz ainda não foi pareado. Configure em Configurações › Canais.",
+      "The voice calling number hasn't been paired yet. Set it up in Settings › Channels.",
     );
   });
 
   it("traduz o texto que o upstream escreve de fato — `no session <id>`", () => {
     expect(wacallsFriendlyError(new Error('wacalls_404: {"error":"no session 2f27b0e0"}'))).toBe(
-      "Sessão de chamada de voz não encontrada.",
+      "Voice call session not found.",
     );
   });
 
   it("traduz no such session para sessão não encontrada", () => {
     expect(wacallsFriendlyError(new Error("no such session found"))).toBe(
-      "Sessão de chamada de voz não encontrada.",
+      "Voice call session not found.",
     );
   });
 
   it("devolve mensagem genérica para erros desconhecidos", () => {
     expect(wacallsFriendlyError(new Error("network timeout"))).toBe(
-      "Não foi possível completar a chamada. Tente novamente em instantes.",
+      "Couldn't complete the call. Try again in a moment.",
     );
   });
 });

@@ -309,7 +309,7 @@ describe("passo `template` com variáveis, preenchidas pelo contato e pelo negó
     expect(runBeforeSend).not.toHaveBeenCalled();
     const r = resultado(completeFollowupTurn);
     expect(r.kind).toBe("skipped");
-    expect(r.reason).toContain('campo "produto_nome" do negócio');
+    expect(r.reason).toContain('deal field "produto_nome"');
   });
 
   it("contato sem nome de gente (só o número): o {{1}} do nome não sai em branco", async () => {
@@ -321,7 +321,7 @@ describe("passo `template` com variáveis, preenchidas pelo contato e pelo negó
     );
 
     expect(runBeforeSend).not.toHaveBeenCalled();
-    expect(resultado(completeFollowupTurn).reason).toContain("primeiro nome do contato");
+    expect(resultado(completeFollowupTurn).reason).toContain("contact's first name");
   });
 
   it("valor com quebra de linha vira uma linha só — a plataforma recusa parâmetro com \\n", async () => {

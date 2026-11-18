@@ -62,7 +62,7 @@ describe("primeira experiência de pagamento", () => {
     "leitura de %s que falha não derruba a tela: sem continuação, com tentar de novo e o suporte, e loga",
     async (tabela) => {
       h.falha = tabela; await montar();
-      expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar sua contratação agora");
+      expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load your subscription right now.");
       expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/cobranca/contratar");
       expect(screen.getByRole("link", { name: "suporte@revenda.test" })).toHaveAttribute("href", "mailto:suporte@revenda.test");
       expect(h.continuation).not.toHaveBeenCalled();

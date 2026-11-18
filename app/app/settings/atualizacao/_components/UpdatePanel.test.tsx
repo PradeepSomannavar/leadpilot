@@ -129,7 +129,7 @@ describe("tela de atualização — o aviso de 'sem SMTP'", () => {
     expect(screen.getByTestId("aviso-sem-smtp")).toBeInTheDocument();
     expect(screen.getByText("No SMTP configured", { exact: false })).toBeInTheDocument();
     expect(
-      screen.getByText(/Configure o servidor de e-mail em \/admin\/email/),
+      screen.getByText(/Set up the email server in \/admin\/email and, on the server, run bash hostgator-setup-kit\/update\.sh — that's what brings SMTP to the login service\./),
     ).toBeInTheDocument();
     // O SMTP de /admin/email só chega ao serviço de login pelo update.sh
     // (`sincronizar_smtp_do_gotrue`); sem o passo, o aviso some e o e-mail segue sem sair.
@@ -230,7 +230,7 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
     renderTela(rodada());
 
     const ponteiro = screen.getByText(/\.update\.log/);
-    expect(ponteiro.textContent).toContain("na pasta do projeto no servidor");
+    expect(ponteiro.textContent).toContain("The detail of each run is in the .update.log file, in the project folder on the server.");
   });
 
   it("o resumo e o ponteiro vêm JUNTOS — apontar o log sem contar o resumo seria jogar o problema pra trás da tela", () => {
@@ -248,7 +248,7 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
     // ruído para de ler o aviso. Endereço de log é linha só quando há o que ler.
     renderTela(rodada({ rodada_do_banco: { disputa: false, retentativas: 0, passada: 1 } }));
 
-    expect(screen.getByText(/atualizou de uma vez, na primeira passada/)).toBeInTheDocument();
+    expect(screen.getByText(/The database updated in one go, on the first pass, without contention with the live system\./)).toBeInTheDocument();
     expect(screen.queryByText(/\.update\.log/)).not.toBeInTheDocument();
   });
 
@@ -319,7 +319,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
     const d = new Date(QUANDO);
     const hora = `${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`;
 
-    expect(texto).toContain("voltou sozinho");
+    expect(texto).toContain("The system went back on its own to version");
     expect(texto).toContain("1.4.2");
     expect(texto).toContain("1.5.0");
     expect(texto).toContain(hora);
@@ -332,7 +332,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
     renderTela(volta({ finished_at: null }));
 
     const texto = screen.getByTestId("volta-automatica").textContent ?? "";
-    expect(texto).toMatch(/voltou sozinho/);
+    expect(texto).toMatch(/The system went back on its own to version/);
     expect(texto).not.toMatch(/\d{2}h\d{2}/);
   });
 
@@ -355,7 +355,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
     renderTela(volta());
 
     expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
-    expect(screen.getByText(/que é a que está no ar agora/)).toBeInTheDocument();
+    expect(screen.getByText(/which is the one now live, and your data is intact\./)).toBeInTheDocument();
   });
 
   it("⭐ a volta que NÃO terminou mantém o botão e para de afirmar que a versão está no ar", () => {
@@ -422,7 +422,7 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
     expect(screen.queryByText(/You're on version/)).toBeNull();
 
     expect(screen.getByText("I don't know if there's a new version")).toBeInTheDocument();
-    expect(screen.getByText(/não posso afirmar que esta é a mais recente/)).toBeInTheDocument();
+    expect(screen.getByText(/It's the one that checks whether a new version is out — so I can't say this is the latest\./)).toBeInTheDocument();
     // A idade da informação é dita, não escondida: a hora é a da última batida
     // que o retrato registrou (renderizada no fuso de quem lê).
     const d = new Date(ULTIMA_BATIDA);
@@ -526,7 +526,7 @@ describe("tela de atualização — recusa por falta do código leva ao desafio"
     renderTela(CHANGELOG_LONGO);
     fireEvent.click(screen.getByRole("button", { name: "Update now" }));
 
-    await screen.findByText("Não consegui iniciar a atualização", { exact: false });
+    await screen.findByText("Couldn't start the update.", { exact: false });
     expect(irAoDesafioDeMfa).not.toHaveBeenCalled();
   });
 });
@@ -664,7 +664,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Force update" }));
 
-    await screen.findByText("Não consegui iniciar a atualização", { exact: false });
+    await screen.findByText("Couldn't start the update.", { exact: false });
     expect(
       screen.getAllByText("Não consegui iniciar a atualização", { exact: false }),
     ).toHaveLength(1);
@@ -706,7 +706,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     );
     const texto = screen.getByTestId("volta-automatica").textContent ?? "";
     const d = new Date(quando);
-    expect(texto).toContain("voltou sozinho");
+    expect(texto).toContain("The system went back on its own to version");
     expect(texto).toContain("1.4.2");
     expect(texto).toContain("1.5.0");
     expect(texto).toContain(

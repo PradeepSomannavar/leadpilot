@@ -100,7 +100,7 @@ describe("explicarFalhaDeAlcance", () => {
 
   it("endereço inexistente NÃO manda conferir o serviço — era esse o defeito", () => {
     const frase = explicarFalhaDeAlcance("endereco_nao_resolve", "o WhatsApp (WAHA)");
-    expect(frase).toMatch(/configuração/i);
+    expect(frase).toMatch(/Configuration/i);
     expect(frase).not.toMatch(/container/i);
     expect(frase).not.toMatch(/no ar/i);
   });
@@ -133,6 +133,6 @@ describe("alvoDe", () => {
   });
 
   it("endereço inválido não explode o health check", () => {
-    expect(alvoDe("nao-e-uma-url")).toBe("(endereço inválido)");
+    expect(alvoDe("nao-e-uma-url")).toBe("(invalid address)");
   });
 });

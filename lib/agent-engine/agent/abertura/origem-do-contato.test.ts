@@ -27,13 +27,13 @@ describe("montarBlocoDeOrigem — o anúncio que o contato clicou, para o agente
 
   it("diz que vale para a conversa inteira — não é regra por frase", () => {
     const bloco = montarBlocoDeOrigem(anuncio, AGORA);
-    expect(bloco).toContain("não como regra por frase");
+    expect(bloco).toContain("This counts as context for the whole conversation, not as a per-sentence rule:");
     expect(bloco).not.toContain("Quais são as datas");
   });
 
   it("o anúncio só identifica a campanha: o agente é mandado a NÃO resumir datas, horários e preços", () => {
     const bloco = montarBlocoDeOrigem(anuncio, AGORA);
-    expect(bloco).toContain("nunca copie nem resuma nele datas, horários, aeroportos ou preços");
+    expect(bloco).toContain("never copy or summarize dates, times, airports or prices from it.");
     expect(bloco).toContain("palavra por palavra");
   });
 

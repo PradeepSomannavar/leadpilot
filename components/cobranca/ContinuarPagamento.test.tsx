@@ -35,7 +35,7 @@ describe("continuidade até o pagamento", () => {
   it("simples login/retomada sem intenção não inicia cobrança", () => {
     render(<ContinuarPagamento {...props} automatico={false} temIntencao={false} />);
     expect(h.post).not.toHaveBeenCalled();
-    expect(screen.getByText(/Confira o plano e o período/)).toBeVisible();
+    expect(screen.getByText(/Review the plan and period above before continuing to payment\./)).toBeVisible();
   });
   it("Asaas pede somente documento faltante; preenchê-lo não envia antes do clique", async () => {
     render(<ContinuarPagamento {...props} provedor="asaas" />);
@@ -59,7 +59,7 @@ describe("continuidade até o pagamento", () => {
   it("plano alterado ou recibo expirado relê o resumo, sem criar nem repetir cobrança", async () => {
     h.post.mockRejectedValueOnce(new ApiError(409, "state_conflict", undefined, "r", "Review your plan and continue to payment."));
     render(<ContinuarPagamento {...props} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Confira seu plano");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Review your plan and continue to payment.");
     expect(h.refresh).toHaveBeenCalledTimes(1);
     expect(h.post).toHaveBeenCalledTimes(1);
     expect(h.abrir).not.toHaveBeenCalled();
@@ -92,7 +92,7 @@ describe("continuidade até o pagamento", () => {
     h.post.mockResolvedValue({ data: { estado: "trial", org_operante: false } });
     render(<ContinuarPagamento {...props} automatico={false} voltou />);
     await waitFor(() => expect(h.post).toHaveBeenCalledWith("/api/v1/cobranca/assinatura/sincronizar", {}));
-    expect(await screen.findByRole("status")).toHaveTextContent("Ainda não identificamos");
+    expect(await screen.findByRole("status")).toHaveTextContent("We haven't detected the payment confirmation yet.");
     expect(h.replace).not.toHaveBeenCalled();
     expect(h.abrir).not.toHaveBeenCalled();
   });
@@ -123,13 +123,13 @@ describe("continuidade até o pagamento", () => {
   });
   it("provedor ausente não tenta criar e mostra limite honesto", () => {
     render(<ContinuarPagamento {...props} provedor={null} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("ainda não está disponível");
+    expect(screen.getByRole("alert")).toHaveTextContent("Billing is not available yet.");
     expect(h.post).not.toHaveBeenCalled();
   });
   it("link perigoso do retorno é recusado", async () => {
     h.post.mockResolvedValueOnce({ data: { url: "javascript:alert(1)" } });
     render(<ContinuarPagamento {...props} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível preparar");
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't prepare your payment.");
     expect(h.abrir).not.toHaveBeenCalled();
   });
 });

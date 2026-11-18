@@ -119,14 +119,14 @@ describe("o que já entrava certo continua entrando igual", () => {
     const { texto } = await extrairTextoDoArquivo("org/material.txt", "txt");
 
     expect(
-      (texto.match(/Ação/g) ?? []).length,
+      (texto.match(/Action/g) ?? []).length,
       "um byte solto derrubou o material inteiro para windows-1252",
     ).toBeGreaterThanOrEqual(99);
     expect((texto.match(/AÃ§/g) ?? []).length, "mojibake em massa").toBe(0);
   });
 
   it("o BOM de UTF-8 não vira caractere no começo do texto", async () => {
-    servindo(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("Ação\n", "utf8")]));
+    servindo(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("Action", "utf8")]));
 
     const { texto } = await extrairTextoDoArquivo("org/material.md", "md");
 

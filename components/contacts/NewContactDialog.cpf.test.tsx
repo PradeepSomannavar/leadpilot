@@ -74,7 +74,7 @@ describe("CPF no campo: a matriz de aceite da #3496", () => {
     await usuario.tab();
 
     const erro = await screen.findByRole("alert");
-    expect(erro.textContent).toBe("CPF inválido");
+    expect(erro.textContent).toBe("invalid CPF");
     expect(campo.getAttribute("aria-invalid")).toBe("true");
     expect(campo.getAttribute("aria-describedby")).toBe("cpf-erro");
   });

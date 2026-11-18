@@ -36,7 +36,7 @@ describe("erro de banco no executor: permanente tem frase própria", () => {
   it("o PT409 continua dizendo que o compromisso mudou (nada mudou aqui)", () => {
     const mensagem = mensagemDaRecusaDePublicacao(erroDoBanco("PT409", "google_stale"), "PATCH");
     expect(mensagem).toBe(
-      "O compromisso mudou. A sincronização vai reler a versão atual.",
+      "The appointment changed. Sync will reread the current version.",
     );
   });
 
@@ -54,7 +54,7 @@ describe("erro de banco no executor: permanente tem frase própria", () => {
 
   it("erro sem `code` mantém a frase genérica de conexão", () => {
     expect(mensagemDaRecusaDePublicacao(new Error("falhou"), "PATCH")).toBe(
-      "Não foi possível sincronizar. Confira a conexão e tente novamente.",
+      "Couldn't sync. Check the connection and try again.",
     );
   });
 
@@ -62,7 +62,7 @@ describe("erro de banco no executor: permanente tem frase própria", () => {
     for (const code of ["", undefined]) {
       const erro = Object.assign(new Error("TypeError: fetch failed"), { code });
       expect(mensagemDaRecusaDePublicacao(erro, "PATCH"), String(code)).toBe(
-        "Não foi possível sincronizar. Confira a conexão e tente novamente.",
+        "Couldn't sync. Check the connection and try again.",
       );
     }
   });

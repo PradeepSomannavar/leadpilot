@@ -60,7 +60,7 @@ describe("AcoesDaAssinatura", () => {
   it("upgrade proporcional pendente mostra o link e deixa escolher outro plano (que cancela o ajuste)", () => {
     render(<AcoesDaAssinatura {...acoes({ trocaStatus: "aguardando_pagamento", trocaPagamentoUrl: "https://pay.example/upgrade" })} />);
     expect(screen.getByRole("link", { name: "Pay the upgrade adjustment" }).getAttribute("href")).toBe("https://pay.example/upgrade");
-    expect(screen.getByText(/Escolher outro plano cancela esse ajuste/)).toBeTruthy();
+    expect(screen.getByText(/Choosing another plan cancels that adjustment\./)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Change plan" })).toBeTruthy();
   });
 
@@ -73,7 +73,7 @@ describe("AcoesDaAssinatura", () => {
     // A 6 h do fim do período, R$ 50,00 de diferença dá ~R$ 0,40 — abaixo de R$ 5,00.
     render(<AcoesDaAssinatura {...acoes({ instanteCalculo: "2026-11-01T06:00:00Z" })} />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Change plan" }));
-    expect(screen.getByText(/o novo plano entra na próxima renovação/)).toBeTruthy();
+    expect(screen.getByText(/The prorated adjustment is zero; the new plan takes effect at the next renewal/)).toBeTruthy();
   });
 
   it("⭐ Assinar abre o checkout do provedor", async () => {
@@ -89,7 +89,7 @@ describe("AcoesDaAssinatura", () => {
     render(<AcoesDaAssinatura {...acoes({ estado: "em_atraso", linkDePagamento: "https://invoice.stripe.com/i/x" })} />);
     expect(screen.getByRole("link", { name: "Pay now" }).getAttribute("href")).toBe("https://invoice.stripe.com/i/x");
     await userEvent.setup().click(screen.getByRole("button", { name: "I've paid" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Ainda não identificamos o pagamento");
+    expect((await screen.findByRole("status")).textContent).toContain("We haven't detected the payment yet.");
   });
 
   it("no hub, o Já paguei que reativou a empresa leva de volta ao sistema", async () => {
@@ -103,7 +103,7 @@ describe("AcoesDaAssinatura", () => {
     render(<AcoesDaAssinatura {...acoes({ estado: "em_atraso", linkDePagamento: null, assinaturasVivas: 1 })} />);
     expect(screen.queryByRole("link", { name: "Pay now" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Subscribe" })).toBeNull();
-    expect(screen.getByText(/Atualize o cartão em Gerenciar pagamento/)).toBeTruthy();
+    expect(screen.getByText(/Update the card in Manage payment:/)).toBeTruthy();
     const botoes = screen.getAllByRole("button").map((b) => b.textContent);
     expect(botoes[0]).toBe("Manage payment");
   });
@@ -157,7 +157,7 @@ describe("AcoesDaAssinatura", () => {
     h.post.mockResolvedValue({ data: { estado: "trial", assinaturas_vivas: 1, org_operante: true } });
     render(<AcoesDaAssinatura {...acoes({ estado: "trial", voltouDoCheckout: true })} />);
     const recado = await screen.findByRole("status");
-    expect(recado.textContent).toContain("primeira cobrança sai no fim do teste grátis");
+    expect(recado.textContent).toContain("the first charge goes out at the end of the free trial.");
     expect(recado.textContent).not.toContain("1st charge scheduled");
     expect(h.post).toHaveBeenCalledTimes(1);
     expect(h.replace).toHaveBeenCalledWith("/app/settings/billing");
@@ -224,7 +224,7 @@ describe("Asaas no Plano e cobrança (PR 3b)", () => {
     expect(fatura.getAttribute("target")).toBe("_blank");
     expect(fatura.getAttribute("rel")).toContain("noopener");
     expect(h.abrir).not.toHaveBeenCalled();
-    expect(screen.getByText(/volte aqui e clique em Já paguei/)).toBeTruthy();
+    expect(screen.getByText(/After paying, come back here and click I've paid:/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "I've paid" })).toBeTruthy();
   });
 

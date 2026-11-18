@@ -110,7 +110,7 @@ describe("quem pediu para PARAR não recebe oferta de atendimento", () => {
     for (const estado of ESTADOS) {
       const t = textoDoAviso("suspeita_de_opt_out", estado.quem, LEAD);
       expect(t, estado.rotulo).toMatch(/parar|encerro|não mando/i);
-      expect(t, estado.rotulo).not.toMatch(/atendente/i);
+      expect(t, estado.rotulo).not.toMatch(/Agent/i);
       expect(t, estado.rotulo).not.toMatch(/aguard|fila/i);
     }
   });

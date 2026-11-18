@@ -99,7 +99,7 @@ describe("tela de Notificações — o que ela afirma sobre esta instalação", 
     expect(html).not.toContain("push-status-pronto");
 
     // O limite, em português de gente — não «VAPID ausente».
-    expect(html).toMatch(/só aparecem com o site aberto/i);
+    expect(html).toMatch(/In this installation, notifications only appear with the site open\./i);
 
     // E a saída. Um aviso que só informa a falta deixa o operador sabendo que
     // está quebrado e sem saber o que fazer — que é quase o silêncio de antes.

@@ -97,7 +97,7 @@ describe("aviso de evento morto, para quem lê a Central", () => {
   });
 
   it.each([
-    [0, "nenhuma tentativa"],
+    [0, "no attempt"],
     [1, "1 tentativa"],
     [2, "2 tentativas"],
   ])("o detalhe técnico concorda com a contagem: %i", (tentativas, esperado) => {

@@ -272,7 +272,7 @@ describe("transcricao_de_audio — quem ouve o áudio (#2171)", () => {
     expect(updateEqMock).toHaveBeenCalledWith(
       expect.objectContaining({
         media_derived_status: "failed",
-        media_derived_text: expect.stringContaining("mídia"),
+        media_derived_text: expect.stringContaining("media"),
       }),
     );
     const gravado = updateEqMock.mock.calls.at(-1)![0] as {

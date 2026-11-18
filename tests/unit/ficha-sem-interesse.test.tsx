@@ -121,7 +121,7 @@ describe("ficha · sem interesse", () => {
     await userEvent.click(screen.getByTestId("marcar-sem-interesse"));
     expect(marcarMutate).not.toHaveBeenCalled();
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText(/Só um administrador desfaz, na aba LGPD/)).toBeInTheDocument();
+    expect(within(dialogo).getByText(/Only an administrator can undo it, in the LGPD tab\./)).toBeInTheDocument();
     await userEvent.click(within(dialogo).getByRole("button", { name: "Mark as not interested" }));
     expect(marcarMutate).toHaveBeenCalledTimes(1);
   });

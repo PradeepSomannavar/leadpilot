@@ -173,7 +173,7 @@ describe("#3923 — instalação sem número conectado", () => {
 
     const { error } = JSON.parse(corpo) as { error: { code: string; message: string } };
     expect(error.code).toBe("service_channel_not_found");
-    expect(error.message).toMatch(/conecte um número/i);
+    expect(error.message).toMatch(/Connect a WhatsApp number before starting the follow-up\./i);
   });
 
   it("CONTROLE POSITIVO: com canal conectado a inscrição continua nascendo (201)", async () => {

@@ -142,7 +142,7 @@ describe("send_template — o execute não pode virar rota de fuga dos guardrail
     // palpite errado do LLM, com o lead do outro lado esperando.
     const corpo = corpoDoExecute();
     expect(corpo).toMatch(/template_desconhecido/);
-    expect(corpo).toMatch(/um humano precisa configurá-lo/);
+    expect(corpo).toMatch(/End the turn; a human needs to set it up\./);
   });
 });
 
@@ -172,7 +172,7 @@ describe("send_template — a definição que o modelo lê", () => {
     // dinheiro e é pior UX) ou nunca manda fora dela.
     const d = AGENT_TOOL_DEFS.send_template.description;
     expect(d).toMatch(/send_message/);
-    expect(d).toMatch(/24 horas/);
+    expect(d).toMatch(/Use it ONLY when send_message was refused because the 24-hour window with the contact closed — the error message says when that's the case\./);
   });
 });
 

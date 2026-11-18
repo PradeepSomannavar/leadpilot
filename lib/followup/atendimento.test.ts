@@ -475,7 +475,7 @@ describe("finalizarFluxoDeAtendimento — encadeamento", () => {
 describe("montarResumoDoRoteiro (passa-bastão e tela, D4 — sem síntese por modelo)", () => {
   it("rótulo: valor na ordem das perguntas, e o que falta aparece marcado", () => {
     const resumo = montarResumoDoRoteiro({ nomeDoFluxo: "Sign-up", checklist: cidadeECnh(), valores: { cidade: "Campinas" } });
-    expect(resumo).toBe('Roteiro "Cadastro" — cidade: Campinas; cnh: (não respondido)');
+    expect(resumo).toBe('Roteiro "Sign-up" — cidade: Campinas; cnh: (not answered)');
   });
 
   it("o bloco do turno leva o resumo anterior e não fala em ferramenta que não existe", () => {

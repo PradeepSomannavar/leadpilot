@@ -65,7 +65,7 @@ describe("POST /api/v1/ai/credentials", () => {
     const res = await postar({ provider: "openai-assinatura", label: "X", api_key: "texto-colado-123" });
     expect(res.status).toBe(422);
     const corpo = (await res.json()) as { error: { message: string } };
-    expect(corpo.error.message).toMatch(/login em IA › Credenciais/);
+    expect(corpo.error.message).toMatch(/it connects through the login button in AI › Credentials\./);
   });
 
   it("provedor que ninguém declarou segue recusado (a catraca não virou peneira)", async () => {

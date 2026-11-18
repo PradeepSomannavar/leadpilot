@@ -65,7 +65,7 @@ describe("pedido humano: uma recuperação só para silêncio inicial sem oferta
   });
 
   it("texto solto mantém a correção canônica, sem fase humana posterior", () => {
-    const texto = "Bom dia! Posso ajudar com o seu pedido?";
+    const texto = "Good morning! Can I help with your order?";
     expect(sinais({ textoEscrito: texto })).toBe(false);
     expect(previaPedeCorrecaoDoTurnoMudo({
       textoEscrito: texto,
@@ -96,7 +96,7 @@ describe("a instrução pede somente a mensagem destinada ao cliente", () => {
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("pediu um texto para esta conversa");
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/regras de conteúdo/);
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/cadeia de envio/);
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/aprovação/);
+    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/approval/);
   });
 
   it("não pede justificativa privada no corpo que poderá ser aprovado", () => {

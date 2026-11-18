@@ -207,7 +207,7 @@ describe("leitura do servidor MCP externo como evidência (#2147)", () => {
       {
         origem: "servidor_externo",
         referencia: "consultar_agendamentos:1",
-        titulo: "Consulta ao sistema externo: consultar_agendamentos",
+        titulo: "Lookup in the external system: consultar_agendamentos",
         conteudo: JSON.stringify(agenda.dados),
       },
     ]);
@@ -249,7 +249,7 @@ describe("leitura remota: lista, teto e dado pessoal", () => {
   it("`dados` em lista vira uma evidência por item, e o item acima do teto volta como descarte", () => {
     const e = criarEvidenciasComerciaisDoTurno([]);
     const descartadas = e.registrarLeituraRemota("consultar_agendamentos", {
-      texto: "3 agendamentos",
+      texto: "3 appointments",
       dados: [{ exame: "A", data: "01/12" }, { obs: "x".repeat(5_000) }, { exame: "B", data: "02/12" }],
     });
     expect(e.ler().map((x) => x.referencia)).toEqual(

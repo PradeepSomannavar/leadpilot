@@ -247,7 +247,7 @@ describe("PATCH /api/v1/pipelines/[id]", () => {
     const { PATCH } = await import("./route");
     const res = await PATCH(reqPatch({ is_archived: true }), ctx());
     expect(res.status).toBe(422);
-    expect((await res.json()).error.message).toMatch(/Arquivar/i);
+    expect((await res.json()).error.message).toMatch(/Archive/i);
     expect(db.escritas).toEqual([]);
   });
 
@@ -315,7 +315,7 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
     const { DELETE } = await import("./route");
     const res = await DELETE(reqDelete(PIPE), ctx(PIPE));
     expect(res.status).toBe(422);
-    expect((await res.json()).error.message).toMatch(/padrão/i);
+    expect((await res.json()).error.message).toMatch(/Default/i);
     expect(db.escritas).toEqual([]);
   });
 

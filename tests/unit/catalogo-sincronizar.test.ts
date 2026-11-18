@@ -81,7 +81,7 @@ describe("o piso de sanidade", () => {
       planejarSincronizacao([linha("m0")], noBanco);
       expect.unreachable("deveria ter recusado");
     } catch (e) {
-      expect(String((e as Error).message)).toContain("1 modelos");
+      expect(String((e as Error).message)).toContain("the source returned 1 models against 100 already known — below the floor of 50%; round aborted so as not to deprecate the catalog in bulk");
       expect(String((e as Error).message)).toContain("100");
     }
   });

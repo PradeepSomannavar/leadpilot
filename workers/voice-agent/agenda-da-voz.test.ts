@@ -132,8 +132,8 @@ beforeEach(() => {
 
 describe("fala curta", () => {
   it("traduz o rótulo do calendário para a fala", () => {
-    expect(falarQuando("segunda-feira 07/01 às 14:00")).toBe("segunda-feira, 7 de janeiro, às 14 horas");
-    expect(falarQuando("terça-feira 08/01 às 09:30")).toBe("terça-feira, 8 de janeiro, às 9 e 30");
+    expect(falarQuando("segunda-feira 07/01 às 14:00")).toBe("segunda-feira, 7 janeiro, at 14 horas");
+    expect(falarQuando("terça-feira 08/01 às 09:30")).toBe("terça-feira, 8 janeiro, at 9 e 30");
   });
 
   it("aceita as formas que o modelo fala", () => {
@@ -166,7 +166,7 @@ describe("leitura", () => {
 
     expect(entradaDe(chamadas.horarios)).toEqual({ event_type_slug: "consulta-inicial", dias_a_frente: 7 });
     expect(contextoDa(chamadas.horarios).organizationId).toBe("org-da-ligacao");
-    expect(fala).toContain("segunda-feira, 7 de janeiro, às 14 horas");
+    expect(fala).toContain("segunda-feira, 7 janeiro, at 14 horas");
   });
 
   it("lista só os compromissos do contato da ligação", async () => {
@@ -174,7 +174,7 @@ describe("leitura", () => {
 
     expect(entradaDe(chamadas.lista)).toEqual({ limite: 20 });
     expect(contextoDa(chamadas.lista).contatoDoTurno).toBe("contato-1");
-    expect(fala).toContain("segunda-feira, 7 de janeiro, às 14 horas");
+    expect(fala).toContain("segunda-feira, 7 janeiro, at 14 horas");
     // O id do compromisso morre dentro da ponte: fala não leva UUID.
     expect(fala).not.toMatch(/3f0c1b7a/);
   });
@@ -190,7 +190,7 @@ describe("(d) preparar não escreve, confirmar marca", () => {
     if ("recusa" in preparo) return;
     expect(preparo.operacao).toBe("marcar");
     expect(preparo.args).toEqual({ event_type_slug: "consulta-inicial", starts_at: INICIO });
-    expect(preparo.resumo).toBe("Consulta inicial, segunda-feira, 7 de janeiro, às 14 horas.");
+    expect(preparo.resumo).toBe("Consulta inicial, segunda-feira, 7 janeiro, at 14 horas.");
     // Preparar NÃO escreve.
     expect(chamadas.marcar).not.toHaveBeenCalled();
 
@@ -203,7 +203,7 @@ describe("(d) preparar não escreve, confirmar marca", () => {
       contact_id: "contato-1",
     });
     expect(contextoDa(chamadas.marcar).organizationId).toBe("org-da-ligacao");
-    expect(fala).toBe("Pronto: marquei segunda-feira, 7 de janeiro, às 14 horas.");
+    expect(fala).toBe("Pronto: marquei segunda-feira, 7 janeiro, at 14 horas.");
     expect(fala).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
   });
 
@@ -274,7 +274,7 @@ describe("(e) remarcar", () => {
 
     expect(chamadas.remarcar).toHaveBeenCalledTimes(1);
     expect(chamadas.marcar).not.toHaveBeenCalled();
-    expect(fala).toBe("Pronto: remarquei para terça-feira, 8 de janeiro, às 9 horas.");
+    expect(fala).toBe("Done: I rescheduled it to terça-feira, 8 de janeiro, às 9 horas.");
   });
 });
 

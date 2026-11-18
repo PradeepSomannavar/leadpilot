@@ -211,7 +211,7 @@ describe("patchOnboardingState: organização já configurada não é regravada"
     // SEM a guarda nada é lançado e a linha é regravada — este caso é o VERMELHO.
     expect(erro).toBeInstanceOf(OnboardingError);
     expect((erro as OnboardingError).code).toBe("org_ja_configurada");
-    expect((erro as OnboardingError).message).toBe("Organização já configurada.");
+    expect((erro as OnboardingError).message).toBe("Organization already set up.");
     expect(linha.display_name).toBe("Nome Antigo");
     expect(linha.onboarding_state).toEqual(estadoAntes);
     expect(escritas).toEqual([]);

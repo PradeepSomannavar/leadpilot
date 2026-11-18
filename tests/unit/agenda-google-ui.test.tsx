@@ -181,7 +181,7 @@ describe("decisão de conflito e retry no detalhe", () => {
     open(
       <SincronizacaoDoCompromisso
         id="a"
-        sync={{ ...initial, conflict: null, error: "Conexão indisponível" }}
+        sync={{ ...initial, conflict: null, error: "Connection unavailable" }}
         onSaved={() => {}}
       />,
     );

@@ -162,7 +162,7 @@ describe("montarLembrete", () => {
 describe("montarLembrete — o link da reunião (Google Meet)", () => {
   const quando = new Date("2026-11-10T17:00:00Z"); // 14:00 em São Paulo
   const MEET = "https://meet.google.com/abc-defg-hij";
-  const base = { nomeDoContato: "Maria", titulo: "Reunião comercial", quando, timezone: "America/Sao_Paulo", local: null };
+  const base = { nomeDoContato: "Maria", titulo: "Sales meeting", quando, timezone: "America/Sao_Paulo", local: null };
 
   it("link pronto vai na frase padrão", () => {
     const texto = montarLembrete({ ...base, linkDaReuniao: { estado: "pronto", url: MEET } });

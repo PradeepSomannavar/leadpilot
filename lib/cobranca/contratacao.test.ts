@@ -17,7 +17,7 @@ let erro = false;
 function banco() {
   return bancoFalso((c) => ({
     data: c.tabela === "organizations" ? org : c.tabela === "cobranca_assinaturas" ? assinatura : audit ? [...maisNovas, audit] : null,
-    error: erro ? { message: "indisponível" } : null,
+    error: erro ? { message: "unavailable" } : null,
   }));
 }
 beforeEach(() => {
@@ -44,7 +44,7 @@ describe("intenção auditada de continuar o cadastro", () => {
   });
   it.each([
     ["outro criador", { created_by: ORG }],
-    ["suspensão administrativa", { suspended_kind: "administrativa" }],
+    ["administrative suspension", { suspended_kind: "administrativa" }],
     ["empresa operante", { status: "active" }],
     ["empresa anterior ao pedido", { created_at: new Date(AGORA - 3_600_000).toISOString() }],
   ])("%s não transforma o login em cobrança", async (_nome, delta) => {
@@ -74,7 +74,7 @@ describe("intenção auditada de continuar o cadastro", () => {
   it.each([
     ["plano diferente", { contratacao: { versao: 1, plano_id: ORG } }],
     ["versão desconhecida", { contratacao: { versao: 2, plano_id: PLANO } }],
-    ["sem intenção", {}],
+    ["no intent", {}],
   ])("recibo %s não cria checkout", async (_nome, metadata) => {
     audit!.metadata = metadata;
     expect(await lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, ORG, AGORA)).toBeNull();
@@ -96,7 +96,7 @@ describe("intenção auditada de continuar o cadastro", () => {
   });
   it("falha de leitura fecha o caminho, sem inventar intenção", async () => {
     erro = true;
-    await expect(lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, ORG, AGORA)).rejects.toThrow("indisponível");
+    await expect(lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, ORG, AGORA)).rejects.toThrow("unavailable");
   });
   it("ausência de assinatura não é pagamento inicial pendente", () => expect(primeiroPagamentoPendente(null)).toBe(false));
 });

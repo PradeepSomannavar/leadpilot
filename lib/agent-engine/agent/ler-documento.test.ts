@@ -188,7 +188,7 @@ describe("ler_documento — desfechos são ENSINO, nunca exceção", () => {
     });
     expect(out).toMatchObject({ ok: false, error: { code: "documento_nao_encontrado" } });
     if (out.ok) return;
-    expect(out.error.message).toContain("índice de documentos");
+    expect(out.error.message).toContain("there's no material with that id in this company's knowledge base — check the id in the document index (in brackets).");
   });
 
   it("id de OUTRA organização é MISS, não vazamento", async () => {
@@ -210,7 +210,7 @@ describe("ler_documento — desfechos são ENSINO, nunca exceção", () => {
     expect(out.ok).toBe(false);
     if (out.ok) return;
     expect(out.error.code).toBe("documento_vazio");
-    expect(out.error.message).toContain("não invente");
+    expect(out.error.message).toContain("Reply with what you already know and don't make up its content.");
   });
 
   it("falha do banco vira internal_error (o turno não cai)", async () => {

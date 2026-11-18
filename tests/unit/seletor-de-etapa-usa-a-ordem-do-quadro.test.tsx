@@ -199,7 +199,7 @@ describe("a ordem do funil é uma só: quadro e seletor do card", () => {
     montarQuadro();
     await waitFor(() => expect(colunas()).toEqual(ESPERADA));
 
-    const card = screen.getByRole("group", { name: "Negócio: Negócio l-1" });
+    const card = screen.getByRole("group", { name: "Business: Negócio l-1" });
     const botao = Array.from(card.querySelectorAll("button")).find(
       (b) => b.getAttribute("aria-label") === "Deal actions",
     )!;

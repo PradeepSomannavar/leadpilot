@@ -121,7 +121,7 @@ describe("POST /api/v1/avisos", () => {
     const corpo = (await resposta.json()) as ApiError;
     expect(resposta.status).toBe(400);
     expect(corpo.error.code).toBe("aviso_agendado_nao_suportado");
-    expect(corpo.error.message).toContain("Publique agora");
+    expect(corpo.error.message).toContain("Publish it now or send it without a publication date.");
     // O ponto do arremate: o aviso agendado não é gravado nem empurrado.
     expect(createAdminClient).not.toHaveBeenCalled();
     expect(banco.insert).not.toHaveBeenCalled();

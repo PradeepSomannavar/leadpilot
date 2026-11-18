@@ -14,7 +14,7 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: h.aviso, error: vi.fn(), info: 
 import { avisarTrocaDeChave, emailDoAdminDaEmpresa, enviarAvisoAosAdmins } from "./emails";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
-const TEXTO = { titulo: "Não identificamos o pagamento de 05/10", corpo: "Pague pelo link.", severidade: "warn" as const };
+const TEXTO = { titulo: "We haven't detected the payment for 05/10", corpo: "Pague pelo link.", severidade: "warn" as const };
 
 /** Forma do auth-js numa falha de rede/5xx: devolve, não lança. */
 const FALHA_DO_AUTH = { data: { user: null }, error: { name: "AuthRetryableFetchError", status: 503, code: undefined } };
@@ -50,7 +50,7 @@ describe("enviarAvisoAosAdmins", () => {
     expect(h.enviar).toHaveBeenCalledTimes(2);
     expect(h.enviar.mock.calls.map((c) => c[0].to)).toEqual(["ana@exemplo.com", "bia@exemplo.com"]);
     expect(h.enviar.mock.calls[0]?.[0].html).toContain('href="https://invoice.stripe.com/i/x"');
-    expect(h.enviar.mock.calls[0]?.[0].subject).toBe("Não identificamos o pagamento de 05/10 — Revenda");
+    expect(h.enviar.mock.calls[0]?.[0].subject).toBe("We haven't detected the payment for 05/10 — Revenda");
   });
 
   it("sem link de pagamento, o botão abre Plano e cobrança", async () => {
@@ -136,14 +136,14 @@ describe("emailDoAdminDaEmpresa (o e-mail do cliente quando o dono gera o link)"
 
   it("lança se a leitura dos admins falhar (quem chama decide; nunca um null que vira 'sem admin')", async () => {
     const { admin } = montar((c) => (c.tabela === "platform_admins" ? { data: [] } : { error: { code: "57014", message: "timeout" } }));
-    await expect(emailDoAdminDaEmpresa(admin, ORG)).rejects.toThrow("admins ilegíveis (57014)");
+    await expect(emailDoAdminDaEmpresa(admin, ORG)).rejects.toThrow("unreadable admins (57014)");
   });
 
   it("⭐ o Auth falhou na leitura do admin mais antigo: lança, nunca grava o e-mail do segundo no provedor", async () => {
     const { admin } = montar((c) => ({ data: c.tabela === "platform_admins" ? [] : [{ user_id: "ana" }, { user_id: "bia" }] }), {
       authFalhaPara: ["ana"],
     });
-    await expect(emailDoAdminDaEmpresa(admin, ORG)).rejects.toThrow("e-mail de admin ilegível (503)");
+    await expect(emailDoAdminDaEmpresa(admin, ORG)).rejects.toThrow("unreadable admin email (503)");
   });
 
   it("⭐ o Auth falhou na leitura do único admin: lança (500), nunca null (409 'sem admin com e-mail' falso)", async () => {
@@ -153,6 +153,6 @@ describe("emailDoAdminDaEmpresa (o e-mail do cliente quando o dono gera o link)"
 
   it("lança se a leitura dos donos falhar: sem ela, o e-mail do dono poderia ir para o provedor", async () => {
     const { admin } = montar((c) => (c.tabela === "platform_admins" ? { error: { code: "57014", message: "timeout" } } : { data: [{ user_id: "ana" }] }));
-    await expect(emailDoAdminDaEmpresa(admin, ORG)).rejects.toThrow("donos ilegíveis (57014)");
+    await expect(emailDoAdminDaEmpresa(admin, ORG)).rejects.toThrow("unreadable owners (57014)");
   });
 });

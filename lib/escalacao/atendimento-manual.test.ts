@@ -197,7 +197,7 @@ describe("pausarIaPorAtendimentoManual — cada fala humana RENOVA o prazo", () 
     });
 
     expect(updates[0]!.last_handoff_at).toBe(trintaMinDepois.toISOString());
-    expect(String(updates[0]!.last_handoff_reason)).toMatch(/Atendimento manual/);
+    expect(String(updates[0]!.last_handoff_reason)).toMatch(/Manual support through the channel \(reply outside the CRM\)/);
   });
 });
 

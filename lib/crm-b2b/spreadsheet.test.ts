@@ -59,7 +59,7 @@ describe("parseImportFile — XLSX", () => {
     const naoPlanilha = await parseImportFile(xlsx({ "leia-me.txt": "oi" }), "x.xlsx");
     expect(naoPlanilha.ok).toBe(false);
     const lixo = await parseImportFile(strToU8("não é zip").buffer as ArrayBuffer, "x.xlsx");
-    expect(lixo).toEqual({ ok: false, error: "Não consegui ler o arquivo XLSX." });
+    expect(lixo).toEqual({ ok: false, error: "Couldn't read the XLSX file." });
     const xls = await parseImportFile(new ArrayBuffer(10), "antigo.xls");
     expect(xls).toEqual({ ok: false, error: "Unsupported format — upload a .csv or .xlsx." });
   });

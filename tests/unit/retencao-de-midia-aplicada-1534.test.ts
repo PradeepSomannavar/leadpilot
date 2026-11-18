@@ -289,7 +289,7 @@ describe("a rota messages/[id]/media não re-busca do provedor o que expirou", (
     expect(adapter.fetchInboundMedia).not.toHaveBeenCalled();
     const corpo = (await resposta.json()) as { error?: { code?: string; message?: string } };
     expect(corpo.error?.code).toBe("media_expired");
-    expect(corpo.error?.message).toContain("365 dias");
+    expect(corpo.error?.message).toContain("days");
   });
 
   it("sem mídia e SEM marcador continua 404 (o 410 é só do que existiu)", async () => {

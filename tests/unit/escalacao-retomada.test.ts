@@ -381,7 +381,7 @@ describe("devolver o atendimento ao agente", () => {
     // E a linha do tempo diz o prazo, como ato do sistema.
     const atividade = cap.inserts.find((i) => i.tabela === "crm_lead_activities");
     expect(atividade?.valores).toMatchObject({ type: "handoff_resolved", actor_kind: "system" });
-    expect(JSON.stringify(atividade?.valores)).toContain("automaticamente após 60 min");
+    expect(JSON.stringify(atividade?.valores)).toContain("Conversation returned to the agent automatically after 60 min without a reply from the team");
   });
 
   it("negócio ambíguo não vira atividade no card errado", async () => {

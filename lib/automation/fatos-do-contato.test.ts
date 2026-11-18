@@ -122,7 +122,7 @@ describe("carregarFatosDoContato — a leitura do contato", () => {
       calendar_appointments: [
         {
           starts_at: "2026-11-05T09:00:00.000Z",
-          calendar_event_types: { name: "Manutenção" },
+          calendar_event_types: { name: "Maintenance" },
         },
       ],
     });
@@ -139,7 +139,7 @@ describe("carregarFatosDoContato — a leitura do contato", () => {
     expect(chamadas).toContainEqual({ metodo: "gte", args: ["starts_at", agora.toISOString()] });
     expect(chamadas).toContainEqual({ metodo: "limit", args: [LIMITE_DE_HORARIOS] });
 
-    expect(fatos.horarios).toEqual([{ starts_at: "2026-11-05T09:00:00.000Z", tipo: "Manutenção" }]);
+    expect(fatos.horarios).toEqual([{ starts_at: "2026-11-05T09:00:00.000Z", tipo: "Maintenance" }]);
   });
 
   it("leitura que falha vira fato NÃO MEDIDO (null), nunca 'não tem'", async () => {
@@ -201,9 +201,9 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
     expect(lerValorDeHorario("sim|7|Manutenção")).toEqual({
       resposta: "sim",
       dias: 7,
-      tipo: "Manutenção",
+      tipo: "Maintenance",
     });
-    expect(montarValorDeHorario({ resposta: "sim", dias: 7, tipo: "Manutenção" })).toBe(
+    expect(montarValorDeHorario({ resposta: "sim", dias: 7, tipo: "Maintenance" })).toBe(
       "sim|7|Manutenção",
     );
     expect(montarValorDeHorario({ resposta: "nao", dias: null, tipo: null })).toBe("nao");
@@ -220,7 +220,7 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
     const prazos = [null, 1, 7, DIAS_MAXIMOS_DA_AGENDA];
     const tipos = [
       null,
-      "Manutenção",
+      "Maintenance",
       "Corte (masculino), barba - 30min",
       "Corte|Barba",
       "A | B",
@@ -267,7 +267,7 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
     expect(lerValorDeHorario(" sim | 7 | Manutenção ")).toEqual({
       resposta: "sim",
       dias: 7,
-      tipo: "Manutenção",
+      tipo: "Maintenance",
     });
     expect(lerValorDeHorario("sim||Consulta")).toEqual({
       resposta: "sim",

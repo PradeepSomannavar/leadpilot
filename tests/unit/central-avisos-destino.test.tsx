@@ -42,7 +42,7 @@ describe("Central: navegação separada da resolução", () => {
     const refetch = vi.fn();
     vi.mocked(useAgentInbox).mockReturnValue({ data: undefined, isError: true, isLoading: false, refetch, podeConsultar: true } as unknown as ReturnType<typeof useAgentInbox>);
     render(<AgentInboxList canResolve />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar");
+    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load the notifications.");
     expect(screen.queryByText("No open notifications")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledOnce();
@@ -51,20 +51,20 @@ describe("Central: navegação separada da resolução", () => {
     vi.mocked(useAgentInbox).mockReturnValue({ data: { items: [item], open_count: 1 }, isError: true, isLoading: false, refetch: vi.fn(), podeConsultar: true } as unknown as ReturnType<typeof useAgentInbox>);
     render(<AgentInboxList canResolve />);
     expect(screen.getByText(item.title)).toBeVisible();
-    expect(screen.getByRole("alert")).toHaveTextContent("pode estar desatualizada");
+    expect(screen.getByRole("alert")).toHaveTextContent("The list below may be outdated.");
     expect(screen.getByRole("link", { name: "Open conversation" })).toBeVisible();
   });
   it("erro ao resolver fica visível e preserva o aviso aberto", () => {
     vi.mocked(useUpdateInboxItem).mockReturnValue({ mutate, isPending: false, isError: true } as unknown as ReturnType<typeof useUpdateInboxItem>);
     render(<AgentInboxList canResolve />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível atualizar este aviso");
+    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't update this notification.");
     expect(screen.getByText(item.title)).toBeVisible();
     expect(screen.getByRole("button", { name: "Mark resolved" })).toBeEnabled();
   });
   it.each([401, 403])("refetch %i retira dados e ações autorizadas anteriormente", status => {
     vi.mocked(useAgentInbox).mockReturnValue({ data: { items: [item], open_count: 1 }, isError: true, error: new ApiError(status, "forbidden", undefined, "req"), isLoading: false, refetch: vi.fn(), podeConsultar: true } as unknown as ReturnType<typeof useAgentInbox>);
     render(<AgentInboxList canResolve />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Seu acesso aos avisos não está disponível");
+    expect(screen.getByRole("alert")).toHaveTextContent("Your access to notifications isn't available.");
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.queryByText(item.title)).toBeNull();
     expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();

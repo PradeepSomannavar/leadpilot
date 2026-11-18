@@ -82,7 +82,7 @@ describe("idioma das fotografias reais", () => {
       dentro: { css: 'li:has-text("Profissional")', literal: true },
     };
     expect(alvoNoIdioma(alvo)).toEqual({ ...alvo, nome: "Edit" });
-    expect(seletorNoIdioma(alvo.dentro.css)).toBe('li:has-text("Profesional")');
+    expect(seletorNoIdioma(alvo.dentro.css)).toBe('li:has-text("Professional")');
     expect(alvoNoIdioma({ ...alvo, nome: "Save" })).toEqual({ ...alvo, nome: "Guardar" });
   });
 });

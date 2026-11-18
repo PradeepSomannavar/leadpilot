@@ -124,7 +124,7 @@ describe("coluna Início na tabela de campanhas", () => {
   it("em espanhol, o cabeçalho é traduzido e a data continua a mesma", () => {
     desenhar([linha("Engagement", "2026-08-14T12:00:00+0000")], "es");
 
-    expect(rotulos()[3]).toBe("Inicio");
+    expect(rotulos()[3]).toBe("Start");
     expect(inicioDe("Engagement")).toBe("14/08/2026");
   });
 });

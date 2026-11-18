@@ -363,7 +363,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     const db = admin({ meta_capi_lead_birth_v1: proof });
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response("indisponível", { status: 503 }))
+      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
       .mockResolvedValueOnce(new Response('{"events_received":1}', { status: 200 }));
     expect((await conversaoDeNascimentoMetaHandler.handle(row())).status).toBe("retry");
     expect((await conversaoDeNascimentoMetaHandler.handle(row())).status).toBe("skipped");

@@ -151,14 +151,14 @@ describe("modo de conhecimento na tela do agente (#4358)", () => {
     expect(texto).not.toContain("em vez de improvisar");
     expect(texto).not.toContain("Ele procura ali antes de responder");
     // O que a tela diz agora, e é verdade nos dois modos.
-    expect(texto).toContain("Quem decide, a cada mensagem, é o modelo");
+    expect(texto).toContain("Who decides, on every message, is the model:");
     expect(texto).toContain("pode responder sem consultar");
   });
 
   it("o texto de cada modo descreve o que ele faz de fato", () => {
     render(<Bancada modoInicial="busca" />);
     expect(screen.getByTestId("modo-de-conhecimento-explicacao").textContent).toContain(
-      "recebe a ferramenta de busca",
+      "The agent gets the search tool and decides, on every message, whether to use it.",
     );
 
     fireEvent.change(seletor(), { target: { value: "leitura_direta" } });

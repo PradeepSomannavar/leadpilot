@@ -65,7 +65,7 @@ describe("o que a tela EXPLICA", () => {
     // o dono concluir que a configuração quebrou.
     render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} />);
     const aviso = screen.getByTestId("agente-sem-funil");
-    expect(aviso.textContent).toMatch(/conversa.*normalmente/i);
+    expect(aviso.textContent).toMatch(/With no pipeline checked, it talks with clients normally, but doesn't touch any deals at all — it doesn't move, close, or tag them\./i);
     expect(aviso.textContent).toMatch(/não mexe em negócio/i);
   });
 
@@ -76,7 +76,7 @@ describe("o que a tela EXPLICA", () => {
     render(<FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} />);
     const aviso = screen.getByTestId("agente-entrada-de-fora");
     expect(aviso.textContent).toContain("Orders");
-    expect(aviso.textContent).toMatch(/acumular/i);
+    expect(aviso.textContent).toMatch(/The assistant will respond and deals will pile up there without it being able to organize them\./i);
   });
 
   it("NÃO avisa quando o funil de entrada está marcado", () => {
@@ -93,12 +93,12 @@ describe("o que a tela EXPLICA", () => {
 
   it("diz QUAL funil recebe as conversas novas", () => {
     render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} />);
-    expect(screen.getByText(/é para cá que vão as conversas novas/i)).toBeInTheDocument();
+    expect(screen.getByText(/\(this is where new conversations go\)/i)).toBeInTheDocument();
   });
 
   it("organização sem nenhum funil recebe instrução, não uma lista vazia", () => {
     render(<FunisDoAgente funis={[]} value={[]} onChange={() => {}} />);
-    expect(screen.getByText(/crie um em funis/i)).toBeInTheDocument();
+    expect(screen.getByText(/Create one in Pipelines to enable the assistant\./i)).toBeInTheDocument();
   });
 });
 
@@ -120,7 +120,7 @@ describe("linguagem", () => {
   it("o texto principal diz o que ACONTECE, não o nome do campo", () => {
     const { container } = render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} />);
     const texto = container.textContent ?? "";
-    expect(texto).toMatch(/move, edita ou encerra negócio/i);
+    expect(texto).toMatch(/It talks with any client, but only moves, edits, or closes deals in the pipelines checked here\./i);
   });
 });
 
@@ -138,7 +138,7 @@ describe("a lacuna de tradução (passo 4)", () => {
     const bloco = screen.getByTestId("agente-funis-mudos");
     expect(bloco.textContent).toContain("Comercial - Andrea");
     // Diz a CONSEQUÊNCIA, não o nome da configuração que falta.
-    expect(bloco.textContent).toMatch(/deixar os negócios parados/i);
+    expect(bloco.textContent).toMatch(/, but nobody told the assistant what each stage of that pipeline means — it will respond and leave deals stuck where they are\./i);
   });
 
   it("o aviso aponta o caminho que EXISTE no menu, e leva até ele", () => {

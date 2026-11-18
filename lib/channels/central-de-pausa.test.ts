@@ -175,7 +175,7 @@ describe("sincronizarAvisoDePausa", () => {
     expect(desfecho).toBe("resolvido");
     expect(itens).toHaveLength(1);
     expect(itens[0]!.status).toBe("resolved");
-    expect(itens[0]!.body).toContain("Resolvido pelo sistema: o canal foi reativado.");
+    expect(itens[0]!.body).toContain("Resolved by the system: o canal foi reativado.");
     // O histórico do item (quem pausou, quando) continua legível.
     expect(itens[0]!.body).toContain("quem pausou foi Ana Silva");
   });
@@ -195,7 +195,7 @@ describe("sincronizarAvisoDePausa", () => {
 
     expect(desfecho).toBe("resolvido");
     expect(itens[0]!.status).toBe("resolved");
-    expect(itens[0]!.body).toContain("Resolvido pelo sistema: o canal foi arquivado.");
+    expect(itens[0]!.body).toContain("Resolved by the system: o canal foi arquivado.");
   });
 
   it("canal pausado e depois ARQUIVADO fora de Conexões resolve com `canal_arquivado`", async () => {
@@ -207,7 +207,7 @@ describe("sincronizarAvisoDePausa", () => {
       "resolvido",
     );
     expect(itens[0]!.status).toBe("resolved");
-    expect(itens[0]!.body).toContain("Resolvido pelo sistema: o canal foi arquivado.");
+    expect(itens[0]!.body).toContain("Resolved by the system: o canal foi arquivado.");
   });
 
   it("linha ausente e sem item não faz nada", async () => {

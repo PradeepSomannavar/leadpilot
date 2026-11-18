@@ -142,7 +142,7 @@ describe("mapRespondiPayload — campos ausentes (Respondi não manda tudo sempr
   it("respondent_id ausente: external_id null (não idempotente, mas não quebra)", () => {
     const payload: RespondiPayload = {
       form: { form_id: "x" },
-      respondent: { answers: { "Qual é o seu nome?": "Sem ID" } },
+      respondent: { answers: { "Qual é o seu nome?": "No id" } },
     };
     const m = mapRespondiPayload(payload);
     expect(m.externalId).toBeNull();
@@ -158,7 +158,7 @@ describe("mapRespondiPayload — consentimento recusado (decisão 10: nunca vira
         raw_answers: [
           {
             answer: "no",
-            question: { question_id: "x1", question_type: "legaltext", question_title: "Autorização de contato" },
+            question: { question_id: "x1", question_type: "legaltext", question_title: "Contact authorization" },
           },
         ],
         respondent_id: "resp-recusa-1",

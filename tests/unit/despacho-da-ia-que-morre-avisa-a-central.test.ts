@@ -87,7 +87,7 @@ describe("drainTick — o despacho que morre abre `event_dead` na Central", () =
       kind: "event_dead",
       severidade: "critical",
     });
-    expect(titulo).toBe("A IA deixou de responder uma mensagem de cliente");
+    expect(titulo).toBe("The AI stopped replying to a customer message");
     expect(corpo).toContain(MOTIVO);
     expect(corpo).toContain("Inbox");
     // O corpo só pede o que a tela oferece: não há tela de eventos nem botão de

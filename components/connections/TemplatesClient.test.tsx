@@ -103,7 +103,7 @@ describe("TemplatesClient — link da mídia salvo no modelo", () => {
     render(<TemplatesClient />);
     await userEvent.type(screen.getByTestId("template-link-midia"), "http://exemplo.com/a.jpg");
     expect(screen.getByTestId("btn-salvar-link")).toBeDisabled();
-    expect(screen.getByText(/comece com https/)).toBeInTheDocument();
+    expect(screen.getByText(/Use a public link that starts with https:\/\//)).toBeInTheDocument();
   });
 
   it("link trocado por outra porta: o campo acompanha em vez de guardar o velho", () => {

@@ -66,7 +66,7 @@ describe("reactivate-bot — contato 'sempre atendimento humano' (#2379)", () =>
     const corpo = await res.json();
     expect(res.status).toBe(409);
     expect(corpo.error.code).toBe("state_conflict");
-    expect(corpo.error.message).toContain("remova a marca na ficha do contato");
+    expect(corpo.error.message).toContain("For the AI to handle it again, remove the mark on the contact's profile.");
     expect(corpo.error.message).not.toContain("Atendimento devolvido");
   });
 
@@ -75,7 +75,7 @@ describe("reactivate-bot — contato 'sempre atendimento humano' (#2379)", () =>
     const res = await chamar();
     const corpo = await res.json();
     expect(res.status).toBe(500);
-    expect(corpo.error.message).toContain("nada foi alterado");
+    expect(corpo.error.message).toContain("Could not check this conversation's contact — nothing was changed.");
     expect(corpo.error.message).not.toContain("Atendimento devolvido");
   });
 
@@ -84,6 +84,6 @@ describe("reactivate-bot — contato 'sempre atendimento humano' (#2379)", () =>
     const res = await chamar();
     const corpo = await res.json();
     expect(res.status).toBe(500);
-    expect(corpo.error.message).toContain("Atendimento devolvido");
+    expect(corpo.error.message).toContain("Support handed back, but the signal to resume follow-up failed — try again.");
   });
 });

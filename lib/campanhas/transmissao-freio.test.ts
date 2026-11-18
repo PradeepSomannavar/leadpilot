@@ -327,7 +327,7 @@ describe("o que segura a lista antes do envio", () => {
     const { ops, chamadas } = provedor();
     mundo.ops = ops;
     mundo.erroNaListaDeExclusao = { message: "banco fora" };
-    await expect(rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPANHA, AGORA)).rejects.toThrow(/lista de exclusão/);
+    await expect(rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPANHA, AGORA)).rejects.toThrow(/exclusion list/);
     expect(chamadas.criar).toBe(0);
     expect(chamadas.enviar).toBe(0);
     expect(t.campaign_recipients.map((d) => d.status)).toEqual(["pending", "pending", "pending"]);
@@ -695,7 +695,7 @@ describe("quem saiu da lista depois que os telefones subiram", () => {
           return r;
         },
       };
-      await expect(rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPANHA, AGORA)).rejects.toThrow(/lista de exclusão/);
+      await expect(rodarCampanhaEmTransmissao(fakeAdmin(t), CAMPANHA, AGORA)).rejects.toThrow(/exclusion list/);
       expect(p.enviados).toEqual([]);
       expect(t.campaign_recipients.map((d) => d.status)).toEqual(["pending", "pending", "pending"]);
     });

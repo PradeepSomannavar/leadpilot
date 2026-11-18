@@ -37,7 +37,7 @@ describe("as portas que a tela mostra", () => {
   });
 
   it("diz o limite junto com o alcance — abrir e ler são coisas diferentes", () => {
-    expect(portasLegiveis(["navigation.tasks"])).toContain("não lê seus dados");
+    expect(portasLegiveis(["navigation.tasks"])).toContain("Opens Tasks; doesn't read your data.");
   });
 
   it("a ordem é estável: a mesma lista, em qualquer ordem, produz a mesma frase", () => {
@@ -47,6 +47,6 @@ describe("as portas que a tela mostra", () => {
   });
 
   it("lista vazia é dita como vazia, sem inventar alcance", () => {
-    expect(portasLegiveis([])).toContain("Não abre nenhuma tela");
+    expect(portasLegiveis([])).toContain("Doesn't open any screen and doesn't read your data.");
   });
 });

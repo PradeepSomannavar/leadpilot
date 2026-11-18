@@ -19,7 +19,7 @@ describe("explainSendResult — o que o modelo lê", () => {
     const o = explainSendResult({ sent: true, externalId: "wamid.X" });
     expect(o.ok).toBe(true);
     expect(o.retriable).toBe(false);
-    expect(o.message).toMatch(/Não escreva mais nada/i);
+    expect(o.message).toMatch(/Don't write anything else this turn:/i);
   });
 
   it("valor faltando é o ÚNICO caso em que vale tentar de novo", () => {

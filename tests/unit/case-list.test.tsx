@@ -73,7 +73,7 @@ describe("CaseList", () => {
     expect(screen.getByText("No open cases")).toBeInTheDocument();
     // O membro achou que o repasse para humano cairia aqui (DES-49): o texto diz
     // quem abre caso (o interruptor exato) e para onde vai a conversa passada a uma pessoa.
-    const explicacao = screen.getByText(/os casos aparecem aqui/i);
+    const explicacao = screen.getByText(/Cases show up here when a published agent with "Let the agent ask someone for a task and keep talking" turned on asks you for something\./i);
     expect(explicacao.textContent).toContain(
       '"Deixar o agente pedir uma tarefa a alguém e seguir conversando"',
     );

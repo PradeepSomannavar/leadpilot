@@ -39,7 +39,7 @@ describe("a descrição de marcar empurra quem deve remarcar para a ferramenta c
     // A frase que o modelo obedeceu no teste 10 ("é o caminho preferido") só é
     // aceita AO LADO da ressalva: sem ela, a ferramenta vence o prompt.
     if (d.includes("caminho preferido")) {
-      expect(d).toMatch(/remarc/i);
+      expect(d).toMatch(/⚠️ It's NOT for RESCHEDULING:/i);
       expect(d).toContain("crm_reschedule_appointment");
     }
     // De qualquer forma, a ressalva precisa existir — mesmo sem a frase acima.
@@ -63,7 +63,7 @@ describe("a descrição de marcar empurra quem deve remarcar para a ferramenta c
     const id = (crmRescheduleAppointment.inputSchema as { appointment_id: { description?: string } })
       .appointment_id;
     expect(id.description ?? "").toContain("crm_list_appointments");
-    expect(id.description ?? "").toContain("sem `dia`");
+    expect(id.description ?? "").toContain("the appointment, coming from `crm_list_appointments` without `dia` for this conversation — a guessed `dia` returns an empty list and the appointment doesn't show up.");
   });
 
   // ── Rodada 2 (26/10, tarde): a remarcação AGORA é roteada certa, mas MORRE ──
@@ -77,7 +77,7 @@ describe("a descrição de marcar empurra quem deve remarcar para a ferramenta c
     // horário" sem ramo de remarcação. A descrição é lida NA HORA da escolha;
     // o prompt mora 30 mil tokens atrás.
     const d = crmFindFreeSlots.description;
-    expect(d).toMatch(/remarc/i);
+    expect(d).toMatch(/RESCHEDULING — the customer ALREADY has an appointment and asks for another day or time:/i);
     expect(d).toContain("crm_list_appointments");
     expect(d).toContain("crm_reschedule_appointment");
     // A pergunta de ação é o contrato com o turno do aceite: sem ela, o "pode
@@ -93,7 +93,7 @@ describe("a descrição de marcar empurra quem deve remarcar para a ferramenta c
     // ficou no dia antigo. Parar-depois-da-lista é o ponto exato em que o
     // turno morre; o "se a agenda não mudou, avise" da correção deu licença.
     const d = crmListAppointments.description;
-    expect(d).toMatch(/remarc/i);
+    expect(d).toMatch(/When RESCHEDULING this list is step 1, NOT the end of the turn:/i);
     expect(d).toContain("crm_find_free_slots");
     expect(d).toContain("crm_reschedule_appointment");
     // Mover ANTES de falar com a cliente: a ordem é o que falta.
@@ -112,7 +112,7 @@ describe("a descrição de marcar empurra quem deve remarcar para a ferramenta c
     // remarcação — e não apontava ferramenta nenhuma. O modelo leu a descrição
     // NA HORA da escolha; o prompt e a receita moram tokens atrás.
     const d = crmBookAppointment.description;
-    expect(d).toMatch(/remarc/i);
+    expect(d).toMatch(/⚠️ It's NOT for RESCHEDULING:/i);
     expect(d).toContain("crm_reschedule_appointment");
     // O gatilho é a EXISTÊNCIA do compromisso (mesma régua do irmão), não a
     // forma da frase: "muda minha manicure pra sexta" não repete dia e hora.

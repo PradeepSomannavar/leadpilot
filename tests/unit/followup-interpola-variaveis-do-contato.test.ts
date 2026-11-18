@@ -146,7 +146,7 @@ describe("texto fixo do follow-up (#2528)", () => {
   it("⭐ variável sem valor sai da frase com a pontuação vizinha: \"Oi!\"", async () => {
     const payload = await enfileirar("Oi {{primeiro_nome}}!", { contact: { name: null }, lead: null });
 
-    expect(payload.fixed_body).toBe("Hi!");
+    expect(payload.fixed_body).toBe("Oi!");
   });
 
   it("o valor do cadastro entra como TEXTO — passada única, nunca vira modelo", async () => {

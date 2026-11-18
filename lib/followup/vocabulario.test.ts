@@ -310,7 +310,7 @@ describe("a tradução não é o valor cru disfarçado", () => {
     // quebrado devolveria pouca coisa e as varreduras abaixo passariam por
     // omissão — que é exatamente como a lista à mão falhava.
     expect(rotulosPorValor.length).toBeGreaterThan(30);
-    for (const esperado of ["Parou por falha", "Uma saída para cada regra", "Converted", "Contact tag"]) {
+    for (const esperado of ["Parou por falha", "One exit for each rule", "Converted", "Contact tag"]) {
       expect(
         rotulosPorValor.map(([, r]) => r),
         `'${esperado}' não foi colhido — algum mapa ficou fora da varredura`,
@@ -387,8 +387,8 @@ describe("etiqueta é pertinência, não igualdade", () => {
     // pertinência. "é igual a" prometeria outra coisa.
     expect(comparador("tag", "eq").rotulo).toBe("has the tag");
     expect(comparador("tag", "neq").rotulo).toBe("doesn't have the tag");
-    expect(fraseDaCondicao("tag", "eq", "vip")).toBe("O contato tem a etiqueta “vip”");
-    expect(comparador("tag", "eq").rotulo).not.toMatch(/igual/i);
+    expect(fraseDaCondicao("tag", "eq", "vip")).toBe("The contact has the tag “vip”");
+    expect(comparador("tag", "eq").rotulo).not.toMatch(/Equals/i);
   });
 
   it("tag + contains diz o mesmo que eq (o motor não distingue) e não repete no seletor", () => {
@@ -409,7 +409,7 @@ describe("o ramo em frase — o registro do dossiê", () => {
     // O risco do v2 é silencioso: `no_reply` deixa de chegar como `class_match`
     // e vira `branch_id`, então a linha que o tratava fica órfã e a frase vira
     // o identificador — sem exceção nenhuma. Este caso é o que reprova nisso.
-    expect(fraseDoRamo(NO_REPLY_BRANCH_ID)).toBe("quando ninguém responde");
+    expect(fraseDoRamo(NO_REPLY_BRANCH_ID)).toBe("when nobody replies");
     for (const ramo of RESERVED_BRANCH_IDS) {
       expect(fraseDoRamo(ramo), `ramo reservado '${ramo}' sem frase`).toBeTruthy();
       expect(fraseDoRamo(ramo) ?? "", `frase de '${ramo}' devolve o id`).not.toContain(ramo);
@@ -419,8 +419,8 @@ describe("o ramo em frase — o registro do dossiê", () => {
   it("classe da IA e regra do negócio têm moldes DIFERENTES — um só mentiria em metade dos casos", () => {
     // "quando a resposta é “Tem a etiqueta VIP”" não é resposta de ninguém: é
     // regra do negócio. O molde único obrigaria um dos dois lados a mentir.
-    expect(fraseDaClasse("interessado")).toBe("quando a IA classifica a resposta como “interessado”");
-    expect(fraseDaRegraNomeada("Cliente VIP")).toBe("quando vale a regra “Cliente VIP”");
+    expect(fraseDaClasse("interessado")).toBe("when the AI classifies the reply as “interessado”");
+    expect(fraseDaRegraNomeada("Cliente VIP")).toBe("when the rule “Cliente VIP” holds");
     expect(fraseDaClasse("x")).not.toBe(fraseDaRegraNomeada("x"));
   });
 
@@ -436,7 +436,7 @@ describe("o ramo em frase — o registro do dossiê", () => {
     // Quem chama precisa escolher o molde (classe ou regra) com o contexto do
     // NÓ, que este módulo não tem. Devolver texto aqui seria adivinhar.
     expect(fraseDoRamo("br_7f3a")).toBeNull();
-    expect(fraseDoRamo(NO_REPLY_BRANCH_ID)).toBe("quando ninguém responde");
+    expect(fraseDoRamo(NO_REPLY_BRANCH_ID)).toBe("when nobody replies");
   });
 
   it("os dois registros dizem a mesma coisa em tons diferentes, e nenhum é cópia do outro", () => {
@@ -460,36 +460,36 @@ describe("a regra mostra o que a pessoa escolheu, nunca o identificador", () => 
   it("etapa gravada por id aparece pelo nome, com o funil junto", () => {
     // O motor compara `stage_id`; a tela grava o id e LÊ o nome. Sem o nome, o
     // card mostraria o uuid — o defeito que este módulo existe para impedir.
-    expect(fraseDaCondicao("lead_stage", "eq", ID_DA_ETAPA, nomes)).toBe("O lead está na etapa “Pago · Vendas”");
+    expect(fraseDaCondicao("lead_stage", "eq", ID_DA_ETAPA, nomes)).toBe("The lead is in stage “Pago · Vendas”");
     expect(fraseDaRegraSemNome("lead_stage", "neq", ID_DA_ETAPA, nomes)).toBe(
       "quando o lead não está na etapa “Pago · Vendas”",
     );
   });
 
   it("valor que não é id de etapa nenhuma aparece como foi salvo — o texto antigo não some", () => {
-    expect(fraseDaCondicao("lead_stage", "eq", "PAGO", nomes)).toBe("O lead está na etapa “PAGO”");
+    expect(fraseDaCondicao("lead_stage", "eq", "PAGO", nomes)).toBe("The lead is in stage “PAGO”");
   });
 
   it("id de etapa sem nome resolvido nunca vai para a tela", () => {
     // Etapa apagada, de outra org, ou leitura que falhou: o uuid não é nome de
     // nada para quem lê, e aparecer entre aspas o faria parecer um.
     const OUTRO_ID = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
-    expect(fraseDaCondicao("lead_stage", "eq", OUTRO_ID, nomes)).toBe("O lead está na etapa (não encontrada)");
-    expect(fraseDaCondicao("lead_stage", "neq", ID_DA_ETAPA)).toBe("O lead não está na etapa (não encontrada)");
+    expect(fraseDaCondicao("lead_stage", "eq", OUTRO_ID, nomes)).toBe("The lead is in stage (não encontrada)");
+    expect(fraseDaCondicao("lead_stage", "neq", ID_DA_ETAPA)).toBe("The lead isn't in stage (não encontrada)");
   });
 
   it("o nome da etapa só vale para o campo etapa", () => {
     const tudoViraNome = { etapa: () => "NÃO DEVIA APARECER" };
-    expect(fraseDaCondicao("tag", "eq", "vip", tudoViraNome)).toBe("O contato tem a etiqueta “vip”");
-    expect(fraseDaCondicao("last_outcome", "eq", "x", tudoViraNome)).toBe("O desfecho do passo anterior foi “x”");
+    expect(fraseDaCondicao("tag", "eq", "vip", tudoViraNome)).toBe("The contact has the tag “vip”");
+    expect(fraseDaCondicao("last_outcome", "eq", "x", tudoViraNome)).toBe("The previous step's outcome was “x”");
   });
 
   it("regra sem valor diz que falta preencher, em vez de aspas vazias", () => {
     // `“”` se lia como "a etapa de nome vazio" — uma regra que parecia pronta.
-    expect(fraseDaCondicao("lead_stage", "eq", "")).toBe("O lead está na etapa (a preencher)");
-    expect(fraseDaCondicao("tag", "eq", "  ")).toBe("O contato tem a etiqueta (a preencher)");
-    expect(fraseDaCondicao("steps_taken", "gte", "")).toBe("O fluxo já deu pelo menos (a preencher) passos");
-    expect(fraseDaCondicao("lead_stage", "eq", "", nomes)).toBe("O lead está na etapa (a preencher)");
+    expect(fraseDaCondicao("lead_stage", "eq", "")).toBe("The lead is in stage (a preencher)");
+    expect(fraseDaCondicao("tag", "eq", "  ")).toBe("The contact has the tag (a preencher)");
+    expect(fraseDaCondicao("steps_taken", "gte", "")).toBe("The flow has taken at least (a preencher) passos");
+    expect(fraseDaCondicao("lead_stage", "eq", "", nomes)).toBe("The lead is in stage (a preencher)");
   });
 });
 

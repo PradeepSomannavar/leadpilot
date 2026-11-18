@@ -158,7 +158,7 @@ describe("funil arquivado — o caminho de volta (#979)", () => {
     const texto = await mensagem(res);
     // Cita o funil que a pessoa VÊ na lista (o ativo), e dá a saída.
     expect(texto).toContain("GMN antigo");
-    expect(texto).toContain("Renomeie um dos dois");
+    expect(texto).toContain("Rename one of the two before you unarchive this pipeline.");
     expect(db.escritas.filter((e) => e.table === "crm_pipelines")).toHaveLength(0);
   });
 

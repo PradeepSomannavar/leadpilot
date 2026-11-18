@@ -39,7 +39,7 @@ describe("cada causa da parada tem código próprio (#3093)", () => {
     expect(d?.code).toBe("output_truncated");
     // A mesma frase que o painel mostra — e ela NÃO pode dizer que o agente
     // decidiu: a geração foi cortada no teto de tokens de saída.
-    expect(motivoDoVeto(d!.code)!.texto).toMatch(/cortada/i);
+    expect(motivoDoVeto(d!.code)!.texto).toMatch(/Generating the suggestion was cut off at the reply length limit and stopped before proposing anything\./i);
   });
 
   it("⛔ TETO DE PASSOS vira `max_steps_exhausted`, não `no_candidate`", () => {
@@ -53,7 +53,7 @@ describe("cada causa da parada tem código próprio (#3093)", () => {
       }),
     });
     expect(d?.code).toBe("max_steps_exhausted");
-    expect(motivoDoVeto(d!.code)!.texto).toMatch(/teto de passos/i);
+    expect(motivoDoVeto(d!.code)!.texto).toMatch(/The agent used up the configured step cap on lookups and finished without proposing a reply\./i);
   });
 
   it("⛔ as duas paradas NÃO caem no `no_candidate` — é o defeito da issue", () => {
@@ -67,7 +67,7 @@ describe("cada causa da parada tem código próprio (#3093)", () => {
     // Nada de parada nenhuma: o agente encerrou sem escrever e sem impedimento —
     // a saudação automática do WhatsApp Business de quem foi abordado (#3092).
     expect(semCandidato()?.code).toBe("no_candidate");
-    expect(motivoDoVeto("no_candidate")!.texto).toMatch(/decidiu não responder/);
+    expect(motivoDoVeto("no_candidate")!.texto).toMatch(/The agent decided not to reply:/);
   });
 
   it("o truncamento tem precedência sobre o teto de passos", () => {

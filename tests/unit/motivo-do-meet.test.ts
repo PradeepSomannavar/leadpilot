@@ -31,7 +31,7 @@ describe("o motivo da recusa chega inteiro à tela", () => {
   it("⛔ `meet_conversation_stale` — o caso medido em produção", () => {
     const m = motivoDoMeet({ message: "meet_conversation_stale" });
     expect(m.codigo).toBe("meet_conversation_stale");
-    expect(m.texto).toMatch(/atendimento desta conversa mudou/i);
+    expect(m.texto).toMatch(/The support handling this conversation changed\./i);
   });
 
   it("⛔ a recusa NÃO menciona link — compromisso presencial não tem nenhum (#2188)", () => {
@@ -46,7 +46,7 @@ describe("o motivo da recusa chega inteiro à tela", () => {
     // só repetir o que a tela já dizia.
     const m = motivoDoMeet({ message: "meet_conversation_stale" });
     expect(m.texto).not.toMatch(/link/i);
-    expect(m.texto).toMatch(/atendimento desta conversa mudou/i);
+    expect(m.texto).toMatch(/The support handling this conversation changed\./i);
     expect(m.texto).toMatch(/autorize o envio de novo/i);
   });
 
@@ -81,7 +81,7 @@ describe("o motivo da recusa chega inteiro à tela", () => {
       motivoDoMeet({ message: "meet_conversation_unavailable" }).texto,
     ];
     expect(new Set(frases).size).toBe(3);
-    expect(frases[1]).toMatch(/duas etapas/i);
+    expect(frases[1]).toMatch(/Confirm two-step verification in this session to send the link\./i);
   });
 
   it("lê o motivo também quando ele vem dentro de uma mensagem maior", () => {
@@ -122,7 +122,7 @@ describe("o motivo da recusa chega inteiro à tela", () => {
     // etapas", não a frase genérica dos três motivos do 42501.
     const m = motivoDoMeet({ message: "meet_mfa_required", code: "42501" });
     expect(m.codigo).toBe("mfa_required");
-    expect(m.texto).toMatch(/duas etapas/i);
+    expect(m.texto).toMatch(/Confirm two-step verification in this session to send the link\./i);
   });
 
   it("CONTROLE: erro DESCONHECIDO continua 500 e continua repetindo", () => {
@@ -149,7 +149,7 @@ describe("o motivo da recusa chega inteiro à tela", () => {
     // O banco, chamado sem disputa, responde em 19 MILISSEGUNDOS.
     const m = motivoDoMeet({ message: "meet_ocupado" });
     expect(m.codigo).toBe("meet_ocupado");
-    expect(m.texto).toMatch(/atendid|instante|segundos/i);
+    expect(m.texto).toMatch(/This client is being helped right now\./i);
   });
 
   it("⛔ e ele NAO repete — repetir e o que alimentava a fila", () => {

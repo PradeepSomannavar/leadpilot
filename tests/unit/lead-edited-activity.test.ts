@@ -20,7 +20,7 @@ describe("a edição humana na timeline", () => {
     // "dados alterados" sozinho não muda o que ninguém faz a seguir: saber que
     // mudou o VALOR é diferente de saber que mudou a descrição.
     expect(listaLegivel(["value_cents"])).toBe("o valor");
-    expect(listaLegivel(["title", "value_cents"])).toBe("o título e o valor");
+    expect(listaLegivel(["title", "value_cents"])).toBe("the title e o valor");
     expect(listaLegivel(["title", "tags", "owner_user_id"])).toBe(
       "o título, as tags e o responsável",
     );
@@ -31,7 +31,7 @@ describe("a edição humana na timeline", () => {
     // Sumir seria pior: a frase diria menos do que de fato aconteceu, e quem
     // lesse concluiria que aquele campo não foi tocado.
     expect(listaLegivel(["campo_novo"])).toBe("campo_novo");
-    expect(listaLegivel(["title", "campo_novo"])).toBe("o título e campo_novo");
+    expect(listaLegivel(["title", "campo_novo"])).toBe("the title e campo_novo");
   });
 
   it("lista vazia não vira frase quebrada", () => {

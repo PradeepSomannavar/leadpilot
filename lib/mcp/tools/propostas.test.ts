@@ -696,7 +696,7 @@ describe("crm_draft_proposal", () => {
     expect(r.motivo).toBe("briefing_incompleto");
     expect(r.faltando).toEqual(["prazo", "referencia"]);
     expect(r.error).toContain("Deadline");
-    expect(r.error).toContain("Referência");
+    expect(r.error).toContain("Reference");
     expect(mundo.propostaCriada).toBeNull();
   });
 
@@ -1063,6 +1063,6 @@ describe("crm_preparar_proposta", () => {
     };
     const mundo = montarMundoDeFerramenta();
     const r = await crmPrepararProposta.handler({}, { ...mundo.ctx, supabase });
-    expect(r).toEqual({ error: "Propostas estão desligadas nesta organização." });
+    expect(r).toEqual({ error: "Proposals are turned off in this organization." });
   });
 });

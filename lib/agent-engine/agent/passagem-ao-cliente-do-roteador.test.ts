@@ -165,13 +165,13 @@ describe('o bloco do AGENTE quando o cliente JÁ foi avisado (#4363)', () => {
 
   it('desligada (padrão): o agente novo se apresenta, como antes', () => {
     const bloco = montarBlocoDePassagemDoRoteador(passagem, 'en');
-    expect(bloco).toMatch(/ainda NÃO foi avisado/);
+    expect(bloco).toMatch(/The customer has NOT been told about the switch yet\./);
     expect(bloco).toMatch(/Apresente-se ao cliente/);
   });
 
   it('avisado: manda NÃO repetir o aviso — senão o cliente lê duas passagens', () => {
     const bloco = montarBlocoDePassagemDoRoteador(passagem, 'en', true);
-    expect(bloco).toMatch(/JÁ foi avisado/);
+    expect(bloco).toMatch(/The customer was ALREADY told about the switch by an automatic message from this number\./);
     expect(bloco).not.toMatch(/ainda NÃO foi avisado/);
     expect(bloco).not.toMatch(/Apresente-se ao cliente/);
     expect(bloco).toMatch(/NÃO se apresente de novo/);

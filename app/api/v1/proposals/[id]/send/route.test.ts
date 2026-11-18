@@ -872,7 +872,7 @@ it("proposta SEM template_slug: o envio é RECUSADO com 422 e nada acontece (C1 
   const res = await mundo.POST();
   expect(res.status).toBe(422);
   const body = await res.json();
-  expect(body.error.message).toContain("modelo da proposta");
+  expect(body.error.message).toContain("Choose and confirm the proposal's template before sending.");
   expect(mundo.numeroFoiAlocado).toBe(false);
   expect(mundo.mensagemEnviada).toBe(false);
   expect(mundo.pdfFoiGerado).toBe(false);
@@ -909,7 +909,7 @@ it("recusa enviar proposta com modelo escolhido e campo do documento sem preench
   const res = await mundo.POST();
   expect(res.status).toBe(422);
   const body = await res.json();
-  expect(body.error.message).toContain("documento");
+  expect(body.error.message).toContain("document field(s) are missing before sending:");
   expect(mundo.mensagemEnviada).toBe(false);
   expect(mundo.numeroFoiAlocado).toBe(false);
 });
@@ -938,7 +938,7 @@ it("não deixa passar por pendência quem não tem modelo escolhido: a recusa é
   const body = await res.json();
   // A recusa de pendência NOMEARIA campos do documento; aqui o que falta é o
   // modelo, e a frase tem que dizer isso — senão a pessoa sai caçando campo.
-  expect(body.error.message).toContain("modelo da proposta");
+  expect(body.error.message).toContain("Choose and confirm the proposal's template before sending.");
   expect(body.error.message).not.toContain("campo(s) do documento");
   expect(mundo.numeroFoiAlocado).toBe(false);
 });

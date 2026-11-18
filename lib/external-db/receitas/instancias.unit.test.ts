@@ -47,7 +47,7 @@ describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
     });
 
     expect(Object.keys(motivos)).toContain("categorias.0.taxonomia");
-    expect(motivos["categorias.0.taxonomia"]?.[0]).toContain("nome da categoria");
+    expect(motivos["categorias.0.taxonomia"]?.[0]).toContain("category name");
     // E o pedaço sozinho NÃO aparece: ele não diz onde falhou.
     expect(motivos["taxonomia"]).toBeUndefined();
   });
@@ -58,7 +58,7 @@ describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
       esconder: { meta_key: "situação do imóvel", valores: ["vendido"] },
     });
     expect(Object.keys(campo)).toContain("esconder.meta_key");
-    expect(campo["esconder.meta_key"]?.[0]).toContain("nome do campo");
+    expect(campo["esconder.meta_key"]?.[0]).toContain("field name");
 
     const ocultar = motivosDe({
       ...FIXOS_OK,

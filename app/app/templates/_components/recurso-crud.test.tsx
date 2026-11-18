@@ -400,7 +400,7 @@ describe("criar o recurso pela tela (#2833)", () => {
     expect(botao).toHaveAttribute("data-recurso-tipo", "texto");
     // E o texto que o clique entrega é o corpo INTERPOLADO — o mesmo caminho do
     // `/` (fatia 1), não uma cópia própria da barra.
-    expect(payloadDeUso(lista[0]!, { name: "Ana Paula" }).texto).toBe("Oi Ana, tudo bem?");
+    expect(payloadDeUso(lista[0]!, { name: "Ana Paula" }).texto).toBe("Hi Ana, how are you?");
   });
 
   it("(2) recurso de ÁUDIO: linha sem texto + mídia de áudio, e NADA é enviado", async () => {

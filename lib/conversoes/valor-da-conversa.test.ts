@@ -111,7 +111,7 @@ describe("lerValorDaConversa", () => {
 
     const r = await lerValorDaConversa(admin, ORG, CONTATO, "BRL", { chamarModelo });
 
-    expect(r).toEqual({ ok: false, motivo: "A IA não encontrou o valor da venda dito na conversa." });
+    expect(r).toEqual({ ok: false, motivo: "The AI didn't find the sale amount stated in the conversation." });
   });
 
   it("falha da IA (orçamento, provedor) nunca lança: vira motivo", async () => {

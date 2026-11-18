@@ -53,7 +53,7 @@ describe("caso 1 — chave ligada: a descrição fica igual à de hoje", () => {
     const tools = ferramentas(DESCRICAO_LIGADA);
     aplicaAChaveDeAssuntoJuridico(tools, true);
     expect(tools.request_human_handoff).toMatchObject({ description: DESCRICAO_LIGADA });
-    expect(DESCRICAO_LIGADA).toContain("questão jurídica/financeira sensível");
+    expect(DESCRICAO_LIGADA).toContain("(serious complaint, sensitive legal/financial issue)");
   });
 
   it("a descrição estática do módulo é a da função do lado ligado (uma fonte só)", () => {
@@ -77,7 +77,7 @@ describe("caso 2 — chave desligada: sem 'jurídica' e com a frase nova", () =>
       "jurídica",
     );
     expect(depois).toContain(
-      "assunto jurídico é o trabalho normal deste atendimento e não é, sozinho, motivo para passar a conversa",
+      "(serious complaint, sensitive financial issue; a legal matter is this service's normal work and isn't, on its own, a reason to hand over the conversation)",
     );
     // O resto da instrução continua: reclamação séria, financeira sensível,
     // pedido da pessoa e limite. O desenho tira SÓ o jurídico.

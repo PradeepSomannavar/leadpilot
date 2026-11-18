@@ -20,7 +20,7 @@ describe("montarTranscricao", () => {
       { direction: "inbound", body: "  " },
       { direction: "outbound", body: "Hi!" },
     ]);
-    expect(t).toBe("Atendente: Oi!");
+    expect(t).toBe("Agent: Hi!");
   });
 
   it("lista vazia devolve string vazia", () => {

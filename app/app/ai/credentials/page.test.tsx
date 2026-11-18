@@ -106,7 +106,7 @@ describe("#4438 IA › Credenciais — a tela diz que a assinatura do ChatGPT ex
     const aviso = screen.getByTestId("aviso-login-codex-desligado");
     // (a) o que a assinatura faz.
     expect(aviso, "o aviso não diz o que a assinatura do ChatGPT faz").toHaveTextContent(
-      /assinatura do ChatGPT/i,
+      /ChatGPT subscription/i,
     );
     expect(aviso).toHaveTextContent(/conta do ChatGPT/i);
     // (b) que vem desligada de fábrica.
@@ -115,7 +115,7 @@ describe("#4438 IA › Credenciais — a tela diz que a assinatura do ChatGPT ex
     );
     expect(aviso).toHaveTextContent(/fábrica/i);
     // (c) onde se liga.
-    expect(aviso, "o aviso não diz onde o recurso se liga").toHaveTextContent(/Recursos opcionais/i);
+    expect(aviso, "o aviso não diz onde o recurso se liga").toHaveTextContent(/Optional features/i);
     expect(aviso).toHaveTextContent("/admin/sistema");
     // (d) quem não é admin pede a quem administra.
     expect(aviso, "o aviso não diz a quem pedir").toHaveTextContent(/peça/i);

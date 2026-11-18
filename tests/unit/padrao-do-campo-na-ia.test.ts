@@ -233,7 +233,7 @@ describe("regex inválida configurada — a IA não grava nada na chave e avisa"
     expect(resultado.custom_fields).toEqual({});
     expect(resultado.recusados).toHaveLength(1);
     expect(resultado.recusados[0]?.motivo).toBe("padrao_invalido");
-    expect(resultado.recusados[0]?.mensagem).toContain("inválido");
+    expect(resultado.recusados[0]?.mensagem).toContain("invalid");
     expect(resultado.recusados[0]?.mensagem).toContain("Idades das crianças");
   });
 });

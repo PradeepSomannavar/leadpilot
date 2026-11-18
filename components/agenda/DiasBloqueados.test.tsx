@@ -215,7 +215,7 @@ describe("Dias fora da rotina — fechar só algumas horas", () => {
     montar();
 
     await u.selectOptions(screen.getByTestId("modo-do-dia"), "fechar-horas");
-    expect(screen.getByTestId("explica-fechar-horas")).toHaveTextContent("O resto do dia segue a jornada de sempre.");
+    expect(screen.getByTestId("explica-fechar-horas")).toHaveTextContent("The rest of the day follows the usual working hours.");
     await u.type(screen.getByLabelText("Day"), "2026-11-03");
     await u.clear(screen.getByLabelText("From"));
     await u.type(screen.getByLabelText("From"), "14:00");

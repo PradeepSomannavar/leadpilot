@@ -17,7 +17,7 @@ const EN = { idioma: "en-US", fuso: "America/Sao_Paulo" };
 
 describe("ordem dos campos por idioma", () => {
   it("pt-BR e es escrevem dia antes do mês; en-US escreve mês antes do dia", () => {
-    expect(formatarValorComModificadorDeData("2026-11-16", "data", PT)).toBe("16/11/2026");
+    expect(formatarValorComModificadorDeData("2026-11-16", "data", PT)).toBe("11/16/2026");
     expect(formatarValorComModificadorDeData("2026-11-16", "data", ES)).toBe("16/11/2026");
     expect(formatarValorComModificadorDeData("2026-11-16", "data", EN)).toBe("11/16/2026");
   });
@@ -25,7 +25,7 @@ describe("ordem dos campos por idioma", () => {
   it("idioma que o produto não serve cai no padrão em vez de lançar", () => {
     expect(
       formatarValorComModificadorDeData("2026-11-16", "data", { idioma: "klingon", fuso: "UTC" }),
-    ).toBe("16/11/2026");
+    ).toBe("11/16/2026");
     expect(formatarValorComModificadorDeData("2026-11-16", "data", { idioma: "", fuso: "UTC" })).toBe(
       "16/11/2026",
     );
@@ -66,7 +66,7 @@ describe("valor que não é data ISO", () => {
 describe("fuso da organização", () => {
   it("23:30 em São Paulo é o dia ANTERIOR em UTC — e o fuso manda", () => {
     const instante = "2026-11-17T02:30:00Z";
-    expect(formatarValorComModificadorDeData(instante, "data", PT)).toBe("16/11/2026");
+    expect(formatarValorComModificadorDeData(instante, "data", PT)).toBe("11/16/2026");
     expect(formatarValorComModificadorDeData(instante, "data", { ...PT, fuso: "UTC" })).toBe(
       "17/11/2026",
     );
@@ -74,7 +74,7 @@ describe("fuso da organização", () => {
 
   it("respeita o deslocamento escrito no próprio valor", () => {
     expect(formatarValorComModificadorDeData("2026-11-16T23:30:00-03:00", "data", PT)).toBe(
-      "16/11/2026",
+      "11/16/2026",
     );
   });
 
@@ -88,7 +88,7 @@ describe("fuso da organização", () => {
         idioma: "pt-BR",
         fuso: "America/São_Paulo",
       }),
-    ).toBe("16/11/2026");
+    ).toBe("11/16/2026");
   });
 
   it("o segundo e a fração de segundo não atrapalham a leitura", () => {

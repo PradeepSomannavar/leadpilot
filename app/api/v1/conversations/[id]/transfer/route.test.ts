@@ -407,7 +407,7 @@ describe("#3732 — o número que mudou entra na linha do tempo", () => {
     const res = await transferir();
 
     expect(res.status).toBe(200);
-    expect(atividadeDaTroca().motivo).toContain("Continua pelo número de Bruno Vendedor");
+    expect(atividadeDaTroca().motivo).toContain("Continues through Bruno Vendedor's number");
     expect(atividadeDaTroca().payload).toMatchObject({
       to_user_id: DESTINO,
       numero_anterior: NUMERO_ANTIGO,

@@ -36,7 +36,7 @@ describe("porExtenso", () => {
     [21000, "vinte e um mil"],
     [100000, "cem mil"],
     [999999, "novecentos e noventa e nove mil novecentos e noventa e nove"],
-    [1000000, "um milhão"],
+    [1000000, "one million"],
     [2000000, "dois milhões"],
   ])("%i → %s", (n, esperado) => {
     expect(porExtenso(n)).toBe(esperado);

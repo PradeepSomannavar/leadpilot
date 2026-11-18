@@ -119,7 +119,7 @@ describe("criação conversacional apenas propõe", () => {
     );
     expect(reply.ready).toBe(false);
     expect(reply.choices).toEqual([
-      { label: "Canal comercial", value: "Use a conexão Canal comercial." },
+      { label: "Canal comercial", value: "Use the connection Canal comercial." },
     ]);
   });
   it.each([
@@ -192,7 +192,7 @@ describe("criação conversacional apenas propõe", () => {
         .mockResolvedValue({ query: vi.fn().mockResolvedValue({ rows: [] }), release }),
     };
     await expect(chatAboutAgent(pool as never, org, input, () => true)).rejects.toThrow(
-      "Campanha não encontrada",
+      "Campaign not found",
     );
     expect(mocks.call).not.toHaveBeenCalled();
     expect(release).toHaveBeenCalledOnce();

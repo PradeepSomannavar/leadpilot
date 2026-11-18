@@ -60,7 +60,7 @@ describe("lerPlanilha — coluna de foto por URL", () => {
     expect(erros).toHaveLength(1);
     expect(erros[0]!.linha).toBe(2);
     expect(erros[0]!.motivo).toBe(
-      "a linha traz 6 fotos — o produto aceita até 5. Deixe as 5 primeiras na coluna.",
+      "the row has 6 photos — the product accepts up to 5. Keep the first 5 in the column.",
     );
   });
 
@@ -71,7 +71,7 @@ describe("lerPlanilha — coluna de foto por URL", () => {
 
     expect(produtos).toEqual([]);
     expect(erros[0]!.motivo).toBe(
-      'foto não reconhecida ("www.cdn.revenda.com.br/frente.jpg") — use o endereço completo, começando com http:// ou https://',
+      'photo not recognized ("www.cdn.revenda.com.br/frente.jpg") — use the full address, starting with http:// or https://',
     );
   });
 

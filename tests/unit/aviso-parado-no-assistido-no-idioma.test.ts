@@ -65,7 +65,7 @@ describe("aviso de automação parada no assistido", () => {
     await avisarAcoesParadas(admin(null), { ...entrada, ruleName: "Sent proposal", tipos: ["send_email"] });
     expect(inseridos[0]!.title).toBe("Automation waiting for approval to talk to the customer");
     expect(inseridos[0]!.body).toBe(
-      'Uma ação da IA no modo assistido disparou a automação "Proposta enviada", e o que fala com o cliente ficou parado (e-mail). O resto da automação já rodou. Dispare se quiser que a mensagem saia; marque como resolvido para descartar.',
+      'An AI action in assisted mode triggered the automation "Proposta enviada", and what talks to the customer was held (e-mail). The rest of the automation already ran. Send it if you want the message to go out; mark it as resolved to dismiss.',
     );
   });
 });

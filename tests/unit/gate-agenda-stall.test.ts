@@ -198,7 +198,7 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.code).toBe("agenda_stall_sem_ferramenta");
-    expect(v.reason).toContain("afirmou");
+    expect(v.reason).toContain("You claimed a time is confirmed/booked without having called `crm_find_free_slots`, `crm_book_appointment`, `crm_reschedule_appointment` ou `crm_find_and_book_appointment` THIS turn.");
   });
 
   it("veta a variante 'está certinho' (segunda frase medida do mesmo incidente)", () => {
@@ -504,7 +504,7 @@ describe("teste 10 do aceite — 'Confirmado: dia/hora' abrindo a frase é afirm
     expect(v.code).toBe("agenda_stall_sem_ferramenta");
     // O ramo é o `confirmedSemChecar`: a razão tem de dizer que ELE AFIRMOU, não que
     // prometeu verificar — e nomear as ferramentas de agenda do agente.
-    expect(v.reason).toContain("afirmou");
+    expect(v.reason).toContain("You claimed a time is confirmed/booked without having called `crm_find_free_slots`, `crm_book_appointment`, `crm_reschedule_appointment` ou `crm_find_and_book_appointment` THIS turn.");
     expect(v.reason).toContain("crm_reschedule_appointment");
   });
 

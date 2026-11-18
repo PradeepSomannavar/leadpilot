@@ -190,7 +190,7 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     const form = document.querySelector('[data-formulario-do-modelo="editar"]') as HTMLElement;
     const salvar = within(form).getByRole("button", { name: "Save and submit for review" });
 
-    expect(within(form).getByText(/A variável 1 do corpo está sem exemplo/)).toBeTruthy();
+    expect(within(form).getByText(/Body variable 1 has no example\./)).toBeTruthy();
     expect((salvar as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(within(form).getByLabelText("Exemplo do valor 1"), { target: { value: "Ana" } });

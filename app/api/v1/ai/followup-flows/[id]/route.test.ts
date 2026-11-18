@@ -50,7 +50,7 @@ describe("PATCH /api/v1/ai/followup-flows/[id]", () => {
     );
     expect(res.status).toBe(422);
     const corpo = (await res.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("palavra-gatilho");
+    expect(corpo.error.message).toContain("The support script starts with a trigger word or the router, not a follow-up trigger.");
     expect(deps.audit).not.toHaveBeenCalled();
   });
 });

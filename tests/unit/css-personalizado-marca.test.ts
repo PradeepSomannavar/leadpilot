@@ -99,7 +99,7 @@ describe("CSS personalizado da instalação", () => {
   });
 
   it("recusa seletor vazio, sintaxe inválida e folhas acima de 16 KB", () => {
-    expect(validarCssPersonalizado(".x { color: red;").erro).toMatch(/sintaxe inválida/i);
+    expect(validarCssPersonalizado(".x { color: red;").erro).toMatch(/The CSS has invalid syntax\./i);
     expect(validarCssPersonalizado(".x { color: red; }\nbody {color: blue}").css).toBeNull();
     expect(
       validarCssPersonalizado(`.x { color: ${"a".repeat(CSS_PERSONALIZADO_MAX_BYTES)}; }`).erro,

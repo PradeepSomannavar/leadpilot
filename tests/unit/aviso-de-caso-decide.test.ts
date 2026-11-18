@@ -646,7 +646,7 @@ describe("aviso ao suporte — RESPONDER/PERGUNTAR só para o número da empresa
     expect(estado.enviados).toHaveLength(1);
     expect(estado.enviados[0]?.to).toBe("5531988881111@c.us");
     expect(estado.enviados[0]?.body).not.toContain("RESPONDER");
-    expect(estado.enviados[0]?.body).toContain("Responder aqui não chega ao cliente");
+    expect(estado.enviados[0]?.body).toContain("Replying here doesn't reach the client — open the link to reply.");
   });
 
   it("aviso para o número da empresa continua ensinando o comando", async () => {
@@ -695,7 +695,7 @@ describe("aviso ao suporte — RESPONDER/PERGUNTAR só para o número da empresa
       expect(estado.enviados[0]?.body).toContain("Prefiro a segunda opção");
       expect(estado.enviados[0]?.body).not.toContain("RESPONDER");
       expect(estado.enviados[0]?.body).not.toContain("ATUALIZACAO");
-      expect(estado.enviados[0]?.body).toContain("Responder aqui não chega ao cliente");
+      expect(estado.enviados[0]?.body).toContain("Replying here doesn't reach the client — open the link to reply.");
     });
 
     it("sem responsável com número, recua ao número da empresa e ensina o comando preso à resposta", async () => {

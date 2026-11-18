@@ -84,7 +84,7 @@ describe("casePromiseGate — retorno do assistente com os casos DESLIGADOS (#29
     if (!verdict.pass) {
       expect(verdict.code).toBe("followup_promise_without_followup");
       expect(verdict.reason).not.toMatch(/schedule_followup/);
-      expect(verdict.reason).toMatch(/[Rr]eformule/);
+      expect(verdict.reason).toMatch(/Rephrase the message without promising to get back\./);
     }
   });
 

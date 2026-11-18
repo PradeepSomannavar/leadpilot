@@ -182,7 +182,7 @@ it("provedor fora do ar no PUT: lança, para o chamador decidir", async () => {
   const { db } = fakeDb([canal]);
 
   await expect(ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL)).rejects.toThrow(
-    "O provedor não concluiu a operação (HTTP 500).",
+    "The provider didn't complete the operation (HTTP 500).",
   );
 });
 

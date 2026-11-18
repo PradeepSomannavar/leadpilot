@@ -110,7 +110,7 @@ describe("o espelho do funil traduz o não-movimento em AÇÃO para o humano (#9
     // O rótulo é ELE MESMO (traduzido da tabela do espelho, não o
     // `crm_error` de "motivo não traduzido: ..."), e o detalhe diz o que falta.
     expect(r.reason).toBe("perda_sem_motivo");
-    expect(r.detail).toContain("motivo");
+    expect(r.detail).toContain("the destination stage closes the deal as lost, and losing requires a reason the assistant can't choose");
   });
 
   it("a recusa de negócio NÃO é incidente: não vira `crm_error`", async () => {

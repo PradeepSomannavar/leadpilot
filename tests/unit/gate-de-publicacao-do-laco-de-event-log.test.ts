@@ -88,7 +88,7 @@ describe("o sinal de prontidão do laço do event_log (#604)", () => {
     // Se a marca virasse literal solto no meio do log e no meio do fluxo, a
     // sonda poderia procurar por uma string que ninguém emite — e passar verde
     // sobre um laço morto. Uma constante, um lugar.
-    expect(MARCA_LACO_CARREGADO).toMatch(/event-log drain: laço carregado/);
+    expect(MARCA_LACO_CARREGADO).toMatch(/event-log drain: loop loaded/);
     expect(SONDA).toContain("MARCA_LACO_CARREGADO");
     expect(SONDA).toContain("carregarDepsDoLaco(");
     expect(FLUXO).toContain(MARCA_LACO_CARREGADO);

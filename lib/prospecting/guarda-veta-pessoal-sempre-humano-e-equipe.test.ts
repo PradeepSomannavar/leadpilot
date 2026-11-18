@@ -356,7 +356,7 @@ describe("a guarda da abordagem fria veta as três marcas, no escopo do candidat
     estado.conversation.last_outbound_at = new Date().toISOString();
     const erro = await assertProspectingDelivery(clienteDoSupa() as never, ctx).catch((e: unknown) => e);
     expect((erro as ProspectingError).message).toBe(
-      "Contato já atendido, assumido por humano ou sem autorização para esta abordagem.",
+      "Contact already served, taken over by a human or without authorization for this outreach.",
     );
     expect((erro as ProspectingError).escopo).toBe("campanha");
   });
@@ -364,7 +364,7 @@ describe("a guarda da abordagem fria veta as três marcas, no escopo do candidat
   it("falhar fechado: sem ler as listas da organização, a abordagem não sai (escopo campanha)", async () => {
     estado.erroDaOrganizacao = true;
     const erro = await assertProspectingDelivery(clienteDoSupa() as never, ctx).catch((e: unknown) => e);
-    expect((erro as ProspectingError).message).toBe("Campanha pausada ou dados indisponíveis.");
+    expect((erro as ProspectingError).message).toBe("Campaign paused or data unavailable.");
     expect((erro as ProspectingError).escopo).toBe("campanha");
   });
 
@@ -425,7 +425,7 @@ describe("pelo tick: a empresa vetada fica `failed` com o motivo e a campanha se
     const pausou = db.query.mock.calls.find(([q]) =>
       String(q).includes("update prospecting_campaigns set status='paused'"),
     );
-    expect(pausou?.[1]?.[2]).toBe("Campanha pausada ou dados indisponíveis.");
+    expect(pausou?.[1]?.[2]).toBe("Campaign paused or data unavailable.");
   });
 
   it("controle: contato limpo recebe a abordagem pelo mesmo caminho", async () => {

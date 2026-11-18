@@ -85,7 +85,7 @@ describe("action `select` no schema", () => {
 describe("decisão da ativação (função pura)", () => {
   it("o não-marcado NUNCA entra na fila — vai para Não abordado com o motivo exato", () => {
     expect(razaoDeAbordarSelecionado(false)).toBe(RAZAO_NAO_SELECIONADA);
-    expect(RAZAO_NAO_SELECIONADA).toBe("Não selecionada pelo operador.");
+    expect(RAZAO_NAO_SELECIONADA).toBe("Not selected by the operator.");
   });
 
   it("o marcado segue o caminho normal (a função não inventa motivo)", () => {
@@ -117,8 +117,8 @@ describe("a ativação cola a decisão na fila (leitura do store.ts)", () => {
   });
 
   it("os motivos pré-existentes de `skipped` continuam lá (a seleção não suprime o resto)", () => {
-    expect(fonte).toMatch(/Sem telefone brasileiro válido\./);
-    expect(fonte).toMatch(/Contato já existe no CRM; atendimento preservado\./);
+    expect(fonte).toMatch(/No valid Brazilian phone number\./);
+    expect(fonte).toMatch(/Contact already exists in the CRM; conversation kept\./);
   });
 });
 

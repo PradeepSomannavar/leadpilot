@@ -83,7 +83,7 @@ describe("o fechamento do turno corrige antes de repetir o turno", () => {
     const [assistente, correcao] = m.chamadas[1]!;
     expect(assistente).toEqual({ role: "assistant", content: COM_CHAVE_A_MAIS });
     expect(correcao!.role).toBe("user");
-    expect(correcao!.content).toContain("declaracao: unrecognized_keys (campos que não existem: observacoes)");
+    expect(correcao!.content).toContain("declaracao: unrecognized_keys (fields that don't exist: observacoes)");
     // E diz os nomes CERTOS — medido com GPT-5.6 Luna: o erro é traduzir "intencoes"
     // para "intenciones"; a correção genérica corrigiu 1 de 5, esta 14 de 14.
     expect(correcao!.content).toContain(
@@ -102,7 +102,7 @@ describe("o fechamento do turno corrige antes de repetir o turno", () => {
   it("recusado duas vezes: sobe o mesmo erro de antes, e a fila re-tenta o turno como sempre", async () => {
     const m = modelo(COM_CHAVE_A_MAIS, "sem json nenhum");
     await expect(fecharOTurno({ pedir: m.pedir })).rejects.toThrow(
-      "fechamento do turno sem JSON de checkpoint — run re-tentado pela fila",
+      "turn closing without checkpoint JSON — run retried by the queue",
     );
     expect(m.pedir).toHaveBeenCalledTimes(2);
   });
@@ -210,7 +210,7 @@ describe("a reserva de formato do fechamento", () => {
     const ponto = noModelo("barato", COM_CHAVE_A_MAIS, COM_CHAVE_A_MAIS);
     await expect(
       fecharOTurno({ pedir: ponto.pedir, reserva: { modelo: "agente", pedir: async () => ({ text: "sem json nenhum", callId: "call-3", model: "agente" }) } }),
-    ).rejects.toThrow("fechamento do turno sem JSON de checkpoint — run re-tentado pela fila");
+    ).rejects.toThrow("turn closing without checkpoint JSON — run retried by the queue");
   });
 
   it("cerca: falha do fornecedor na 1ª chamada sobe na hora, sem correção nem reserva", async () => {

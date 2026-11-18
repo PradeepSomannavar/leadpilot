@@ -42,7 +42,7 @@ describe("rótulos das variáveis", () => {
       { key: "titulo", label: "Título do anúncio" },
       { key: "endereco_do_imovel", label: "Endereço do imóvel" },
     ]);
-    expect(rotulos["lead.titulo"]).toBe("Título do negócio");
+    expect(rotulos["lead.titulo"]).toBe("Deal title");
     expect(rotulos["lead.endereco_do_imovel"]).toBe("Endereço do imóvel");
   });
 });

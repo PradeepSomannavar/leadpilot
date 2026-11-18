@@ -61,7 +61,7 @@ describe("avaliação da resposta no botão Testar", () => {
   it("não promete ausência de custo nem confunde checagem textual com prévia do motor", () => {
     const r = avaliarRespostaDeTeste("olá");
     const semantico = r.naoAvaliados.find((n) => n.gate === "semantic_promise");
-    expect(semantico?.porque).toContain("checagem textual");
+    expect(semantico?.porque).toContain("this text check doesn't call a model; the engine preview may call an additional model");
     expect(semantico?.porque).not.toMatch(/não gasta|sem (?:chamada|custo)/i);
     expect(semantico?.porque).toMatch(/modelo|prévia/i);
   });

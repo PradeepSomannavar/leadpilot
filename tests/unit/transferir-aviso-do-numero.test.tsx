@@ -86,7 +86,7 @@ describe("#3732 — o aviso do número no diálogo de Transferir", () => {
     await escolherAna();
 
     const aviso = await screen.findByTestId("aviso-numero-atual-da-transferencia");
-    expect(aviso).toHaveTextContent("A conversa continua no número em que está");
+    expect(aviso).toHaveTextContent("The conversation continues on its current number:");
     // E não promete uma troca que não vai acontecer.
     expect(screen.queryByTestId("aviso-numero-da-transferencia")).toBeNull();
   });

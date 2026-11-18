@@ -158,7 +158,7 @@ describe("corpo limitado e resultado incerto", () => {
     const result = extensionFailure(new Error("segredo ou corpo do catálogo"));
     expect(result.status).toBe(503);
     const body = await result.text();
-    expect(body).toContain("histórico");
+    expect(body).toContain("history");
     expect(body).not.toContain("segredo");
     expect(JSON.stringify(mocks.log.mock.calls)).not.toContain("segredo");
   });

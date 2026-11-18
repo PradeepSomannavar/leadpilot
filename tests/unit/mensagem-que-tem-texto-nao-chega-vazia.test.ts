@@ -116,7 +116,7 @@ describe("a abertura não anuncia mensagem vazia quando ela tem texto", () => {
       texto,
     );
 
-    expect(abertura).toContain("## Mensagem atual do cliente — fonte prioritária");
+    expect(abertura).toContain("## The customer's current message — priority source");
     expect(abertura).not.toContain("Não há texto utilizável");
     expect(abertura).toContain(TRANSCRICAO);
   });

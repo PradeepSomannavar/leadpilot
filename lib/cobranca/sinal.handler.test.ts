@@ -50,7 +50,7 @@ describe("cobrancaSinalHandler", () => {
   it("leitura do provedor falhou por instabilidade: error (o dreno aplica o backoff e, no teto, avisa event_dead)", async () => {
     h.linha = { relida_em: null };
     h.sincronizar.mockResolvedValue({ tipo: "falhou", erro: "provedor_fora", transitorio: true });
-    expect(await cobrancaSinalHandler.handle(linha())).toMatchObject({ status: "error", detail: "leitura do provedor falhou: provedor_fora" });
+    expect(await cobrancaSinalHandler.handle(linha())).toMatchObject({ status: "error", detail: "reading the provider failed: provedor_fora" });
   });
 
   it.each(["credencial_invalida", "leitura_invalida"] as const)(

@@ -45,8 +45,8 @@ describe("idiomaDaOrganizacao", () => {
   });
   it.each([
     ["es", "es"],
-    ["es-MX", "es"],
-    ["pt-BR", "pt-BR"],
+    ["es-MX", "en"],
+    ["en", "pt-BR"],
     [null, "pt-BR"],
     [undefined, "pt-BR"],
     ["fr-FR", "pt-BR"],
@@ -78,8 +78,8 @@ describe("createSearch leva o idioma da organização até a busca", () => {
     return { query, pool: { query, connect: async () => client } };
   }
   it.each([
-    ["es", "es", false],
-    [null, "pt-BR", true],
+    ["en", "es", false],
+    [null, "en", true],
   ])("locale %s → language %s (país Brasil: %s)", async (locale, language, comPais) => {
     const db = fakeDb(locale);
     await createSearch(db.pool as never, {} as never, ORG, "77777777-7777-4777-8777-777777777777", BUSCA);

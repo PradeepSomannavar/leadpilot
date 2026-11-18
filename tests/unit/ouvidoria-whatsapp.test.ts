@@ -277,7 +277,7 @@ describe("conversa da Ouvidoria no WhatsApp", () => {
 
     expect(atendimento).toEqual({ tratado: true, motivo: "iniciar" });
     expect(registroPortas).toHaveLength(1);
-    expect(registroPortas[0]!.texto).toContain("PRONTO");
+    expect(registroPortas[0]!.texto).toContain("You can write your report in as many messages as you need — when you're finished, reply DONE.");
     // A reclamação da abertura NÃO é descartada em nome da cortesia.
     expect(rascunhoGravado(registro)?.partes).toEqual([relato]);
     // E nada é gravado na tabela da fatia 1 antes da confirmação.
@@ -410,7 +410,7 @@ describe("conversa da Ouvidoria no WhatsApp", () => {
     const tudo = registroPortas.map((r) => r.texto).join("\n");
     expect(tudo).not.toMatch(/OUV-\d{8}-/);
     expect(tudo).not.toContain("Protocol");
-    expect(ultimoTextoDe(registroPortas)).toContain("nada foi gravado");
+    expect(ultimoTextoDe(registroPortas)).toContain("We couldn't register your report right now and nothing was saved.");
 
     // O rascunho continua de pé: dá para tentar de novo sem reescrever o relato.
     expect(rascunhoGravado(registro)?.estado).toBe("confirmando");
@@ -447,7 +447,7 @@ describe("conversa da Ouvidoria no WhatsApp", () => {
     );
 
     expect(descarte).toEqual({ tratado: true, motivo: "descartar" });
-    expect(ultimoTextoDe(registroPortas)).toContain("Nada foi registrado");
+    expect(ultimoTextoDe(registroPortas)).toContain("Nothing was registered.");
     expect(rascunhoGravado(registro)).toBeNull();
     expect(registro.tabelas.ouvidoria_manifestacoes).toHaveLength(0);
   });
@@ -492,7 +492,7 @@ describe("conversa da Ouvidoria no WhatsApp", () => {
     );
 
     expect(estouro).toEqual({ tratado: true, motivo: "limite" });
-    expect(ultimoTextoDe(registroPortas)).toContain("tamanho máximo");
+    expect(ultimoTextoDe(registroPortas)).toContain("The report reached the maximum size we can store.");
     expect(rascunhoGravado(registro)?.partes).toEqual(["ouvidoria: relato longo"]);
   });
 

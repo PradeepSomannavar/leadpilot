@@ -92,7 +92,7 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
     );
 
     // A frase: é ela que responde "por que a ação não aconteceu".
-    expect(tela).toContain("Não deu para saber quem atende este contato");
+    expect(tela).toContain("We couldn't tell who handles this contact:");
     // E o identificador de máquina saiu da tela de quem atende.
     expect(tela).not.toMatch(CODIGO_CRU);
   });
@@ -124,7 +124,7 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
       corrida([{ type: "assign_owner", status: "failed", error: "user_not_in_org" }]),
     );
 
-    expect(tela).toContain("A pessoa escolhida como responsável não é atendente desta equipe");
+    expect(tela).toContain("The person chosen as the owner isn't an agent on this team.");
     expect(tela).not.toMatch(CODIGO_CRU);
   });
 
@@ -133,7 +133,7 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
       corrida([{ type: "add_tag", status: "skipped", detail: { reason: "no_tags" } }], "partial"),
     );
 
-    expect(tela).toContain("Esta ação não tem nenhuma etiqueta escolhida");
+    expect(tela).toContain("This action has no tag selected.");
     expect(tela).not.toMatch(CODIGO_CRU);
   });
 
@@ -185,7 +185,7 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
       ),
     );
 
-    expect(tela).toContain("nas duas tentativas: nada foi enviado");
+    expect(tela).toContain("This company left prices and negotiation to the team only, and the message written by the AI mentioned that in both attempts: nothing was sent, and the conversation stays with the AI.");
     expect(tela).not.toContain("passou para o atendimento humano");
     expect(tela).toContain("Texto barrado: A consulta fica R$ 300,00.");
     expect(tela).toContain("Texto barrado: Fica R$ 250,00 no pix.");
@@ -201,7 +201,7 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
       ),
     );
 
-    expect(tela).toContain("a conversa passou para o atendimento humano");
+    expect(tela).toContain("it wasn't sent and the conversation was handed to human support.");
     expect(tela).not.toContain("Blocked text:");
   });
 });

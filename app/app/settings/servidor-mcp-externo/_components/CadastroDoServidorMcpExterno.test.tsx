@@ -145,7 +145,7 @@ describe("recusa do anti-SSRF: a tela diz o motivo, e nada mais", () => {
       }),
     );
     await waitFor(() => expect(screen.getByTestId("erro")).toBeInTheDocument());
-    expect(screen.getByRole("alert").textContent).toContain("recusado por segurança");
+    expect(screen.getByRole("alert").textContent).toContain("Address rejected for security:");
     expect(screen.queryByTestId("aviso")).toBeNull();
     expect(screen.queryByTestId("chave-criada")).toBeNull();
   });
@@ -176,7 +176,7 @@ describe("teste: a tela pergunta ao servidor salvo o que ele oferece", () => {
 
     await waitFor(() => expect(listagem()).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByTestId("ferramentas")).toBeInTheDocument());
-    expect(screen.getByText(/O servidor respondeu com 2 ferramentas/)).toBeInTheDocument();
+    expect(screen.getByText(/The server responded with 2 tools\./)).toBeInTheDocument();
     expect(screen.getByTestId("ferramentas").textContent).toContain("consultar_contrato");
     expect(screen.getByText("erp.loja:8443")).toBeInTheDocument();
     expect(screen.queryByTestId("erro")).toBeNull();
@@ -188,7 +188,7 @@ describe("teste: a tela pergunta ao servidor salvo o que ele oferece", () => {
     fireEvent.click(screen.getByTestId("testar"));
 
     await waitFor(() => expect(screen.getByTestId("erro")).toBeInTheDocument());
-    expect(screen.getByRole("alert").textContent).toContain("Nenhum servidor externo respondeu");
+    expect(screen.getByRole("alert").textContent).toContain("No external server responded.");
     expect(screen.queryByTestId("ferramentas")).toBeNull();
   });
 });
@@ -206,7 +206,7 @@ describe("salvar com um campo vazio não vira remoção", () => {
     fireEvent.click(screen.getByTestId("salvar"));
 
     await waitFor(() => expect(screen.getByTestId("erro")).toBeInTheDocument());
-    expect(screen.getByRole("alert").textContent).toContain("use Remover");
+    expect(screen.getByRole("alert").textContent).toContain("To delete the record, use Remove.");
     expect(cadastro()).not.toHaveBeenCalled();
     expect(screen.queryByTestId("aviso")).toBeNull();
   });
@@ -219,7 +219,7 @@ describe("remoção: a mesma action, com o contrato de apagar", () => {
     fireEvent.click(screen.getByTestId("remover"));
 
     await waitFor(() => expect(cadastro()).toHaveBeenCalledWith({ endpoint: "", chave: "" }));
-    await waitFor(() => expect(screen.getByTestId("aviso").textContent).toContain("removido"));
+    await waitFor(() => expect(screen.getByTestId("aviso").textContent).toContain("External server removed."));
     // A revelação é da CRIAÇÃO: remover não tem chave nenhuma para mostrar.
     expect(screen.queryByTestId("chave-criada")).toBeNull();
     expect(valorDoCampoDaChave()).toBe("");

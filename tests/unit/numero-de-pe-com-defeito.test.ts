@@ -179,14 +179,14 @@ describe("o aviso na Central", () => {
     const a = avisoDaConexao(NAO_RECEBE, "Loja Centro");
     expect(a).toMatchObject({ kind: "channel_number_alert", severity: "critical", episodio: "NAO_RECEBE" });
     expect(a?.title).toBe('The number "Loja Centro" is not receiving messages');
-    expect(a?.body).toContain("Reconecte o número em Conexões");
+    expect(a?.body).toContain("Reconnect the number in Connections.");
   });
 
 
   it("envio restrito: o porquê pelo código, e que o aviso fecha sozinho", () => {
     const a = avisoDaConexao(RESTRITO, "Sales");
     expect(a).toMatchObject({ kind: "channel_number_alert", severity: "critical", episodio: "ENVIO_RESTRITO_131042" });
-    expect(a?.title).toBe('Meta restricted sending from the number "Vendas"');
+    expect(a?.title).toBe('Meta restricted sending from the number "Sales"');
     expect(a?.body).toContain("pagamento");
     expect(a?.body).toContain("fecha sozinho");
     expect(avisoDaConexao({ ...RESTRITO, detail: `${PREFIXO_ENVIO_RESTRITO}368` }, "Sales")?.body).toContain("policy");

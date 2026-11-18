@@ -160,7 +160,7 @@ describe("painel do inbox — demandas abertas", () => {
     renderPainel();
 
     const secao = await screen.findByTestId("inbox-demandas");
-    await waitFor(() => expect(secao.textContent).toMatch(/não consegui ler/i));
+    await waitFor(() => expect(secao.textContent).toMatch(/Couldn't read this data\./i));
     // A afirmação sobre o negócio não pode ser feita em cima de um erro de
     // leitura — é o defeito que a rota `crm-summary` inteira veio curar.
     expect(secao.textContent).not.toMatch(/No open cases/i);

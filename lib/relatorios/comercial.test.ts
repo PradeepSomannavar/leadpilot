@@ -57,7 +57,7 @@ describe("(a) faturamento do período", () => {
     expect(relatorio.negocios_sem_valor).toBe(1);
     expect(relatorio.sem_dados).toBe(false);
     // O valor ausente é DITO — não pode sumir como se o negócio valesse zero.
-    expect(relatorio.nota).toContain("sem valor preenchido");
+    expect(relatorio.nota).toContain("deal(s) won in the period without an amount filled in add up to 0.00 — it isn't a zero sale, it's a missing amount.");
   });
 
   it("valor negativo ou inválido não diminui o faturamento", () => {
@@ -87,7 +87,7 @@ describe("(a) faturamento do período", () => {
     expect(relatorio.excluidos.outra_moeda).toBe(1);
     expect(relatorio.tags).toEqual([{ tag: "plano", centavos: 10_000, negocios: 1 }]);
     expect(relatorio.clientes.map((c) => c.contact_id)).toEqual(["c1"]);
-    expect(relatorio.nota).toContain("outra moeda");
+    expect(relatorio.nota).toContain("deal(s) won in another currency were left out:");
   });
 });
 

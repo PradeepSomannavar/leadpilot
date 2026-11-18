@@ -101,6 +101,6 @@ describe("os dois lados do schema da tool de passagem", () => {
     const descricao = forma.motivo_codigo?.description;
     expect(descricao).toContain("requested_human");
     expect(descricao).toContain("critical_stage");
-    expect(descricao).toContain("Não use critical_stage só porque o cliente mencionou agendamento");
+    expect(descricao).toContain("Don't use critical_stage just because the customer mentioned booking.");
   });
 });

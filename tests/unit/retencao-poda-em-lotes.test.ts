@@ -220,7 +220,7 @@ describe("interpretarRetencao — o knob nunca derruba o produto", () => {
   it("valor abaixo do piso é ELEVADO, com aviso", () => {
     const r = interpretarRetencao("2", { chave: "K", padrao: 90, piso: 7 });
     expect(r.dias).toBe(7);
-    expect(r.aviso).toContain("piso");
+    expect(r.aviso).toContain("=2 is below the floor of 7 days — using");
   });
 
   it("valor acima do teto é REDUZIDO ao teto, com aviso no MESMO formato do piso", () => {

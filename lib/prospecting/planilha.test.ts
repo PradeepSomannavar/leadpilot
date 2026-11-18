@@ -32,7 +32,7 @@ describe("lerPlanilhaDeProspeccao", () => {
 
   it("lê cabeçalho em português e normaliza o telefone para E.164", () => {
     const r = ok({
-      headers: ["Empresa", "Telefone", "Site", "Segmento", "Cidade"],
+      headers: ["Business", "Phone", "Website", "Segment", "City"],
       rows: [["Padaria Exemplo", "(11) 99999-0000", "https://exemplo.com.br", "padaria", "São Paulo"]],
     });
     expect(r.erros).toEqual([]);
@@ -120,7 +120,7 @@ describe("lerPlanilhaDeProspeccao", () => {
       `(11) 9${String(i).padStart(4, "0")}-0000`,
     ]);
     const r = lerPlanilhaDeProspeccao({ headers: ["empresa", "telefone"], rows });
-    expect(r).toEqual({ erro: "Máximo de 500 linhas de dados." });
+    expect(r).toEqual({ erro: "At most 500 data rows." });
   });
 
   it("aceita exatamente 500 linhas", () => {

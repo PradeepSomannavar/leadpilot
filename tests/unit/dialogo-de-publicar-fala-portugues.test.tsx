@@ -58,7 +58,7 @@ describe("Publicar v? — o texto que o operador lê", () => {
     expect(texto).not.toMatch(/superseded/i);
     expect(texto, "a v1 não tem versão atual para 'deixar de atender'").not.toContain("(nenhuma)");
     expect(texto).not.toContain("deixa de atender");
-    expect(texto).toContain("É a primeira publicação deste agente.");
+    expect(texto).toContain("It's the first publication of this agent.");
   });
 
   it("mostra a EMPRESA pelo nome que o operador conhece, não o id cru", () => {

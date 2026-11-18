@@ -64,7 +64,7 @@ describe('buildTemporalBlock: re-entrada conta o tempo sem inventar promessa', (
       promisedAt: '2026-10-14T09:00:00Z',
       lastInbound: { body: 'obrigada!', sentAt: '2026-10-13T10:00:00Z' },
     });
-    expect(bloco).toContain('Você prometeu: retorno amanhã de manhã com o valor (para 2026-10-14T09:00:00Z).');
+    expect(bloco).toContain('You promised: retorno amanhã de manhã com o valor (for 2026-10-14T09:00:00Z).');
   });
 
   it('SEM promessa, o bloco nunca a inventa (contrato acc3)', () => {
@@ -80,7 +80,7 @@ describe('buildTemporalBlock: re-entrada conta o tempo sem inventar promessa', (
       now: agora,
       lastInbound: { body: 'ok', sentAt: '2026-10-11T12:00:00Z' },
     });
-    expect(bloco).toContain('Passaram 2 dias desde a última resposta do lead.');
+    expect(bloco).toContain('2 dias have passed since the lead\'s last reply.');
   });
 
   it('sem inbound no contexto, cai na abertura de retomada — não num delta inventado', () => {

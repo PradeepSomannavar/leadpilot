@@ -331,7 +331,7 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
 
     it("a descrição dos filtros sai dos fixos, no formato que o agente lê", () => {
       expect(descreverFiltrosDaInstancia(FIXOS_VEICULOS)).toBe(
-        "filtros disponíveis: ano (Ano, mínimo); km (Quilometragem, máximo); preco (Preço, máximo); cambio (Câmbio, contém); marca (Marca, contém); combustivel (Combustível, igual)",
+        "available filters: ano (Ano, mínimo); km (Quilometragem, máximo); preco (Preço, máximo); cambio (Câmbio, contém); marca (Marca, contém); combustivel (Combustível, igual)",
       );
       // O dado sem filtro não entra na lista: ele não é filtrável.
       expect(descreverFiltrosDaInstancia(FIXOS_IMOVEIS)).not.toContain("codigo");

@@ -130,7 +130,7 @@ describe("rag-indexer — falha de extração guarda a causa", () => {
 
     const falha = carimbos.find((c) => c["last_index_status"] === "failed");
     expect(falha, "a fonte precisa ser carimbada como failed").toBeDefined();
-    expect(String(falha!["last_index_error"])).toContain("O arquivo não está mais guardado.");
+    expect(String(falha!["last_index_error"])).toContain("The file is no longer stored.");
     expect(String(falha!["last_index_error"])).toContain("Object not found: org-1/tabela.pdf");
 
     expect(avisos).toHaveLength(1);

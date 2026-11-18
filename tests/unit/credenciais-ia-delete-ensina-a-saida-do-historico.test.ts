@@ -150,15 +150,15 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
     expect(res.status).toBe(409);
     expect(body.error.code).toBe("credential_in_use");
     // Continua dizendo ONDE está o uso histórico.
-    expect(body.error.message).toContain("1 versão de agente");
+    expect(body.error.message).toContain("1 agent version");
     expect(body.error.message).toContain("Triagem v3");
     expect(body.error.message).toContain("já saiu do rascunho");
     // E diz a saída REAL: editar a credencial no lugar (o id não muda).
     expect(body.error.message).toContain("Edit credential");
     expect(body.error.message).toContain("não pode ser excluída enquanto esse histórico existir");
     // A instrução impossível para versão congelada não aparece mais.
-    expect(body.error.message).not.toContain("Aponte essa versão para outra chave");
-    expect(body.error.message).not.toContain("Aponte essas versões para outra chave");
+    expect(body.error.message).not.toContain("Point that version to another key");
+    expect(body.error.message).not.toContain("Point those versions to another key");
     expect(body.error.details).toMatchObject({
       count: 1,
       immutable_count: 1,
@@ -173,7 +173,7 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
     const body = await (await invocar()).json();
 
     expect(body.error.message).toContain("Edit credential");
-    expect(body.error.message).not.toContain("Aponte essa versão para outra chave");
+    expect(body.error.message).not.toContain("Point that version to another key");
     expect(body.error.details.immutable_count).toBe(1);
   });
 
@@ -185,12 +185,12 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
 
     const body = await (await invocar()).json();
 
-    expect(body.error.message).toContain("2 versões de agente");
+    expect(body.error.message).toContain("2 agent versions");
     expect(body.error.message).toContain("Triagem v3");
     expect(body.error.message).toContain("Atendimento v2");
     expect(body.error.message).toContain("Repontar a versão em rascunho não desbloqueia a exclusão");
     expect(body.error.message).toContain("Edit credential");
-    expect(body.error.message).not.toContain("Aponte essas versões para outra chave");
+    expect(body.error.message).not.toContain("Point those versions to another key");
     expect(body.error.details).toMatchObject({ count: 2, immutable_count: 1 });
   });
 
@@ -199,7 +199,7 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
 
     const body = await (await invocar()).json();
 
-    expect(body.error.message).toContain("Aponte essa versão para outra chave");
+    expect(body.error.message).toContain("Point that version to another key");
     expect(body.error.message).not.toContain("Edit credential");
     expect(body.error.details.immutable_count).toBe(0);
   });

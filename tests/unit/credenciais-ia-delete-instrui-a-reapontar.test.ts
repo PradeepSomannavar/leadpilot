@@ -118,9 +118,9 @@ describe("DELETE /api/v1/ai/credentials/:id instrui a repontar", () => {
     expect(res.status).toBe(409);
     expect(body.error.code).toBe("credential_in_use");
     // Ensina o caminho certo, nomeando quem travar.
-    expect(body.error.message).toContain("1 versão de agente");
+    expect(body.error.message).toContain("1 agent version");
     expect(body.error.message).toContain("Triagem v4");
-    expect(body.error.message).toContain("Aponte essa versão para outra chave");
+    expect(body.error.message).toContain("Point that version to another key");
     // E deixa claro por que a instrução antiga era perigosa.
     expect(body.error.message).toContain("destruiria o agente");
     expect(body.error.message).not.toContain("Remova as versões");
@@ -150,7 +150,7 @@ describe("DELETE /api/v1/ai/credentials/:id instrui a repontar", () => {
     const body = await res.json();
 
     expect(res.status).toBe(409);
-    expect(body.error.message).toContain("2 versões de agente");
+    expect(body.error.message).toContain("2 agent versions");
     expect(body.error.message).toContain("Triagem v3");
     expect(body.error.message).toContain("Atendimento v2");
     expect(body.error.details.count).toBe(2);

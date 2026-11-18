@@ -217,7 +217,7 @@ describe("VideoCallButton", () => {
 
     expect(screen.getByTestId("btn-enviar-link-video")).toBeDisabled();
     expect(screen.getByTestId("video-bloqueio").textContent).toContain(
-      "a janela de 24h nunca abriu",
+      "The client hasn't written yet — the 24-hour window never opened.",
     );
   });
 
@@ -245,7 +245,7 @@ describe("VideoCallButton", () => {
     await abrirDialog();
 
     expect(screen.getByTestId("btn-enviar-link-video")).toBeDisabled();
-    expect(screen.getByTestId("video-bloqueio").textContent).toContain("Contato bloqueado");
+    expect(screen.getByTestId("video-bloqueio").textContent).toContain("Contact blocked — sending messages disabled.");
   });
 
   it("rede sem modelo aprovado (zernio_social): o texto é o do composer, não oferece modelo", async () => {

@@ -42,14 +42,14 @@ describe("as chaves da cobrança só se escrevem pela tela de Cobrança", () => 
 
   it.each(DA_COBRANCA)("salvar %s pela ação genérica é recusado sem gravar nem auditar", async (chave) => {
     const r = await salvarConfiguracaoDaInstalacao(chave, "valor-qualquer-1234");
-    expect(r).toEqual({ ok: false, erro: "Esta configuração não pode ser alterada por aqui." });
+    expect(r).toEqual({ ok: false, erro: "This setting can't be changed here." });
     expect(deps.gravar).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
   it.each(DA_COBRANCA)("voltar %s ao padrão pela ação genérica é recusado sem apagar", async (chave) => {
     const r = await voltarConfiguracaoAoPadrao(chave);
-    expect(r).toEqual({ ok: false, erro: "Esta configuração não pode ser alterada por aqui." });
+    expect(r).toEqual({ ok: false, erro: "This setting can't be changed here." });
     expect(deps.voltar).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();
   });

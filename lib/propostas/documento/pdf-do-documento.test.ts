@@ -69,14 +69,14 @@ describe("renderDocumentoPdf", () => {
   it("previa: onde entraria 'Proposta 0000/AAAA' aparece 'Prévia — sem número'", async () => {
     const buf = await renderDocumentoPdf({ ...BASE, numero: null, ano: null, previa: true });
     const texto = await extractPdfText(buf);
-    expect(texto).toContain("Prévia — sem número");
+    expect(texto).toContain("Preview — no number");
     expect(texto).not.toContain("Proposta 0012/2026");
   });
 
   it("sem prévia e sem número, o cabeçalho não inventa número nem aviso", async () => {
     const buf = await renderDocumentoPdf({ ...BASE, numero: null, ano: null });
     const texto = await extractPdfText(buf);
-    expect(texto).not.toContain("Prévia — sem número");
+    expect(texto).not.toContain("Preview — no number");
     expect(texto).not.toContain("Proposta 0000");
   });
 });

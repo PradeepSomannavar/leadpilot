@@ -90,7 +90,7 @@ describe("envio para pessoal é recusado em todo papel (critério 7)", () => {
 
   it("a mensagem diz pessoal, sem vazar dado do contato", async () => {
     const err = (await erroDoEnvio({ type: "user", id: USER }, true)) as ApiError;
-    expect(err.message).toMatch(/pessoal/i);
+    expect(err.message).toMatch(/Personal/i);
     expect(err.message).not.toMatch(/5511999999999/);
   });
 

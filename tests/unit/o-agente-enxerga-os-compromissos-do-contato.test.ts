@@ -138,6 +138,6 @@ describe("o bloco chega ao prompt", () => {
   it("controle positivo: os blocos de sempre continuam lá", () => {
     const t = ritualBlocks(null, null, contexto, "sem notas", false, "").join("\n");
     expect(t).toContain("## Contexto do lead");
-    expect(t).toContain("## Estado do funil");
+    expect(t).toContain("## Pipeline status");
   });
 });

@@ -154,7 +154,7 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
       />,
     );
 
-    expect(await screen.findByText(/não recebe WhatsApp/i)).toBeTruthy();
+    expect(await screen.findByText(/Without a contact, this deal won't receive WhatsApp messages or enter automations\./i)).toBeTruthy();
 
     await user.type(screen.getByLabelText("Title"), "Consulta trabalhista");
     await user.click(screen.getByRole("button", { name: "Create deal" }));

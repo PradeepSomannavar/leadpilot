@@ -95,7 +95,7 @@ describe("a linha por canal", () => {
     const semNome = linhas.find((l) => l.channel_session_id === "zzzz");
     expect(semNome?.channel_name).toBeNull();
     // Sem nome a linha NÃO some: o rótulo cai no prefixo do id.
-    expect(semNome && rotuloCanal(semNome, (texto) => texto)).toBe("Canal zzzz");
+    expect(semNome && rotuloCanal(semNome, (texto) => texto)).toBe("Channel zzzz");
   });
 
   it("sem linha nenhuma o quadro é vazio, não é zero fingindo medição", () => {

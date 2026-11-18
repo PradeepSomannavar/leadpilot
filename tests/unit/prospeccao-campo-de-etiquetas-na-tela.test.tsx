@@ -83,7 +83,7 @@ function abrir(...campanhas: ReturnType<typeof campanha>[]) {
           name: "Business",
           phone: "+5511999990000",
           website: null,
-          category: "Serviços",
+          category: "Services",
           address: "Rua X",
           maps_url: null,
           rating: 4.8,

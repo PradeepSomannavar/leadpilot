@@ -55,7 +55,7 @@ describe("deriveVideoText", () => {
 
   it("combina transcrição do áudio + descrição dos frames", async () => {
     const out = await deriveVideoText(Buffer.from([9]), deps());
-    expect(out).toContain("Transcrição do áudio do vídeo: olá quero comprar o produto");
+    expect(out).toContain("Transcription of the video's audio: olá quero comprar o produto");
     expect(out).toContain("Cenas do vídeo:");
     expect(out).toContain("Quadro 1: pessoa segurando um tênis vermelho");
   });

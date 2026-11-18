@@ -23,10 +23,10 @@ const BOM = JSON.stringify({
   nome: "Appointments",
   etapas: [
     { nome: "New contact", passo: "new" },
-    { nome: "Já respondi", passo: "contacted" },
+    { nome: "Already replied", passo: "contacted" },
     { nome: "Entendendo o caso", passo: "qualifying" },
     { nome: "Consulta marcada", passo: "won" },
-    { nome: "Não vai marcar", passo: "lost" },
+    { nome: "Won't book", passo: "lost" },
   ],
 });
 
@@ -122,7 +122,7 @@ describe("sugerir", () => {
     });
     const s = await sugerirFunil(CTX, responde(semGanho));
     expect(s.origem).toBe("pacote");
-    expect(s.origem === "pacote" && s.porque).toMatch(/fechado/i);
+    expect(s.origem === "pacote" && s.porque).toMatch(/Closed/i);
   });
 
   it("a chave sem saldo vira pacote + motivo, nunca uma tela quebrada", async () => {

@@ -282,7 +282,7 @@ describe('proteção comercial: ferramenta e prévia concordam', () => {
       expect(p.result.impediments[0]?.code).toBe(direto.veto?.code);
       expect(p.result.candidates).toEqual([]);
       expect(p.result.proposals).toContainEqual({ tool: 'crm_request_human_handoff', arguments: {
-        reason: 'Valores e negociação: atendimento exclusivamente humano.',
+        reason: 'Amounts and negotiation: human-only support.',
       } });
       expect(send).not.toHaveBeenCalled();
     });

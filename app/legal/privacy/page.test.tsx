@@ -25,7 +25,7 @@ vi.mock("@/lib/legal/operador", () => ({
     // política em PT é coberto por `lgpd-rotulos-por-pais.test.tsx` (#2344).
     pais: null as string | null,
   }),
-  nomeDoOperador: () => "o operador desta instalação",
+  nomeDoOperador: () => "the operator of this installation",
 }));
 
 import PrivacyPage from "./page";

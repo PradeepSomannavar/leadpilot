@@ -78,7 +78,7 @@ describe('montarFatosDoCrm', () => {
     const fatos = montarFatosDoCrm(negocios, []);
     expect(fatos.funis).toEqual([{ funil: 'Sales', etapas: ['Etapa 0', 'Etapa 1'] }]);
     expect(fatos.funisOmitidos).toBe(0);
-    expect(formatarFatosDoCrm(fatos)).toBe('- Funil "Vendas", etapa "Etapa 0" / "Etapa 1": negócio ABERTO');
+    expect(formatarFatosDoCrm(fatos)).toBe('- Pipeline "Vendas", etapa "Etapa 0" / "Etapa 1": OPEN deal');
   });
 
   it('20 etiquetas: só 8 entram e o resto é CONTADO', () => {
@@ -109,13 +109,13 @@ describe('formatarFatosDoCrm', () => {
       etiquetasOmitidas: 0,
     });
     expect(texto).toBe(
-      ['- Funil "Experiência", etapa "Pós-viagem": negócio ABERTO', '- Etiquetas do contato: cliente'].join('\n'),
+      ['- Pipeline "Experiência", etapa "Pós-viagem": OPEN deal', '- Contact\'s tags: cliente'].join('\n'),
     );
   });
 
   it('só etiqueta (sem card aberto) também é fato', () => {
     const texto = formatarFatosDoCrm({ funis: [], etiquetas: ['lead-frio'], funisOmitidos: 0, etiquetasOmitidas: 0 });
-    expect(texto).toBe('- Etiquetas do contato: lead-frio');
+    expect(texto).toBe('- Contact\'s tags: lead-frio');
   });
 
   it('o bloco inteiro respeita o teto de caracteres', () => {

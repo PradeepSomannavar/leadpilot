@@ -43,7 +43,7 @@ describe("recusa de capacidade — o texto que vai ao modelo", () => {
   it("capacidade operada por pessoa diz que É por pessoa, e oferece caminho", () => {
     const humana = TOOL_CATALOG.find((t) => t.apenasHumano)!;
     const texto = recusaDeCapacidadeParaOModelo(humana.name);
-    expect(texto).toMatch(/PESSOA do time/i);
+    expect(texto).toMatch(/This action \(«start a conversation with a new customer and send a message»\) is carried out by a PERSON on the team with manager access — you don't execute it\./i);
     // "não conseguiu" sem próximo passo é beco — o invariante 5 pede a saída.
     expect(texto).toMatch(/ofereça que alguém do time faça/i);
     // E a instrução tem que dizer que a culpa não é de quem está falando.
@@ -55,7 +55,7 @@ describe("recusa de capacidade — o texto que vai ao modelo", () => {
     // ninguém deveria ter restringido manda a pessoa bater numa porta que não
     // abre — é o BUG-02 transformado em promessa falsa ao cliente.
     const acidental = recusaDeCapacidadeParaOModelo("crm_capacidade_inexistente");
-    expect(acidental).toMatch(/limitação da configuração/i);
+    expect(acidental).toMatch(/This is a limitation of the system's configuration, not a problem with whoever is talking to you\./i);
     expect(acidental).not.toMatch(/ofereça que alguém do time faça/i);
     expect(acidental).toMatch(/quem cuida do sistema/i);
   });

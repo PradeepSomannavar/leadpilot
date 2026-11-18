@@ -128,8 +128,8 @@ describe("opcoesDoPasso — a recusa do banco vira ausência de opção", () => 
 describe("motivoDaListaVazia — lista vazia sempre explica por quê", () => {
   it("funil sem etapa de fechamento explica o fato, sem prometer tela que não existe", () => {
     const t = motivoDaListaVazia("won", [ETAPAS[0]!, ETAPAS[3]!]);
-    expect(t).toContain("nenhuma etapa marcada como fechamento");
-    expect(t).not.toContain("já estão sendo usadas");
+    expect(t).toContain("This pipeline has no stage marked as closing, so there's nowhere to move the card when the person closes.");
+    expect(t).not.toContain("The stages that would work for this step are already being used by other steps.");
   });
 
   it("etapas todas em uso diz que dá para liberar uma — sem apontar direção", () => {
@@ -144,7 +144,7 @@ describe("motivoDaListaVazia — lista vazia sempre explica por quê", () => {
     // afirmação, e aqui não há nenhuma etapa comum para estar em uso.
     const t = motivoDaListaVazia("qualifying", [ETAPAS[2]!, ETAPAS[3]!]);
     expect(t).not.toContain("já estão sendo usadas");
-    expect(t).toContain("só tem etapas de fechamento e de perda");
+    expect(t).toContain("This pipeline only has closing and lost stages, so there's no regular stage to receive the card at this step.");
   });
 
   /**
@@ -183,7 +183,7 @@ describe("mensagemDeErro — nem toda frase do servidor é texto de tela", () =>
     const m = mensagemDeErro(new ApiError(500, "internal_error", undefined, "r", cru));
     expect(m).not.toContain("violates");
     expect(m).not.toContain("crm_stages");
-    expect(m).toContain("Não deu para salvar");
+    expect(m).toContain("Couldn't save right now.");
   });
 
   it("403 NÃO mostra a palavra «role» ao dono da clínica", () => {
@@ -197,7 +197,7 @@ describe("mensagemDeErro — nem toda frase do servidor é texto de tela", () =>
   it("401 explica a sessão em vez de repetir «Auth required.»", () => {
     const m = mensagemDeErro(new ApiError(401, "auth_required", undefined, "r", "Auth required."));
     expect(m).not.toContain("Auth required");
-    expect(m).toContain("sessão");
+    expect(m).toContain("Your session expired.");
   });
 });
 
@@ -205,7 +205,7 @@ describe("AgentMappingSection — o que a tela oferece e envia", () => {
   it("«não mover» é a escolha inicial e não é apresentado como erro", async () => {
     montar();
     expect(await screen.findByTestId("etapa-new")).toHaveTextContent("Don't move the card");
-    expect(screen.getByText(/Deixar em «não mover» é uma escolha válida/)).toBeInTheDocument();
+    expect(screen.getByText(/Leaving it at «don't move» is a valid choice — the card stays where it is and the agent keeps working\./)).toBeInTheDocument();
     expect(screen.queryByTestId("mapeamento-erro")).not.toBeInTheDocument();
     // Nada a salvar enquanto o usuário não mexeu.
     expect(screen.getByTestId("salvar-mapeamento")).toBeDisabled();
@@ -291,7 +291,7 @@ describe("AgentMappingSection — o que a tela oferece e envia", () => {
 
     const aviso = await screen.findByTestId("mapeamento-erro");
     expect(aviso).not.toHaveTextContent("violates");
-    expect(aviso).toHaveTextContent("Não deu para salvar");
+    expect(aviso).toHaveTextContent("Couldn't save right now.");
     expect(toast.success).not.toHaveBeenCalled();
   });
 

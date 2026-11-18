@@ -318,7 +318,7 @@ describe("a automação dispara send_email", () => {
     expect(pedido.to).toBe("ana@exemplo.com");
     // Assunto e corpo já sem nenhuma marcação: `{{destino}}` é campo
     // personalizado do lead, `{{primeiro_nome}}`/`{{nome}}` são do contato.
-    expect(pedido.subject).toBe("Sua viagem para Gramado");
+    expect(pedido.subject).toBe("Your trip to Gramado");
     expect(pedido.text).toContain("Oi Ana,");
     expect(pedido.text).toContain("Gramado");
     expect(pedido.text).toContain("Ana Souza");

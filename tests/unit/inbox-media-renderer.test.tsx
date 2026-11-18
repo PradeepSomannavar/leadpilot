@@ -49,7 +49,7 @@ describe("MediaRenderer", () => {
   });
   it("audio → AudioPlayer", () => {
     render(<MediaRenderer agora={UM_DIA_DEPOIS} message={msg({ type: "audio" })} />);
-    expect(screen.getByRole("button", { name: /reproduzir/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Play audio/i })).toBeInTheDocument();
   });
   it("video → VideoMedia", () => {
     const { container } = render(<MediaRenderer agora={UM_DIA_DEPOIS} message={msg({ type: "video" })} />);

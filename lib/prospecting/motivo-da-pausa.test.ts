@@ -17,7 +17,7 @@ describe("motivo da pausa da Prospecção em texto de tela", () => {
   it("fora da lista de teste: diz que o número está em modo de teste, o que a IA faz e onde liberar", () => {
     const texto = mensagemDaRecusaDoCanal("fora_da_lista_de_teste");
 
-    expect(texto).toContain("modo de teste");
+    expect(texto).toContain("TEST MODE");
     expect(texto).toContain("só fala com os números da lista de teste");
     expect(texto).toContain("Connections");
     expect(texto).toContain("Configure AI access");
@@ -30,7 +30,7 @@ describe("motivo da pausa da Prospecção em texto de tela", () => {
   it("motivo desconhecido: o código cru continua na tela, sem frase inventada", () => {
     const texto = mensagemDaRecusaDoCanal("motivo_que_ninguem_traduziu");
 
-    expect(texto).toBe("O canal ainda não permite esta abordagem: motivo_que_ninguem_traduziu.");
+    expect(texto).toBe("The channel doesn't allow this outreach yet: motivo_que_ninguem_traduziu.");
     expect(texto).toContain("motivo_que_ninguem_traduziu");
   });
 

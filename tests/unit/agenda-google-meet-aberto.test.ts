@@ -58,7 +58,7 @@ describe("meet aberto — estado ligado (opção + escopo)", () => {
   });
 
   it("o aviso de risco acompanha a opção", () => {
-    expect(AVISO_MEET_ABERTO).toContain("quem tiver o link da reunião entra sozinho");
+    expect(AVISO_MEET_ABERTO).toContain("⚠ With an open Meet, whoever has the meeting link gets in alone, with nobody admitting them.");
   });
 });
 

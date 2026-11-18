@@ -107,7 +107,7 @@ describe("quais falhas foram classificadas como do candidato", () => {
 
   it("canal indisponível e agente sem versão continuam da CAMPANHA", () => {
     // Estes valem para todos os candidatos: tentar o próximo daria o mesmo erro.
-    for (const frase of ["Conexão de saída indisponível", "Agente pausado ou sem versão publicada"]) {
+    for (const frase of ["Outgoing connection unavailable", "Agent paused or without a published version"]) {
       const i = fonte.indexOf(frase);
       expect(i, `não achei "${frase}"`).toBeGreaterThan(-1);
       expect(

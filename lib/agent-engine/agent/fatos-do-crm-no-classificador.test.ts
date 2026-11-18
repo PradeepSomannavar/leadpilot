@@ -57,7 +57,7 @@ describe('#3917 — fatos do CRM no prompt do classificador', () => {
   it('o bloco de fatos fica DEPOIS das intenções e ANTES da mensagem a classificar', () => {
     const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], fatosDaClienteComViagemFechada);
     const posicoes = [
-      '- none: nenhuma das intenções acima se aplica.',
+      '- none: none of the intents above applies.',
       'Fatos do CRM deste contato',
       'Mensagem do lead a classificar:\nBom dia! Tudo bem?',
     ].map((trecho) => p.indexOf(trecho));

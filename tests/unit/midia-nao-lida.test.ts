@@ -33,7 +33,7 @@ describe("o marcador que o agente recebe", () => {
   it("está em português e diz que houve uma mídia", () => {
     // O texto entra no contexto do modelo. Um marcador técnico
     // (`[MEDIA_UNREADABLE]`) faria o agente ecoar jargão ao cliente.
-    expect(MARCADOR_NAO_LIDA.toLowerCase()).toContain("mídia");
+    expect(MARCADOR_NAO_LIDA.toLowerCase()).toContain("media");
     expect(MARCADOR_NAO_LIDA).not.toMatch(/[A-Z_]{6,}/);
   });
 

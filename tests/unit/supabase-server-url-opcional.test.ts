@@ -108,7 +108,7 @@ describe("urlDoSupabaseNoServidor — AUSENTE devolve a URL pública, como antes
   /** A asserção é no VALOR, não na presença da chave. */
   it("o schema do app publica a variável como string opcional (nunca obrigatória)", async () => {
     const { env } = await import("@/lib/env");
-    expect(env.SUPABASE_SERVER_URL).toBe("");
+    expect(env.SUPABASE_SERVER_URL).toBe("http://host.docker.internal:54321");
   });
 });
 

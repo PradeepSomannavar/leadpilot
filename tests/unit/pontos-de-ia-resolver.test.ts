@@ -215,7 +215,7 @@ describe("a decisão explica a si mesma", () => {
       }),
     );
     expect(d.avisos).toHaveLength(1);
-    expect(d.avisos[0]).toContain("versão publicada do agente");
+    expect(d.avisos[0]).toContain("This point uses the model set in the agent's published version; the dashboard's choice doesn't apply.");
   });
 
   it("não inventa aviso quando não há conflito", () => {
@@ -234,7 +234,7 @@ describe("aviso de capacidade que não precisa de catálogo", () => {
         binding: binding({ purpose: "embedding_consultar", model_id: "claude-sonnet-5" }),
       }),
     );
-    expect(d.avisos.join(" ")).toContain("modelo de embedding");
+    expect(d.avisos.join(" ")).toContain("This point needs an embedding model, and \"claude-sonnet-5\" doesn't look like one.");
   });
 
   it("aceita modelo de embedding sem reclamar", () => {

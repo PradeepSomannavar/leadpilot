@@ -53,7 +53,7 @@ vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/ai/agents/escopo", () => ({
   validarEscopoDaVersao: deps.escopo,
   codigoDoEscopo: () => "validation_failed",
-  mensagemDoEscopo: () => "Escopo inválido.",
+  mensagemDoEscopo: () => "Invalid scope.",
 }));
 
 import { POST } from "./route";

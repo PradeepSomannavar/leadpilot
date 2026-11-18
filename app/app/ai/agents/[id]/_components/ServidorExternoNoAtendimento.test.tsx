@@ -232,7 +232,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
 
     await waitFor(() => expect(screen.getByTestId("erro-do-servidor")).toBeTruthy());
     expect(screen.getByTestId("erro-do-servidor").textContent).toContain(
-      "Nenhum servidor externo respondeu",
+      "No external server responded.",
     );
     expect(screen.getByTestId("erro-preserva-o-salvo").textContent).toContain(
       "continuam como estão",
@@ -261,7 +261,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     render(<Bancada />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
 
-    expect(screen.getByTestId("aviso-escrita-na-conversa").textContent).toContain("escolha Leitura");
+    expect(screen.getByTestId("aviso-escrita-na-conversa").textContent).toContain("for queries, choose Read.");
   });
 
   it("agente com a opção DESLIGADA não faz rede e não mexe em tool_ids", async () => {
@@ -285,7 +285,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     );
 
     expect(screen.getByTestId("remotas-salvas-com-opcao-desligada").textContent).toContain(
-      "continuam marcadas nesta versão",
+      "tools from the external server are still checked in this version.",
     );
     expect(idsNaTela()).toEqual([
       "crm_search_products",

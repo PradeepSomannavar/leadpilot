@@ -608,7 +608,7 @@ describe("PATCH /api/v1/ai/jev", () => {
     const { status, corpo } = await mudar({ ligado: true });
     expect(status).toBe(422);
     expect(corpo.error.code).toBe("jev_exige_aceite");
-    expect(corpo.error.message).toMatch(/Estados Unidos/);
+    expect(corpo.error.message).toMatch(/Turning on Jev sends each client message, one at a time and without the rest of the conversation, to TypeSafe AI, in the United States\./);
     expect(escritas()).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
@@ -730,7 +730,7 @@ describe("PATCH — trocar a origem para a OpenRouter com aceite já gravado (#2
     const { status, corpo } = await mudar({ origem: "openrouter" });
     expect(status).toBe(422);
     expect(corpo.error.code).toBe("jev_exige_aceite");
-    expect(corpo.error.message).toMatch(/pela OpenRouter/);
+    expect(corpo.error.message).toMatch(/Through OpenRouter, each customer message goes, one at a time and without the rest of the conversation, to TypeSafe AI, through OpenRouter, in the United States\./);
     expect(escritas()).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
@@ -1303,7 +1303,7 @@ describe("modo Jev com reserva sob demanda", () => {
       const recusado = await mudar({ modo_roteador: "sob_demanda" });
       expect(recusado.status).toBe(422);
       expect(recusado.corpo.error.code).toBe("jev_sem_ia_de_sempre");
-      expect(recusado.corpo.error.message).toContain("Sem a sua IA de sempre");
+      expect(recusado.corpo.error.message).toContain("Without your usual AI, Jev doesn't choose the agent on its own:");
       expect(estado.settings).toEqual(antes);
       expect(audit).not.toHaveBeenCalled();
       expect((await ler()).corpo.data.roteador_tem_ia_de_sempre).toBe(false);

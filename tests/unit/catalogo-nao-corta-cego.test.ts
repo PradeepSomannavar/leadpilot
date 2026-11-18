@@ -271,6 +271,6 @@ describe("a descrição não promete ausência incondicional", () => {
     expect(desc, `a descrição contradiz o próprio desfecho: ${desc}`).not.toMatch(
       /lista vazia significa que a loja não tem/i,
     );
-    expect(desc, "não avisa o agente sobre a varredura parcial").toMatch(/parcial/i);
+    expect(desc, "não avisa o agente sobre a varredura parcial").toMatch(/partial/i);
   });
 });

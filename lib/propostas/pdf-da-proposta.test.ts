@@ -116,7 +116,7 @@ describe("montarPdfDaProposta", () => {
       t: (texto: string) => texto,
     });
     expect(resultado.ok).toBe(false);
-    if (!resultado.ok) expect(resultado.motivo).toContain("Faltam 1 campo(s)");
+    if (!resultado.ok) expect(resultado.motivo).toContain("1 document field(s) are missing before sending:");
     expect(mocks.renderDocumentoPdf).not.toHaveBeenCalled();
   });
 
@@ -143,7 +143,7 @@ describe("montarPdfDaProposta", () => {
       t: (texto: string) => texto,
     });
     expect(semOpcao.ok).toBe(false);
-    if (!semOpcao.ok) expect(semOpcao.motivo).toContain("modelo da proposta");
+    if (!semOpcao.ok) expect(semOpcao.motivo).toContain("Choose and confirm the proposal's template before sending.");
 
     const comOpcao = await montarPdfDaProposta(admin, ORG_ID, propostaBase(null), {
       numero: null,

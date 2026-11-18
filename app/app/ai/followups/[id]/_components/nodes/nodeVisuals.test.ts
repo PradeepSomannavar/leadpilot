@@ -129,12 +129,12 @@ describe("configPadraoDaAcao", () => {
   it("gatilho de retorno nasce em texto fixo; os outros, em mensagem da IA", () => {
     expect(configPadraoDaAcao("inbound_after_silence")).toEqual({
       mode: "text",
-      body: "Configure esta mensagem.",
+      body: "Set up this message.",
     });
-    expect(configPadraoDaAcao()).toEqual({ mode: "ai_message", prompt_hint: "Configure esta etapa." });
+    expect(configPadraoDaAcao()).toEqual({ mode: "ai_message", prompt_hint: "Set up this step." });
     expect(NODE_VISUALS.action.defaultConfig()).toEqual({
       mode: "ai_message",
-      prompt_hint: "Configure esta etapa.",
+      prompt_hint: "Set up this step.",
     });
   });
 });

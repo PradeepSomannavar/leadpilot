@@ -63,7 +63,7 @@ describe("contador de tarefas no menu", () => {
     expect(screen.getByTestId("contador-de-tarefas").textContent).toBe("2");
     // e o rótulo acessível diz de que número se trata
     expect(screen.getByTestId("contador-de-tarefas").getAttribute("aria-label")).toBe(
-      "2 tarefas em aberto",
+      "2 open tasks",
     );
   });
 
@@ -106,7 +106,7 @@ describe("contador de tarefas no menu", () => {
     render(<ContadorDeTarefas compacto />);
     const contador = screen.getByTestId("contador-de-tarefas");
     expect(contador.textContent).toBe("");
-    expect(contador.getAttribute("aria-label")).toBe("3 tarefas em aberto");
+    expect(contador.getAttribute("aria-label")).toBe("3 open tasks");
     expect(contador.className).toContain("h-2");
     expect(contador.className).toContain("w-2");
   });

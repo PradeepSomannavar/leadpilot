@@ -22,7 +22,7 @@ vi.mock("@xyflow/react", () => ({
   Position: { Top: "top", Right: "right", Bottom: "bottom", Left: "left" },
 }));
 
-const LONGA = "O desfecho do passo anterior não foi “respondeu com interesse”";
+const LONGA = "The previous step's outcome wasn't “respondeu com interesse”";
 
 describe("NodeCard — o texto não é cortado em uma linha", () => {
   it("o subtítulo quebra em duas linhas e guarda o texto inteiro no title", () => {
@@ -91,7 +91,7 @@ describe("NodeCard — regra que não aponta para etapa nenhuma se acusa no card
 
     const linha = screen.getByTestId("node-branch-c1-regra-1");
     expect(linha.dataset.regraSemEtapa).toBeUndefined();
-    expect(linha).toHaveTextContent("O lead está na etapa “Pago · Vendas”");
+    expect(linha).toHaveTextContent("The lead is in stage “Pago · Vendas”");
   });
 
   it("enquanto as etapas carregam, o card não acusa uma etapa que existe", () => {
@@ -108,6 +108,6 @@ describe("NodeCard — regra que não aponta para etapa nenhuma se acusa no card
 
     const linha = screen.getByTestId("node-branch-c1-regra-1");
     expect(linha.dataset.regraSemEtapa).toBeUndefined();
-    expect(linha).not.toHaveTextContent("(não encontrada)");
+    expect(linha).not.toHaveTextContent("(not found)");
   });
 });

@@ -16,7 +16,7 @@ describe("cerca de efeito antes de service role",()=>{
  });
  it("full permite efeito; expirada/revogada exige saída",()=>{
  expect(supportWriteError({...support,access_mode:"full"})).toBeNull();
- for(const status of ["expired","revoked"] as const) expect(supportWriteError({...support,access_mode:"full",status})).toContain("Saia");
+ for(const status of ["expired","revoked"] as const) expect(supportWriteError({...support,access_mode:"full",status})).toContain("Leave the support session to continue.");
  });
  it("indisponibilidade falha fechada sem afirmar permissão",async()=>{
  loadAuthUser.mockRejectedValue(new Error("database unavailable"));expect((await requireSupportWrite())?.status).toBe(503);

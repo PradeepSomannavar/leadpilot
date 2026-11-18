@@ -141,12 +141,12 @@ describe("as outras recusas continuam com o aviso delas", () => {
   it("`fora_do_escopo` pede liberar o funil, não informar motivo", () => {
     const aviso = avisoDoEspelhoRecusado({
       motivo: "fora_do_escopo",
-      detalhe: "nenhum funil liberado para este assistente",
+      detalhe: "no pipeline enabled for this assistant",
       etapaDeDestino: ETAPA,
     });
 
     expect(aviso!.title).toContain("funil que não é dele");
-    expect(aviso!.body).toContain("nenhum funil liberado para este assistente");
+    expect(aviso!.body).toContain("no pipeline enabled for this assistant");
     expect(aviso!.body).not.toContain("informe o motivo");
     expect(aviso!.body).not.toContain("Reconcilie");
   });

@@ -263,6 +263,6 @@ test('recibo concorrente da Central nunca rebaixa aceite positivo para incerto',
   await f.deps.concluir(f.row, { estado: 'incerto', em: NOW });
   assert.ok(intercalou);
   assert.equal(f.marca()!.estado, 'enviado');
-  assert.match(f.admin.linhas.agent_inbox_items[0]!.body, /aceito pelo canal de WhatsApp/);
+  assert.match(f.admin.linhas.agent_inbox_items[0]!.body, /accepted by the WhatsApp channel/);
   assert.doesNotMatch(f.admin.linhas.agent_inbox_items[0]!.body, /entrega não confirmada/);
 });

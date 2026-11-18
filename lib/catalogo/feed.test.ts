@@ -131,7 +131,7 @@ describe("planejarFeed: o plano da rodada", () => {
     expect(resultado.plano.criar).toHaveLength(1);
     expect(resultado.plano.criar[0]).toMatchObject({ id_externo: "SKU-7", preco_cents: 1_990 });
     expect(resultado.plano.errosPorItem).toHaveLength(1);
-    expect(resultado.plano.errosPorItem[0]!.motivo).toContain("repetido");
+    expect(resultado.plano.errosPorItem[0]!.motivo).toContain("external id repeated in the feed (\"sku-7\") — only the first one counts");
   });
 
   it("item sem id externo vira erro e a rodada NÃO aborta", () => {
@@ -150,7 +150,7 @@ describe("planejarFeed: o plano da rodada", () => {
     expect(resultado.plano.criar).toHaveLength(1);
     expect(resultado.plano.criar[0]!.id_externo).toBe("SKU-3");
     expect(resultado.plano.errosPorItem).toHaveLength(1);
-    expect(resultado.plano.errosPorItem[0]!.motivo).toContain("id externo");
+    expect(resultado.plano.errosPorItem[0]!.motivo).toContain("item without an external id — the feed needs an identifier column");
   });
 
   it("o produto que deu erro no feed NÃO é desativado — ele ainda está no feed", () => {
@@ -248,7 +248,7 @@ describe("planejarFeed: o plano da rodada", () => {
     expect(resultado.ok).toBe(true);
     if (!resultado.ok) return;
     expect(resultado.plano.desativar).toHaveLength(0);
-    expect(resultado.plano.recusa).toContain("nenhum produto foi desativado");
+    expect(resultado.plano.recusa).toContain("the feed didn't bring any recognizable item — no product was deactivated");
   });
 
   it("feed em que NENHUMA linha é reconhecível (coluna de id renomeada) também não desativa nada", () => {

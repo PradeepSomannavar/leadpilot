@@ -22,7 +22,7 @@ describe("o que ENTRA na timeline", () => {
     const r = diffCheckpoint(vazio(), vazio({ objections: ["preço acima do orçamento"] }));
     expect(r.emit).toBe(true);
     expect(r.addedObjections).toEqual(["preço acima do orçamento"]);
-    expect(r.reason).toBe("Nova objeção: preço acima do orçamento");
+    expect(r.reason).toBe("New objection: preço acima do orçamento");
   });
 
   it("compromisso novo", () => {
@@ -38,7 +38,7 @@ describe("o que ENTRA na timeline", () => {
     );
     expect(r.emit).toBe(true);
     expect(r.nextActionChanged).toBe(true);
-    expect(r.reason).toBe("Próxima ação: enviar proposta");
+    expect(r.reason).toBe("Next action: enviar proposta");
   });
 
   it("vários fatos novos entram numa linha só, não em três", () => {
@@ -51,7 +51,7 @@ describe("o que ENTRA na timeline", () => {
       }),
     );
     expect(r.reason).toBe(
-      "Nova objeção: prazo longo · Novo compromisso: envia documento · Próxima ação: ligar amanhã",
+      "New objection: prazo longo · Novo compromisso: envia documento · Próxima ação: ligar amanhã",
     );
   });
 });

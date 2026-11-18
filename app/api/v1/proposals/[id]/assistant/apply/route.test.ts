@@ -278,7 +278,7 @@ describe("POST /api/v1/proposals/[id]/assistant/apply", () => {
       ],
     });
     expect(res.status).toBe(422);
-    expect(res.body.error.message).toContain("moeda");
+    expect(res.body.error.message).toContain("Product for item \"Item de catálogo\" is in currency USD, but this proposal is in");
     expect(mundo.itemAtualizado).toBeNull();
   });
 

@@ -71,7 +71,7 @@ describe("o card diz a verdade sobre a MEDIÇÃO", () => {
   it("com modelo sem preço conhecido, avisa que o gasto está incompleto", () => {
     montar(estado({ gasto_incompleto: true }));
     const aviso = screen.getByTestId("aviso-medicao-incompleta");
-    expect(aviso.textContent ?? "").toMatch(/não sabe.*preço do modelo/iu);
+    expect(aviso.textContent ?? "").toMatch(/the product doesn't know the price of the model in use yet, so the number below is LOWER than the real one and the stop at the limit may not happen\./iu);
     expect(
       aviso.textContent ?? "",
       "a ressalva precisa dizer a CONSEQUÊNCIA — o número é menor e a parada pode não disparar",
@@ -117,7 +117,7 @@ describe("o card diz a verdade sobre a PARADA", () => {
       }),
     );
     const frase = screen.getByText(/The AI stops responding when it reaches/);
-    expect(frase.textContent ?? "").toMatch(/fila de atendimento humano/iu);
+    expect(frase.textContent ?? "").toMatch(/When that happens, ongoing conversations go to the human support queue and return to automatic mode one by one, from each conversation's header\./iu);
     expect(
       frase.textContent ?? "",
       "sem o caminho de volta, quem lê acha que aumentar o limite religa as conversas paradas",
@@ -134,7 +134,7 @@ describe("o card diz a verdade sobre a PARADA", () => {
     // resolve; o que a faixa precisa entregar é o mesmo de antes: dizer que o
     // controle não vale AGORA e para onde ir.
     montar(estado({ enforcement_mode: "bloquear", enforcement_env: "off" }));
-    const faixa = screen.getByText(/proteção de gasto está desligada nesta instalação/iu);
+    const faixa = screen.getByText(/Spend protection is off in this installation\./iu);
     expect(faixa.textContent ?? "").toMatch(/não vale/iu);
     expect(
       faixa.textContent ?? "",
@@ -147,7 +147,7 @@ describe("o card diz a verdade sobre a PARADA", () => {
     // escolhe "Parar a IA" e nada para. Sem este caso, trocar o texto de um dos
     // dois ramos passaria batido.
     montar(estado({ enforcement_mode: "bloquear", enforcement_env: "avisar" }));
-    const faixa = screen.getByText(/proteção só avisa/iu);
+    const faixa = screen.getByText(/In this installation the protection only warns:/iu);
     expect(faixa.textContent ?? "").toMatch(/continuar respondendo/iu);
     expect(faixa.textContent ?? "").toMatch(/Behavior/u);
   });

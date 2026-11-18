@@ -86,7 +86,7 @@ describe("PesoDaMemoria — a tela", () => {
     const { unmount } = render(<PesoDaMemoria content={"a".repeat(7_000)} entries={[]} hoje={HOJE} limite={LIMITE} />);
     expect(pesoDaMemoriaEmTokens("a".repeat(7_000), [], HOJE)).toBeGreaterThan(LIMITE);
     expect(screen.getByTestId("memoria-peso-aviso").textContent).toContain(
-      "vai inteiro em toda resposta de todo agente",
+      "This text goes in full into every reply from every agent, read several times per message.",
     );
     unmount();
     render(<PesoDaMemoria content={"a".repeat(700)} entries={[]} hoje={HOJE} limite={LIMITE} />);
@@ -140,7 +140,7 @@ describe("LimiteDoAviso — o limite em vigor e a recomendação", () => {
   it("quem não publica a memória vê o limite e a recomendação, sem campo", () => {
     render(<LimiteDoAviso limite={3_000} podeEditar={false} onSalvo={() => {}} />);
     expect(screen.getByTestId("memoria-limite").textContent).toBe(
-      "Mostrar o aviso de peso acima de 3.000 tokens",
+      "Show the weight warning above 3,000 tokens",
     );
     expect(screen.queryByRole("spinbutton")).toBeNull();
     // O leigo precisa saber que é um aviso da tela, e que nada é cortado.

@@ -88,6 +88,6 @@ describe("a escrita entrega a hora local sem alterar instantes ou estado", () =>
       status: "pending",
       quando: "quarta-feira 03/07 às 17:00",
     });
-    expect(resultado.mensagem).toContain("ainda NÃO está confirmado");
+    expect(resultado.mensagem).toContain("is NOT confirmed yet:");
   });
 });

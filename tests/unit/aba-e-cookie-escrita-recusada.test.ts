@@ -142,7 +142,7 @@ describe("apiClient — a aba declara a própria organização na escrita", () =
 
     expect(toast.warning).toHaveBeenCalledOnce();
     const [mensagem] = vi.mocked(toast.warning).mock.calls[0]!;
-    expect(mensagem).toContain("organização diferente da sessão");
+    expect(mensagem).toContain("This tab is on a different organization than the session.");
     expect(mensagem).toContain("(A → B)");
     const opcoes = vi.mocked(toast.warning).mock.calls[0]![1] as { action: { label: string } };
     expect(opcoes.action.label).toBe("Reload");

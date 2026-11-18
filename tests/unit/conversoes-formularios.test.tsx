@@ -56,7 +56,7 @@ describe("formulários de conversão", () => {
         }),
       ),
     );
-    expect(screen.getByText(/O botão do site precisa repassar/)).toBeTruthy();
+    expect(screen.getByText(/The site button needs to pass along gclid, gbraid, or wbraid received on the page\./)).toBeTruthy();
   });
   it("a conexão salva venda sem valor, categoria e telefone criptografado", async () => {
     render(

@@ -162,7 +162,7 @@ describe("reativar membro", () => {
 
     expect(res.status).toBe(409);
     expect(body.error.code).toBe("plan_limit_reached");
-    expect(body.error.message).toContain("Seu plano permite 3 pessoas");
+    expect(body.error.message).toContain("Your plan allows 3 people and all seats are taken.");
     expect(body.error.details).toEqual({ recurso: "assentos", limite: 3 });
     expect(audit).not.toHaveBeenCalled();
   });

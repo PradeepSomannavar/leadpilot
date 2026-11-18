@@ -168,7 +168,7 @@ describe("POST /testar — o botão Testar", () => {
     expect(corpo.data).toEqual({ ok: true, endereco: "São Paulo" });
     const url = new URL(String(f.mock.calls[0]![0]));
     expect(url.searchParams.get("key")).toBe(CHAVE);
-    expect(url.searchParams.get("language")).toBe("es");
+    expect(url.searchParams.get("language")).toBe("en");
     expect(JSON.stringify(corpo)).not.toContain(CHAVE);
   });
 

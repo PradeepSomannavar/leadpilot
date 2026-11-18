@@ -384,7 +384,7 @@ describe("apagar no provedor", () => {
 
 describe("motivoDaVolta", () => {
   it("traduz os códigos da volta e cai no genérico para o desconhecido", () => {
-    expect(motivoDaVolta("connection_cancelled")).toContain("cancelada");
+    expect(motivoDaVolta("connection_cancelled")).toContain("canceled");
     expect(motivoDaVolta("payment_required")).toContain("meio de pagamento");
     expect(motivoDaVolta("one_whatsapp_per_profile")).toContain("já tem um número");
     expect(motivoDaVolta("xyz")).toBe(motivoDaVolta(null));

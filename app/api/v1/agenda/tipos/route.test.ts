@@ -643,7 +643,7 @@ describe("modelo do lembrete fora da janela na API de tipos", () => {
       req("PATCH", { id: TIPO_DA_ORG, reminder_channel_session_id: CANAL, reminder_meta_template_id: MODELO }),
     );
     expect(res.status).toBe(422);
-    expect((await corpoDeErro(res)).error.message).toMatch(/outro número/);
+    expect((await corpoDeErro(res)).error.message).toMatch(/The chosen template belongs to another number\./);
     expect(escritas).toHaveLength(0);
   });
 

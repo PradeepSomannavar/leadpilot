@@ -77,6 +77,6 @@ describe("cartão da passagem com áudio como última mensagem", () => {
   it("o resumo que vai para a Central também não leva a instrução", () => {
     expect(briefing.body).toContain('"[áudio] Eu fui eliminado no concurso"');
     expect(briefing.body).not.toContain(INSTRUCAO);
-    expect(briefing.body).not.toContain("[Mídia do cliente:");
+    expect(briefing.body).not.toContain("[Customer media:");
   });
 });

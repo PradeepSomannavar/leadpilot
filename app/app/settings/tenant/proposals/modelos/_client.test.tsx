@@ -149,7 +149,7 @@ describe("ModelosDeProposta", () => {
     get.mockRejectedValue(new ApiError(404, "not_found", undefined, "req-1889", "Not found."));
     render(<ModelosDeProposta />);
 
-    expect(await screen.findByText(/propostas estão desligadas/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Proposals are turned off for this organization\./i)).toBeInTheDocument();
     expect(screen.queryByText("Loading…")).toBeNull();
     expect(screen.getByRole("link", { name: /Configurações › Propostas/ })).toBeInTheDocument();
   });

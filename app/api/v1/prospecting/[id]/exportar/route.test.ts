@@ -48,7 +48,7 @@ function empresa(name: string, phone: string) {
     name,
     phone,
     website: null,
-    category: "Serviços",
+    category: "Services",
     address: "Rua X, 10",
     maps_url: null,
     rating: 4.5,

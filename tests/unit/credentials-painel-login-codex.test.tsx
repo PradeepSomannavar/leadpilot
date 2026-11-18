@@ -34,7 +34,7 @@ describe("o painel de conexão da empresa", () => {
     );
     expect(screen.getByTestId("painel-login-codex")).toBeTruthy();
     expect(screen.getByTestId("aviso-login-codex").textContent).toContain(
-      "termos e limites de uso da assinatura",
+      "Access depends on the subscription's terms and usage limits and may change according to OpenAI's rules.",
     );
     expect(screen.getByLabelText("Address where the browser stopped")).toBeTruthy();
     expect(screen.getByTestId("estado-login-codex").textContent).toContain(
@@ -48,7 +48,7 @@ describe("o painel de conexão da empresa", () => {
       <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={true} />,
     );
     expect(screen.getByTestId("estado-login-codex").textContent).toContain(
-      "Conta conectada nesta empresa",
+      "Account connected in this company, stored encrypted.",
     );
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
     cleanup();
@@ -59,7 +59,7 @@ describe("o painel de conexão da empresa", () => {
       <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={false} />,
     );
     expect(screen.getByTestId("estado-login-codex").textContent).toContain(
-      "ainda não autorizou o uso do plano ChatGPT",
+      "There's a previous saved login, but it hasn't authorized use of the ChatGPT plan yet.",
     );
     cleanup();
   });
@@ -87,7 +87,7 @@ describe("onde o painel e o interruptor moram (#1672, itens 1 e 6)", () => {
 
   it("o interruptor do módulo continua em /admin/sistema", () => {
     expect(form).toContain('modulo: "login_codex"');
-    expect(form).toContain("cada empresa vê em Credenciais o painel");
+    expect(form).toContain("When on, each company sees in Credentials the panel to connect its own Codex account.");
   });
 
   it("o painel SAIU de /admin/sistema", () => {

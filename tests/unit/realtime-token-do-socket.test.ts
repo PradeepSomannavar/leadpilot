@@ -134,7 +134,7 @@ describe("a callback do token", () => {
     // ficasse memoizada — foi um defeito real deste caminho, na versão anterior.
     const cb = await callbackInstalada();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 401 }));
-    await expect(cb()).rejects.toThrow("Token de tempo real indisponível");
+    await expect(cb()).rejects.toThrow("Real-time token unavailable");
 
     const bom = vi.fn().mockResolvedValue({
       ok: true,
@@ -150,7 +150,7 @@ describe("a callback do token", () => {
     // assim não há token. Guardar isto é guardar sucesso parcial.
     const cb = await callbackInstalada();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: {} }) }));
-    await expect(cb()).rejects.toThrow("Token de tempo real indisponível");
+    await expect(cb()).rejects.toThrow("Real-time token unavailable");
   });
 
   it("N canais assinando juntos fazem UMA requisição", async () => {

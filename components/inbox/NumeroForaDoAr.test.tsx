@@ -124,6 +124,6 @@ describe("NumeroForaDoAr — responder por outro número", () => {
     await userEvent.click(screen.getByRole("button", { name: "Reply on another number" }));
     await userEvent.click(screen.getByRole("option", { name: /Número b/ }));
     expect(screen.getByTestId("btn-continuar-pelo-numero")).toBeDisabled();
-    expect(screen.getByText(/não tem telefone salvo/)).toBeInTheDocument();
+    expect(screen.getByText(/This contact has no saved phone number, so you can't reach them on another number\./)).toBeInTheDocument();
   });
 });

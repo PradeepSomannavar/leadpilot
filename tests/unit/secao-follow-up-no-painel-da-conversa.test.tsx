@@ -259,7 +259,7 @@ describe("painel do inbox — seção de follow-up", () => {
 
     const secao = await screen.findByTestId("inbox-followup");
     expect(secao.textContent).toContain(FLUXO.name);
-    expect(secao.textContent).toMatch(/aguardando a data do retorno/i);
+    expect(secao.textContent).toMatch(/Waiting for the follow-up date/i);
     // O dormente não ocupa a vaga, mas é cancelável: as DUAS portas ficam de pé.
     expect(screen.getByTestId("parar-followup")).toBeTruthy();
     expect(screen.getByTestId("iniciar-followup")).toBeTruthy();
@@ -291,7 +291,7 @@ describe("painel do inbox — seção de follow-up", () => {
 
     renderPainel();
     const secao = await screen.findByTestId("inbox-followup");
-    expect(secao.textContent).toMatch(/aguardando a data do retorno/i);
+    expect(secao.textContent).toMatch(/Waiting for the follow-up date/i);
 
     await userEvent.click(screen.getByTestId("parar-followup"));
 

@@ -207,7 +207,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     // O aviso aparece e a camada volta a pedir a escolha, em vez de mostrar uma
     // grade vazia — que seria indistinguível de "ninguém embarca no período".
     expect((await screen.findByTestId("camada-datas-erro")).textContent).toContain(
-      "não existe mais",
+      "This date field no longer exists in this pipeline.",
     );
     expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Choose the date field");
   });
@@ -253,7 +253,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     // é da mesma classe de `campo_nao_e_data` — o motivo aparece e a camada
     // volta a pedir a escolha em vez de mostrar uma grade vazia.
     expect((await screen.findByTestId("camada-datas-erro")).textContent).toContain(
-      "não existe no calendário",
+      "The period date doesn't exist on the calendar.",
     );
     expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Choose the date field");
   });

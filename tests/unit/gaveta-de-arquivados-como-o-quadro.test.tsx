@@ -80,7 +80,7 @@ describe("a confirmação da exclusão da gaveta", () => {
     // O papel que o leitor de tela lê como pergunta modal. Com o `Card` de
     // antes, esta linha não achava nada: a pergunta não tinha papel nenhum.
     const dialogo = screen.getByRole("alertdialog");
-    expect(dialogo).toHaveTextContent("Isso não tem volta");
+    expect(dialogo).toHaveTextContent("This can't be undone:");
 
     // O foco entra no diálogo...
     expect(dialogo.contains(document.activeElement)).toBe(true);

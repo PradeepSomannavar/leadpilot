@@ -279,7 +279,7 @@ describe("crm_request_human_handoff · o contexto para quem assume", () => {
     const r = (await crmRequestHumanHandoff.handler(baseInput, makeCtx(stubState({ allowed: [] })))) as {
       next_action: string;
     };
-    expect(r.next_action).toContain("já foi avisado");
+    expect(r.next_action).toContain("The customer was already told that a person will take over — end the turn.");
     expect(r.next_action).not.toMatch(/Avise o cliente/u);
   });
 
@@ -292,6 +292,6 @@ describe("crm_request_human_handoff · o contexto para quem assume", () => {
     const r = (await crmRequestHumanHandoff.handler(baseInput, makeCtx(stubState({ allowed: [] })))) as {
       next_action: string;
     };
-    expect(r.next_action).toContain("Não foi possível avisar o cliente");
+    expect(r.next_action).toContain("Couldn't notify the customer (the channel didn't deliver the message); the team was alerted to this.");
   });
 });

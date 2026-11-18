@@ -94,9 +94,9 @@ describe("a abertura continua montando o que ela montava", () => {
   it("sem texto na mensagem atual, a abertura não promete fonte prioritária", () => {
     const abertura = turno.buildOpeningMessage(null, null, contexto, "sem notas");
     expect(abertura).toContain("Novo turno de atendimento");
-    expect(abertura).toContain("## Mensagem atual do cliente");
+    expect(abertura).toContain("## The customer's current message");
     expect(abertura).toContain("Não há texto utilizável");
-    expect(abertura).not.toContain("## Mensagem atual do cliente — fonte prioritária");
+    expect(abertura).not.toContain("## The customer's current message — priority source");
   });
 
   it("com texto, a abertura declara a fonte prioritária e traz o texto", () => {
@@ -110,7 +110,7 @@ describe("a abertura continua montando o que ela montava", () => {
       "",
       "Quero agendar com a Drª Mara.",
     );
-    expect(abertura).toContain("## Mensagem atual do cliente — fonte prioritária");
+    expect(abertura).toContain("## The customer's current message — priority source");
     expect(abertura).toContain("Quero agendar com a Drª Mara.");
   });
 });

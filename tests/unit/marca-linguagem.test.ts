@@ -106,7 +106,7 @@ describe("avisosDaMarca", () => {
       { claro: null, escuro: null },
     );
     expect(avisos).toHaveLength(1);
-    expect(avisos[0]?.texto).toContain("tom neutro");
+    expect(avisos[0]?.texto).toContain("Your color is a neutral shade (gray, black, or white), and a color like that doesn't highlight anything on the screen.");
     expect(avisos.some((a) => a.texto.startsWith("Sua cor ficou parecida"))).toBe(false);
   });
 
@@ -124,7 +124,7 @@ describe("avisosDaMarca", () => {
       { claro: 0, escuro: 0 },
     );
     expect(avisos).toHaveLength(1);
-    expect(avisos[0]?.texto).toContain("ainda não afasta");
+    expect(avisos[0]?.texto).toContain("In this version it doesn't yet move those shades apart on its own — it's worth checking that warnings are still easy to tell apart.");
     expect(avisos[0]?.texto).toContain("erro");
   });
 
@@ -180,7 +180,7 @@ describe("motivosDoFallback", () => {
     // defeito da tela e é onde o operador para de acreditar no alarme.
     const avisos = motivosDoFallback("motivo_de_outra_versao");
     expect(avisos).toHaveLength(1);
-    expect(avisos[0]?.texto).toContain("não sabe explicar");
+    expect(avisos[0]?.texto).toContain("The system rejected the saved color for a reason this version can't explain.");
   });
 
   it("sem alarme, nenhuma linha", () => {

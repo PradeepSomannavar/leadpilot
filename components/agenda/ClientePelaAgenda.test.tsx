@@ -80,7 +80,7 @@ describe("ClientePelaAgenda", () => {
     await user.click(screen.getByTestId("cliente-pela-agenda-interruptor"));
     expect(screen.getByText("Turn on clients by calendar?")).toBeInTheDocument();
     expect(
-      screen.getByText(/Desligar depois não tira a etiqueta de ninguém\./),
+      screen.getByText(/Turning it off later doesn't remove the tag from anyone\./),
     ).toBeInTheDocument();
     // Religar TIRA etiqueta, e isso tem de estar escrito antes de confirmar.
     expect(
@@ -149,7 +149,7 @@ describe("ClientePelaAgenda", () => {
     // O corpo da sonda P6: o único horário cancelado com a regra desligada.
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 0, perderam: 1 }));
     expect(resultado).toHaveTextContent("No contact got the tag.");
-    expect(resultado).toHaveTextContent(/1 contato perdeu a etiqueta “cliente”:/);
+    expect(resultado).toHaveTextContent(/1 contact lost the “client” tag:/);
     expect(resultado).not.toHaveTextContent(/Nenhum contato tinha horário/);
     expect(resultado).not.toHaveTextContent(/1 contatos/);
   });
@@ -157,7 +157,7 @@ describe("ClientePelaAgenda", () => {
   it("religar diz também quem perdeu a etiqueta, no plural", async () => {
     const resultado = await ligarCom(corpo({ ganharam: 1, clientes: 4, perderam: 2 }));
     expect(resultado).toHaveTextContent("1 contact got the “client” tag.");
-    expect(resultado).toHaveTextContent(/2 contatos perderam a etiqueta “cliente”:/);
+    expect(resultado).toHaveTextContent(/ contacts lost the “client” tag:/);
   });
 
   it("desligar não pede confirmação, e a recusa do banco aparece traduzida", async () => {

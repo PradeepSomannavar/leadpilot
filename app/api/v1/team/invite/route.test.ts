@@ -81,7 +81,7 @@ describe("convite e o limite de pessoas do plano", () => {
     const body = await res.json();
     expect(res.status).toBe(409);
     expect(body.error.code).toBe("plan_limit_reached");
-    expect(body.error.message).toContain("Seu plano permite 2 pessoas");
+    expect(body.error.message).toContain("Your plan allows 2 people and all seats are taken.");
     expect(body.error.details).toEqual({ recurso: "assentos", limite: 2 });
     expect(h.emitir).not.toHaveBeenCalled();
   });

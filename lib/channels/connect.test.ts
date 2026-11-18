@@ -38,7 +38,7 @@ it("diz que a chave não lista nada quando a lista vem vazia", async () => {
     validatePartnerCredentials({ accountId: "b".repeat(24), apiKey: "chave-valida" }),
   ).resolves.toEqual({
     ok: false,
-    reason: "A chave não lista nenhuma conta. Confira o perfil e a conta no painel do provedor.",
+    reason: "The key doesn't list any account. Check the profile and the account in the provider's dashboard.",
   });
 });
 
@@ -49,7 +49,7 @@ it("avisa que ali vai id de CONTA quando colam um id de PERFIL", async () => {
     validatePartnerCredentials({ accountId: perfil, apiKey: "chave-valida" }),
   ).resolves.toEqual({
     ok: false,
-    reason: "Este id é de um PERFIL. Aqui vai o id da CONTA.",
+    reason: "This id is a PROFILE's. The ACCOUNT's id goes here.",
   });
 });
 
@@ -59,7 +59,7 @@ it("distingue conta fora do alcance quando a chave lista outras contas", async (
     validatePartnerCredentials({ accountId: "b".repeat(24), apiKey: "chave-valida" }),
   ).resolves.toEqual({
     ok: false,
-    reason: "Conta fora do alcance desta chave. Confira se a conta pertence ao perfil desta chave.",
+    reason: "Account out of this key's reach. Check that the account belongs to this key's profile.",
   });
 });
 
@@ -78,5 +78,5 @@ it("recusa conta de outra rede e chave recusada como antes", async () => {
   vi.stubGlobal("fetch", async () => new Response("{}", { status: 401 }));
   await expect(
     validatePartnerCredentials({ accountId: "a".repeat(24), apiKey: "chave-errada" }),
-  ).resolves.toEqual({ ok: false, reason: "Chave recusada pelo provedor." });
+  ).resolves.toEqual({ ok: false, reason: "Key refused by the provider." });
 });

@@ -69,7 +69,7 @@ describe("NavHub", () => {
   it("cada card explica para que serve — é o que o sidebar não cabe dizer", () => {
     render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
     const link = screen.getByRole("link", { name: /Knowledge/ });
-    expect(link.textContent).toMatch(/consulta antes de responder/i);
+    expect(link.textContent).toMatch(/The materials the agent checks before answering about your business\./i);
   });
 
   it("mostra também o que já está no sidebar — é inventário, não sobra", () => {

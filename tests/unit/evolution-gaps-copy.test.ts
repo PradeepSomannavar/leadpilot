@@ -19,16 +19,16 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
   it("sem busca na base, NÃO afirma que as perguntas foram respondidas", () => {
     const t = boaNoticia(0, 12, 3);
     expect(t).not.toContain("toda pergunta encontrou resposta");
-    expect(t).toContain("toda conversa achou para onde ir");
+    expect(t).toContain("every conversation found where to go");
     expect(t).toContain("todo passo do atendimento tem uma etapa do funil");
-    expect(t).toContain("ninguém consultou sua base de conhecimento");
+    expect(t).toContain("nobody looked up your knowledge base");
   });
 
   it("sem encaminhamento, NÃO afirma que as conversas acharam destino", () => {
     const t = boaNoticia(30, 0, 3);
     expect(t).toContain("toda pergunta encontrou resposta");
-    expect(t).not.toContain("toda conversa achou para onde ir");
-    expect(t).toContain("nenhuma conversa foi encaminhada");
+    expect(t).not.toContain("every conversation found where to go");
+    expect(t).toContain("no conversation was routed");
   });
 
   it("sem funil montado, NÃO elogia funis que não existem", () => {
@@ -36,7 +36,7 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
     // funis ⇒ zero lacunas ⇒ a lista fica vazia sem que nada esteja certo.
     const t = boaNoticia(30, 12, 0);
     expect(t).not.toContain("todo passo do atendimento tem uma etapa do funil");
-    expect(t).toContain("você ainda não tem nenhum funil montado");
+    expect(t).toContain("you don't have any pipeline set up yet");
   });
 
   it("sem evidência nenhuma, abre pelo motivo e não pela boa notícia", () => {
@@ -44,7 +44,7 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
     expect(t).toContain("Ainda não dá para dizer se algo está travando");
     expect(t).not.toContain("Nada travando");
     expect(t).not.toContain("toda pergunta encontrou resposta");
-    expect(t).not.toContain("toda conversa achou para onde ir");
+    expect(t).not.toContain("every conversation found where to go");
     expect(t).not.toContain("todo passo do atendimento tem uma etapa do funil");
   });
 
@@ -52,7 +52,7 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
     const t = boaNoticia(30, 12, 3);
     expect(t).toContain("Nada travando neste período");
     expect(t).toContain("toda pergunta encontrou resposta");
-    expect(t).toContain("toda conversa achou para onde ir");
+    expect(t).toContain("every conversation found where to go");
     expect(t).toContain("todo passo do atendimento tem uma etapa do funil");
     expect(t).not.toContain("ressalva");
   });

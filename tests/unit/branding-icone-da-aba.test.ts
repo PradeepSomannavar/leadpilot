@@ -25,7 +25,7 @@ describe("letra do ícone da aba", () => {
     // browser tem fonte de emoji; errado no ícone, que o satori desenha com a
     // única fonte embutida e renderizaria como tofu (▯).
     expect(letraDoIcone("🚀 Foguete")).toBe("F");
-    expect(letraDoIcone("★ Estrela")).toBe("AND");
+    expect(letraDoIcone("★ Estrela")).toBe("E");
   });
 
   it("devolve null quando não há letra nenhuma — e NÃO a inicial do produto", () => {

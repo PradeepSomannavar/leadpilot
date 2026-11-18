@@ -104,7 +104,7 @@ describe('avaliarHorarios', () => {
 
   it('na 3ª tentativa o ensino manda passar para a equipe', () => {
     const v = avaliarHorarios(THALES, AGORA, base({ livres: LIVRES_0311, vetosAnteriores: 2 }));
-    expect(!v.pass && v.reason).toContain('chame a ferramenta de passar para um humano');
+    expect(!v.pass && v.reason).toContain('Say "I\'ll ask the team to finish it and they\'ll get back to you here." and call the tool to hand over to a human.');
   });
 
   it('desarmado não faz nada', () => {

@@ -167,7 +167,7 @@ describe("a linha de erro do econômico só afirma o que já é verdade ao ser g
 
   it("não promete o desfecho da reserva", () => {
     expect(texto).not.toMatch(/nada se perdeu/i);
-    expect(texto).toMatch(/repetida no modelo de antes/);
+    expect(texto).toMatch(/The cheaper model didn't respond; the call was repeated with the previous model, and the result of that retry appears on its own line\./);
   });
 
 });

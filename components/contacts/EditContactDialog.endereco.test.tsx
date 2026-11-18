@@ -102,6 +102,6 @@ describe("endereço pela ficha", () => {
 
     expect(mutateAsync).not.toHaveBeenCalled();
     const avisos = screen.getAllByRole("alert").map((n) => n.textContent).join(" ");
-    expect(avisos).toContain("UF com 2 letras (ex.: SP)");
+    expect(avisos).toContain("State with 2 letters (e.g.: SP)");
   });
 });

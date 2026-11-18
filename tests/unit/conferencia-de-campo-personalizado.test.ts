@@ -223,7 +223,7 @@ describe("os quatro exemplos da issue, em decidindo", () => {
     expect(resultado.custom_fields).toEqual({});
     expect(resultado.recusados).toHaveLength(1);
     expect(resultado.recusados[0]?.motivo).toBe("cliente_nao_disse");
-    expect(resultado.recusados[0]?.mensagem).toContain("pergunt");
+    expect(resultado.recusados[0]?.mensagem).toContain("The customer didn't say Bedrooms = 1 in this turn's messages; don't save it on your own — if you need this data, ask them.");
     expect(resultado.recusados[0]?.mensagem).toContain("Bedrooms");
     expect(r.chamadas).toHaveLength(1);
   });

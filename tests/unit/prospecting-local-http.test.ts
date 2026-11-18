@@ -428,7 +428,7 @@ describe("#2942 provedor local-http (engine de scraping self-hosted)", () => {
       BUSCA,
     ).catch((e: unknown) => e);
     expect(falha).toBeInstanceOf(ProspectingError);
-    expect((falha as Error).message).toContain("desconhecido");
+    expect((falha as Error).message).toContain("Unknown search provider in this organization:");
   });
 
   it("synchronizeSearch lê a busca e os resultados pelo engine, e os itens viram candidatos", async () => {

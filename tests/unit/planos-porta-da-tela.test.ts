@@ -201,7 +201,7 @@ describe("a recusa do PATCH diz QUAL campo passou do teto", () => {
     expect(res.status).toBe(422);
     expect(Object.keys(corpo.error.details)).toEqual(["1.descricao"]);
     expect(explicarRecusaDoPlano(corpo.error.details, t)).toBe(
-      "A descrição do plano pode ter até 300 caracteres.",
+      "The plan description can have up to 300 characters.",
     );
   });
 
@@ -216,11 +216,11 @@ describe("a recusa do PATCH diz QUAL campo passou do teto", () => {
     const res = await PATCH(requisicao({ planos: [torto] }));
     const corpo = (await res.json()) as { error: { details: Record<string, unknown> } };
     expect(explicarRecusaDoPlano(corpo.error.details, t)).toBe(
-      "O título do passo 2 pode ter até 200 caracteres.",
+      "The title of step 2 can have up to 200 characters.",
     );
 
     expect(explicarRecusaDoPlano({ "0.passos.0.vence_em_dias": "x" }, t)).toBe(
-      "O prazo do passo 1 precisa ser um número inteiro de dias, de 0 a 365.",
+      "The due date of step 1 must be a whole number of days, from 0 to 365.",
     );
     expect(explicarRecusaDoPlano({ "0.id": "x" }, t), "campo sem frase cai no genérico").toBeNull();
   });

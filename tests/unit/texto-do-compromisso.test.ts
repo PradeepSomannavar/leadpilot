@@ -16,7 +16,7 @@ describe("o texto do compromisso", () => {
     const texto = textoDoCompromisso({ startsAt: EM, timeZone: "America/Sao_Paulo", url: null, idioma: "en" });
     expect(texto).not.toMatch(/link/i);
     expect(texto).not.toMatch(/meet/i);
-    expect(texto).toMatch(/compromisso/i);
+    expect(texto).toMatch(/Appointment/i);
     expect(texto).toContain("America/Sao_Paulo");
   });
 
@@ -25,7 +25,7 @@ describe("o texto do compromisso", () => {
     const url = "https://meet.google.com/abc-defg-hij";
     const texto = textoDoCompromisso({ startsAt: EM, timeZone: "UTC", url, idioma: "en" });
     expect(texto).toContain(url);
-    expect(texto).toMatch(/reunião/i);
+    expect(texto).toMatch(/Meeting/i);
   });
 
   it("formata no fuso do COMPROMISSO, não no do servidor", () => {

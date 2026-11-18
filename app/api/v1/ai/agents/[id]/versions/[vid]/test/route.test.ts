@@ -377,7 +377,7 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
   it("modelo não habilitado continua com a mensagem de modelo e credencial", async () => {
     vi.mocked(testAgentVersion).mockRejectedValueOnce(
       Object.assign(
-        new Error("modelo não habilitado para a org (enabled_models): claude-inexistente"),
+        new Error("model not enabled for the org (enabled_models): claude-inexistente"),
         { name: "llm_model_not_enabled" },
       ),
     );

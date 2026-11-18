@@ -248,7 +248,7 @@ describe("send_whatsapp_message — áudio, vídeo e documento (#2972)", () => {
     );
 
     expect(r.status).toBe("failed");
-    expect(String(r.error)).toMatch(/imagem/);
+    expect(String(r.error)).toMatch(/image/);
     expect(sendMessageHandler).not.toHaveBeenCalled();
     expect(espacarEnvio).not.toHaveBeenCalled();
   });
@@ -263,7 +263,7 @@ describe("send_whatsapp_message — canal oficial fora da janela de 24 h", () =>
     );
 
     expect(r.status).toBe("failed");
-    expect(String(r.error)).toMatch(/janela/i);
+    expect(String(r.error)).toMatch(/Window/i);
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 

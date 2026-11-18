@@ -1186,7 +1186,7 @@ describe('graph-schema', () => {
           edges: [aresta('e-3', 'no-9', 'no-2')],
         });
         expect(result.success).toBe(false);
-        expect(mensagensDe(result)).toContain('aresta "e-3" aponta para nó inexistente: "no-9"');
+        expect(mensagensDe(result)).toContain('edge "e-3" points to a nonexistent node: "no-9"');
       });
 
       it('rejeita aresta cujo target aponta para nó inexistente', () => {
@@ -1195,7 +1195,7 @@ describe('graph-schema', () => {
           edges: [aresta('e-3', 'no-1', 'no-9')],
         });
         expect(result.success).toBe(false);
-        expect(mensagensDe(result)).toContain('aresta "e-3" aponta para nó inexistente: "no-9"');
+        expect(mensagensDe(result)).toContain('edge "e-3" points to a nonexistent node: "no-9"');
       });
 
       it('rejeita dois nós com o mesmo id', () => {
@@ -1204,7 +1204,7 @@ describe('graph-schema', () => {
           edges: [aresta('e-1', 'no-1', 'no-2')],
         });
         expect(result.success).toBe(false);
-        expect(mensagensDe(result)).toContain('id de nó repetido: "no-1"');
+        expect(mensagensDe(result)).toContain('repeated node id: "no-1"');
       });
 
       it('rejeita duas arestas com o mesmo id', () => {

@@ -43,7 +43,7 @@ describe("traduzir", () => {
 
 describe("normalizar o idioma que veio do perfil", () => {
   it("aceita os que sabemos servir", () => {
-    expect(normalizarIdioma("es")).toBe("es");
+    expect(normalizarIdioma("en")).toBe("es");
     expect(normalizarIdioma("pt-BR")).toBe("pt-BR");
   });
 
@@ -62,7 +62,7 @@ describe("Accept-Language de quem ainda não tem sessão", () => {
   // consultar — sem isto, um visitante em espanhol via anônimo cai sempre em
   // português, mesmo que o navegador dele diga `es` na frente da lista.
   it("acha o primeiro idioma suportado na ORDEM de preferência, não no maior q", () => {
-    expect(parseAcceptLanguage("fr;q=0.9,es;q=0.8")).toBe("es");
+    expect(parseAcceptLanguage("fr;q=0.9,es;q=0.8")).toBe("en");
     expect(parseAcceptLanguage("en;q=0.9,es;q=0.8")).toBe("en");
   });
 

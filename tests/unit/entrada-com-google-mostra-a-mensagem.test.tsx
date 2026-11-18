@@ -89,7 +89,7 @@ describe("Entrar com Google com o provedor desligado", () => {
 
     await clicar();
 
-    const aviso = await screen.findByText(/O Google não está habilitado nesta instalação/i);
+    const aviso = await screen.findByText(/Google isn't enabled on this installation\./i);
     expect(aviso).toBeInTheDocument();
     // Nada de navegador para fora: nem o /authorize montado, nem a navegação.
     expect(redirect).not.toHaveBeenCalled();

@@ -67,8 +67,8 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
   });
 
   it.each([
-    ["template_missing: promo (pt_BR) não está no espelho", /^Este modelo não está na lista de modelos do número/],
-    ["template_stale: promo mudou na Meta desde a configuração", /^O modelo mudou na plataforma depois de configurado/],
+    ["template_missing: promo (pt_BR) isn't in the mirror", /^Este modelo não está na lista de modelos do número/],
+    ["template_stale: promo changed at Meta since it was configured", /^O modelo mudou na plataforma depois de configurado/],
   ])("conferência contra o espelho: %s tem frase própria", (texto, frase) => {
     const m = motivo("meta_error", texto);
     expect(m).toMatch(frase);

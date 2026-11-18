@@ -26,7 +26,7 @@ describe("a frase que o agente recebe ao escalar", () => {
   it("com gente disponível, autoriza dizer que alguém continua em seguida", () => {
     const f = fraseDeExpectativa({ disponiveis: 2, total: 4 });
     expect(f).toContain("2 pessoas");
-    expect(f).toMatch(/pode dizer ao cliente/i);
+    expect(f).toMatch(/There are 2 pessoas from the team who can take over now — you can tell the customer someone will continue the conversation shortly\./i);
     expect(f).not.toMatch(/NÃO prometa/);
   });
 
@@ -36,7 +36,7 @@ describe("a frase que o agente recebe ao escalar", () => {
 
   it("equipe existe mas ninguém online: proíbe prometer contato imediato", () => {
     const f = fraseDeExpectativa({ disponiveis: 0, total: 4 });
-    expect(f).toMatch(/NÃO prometa contato/i);
+    expect(f).toMatch(/DON'T promise immediate contact or give a short time frame — say the request was recorded and the team will get back as soon as possible\./i);
     expect(f).toMatch(/registrado/i);
     // A diferença entre "ninguém agora" e "ninguém nunca" importa para o texto
     // que o cliente lê — a primeira ainda promete retorno.
@@ -48,7 +48,7 @@ describe("a frase que o agente recebe ao escalar", () => {
     // ramo, a primeira conversa de um cliente real terminaria com o agente
     // prometendo contato para o vazio.
     const f = fraseDeExpectativa({ disponiveis: 0, total: 0 });
-    expect(f).toMatch(/ninguém configurado/i);
+    expect(f).toMatch(/this account doesn't have anyone set up to receive conversations yet\./i);
     expect(f).toMatch(/NÃO prometa/i);
   });
 
@@ -119,6 +119,6 @@ describe("quem pode assumir agora", () => {
       AGORA,
     );
     expect(r.quem).toBeNull();
-    expect(r.frase).toMatch(/NÃO prometa contato/i);
+    expect(r.frase).toMatch(/DON'T promise immediate contact or give a time frame — say the request was recorded\./i);
   });
 });

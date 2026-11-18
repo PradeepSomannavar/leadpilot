@@ -110,7 +110,7 @@ describe("POST /admin/tenants/[id]/suspend", () => {
     expect(res.status).toBe(409);
     expect((await res.json()).error).toMatchObject({
       code: "retry_later",
-      message: "Outra operação está em andamento para esta empresa. Tente de novo em instantes.",
+      message: "Another operation is in progress for this company. Try again in a moment.",
     });
     expect(h.audit).not.toHaveBeenCalled();
   });

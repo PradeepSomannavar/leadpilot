@@ -657,7 +657,7 @@ describe("motivo do veto devolvido ao modelo", () => {
     expect(comercial.message).toContain("commercial_requires_human");
     expect(comercial.message).toContain("valores exigem um atendente.");
     expect(comercial.message).not.toContain("mensagens repetidas");
-    expect(repetida.message).toContain("2 mensagem(ns)");
+    expect(repetida.message).toContain("The presentation stopped after 2 message(s) the customer already received.");
     expect(repetida.message).toContain("mass_identical");
   });
 });

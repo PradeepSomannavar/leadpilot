@@ -400,7 +400,7 @@ describe("POST /message-templates/importar", () => {
     const naoEhBlueprint = await POST(await pedido({ itens: [{ titulo: "x" }] }));
     expect(naoEhBlueprint.status).toBe(422);
     const recusa = await naoEhBlueprint.json();
-    expect(recusa.error.message).toMatch(/não é um blueprint/);
+    expect(recusa.error.message).toMatch(/This file isn't a Acme CRM blueprint\./);
     // A recusa cita a marca RESOLVIDA da organização — nem literal no código,
     // nem nome da instalação quando o revendedor tem o dele.
     expect(recusa.error.message).toContain("Acme CRM");

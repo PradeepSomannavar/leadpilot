@@ -183,7 +183,7 @@ describe("o CSV espelha as colunas que o importer aceita", () => {
     const rows = parseCsv(csv);
     const mapeado = mapHeader(rows[0]!);
     const { motivo } = mapLinha(rows[1]!, mapeado.indices);
-    expect(motivo).toContain("telefone");
+    expect(motivo).toContain("no phone");
   });
 });
 

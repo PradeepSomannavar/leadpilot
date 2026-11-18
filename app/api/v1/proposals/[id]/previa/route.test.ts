@@ -214,7 +214,7 @@ describe("GET /api/v1/proposals/[id]/previa", () => {
     expect(res.status).toBe(422);
     const body = await res.json();
     expect(body.error.code).toBe("validation_failed");
-    expect(body.error.message).toContain("modelo da proposta");
+    expect(body.error.message).toContain("Choose and confirm the proposal's template before sending.");
     expect(mocks.renderDocumentoPdf).not.toHaveBeenCalled();
     expect(mundo.escritasEmPropostas).toEqual([]);
   });

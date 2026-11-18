@@ -76,9 +76,9 @@ describe("situação de uma linha", () => {
     expect(inicioDoPeriodo("tudo", agora)).toBeNull();
   });
   it("rótulo do evento usa o nome da regra", () => {
-    const regras = [{ eventName: `Etapa:${ETAPA}`, label: "Orçamento enviado" }];
+    const regras = [{ eventName: `Etapa:${ETAPA}`, label: "Quote sent" }];
     expect(rotuloDoEvento("Purchase", regras)).toBe("Purchase");
-    expect(rotuloDoEvento(`Etapa:${ETAPA}`, regras)).toBe("Orçamento enviado");
+    expect(rotuloDoEvento(`Etapa:${ETAPA}`, regras)).toBe("Quote sent");
     expect(rotuloDoEvento("QualifiedLead", [])).toBe("Qualified lead");
   });
 });
@@ -147,7 +147,7 @@ describe("diagnóstico do Google", () => {
   };
   it("falha de leitura nunca vira diagnóstico saudável", async () => {
     const { admin } = adminGravador({
-      ad_conversion_dispatches: { data: null, error: { message: "indisponível" }, count: null },
+      ad_conversion_dispatches: { data: null, error: { message: "unavailable" }, count: null },
     });
     await expect(lerDiagnosticoGoogle(admin as never, "org", base)).rejects.toThrow(
       "Não foi possível ler o diagnóstico",
@@ -175,7 +175,7 @@ describe("diagnóstico do Google", () => {
     );
     const por = Object.fromEntries(itens.map((i) => [i.chave, i]));
     expect(por.conexao!.saude).toBe("ok");
-    expect(por.chegando).toMatchObject({ saude: "atencao", detalhe: expect.stringContaining("há 26 dias") });
+    expect(por.chegando).toMatchObject({ saude: "atencao", detalhe: expect.stringContaining("26 days ago") });
     expect(por.falhas!.saude).toBe("problema");
     expect(por.cobertura!.titulo).toContain("1 de 5");
   });

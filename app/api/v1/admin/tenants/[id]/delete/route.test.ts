@@ -80,14 +80,14 @@ describe("POST /admin/tenants/[id]/delete", () => {
     expect(res.status).toBe(500);
     const msg = (await res.json()).error.message as string;
     expect(msg).not.toMatch(/nada foi apagado/i);
-    expect(msg).toMatch(/tente de novo/i);
+    expect(msg).toMatch(/Try again with the same identifier:/i);
   });
 
   it("erro antes do commit: 500 que diz que nada foi apagado", async () => {
     h.excluir.mockRejectedValue(new Error("exclusao_banco: organizacao_exclusao_incompleta"));
     const res = await POST(pedido(), ctx);
     expect(res.status).toBe(500);
-    expect((await res.json()).error.message).toMatch(/nada foi apagado/i);
+    expect((await res.json()).error.message).toMatch(/Nothing was deleted from the database — try again\./i);
   });
 
   it("acesso de suporte (support_readonly): 403 forbidden_scope, a exclusão nem começa", async () => {

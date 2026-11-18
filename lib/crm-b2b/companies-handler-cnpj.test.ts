@@ -149,7 +149,7 @@ describe("cadastro de empresa aceita o CNPJ alfanumérico da Receita (#3495)", (
       enrich: false,
     }).catch((e: unknown) => e);
     const api = falhaDeValidacao(erro);
-    expect(api.message).toMatch(/dígitos verificadores/);
+    expect(api.message).toMatch(/check the 12 positions \(digits or letters\) and the 2 check digits\./);
     expect(insercoes).toEqual([]);
   });
 

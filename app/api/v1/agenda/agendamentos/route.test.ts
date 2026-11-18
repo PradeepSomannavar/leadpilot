@@ -318,7 +318,7 @@ describe("PATCH /api/v1/agenda/agendamentos — editar o título (#3776)", () =>
 
     expect(res.status).toBe(422);
     expect(alterarAgendamentoHandler).not.toHaveBeenCalled();
-    expect(corpo.error?.details?.title).toEqual(["O título do compromisso não pode ficar vazio."]);
+    expect(corpo.error?.details?.title).toEqual(["The appointment title can't be empty."]);
     expect(JSON.stringify(corpo)).not.toContain("Informe pelo menos um campo");
   });
 

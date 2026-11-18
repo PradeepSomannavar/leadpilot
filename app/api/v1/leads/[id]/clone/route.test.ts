@@ -487,7 +487,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
       expect.objectContaining({
         leadId: cloneId,
         type: "moved_from_pipeline",
-        reason: "Veio do funil Comercial",
+        reason: "Came from the Comercial pipeline",
         payload: { from_pipeline_id: P1, from_lead_id: LEAD_ID },
       }),
     );
@@ -495,7 +495,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
       expect.objectContaining({
         leadId: LEAD_ID,
         type: "demand_closed",
-        reason: "Levado para o funil Suporte",
+        reason: "Moved to the Suporte pipeline",
         payload: expect.objectContaining({ to_pipeline_id: P2, to_lead_id: cloneId }),
       }),
     );

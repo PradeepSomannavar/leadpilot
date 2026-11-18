@@ -157,7 +157,7 @@ describe("projeção — o que o Conversador pode ver", () => {
       const p = projetarContexto(comPropostaRecusada);
       expect(p.ultima_proposta).toEqual({
         numero_e_ano: "42/2026",
-        status: "recusada pelo cliente",
+        status: "declined by the customer",
         motivo_recusa: "preço acima do orçamento",
       });
     });

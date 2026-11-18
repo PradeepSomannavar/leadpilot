@@ -154,7 +154,7 @@ describe("Central de avisos: resolver todos de uma vez", () => {
     } as unknown as ReturnType<typeof useResolveAllInboxItems>);
     render(<AgentInboxList canResolve />);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível resolver todos");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't resolve all notifications.");
     expect(screen.getByText(TITULO), "a lista some junto com o erro").toBeVisible();
   });
 });

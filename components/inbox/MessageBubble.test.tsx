@@ -89,7 +89,7 @@ describe("MessageBubble — ações sobre mensagem própria", () => {
     render(<MessageBubble message={msg({ direction: "inbound", sent_via: "external_device" })} onOcultar={onOcultar} />);
     await user.click(screen.getByRole("button", { name: "Message options" }));
     await user.click(await screen.findByRole("menuitem", { name: "Hide in the CRM" }));
-    const aviso = screen.getByText(/A mensagem continua na conversa do cliente/);
+    const aviso = screen.getByText(/The message stays in the client's conversation and in the company's record\./);
     expect(aviso.textContent).not.toMatch(/whatsapp/i);
     fireEvent.click(screen.getAllByRole("button", { name: "Hide in the CRM" }).at(-1)!);
     await waitFor(() => expect(onOcultar).toHaveBeenCalledOnce());
@@ -222,7 +222,7 @@ describe("MessageBubble — ocultação local de recebida", () => {
     const { rerender } = render(<MessageBubble message={recebida} onOcultar={onOcultar} onRestaurar={onRestaurar} />);
     await user.click(screen.getByRole("button", { name: "Message options" }));
     await user.click(await screen.findByRole("menuitem", { name: "Hide in the CRM" }));
-    expect(screen.getByText(/continua na conversa do cliente/)).toBeInTheDocument();
+    expect(screen.getByText(/The message stays in the client's conversation and in the company's record\./)).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Hide in the CRM" }).at(-1)!);
     await waitFor(() => expect(onOcultar).toHaveBeenCalledOnce());
     rerender(<MessageBubble message={{ ...recebida, metadata: { crm_hidden_at: "2026-09-24T12:00:00Z" } }}
@@ -672,7 +672,7 @@ describe("MessageBubble — mensagem que falhou", () => {
     })} />);
     fireEvent.focus(screen.getByText("Failed"));
     const dica = await screen.findByRole("tooltip");
-    const frase = "O número escolhido não está conectado no momento.";
+    const frase = "The chosen number isn't connected right now.";
     expect(dica).toHaveTextContent(frase);
     expect(screen.getByTestId("motivo-da-falha")).toHaveTextContent(frase);
     expect(document.body.textContent).not.toContain("servico-interno");
@@ -713,7 +713,7 @@ describe("MessageBubble — mensagem que falhou", () => {
       status: "failed", error_code: "send_timeout", sent_by_user_id: "eu",
     })} viewerUserId="eu" onReenviar={onReenviar} />);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText(/Confira no WhatsApp do cliente antes de enviar de novo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Check the customer's WhatsApp before sending it again\./)).toBeInTheDocument();
     expect(onReenviar).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Send again" }));
     await waitFor(() => expect(onReenviar).toHaveBeenCalledWith(true));
@@ -751,7 +751,7 @@ describe("MessageBubble — mensagem que falhou", () => {
       status: "failed", error_code: "storage_sign_failed", sent_by_user_id: "eu",
     })} viewerUserId="eu" onReenviar={onReenviar} />);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText(/Confira no WhatsApp do cliente antes de enviar de novo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Check the customer's WhatsApp before sending it again\./)).toBeInTheDocument();
     expect(onReenviar).toHaveBeenCalledWith(false);
   });
 
@@ -846,7 +846,7 @@ describe("mensagem enviada por modelo", () => {
         })}
       />,
     );
-    expect(screen.getByTestId("selo-do-modelo").textContent).toBe("Modelo do WhatsApp · confirmacao_de_entrega");
+    expect(screen.getByTestId("selo-do-modelo").textContent).toBe("WhatsApp template · confirmacao_de_entrega");
     const opcoes = screen.getByRole("list", { name: "Options sent to the customer" });
     expect(Array.from(opcoes.querySelectorAll("li")).map((li) => li.textContent)).toEqual([
       "Sim, confirmo",

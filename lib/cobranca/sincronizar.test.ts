@@ -138,7 +138,7 @@ describe("sincronizar", () => {
     expect(rpcs("fn_cobranca_suspender_se_devendo")[0]?.args).toEqual({ p_org: ORG, p_motivo: "Falta de pagamento" });
     const aviso = rpcs("fn_cobranca_registrar_aviso")[0]?.args;
     expect(aviso).toMatchObject({ p_aviso: "suspensa", p_severidade: "critical" });
-    expect(aviso?.p_corpo).toContain("Assine em Plano e cobrança para reativar");
+    expect(aviso?.p_corpo).toContain("Subscribe in Plan and billing to reactivate right away.");
     expect(enviarAviso).toHaveBeenCalledOnce();
   });
 

@@ -79,7 +79,7 @@ describe("o que a tela diz quando a geração falha", () => {
     const m = motivoDaFalha(new Error("reply_no_agent"));
     expect(m.codigo).toBe("reply_no_agent");
     expect(m.acionavel).toBe(true);
-    expect(m.texto).toMatch(/publicad/i);
+    expect(m.texto).toMatch(/published/i);
   });
 
   it("⛔ 'contexto indisponível' diz as três causas reais", () => {
@@ -186,7 +186,7 @@ describe("o código do veto vira a causa em linguagem de quem opera", () => {
     const semApoio = motivoDoVeto("factual_claim_unsupported")!;
 
     expect(contradita.texto).not.toBe(semApoio.texto);
-    expect(contradita.texto).toMatch(/CONTRADIZ/);
+    expect(contradita.texto).toMatch(/The reply stated a fact that the reference material CONTRADICTS\./);
     expect(contradita.texto).not.toMatch(/sem apoio/);
     expect(semApoio.texto).toMatch(/sem apoio/);
     expect(semApoio.texto).not.toMatch(/CONTRADIZ/);
@@ -205,7 +205,7 @@ describe("o código do veto vira a causa em linguagem de quem opera", () => {
     // nomeia como causa. E não manda conferir a chave: o motivo real fica no log.
     const texto = motivoDoVeto("generation_failed")!.texto;
     expect(texto).not.toMatch(/provedor|chave|tempo esgotado/i);
-    expect(texto).toMatch(/^A geração da sugestão falhou/);
+    expect(texto).toMatch(/^Suggestion generation failed, or the conversation context could not be assembled\./);
     expect(texto).toMatch(/contexto da conversa/);
   });
 
@@ -217,7 +217,7 @@ describe("o código do veto vira a causa em linguagem de quem opera", () => {
     // o texto não pode afirmar a decisão: oferece gerar de novo.
     const motivo = motivoDoVeto("no_candidate")!;
     expect(motivo.acionavel).toBe(true);
-    expect(motivo.texto).toMatch(/sem propor uma resposta/);
+    expect(motivo.texto).toMatch(/it finished without proposing a reply and without any obstacle along the way\./);
     expect(motivo.texto).toMatch(/gere de novo/);
     expect(motivo.texto).not.toMatch(/configura|falhou|erro/i);
     // O código é contrato do motor: é o impedimento que a prévia grava quando o

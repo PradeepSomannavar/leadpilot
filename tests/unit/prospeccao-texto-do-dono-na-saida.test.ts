@@ -53,8 +53,8 @@ function registroAuditado(indice: number): RegistroAuditado | undefined {
 const RAIZ = path.resolve(__dirname, "../..");
 
 /** A frase de hoje, escrita por extenso: é o contrato do item 3. */
-const PADRAO_PT = "Se não quiser mais receber mensagens, responda PARAR.";
-const PADRAO_ES = "Si no quieres recibir más mensajes, responde BAJA.";
+const PADRAO_PT = "If you don't want to receive any more messages, reply PARAR.";
+const PADRAO_ES = "If you don't want to receive any more messages, reply BAJA.";
 const PADRAO_EN = "If you'd rather not receive these messages, reply STOP.";
 
 /** Exemplo do próprio issue — a redação que o autor quer poder usar. */

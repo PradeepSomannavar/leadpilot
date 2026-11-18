@@ -72,7 +72,7 @@ function empresa(name: string, website: string | null, site: unknown) {
     name,
     phone: "+5511999990000",
     website,
-    category: "Serviços",
+    category: "Services",
     address: "Rua X",
     maps_url: null,
     rating: 4.8,

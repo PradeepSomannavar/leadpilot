@@ -342,7 +342,7 @@ describe("a conversa nova entra no funil", () => {
     await abrirNegocioDaConversaNova(admin, conversa);
 
     expect(rpcDoNascimento()?.args.p_title).toBe(
-      `Novo contato pelo ${ORIGEM_DA_ENTRADA_AUTOMATICA.rotulo}`,
+      `New contact via ${ORIGEM_DA_ENTRADA_AUTOMATICA.rotulo}`,
     );
   });
 

@@ -281,7 +281,7 @@ function poolComOsIndicesDoRepositorio(linhas: Linha[] = []) {
   return { pool: { query } as unknown as pg.Pool, linhas, indices, query };
 }
 
-const SEMANTICO = "Uma tarefa automática parou de tentar";
+const SEMANTICO = "An automatic task stopped trying";
 
 beforeEach(() => {
   vi.spyOn(logger, "error").mockImplementation(() => undefined);
@@ -375,7 +375,7 @@ describe("o que o índice novo NÃO pode levar junto", () => {
     linhas.push({
       organization_id: ORG,
       kind: "event_dead",
-      title: "A IA deixou de responder uma mensagem de cliente",
+      title: "The AI stopped replying to a customer message",
       status: "open",
     });
 

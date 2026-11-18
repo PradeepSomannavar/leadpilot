@@ -251,11 +251,11 @@ describe("e-mail ao titular", () => {
     const tudo = `${subject}\n${html}\n${text}`;
     expect(tudo).not.toMatch(/LGPD|13\.709/);
     expect(html).toContain('<html lang="pt-PT">');
-    expect(subject).toBe("Pedido de acesso aos seus dados pessoais #3f2a9c10");
+    expect(subject).toBe("Request for access to your personal data #3f2a9c10");
     expect(html).toContain("Descarregar relatório");
     for (const corpo of [html, text])
       expect(corpo).toContain(
-        "Direito exercido: acesso aos dados pessoais, RGPD art. 15.º (Regulamento (UE) 2016/679).",
+        "Right exercised: access to personal data, RGPD art. 15.º (Regulamento (UE) 2016/679).",
       );
   });
 

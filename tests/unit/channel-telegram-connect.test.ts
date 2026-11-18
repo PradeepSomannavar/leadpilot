@@ -215,7 +215,7 @@ describe("conectarRobo", () => {
     });
     expect(r).toMatchObject({ ok: false, status: 502 });
     if (r.ok) throw new Error("esperava falha");
-    expect(r.reason).toMatch(/Não foi possível falar com o Telegram/);
+    expect(r.reason).toMatch(/Couldn't reach Telegram\./);
     expect(inseridos).toHaveLength(0);
   });
 

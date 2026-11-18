@@ -269,7 +269,7 @@ describe("desfecho distinto, caso humano único, nunca duplica", () => {
     expect(bloco).toContain("moverParaHandoffBestEffort(desfechoTerminal);");
     // Caso já aberto → log distinto, sem segundo move; openCase que lançou
     // também fica visível (não engole a causa original).
-    expect(bloco).toContain("caso humano não abriu (já existe)");
+    expect(bloco).toContain("— human case didn't open (one already exists)");
     expect(bloco).toContain("openCase lançou");
   });
 

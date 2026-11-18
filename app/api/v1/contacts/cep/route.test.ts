@@ -155,6 +155,6 @@ describe("resposta da BrasilAPI", () => {
     expect(res.status).toBe(502);
     const corpo = await res.json();
     expect(corpo.error.code).toBe("upstream_unavailable");
-    expect(corpo.error.message).toContain("Preencha o endereço à mão");
+    expect(corpo.error.message).toContain("Fill in the address by hand.");
   });
 });

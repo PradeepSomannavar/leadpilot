@@ -14,7 +14,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
     expect(r.descricao_mudou).toBe(false);
     expect(r.matcher_mudou).toBe(false);
     expect(r.corpo_mudou).toBe(false);
-    expect(r.resumo).toBe("Nada mudou entre a cópia e o catálogo.");
+    expect(r.resumo).toBe("Nothing changed between the copy and the catalog.");
   });
 
   it("descrição divergiu → mudou_em tem 'descricao'", () => {
@@ -23,7 +23,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
       { description: "Objeção de frete v2.", body: "X", matcher: { any_keywords: ["frete"] } },
     );
     expect(r.mudou_em).toEqual(["descricao"]);
-    expect(r.resumo).toBe("Mudou só a descrição");
+    expect(r.resumo).toBe("Only a descrição changed");
   });
 
   it("palavra-chave adicionada e removida → matcher_mudou com os nomes exatos", () => {
@@ -47,7 +47,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
     expect(r.linhas_adicionadas).toBe(1);
     expect(r.linhas_removidas).toBe(0);
     expect(r.mudou_em).toEqual(["corpo"]);
-    expect(r.resumo).toBe("Mudou só o procedimento (corpo)");
+    expect(r.resumo).toBe("Only o procedimento (corpo) changed");
   });
 
   it("tudo divergiu → mudou_em com os três campos e resumo nomeado", () => {

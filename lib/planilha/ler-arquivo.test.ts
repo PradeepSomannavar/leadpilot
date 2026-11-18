@@ -204,6 +204,6 @@ describe("parseImportFile — XLSX", () => {
       "lista.xlsx",
     );
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toContain("cabeçalho");
+    if (!r.ok) expect(r.error).toContain("header");
   });
 });

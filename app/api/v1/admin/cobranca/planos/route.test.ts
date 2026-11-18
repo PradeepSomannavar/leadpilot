@@ -58,7 +58,7 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
     h.provedor = "asaas";
     const res = await POST(pedido({ ...CORPO, moeda: "EUR" }));
     expect(res.status).toBe(422);
-    expect((await res.json()).error.message).toBe("O Asaas cobra só em real. Para dólar ou euro, conecte a Stripe.");
+    expect((await res.json()).error.message).toBe("Asaas only charges in reais. For dollars or euros, connect Stripe.");
     expect(h.banco.cadeias).toEqual([]);
   });
 

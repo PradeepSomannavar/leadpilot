@@ -89,7 +89,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ idiomaDoVisitante: async () => "pt-BR" }));
 vi.mock("@/lib/legal/operador", () => ({
   resolverOperador: async () => operador.valor,
-  nomeDoOperador: () => operador.valor.razaoSocial ?? "o operador desta instalação",
+  nomeDoOperador: () => operador.valor.razaoSocial ?? "the operator of this installation",
 }));
 
 import PrivacyPage from "@/app/legal/privacy/page";
@@ -152,8 +152,8 @@ describe("Portugal: o titular e o operador leem os termos do RGPD", () => {
 
     // O `data.json` português leva os rótulos do país (o brasileiro continua
     // sem as chaves, pelo `foraDoBrasil`).
-    expect(payload.papel_controlador).toBe("Responsável pelo tratamento");
-    expect(payload.papel_encarregado).toBe("Encarregado da proteção de dados");
+    expect(payload.papel_controlador).toBe("Controller");
+    expect(payload.papel_encarregado).toBe("Data protection officer");
     expect(payload.lei_rotulo).toBe("Direito exercido");
 
     const pdf = pdfDe(payload);

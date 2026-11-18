@@ -149,7 +149,7 @@ describe("2. três falhas seguidas — falha visível, nunca lista vazia", () =>
 
   it("o aviso da falha transitória não é 'Erro inesperado'", () => {
     const semTraducao = (texto: string) => texto;
-    const timeout = new DOMException("A requisição não respondeu em 10000ms.", "TimeoutError");
+    const timeout = new DOMException("The request didn't respond within 10000ms.", "TimeoutError");
     expect(textoDaFalhaDaLista(timeout, semTraducao)).toBe(
       "The conversations query timed out.",
     );

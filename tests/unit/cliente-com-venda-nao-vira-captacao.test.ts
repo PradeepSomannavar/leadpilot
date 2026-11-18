@@ -324,7 +324,7 @@ describe("#3644 · a regra pura", () => {
 
   it("texto da timeline: 'hoje', singular, e sem parêntese vazio", () => {
     expect(motivoDaVolta(venda, 0)).toBe(`Cliente voltou a escrever · última venda hoje (Vendas, ${VALOR})`);
-    expect(motivoDaVolta(venda, 1)).toContain("última venda há 1 dia");
+    expect(motivoDaVolta(venda, 1)).toContain("last sale há 1 dia");
     expect(
       motivoDaVolta({ ...venda, pipelineNome: null, valorCents: null }, 5),
     ).toBe("Cliente voltou a escrever · última venda há 5 dias");

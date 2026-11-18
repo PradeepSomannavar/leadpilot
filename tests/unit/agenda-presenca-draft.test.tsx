@@ -97,7 +97,7 @@ it("polling atualiza dados mas bloqueia rascunho iniciado na revisão anterior",
   const reason = await open();
   fireEvent.change(reason, { target: { value: "Não poderei atender" } });
   act(() => client.setQueryData(["agenda", "detalhe", "appointment"], { ...initial, revision: 2 }));
-  expect((await screen.findByRole("alert")).textContent).toContain("O compromisso mudou");
+  expect((await screen.findByRole("alert")).textContent).toContain("The appointment changed or the change wasn't completed.");
   const cancel = screen.getByRole("button", { name: "Cancel appointment" }) as HTMLButtonElement;
   expect(cancel.disabled).toBe(true);
   fireEvent.click(cancel);

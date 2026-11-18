@@ -102,7 +102,7 @@ describe("criar entrada automática de contatos — tenancy sob service-role", (
     const erro = await recusa(() => criarEntradaAutomatica(deps(db), ENTRADA));
 
     expect(erro.status).toBe(422);
-    expect(erro.message).toContain("Esse funil não existe aqui");
+    expect(erro.message).toContain("That pipeline doesn't exist here.");
     expect(db.escritas).toEqual([]);
   });
 
@@ -115,7 +115,7 @@ describe("criar entrada automática de contatos — tenancy sob service-role", (
     const erro = await recusa(() => criarEntradaAutomatica(deps(db), ENTRADA));
 
     expect(erro.status).toBe(422);
-    expect(erro.message).toContain("não pertence ao funil escolhido");
+    expect(erro.message).toContain("That stage doesn't belong to the chosen pipeline.");
     expect(db.escritas).toEqual([]);
   });
 
@@ -124,7 +124,7 @@ describe("criar entrada automática de contatos — tenancy sob service-role", (
     const erro = await recusa(() => criarEntradaAutomatica(deps(db), ENTRADA));
 
     expect(erro.status).toBe(422);
-    expect(erro.message).toContain("arquivada");
+    expect(erro.message).toContain("archived");
     expect(db.escritas).toEqual([]);
   });
 

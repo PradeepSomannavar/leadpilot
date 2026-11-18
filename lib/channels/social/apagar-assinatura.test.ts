@@ -103,7 +103,7 @@ it("provedor fora do ar lança, para o chamador decidir", async () => {
   provider({ "DELETE webhooks/settings?webhookId=wh-1": 500 });
   await expect(
     apagarAssinaturaSocial(fakeDb({ metadata: { social_webhook_id: "wh-1" } }), ORG, CANAL),
-  ).rejects.toThrow("O provedor não concluiu a operação (HTTP 500).");
+  ).rejects.toThrow("The provider didn't complete the operation (HTTP 500).");
 });
 
 it("sem integração (perfil desvinculado), devolve sem_integracao sem falar com o provedor", async () => {

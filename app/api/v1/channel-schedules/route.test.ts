@@ -165,7 +165,7 @@ describe("POST /api/v1/channel-schedules", () => {
     const r = await POST(reqPost({ starts_at: futuro(-3), ends_at: futuro(1) }));
     expect(r.status).toBe(422);
     const corpo = (await r.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("começar no futuro");
+    expect(corpo.error.message).toContain("The window must start in the future.");
     expect(corpo.error.message).toContain("pausa manual");
   });
 
@@ -173,7 +173,7 @@ describe("POST /api/v1/channel-schedules", () => {
     const r = await POST(reqPost({ starts_at: futuro(3), ends_at: futuro(1) }));
     expect(r.status).toBe(422);
     const corpo = (await r.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("depois do início");
+    expect(corpo.error.message).toContain("choose an end after the start.");
   });
 
   it("cria a janela com instante absoluto e a autora na linha", async () => {
@@ -276,7 +276,7 @@ describe("DELETE /api/v1/channel-schedules/[id]", () => {
     const r = await DELETE(reqDelete(), { params: Promise.resolve({ id: JANELA }) });
     expect(r.status).toBe(409);
     const corpo = (await r.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("já terminou");
+    expect(corpo.error.message).toContain("This window has already ended — canceling doesn't undo what it did.");
   });
 });
 

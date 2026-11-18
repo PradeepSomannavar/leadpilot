@@ -156,7 +156,7 @@ describe("separarValoresDoPeriodo", () => {
     });
     expect(valores.truncado).toBe(true);
     expect(typeof valores.nota).toBe("string");
-    expect(valores.nota).toContain("piso");
+    expect(valores.nota).toContain("the parts add up what was read and are a floor, not the period's total.");
   });
 
   it("janela sem ganho nenhum é zero medido, e a base viaja junto", () => {
@@ -165,6 +165,6 @@ describe("separarValoresDoPeriodo", () => {
     expect(valores.recorrente_mensal).toEqual({ centavos: 0, negocios: 0 });
     expect(valores.por_moeda).toEqual([]);
     expect(valores.nota).toBeNull();
-    expect(valores.base).toContain("GANHOS");
+    expect(valores.base).toContain("WON deals with `closed_at` within the window; the one-time value is `value_cents` and the new recurrence is the monthly `recurring_value_cents`.");
   });
 });

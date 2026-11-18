@@ -41,7 +41,7 @@ function resolver(estado: hook.EtapasDeGatilho): (id: string) => string | null {
 describe("EtapasDoFluxoProvider — o resolvedor distingue 'não sei' de 'não existe'", () => {
   it("etapa conhecida aparece como «Etapa · Funil»", () => {
     const nome = resolver({ etapas: [PAGO], carregando: false, falhou: false });
-    expect(nome(ID)).toBe("Pago · Vendas");
+    expect(nome(ID)).toBe("Pago · Sales");
   });
 
   it("enquanto carrega, responde reticências — ninguém é acusado por uma lista que ainda vem", () => {

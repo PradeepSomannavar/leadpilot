@@ -102,7 +102,7 @@ describe("GET /api/v1/honorarios/contratos", () => {
     expect(res.status).toBe(409);
     const body = await res.json();
     expect(body.error.code).toBe("module_not_installed");
-    expect(body.error.message).toMatch(/módulo de honorários não está instalado/);
+    expect(body.error.message).toMatch(/The fees module isn't installed on this installation\./);
   });
 });
 

@@ -83,7 +83,7 @@ describe("explainBindingState", () => {
       expect(f).toContain("pedido_confirmado");
       expect(f).toContain("pt_BR");
     }
-    expect(explainBindingState("stale", SALVO)).toMatch(/mudou na Meta/);
+    expect(explainBindingState("stale", SALVO)).toMatch(/The template pedido_confirmado \(pt_BR\) changed at Meta since it was configured — the parameters need to be reviewed before the next broadcast\./);
     expect(explainBindingState("missing", SALVO)).toMatch(/não existe mais/);
   });
 });

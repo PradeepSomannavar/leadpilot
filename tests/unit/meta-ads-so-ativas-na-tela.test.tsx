@@ -78,7 +78,7 @@ const MISTURADAS = [
   linha("Engajamento: Astra Mídia", "2026-08-14T09:31:10+0000"),
   // Ativa, mas o conjunto está pausado: o filtro olha o status da CAMPANHA.
   linha("Remarketing: carrinho", "2026-09-20T10:00:00+0000", { veiculacao: "ADSET_PAUSED" }),
-  linha("Sem status", "2026-10-01T10:00:00+0000", { status: null, veiculacao: null }),
+  linha("No status", "2026-10-01T10:00:00+0000", { status: null, veiculacao: null }),
 ];
 
 describe('a caixa "Só ativas" da tabela de campanhas', () => {
@@ -87,7 +87,7 @@ describe('a caixa "Só ativas" da tabela de campanhas', () => {
 
     expect(caixa().checked).toBe(false);
     expect(nomesNaTela()).toEqual([
-      "Sem status",
+      "No status",
       "Remarketing: carrinho",
       "Engajamento: Astra Mídia",
       "Cadastro: Agenda Cheia",

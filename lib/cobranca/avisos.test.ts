@@ -50,7 +50,7 @@ describe("textoDoAviso", () => {
     const doTrial = textoDoAviso("suspende_em_breve", { ...base, origem: "teste" }).corpo;
     const doAtraso = textoDoAviso("suspende_em_breve", { ...base, origem: "atraso" }).corpo;
     expect(doTrial).toContain("free trial");
-    expect(doTrial).toContain("Assine em Plano e cobrança");
+    expect(doTrial).toContain("Subscribe in Plan and billing before the suspension date to keep the account active.");
     expect(doTrial).not.toContain("Pague pelo link");
     expect(doAtraso).toContain("Pague pelo link");
     expect(doAtraso).not.toContain("free trial");

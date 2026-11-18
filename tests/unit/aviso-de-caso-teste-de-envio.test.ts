@@ -96,7 +96,7 @@ describe("o caminho feliz", () => {
     expect(corpo).toContain("https://crm.exemplo.com.br/app/ai/cases");
     // A última linha do aviso real precisa estar AQUI também: é no teste que a
     // pessoa aprende que aquele número não recebe resposta.
-    expect(corpo).toContain("Responder aqui não chega ao cliente");
+    expect(corpo).toContain("Replying here doesn't reach the client — open the link to reply.");
     // E ele NÃO se passa por um caso: não há caso nenhum.
     expect(corpo).not.toContain("new case waiting for you");
   });
@@ -106,7 +106,7 @@ describe("o caminho feliz", () => {
     await enviarAvisoDeTeste(d, { ...entrada, respostaWhatsappHabilitada: true });
     const corpo = enviados[0]!.body;
 
-    expect(corpo).toContain("RESPONDER ou PERGUNTAR");
+    expect(corpo).toContain("To guide the AI, reply to a case alert with RESPONDER or PERGUNTAR, the case ID and your message.");
     expect(corpo).toContain("Responder a esta mensagem de teste não chega a ninguém.");
     expect(corpo).not.toContain("Responder aqui não chega ao cliente");
   });

@@ -171,8 +171,8 @@ describe("classificarErroDoGoogle — `invalid_grant` com descrição", () => {
       { code: "ECONNRESET" },
       { code: "ETIMEDOUT" },
       // O `detalhe` que `token.ts` devolve quando o `fetch` lança.
-      { error: "sem resposta do Google: fetch failed" },
-      { error: "HTTP 400 com corpo ilegível" },
+      { error: "no response from Google: fetch failed" },
+      { error: "HTTP 400 with unreadable body" },
     ]) {
       const c = classificarErroDoGoogle(erro, "token");
       expect(c.desfecho).toBe("transitorio");
@@ -188,7 +188,7 @@ describe("classificarErroDoGoogle — `invalid_grant` com descrição", () => {
     expect(estadoDaConexaoApos(comStatus.desfecho)).toBe("error");
     expect(comStatus.mensagem).toContain("HTTP 400");
 
-    const semStatus = classificarErroDoGoogle({ error: "sem resposta do Google: fetch failed" }, "token");
+    const semStatus = classificarErroDoGoogle({ error: "no response from Google: fetch failed" }, "token");
     expect(semStatus.desfecho).toBe("transitorio");
     expect(estadoDaConexaoApos(semStatus.desfecho)).toBeNull();
     expect(semStatus.mensagem).toContain("without a reply");

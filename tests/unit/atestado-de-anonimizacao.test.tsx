@@ -96,7 +96,7 @@ describe("o papel declara o que o pedido precisa provar", () => {
   it("identifica o controlador, o requerente PELO PROTOCOLO, o ato datado e o código", () => {
     const p = papel(dados());
 
-    expect(p).toContain("Atestado de Anonimização de Dados Pessoais");
+    expect(p).toContain("Personal Data Anonymization Certificate");
     // O CONTROLADOR responde pelos dados — e o CNPJ dele sai inteiro (dado
     // público de empresa; é ele que diz de quem é o documento).
     expect(p).toContain("Loja Exemplo LTDA");
@@ -112,7 +112,7 @@ describe("o papel declara o que o pedido precisa provar", () => {
     expect(p).toContain("22/10/2026, 12:04:05 (America/Sao_Paulo)");
     expect(p).toContain("Ana Lima");
     expect(p).toContain("203.0.113.7");
-    expect(p).toContain("aprovação no painel");
+    expect(p).toContain("approval on the dashboard");
     // E o que amarra tudo.
     expect(p).toContain("A1B2-C3D4-E5F6-7890");
     expect(p).toContain(VERSAO_DO_ATESTADO);
@@ -170,7 +170,7 @@ describe("o papel declara o que o pedido precisa provar", () => {
     }
     // E a frase de ausência NÃO substitui a citação: ela diria "país sem citação
     // revisada", que é FALSO para Portugal (o perfil de lá tem citação).
-    expect(p).not.toContain("não declarada (país sem citação revisada)");
+    expect(p).not.toContain("not declared (country without a reviewed citation)");
     expect(p).not.toContain("Legal basis");
   });
 
@@ -190,8 +190,8 @@ describe("o papel declara o que o pedido precisa provar", () => {
     expect(automatica.executor).toBeNull();
 
     const p = papel(dados({ evidencia: automatica }));
-    expect(p).toContain("execução automática do sistema");
-    expect(p).toContain("sem ato humano (execução automática)");
+    expect(p).toContain("automatic system execution");
+    expect(p).toContain("without a human act (automatic execution)");
     expect(p).not.toContain("Ana Lima");
   });
 
@@ -203,8 +203,8 @@ describe("o papel declara o que o pedido precisa provar", () => {
   });
 
   it("escopo de loja inteira muda a frase do papel — e do escopo do titular", () => {
-    expect(papel(dados({ escopo: "tenant" }))).toContain("base completa da organização");
-    expect(papel(dados())).toContain("dados do titular");
+    expect(papel(dados({ escopo: "tenant" }))).toContain("organization's complete base");
+    expect(papel(dados())).toContain("data subject's data");
   });
 });
 

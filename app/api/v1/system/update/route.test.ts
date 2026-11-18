@@ -88,7 +88,7 @@ it("explica a preparação de extensão que bloqueia a atualização sem despach
   expect(response.status).toBe(409);
   const body = await response.json();
   expect(body.error.code).toBe("state_conflict");
-  expect(body.error.message).toContain("Abra Extensões");
+  expect(body.error.message).toContain("Open Extensions:");
   expect(mocks.audit).not.toHaveBeenCalled();
 });
 
@@ -101,7 +101,7 @@ it("a recusa nomeia as duas saídas da preparação: quem pediu retoma, qualquer
   );
   const { error } = await response.json();
   expect(error.message).toContain("Recent activity");
-  expect(error.message).toContain("quem pediu pode retomar o pedido");
+  expect(error.message).toContain("in Recent activity, whoever requested it can resume the request, and any installation owner can cancel it before updating the system.");
   expect(error.message).toContain("qualquer responsável pela instalação pode cancelá-lo");
 });
 
@@ -191,7 +191,7 @@ it("recusa a volta quando o último run não é uma falha — sucesso não tem o
   comRuns({ id: "run-bom", status: "success", from_version: "1.0.0" });
   const res = await POST(reqDeVolta());
   expect(res.status).toBe(409);
-  expect((await res.json()).error.message).toContain("Não há nenhuma atualização com falha");
+  expect((await res.json()).error.message).toContain("There's no failed update to undo right now.");
   expect(mocks.audit).not.toHaveBeenCalled();
 });
 
@@ -203,7 +203,7 @@ it("recusa a volta quando a versão de onde se saiu não é publicada — e apon
   const res = await POST(reqDeVolta());
   expect(res.status).toBe(409);
   const { error } = await res.json();
-  expect(error.message).toContain("Não sei para qual versão voltar");
+  expect(error.message).toContain("I don't know which version to go back to:");
   expect(error.message).toContain("o comando que a tela mostra");
   expect(mocks.audit).not.toHaveBeenCalled();
 });
@@ -337,7 +337,7 @@ it("recusa a força quando o último run não é uma falha — sucesso não tem 
   comRuns({ id: "run-bom", status: "success", from_version: "1.0.0" });
   const res = await POST(reqDeForca());
   expect(res.status).toBe(409);
-  expect((await res.json()).error.message).toContain("Não há nenhuma atualização com falha");
+  expect((await res.json()).error.message).toContain("There's no failed update to force right now.");
   expect(logger.info).not.toHaveBeenCalled();
   expect(mocks.audit).not.toHaveBeenCalled();
 });

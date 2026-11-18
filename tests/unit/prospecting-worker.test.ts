@@ -943,7 +943,7 @@ describe("#4170: a recusa do canal pausa a campanha com texto de gente", () => {
     });
     await expect(
       sendNextCandidate({} as never, database(undefined, naFila) as never, {} as never, campaign),
-    ).rejects.toThrow("O canal ainda não permite esta abordagem: telefone fora da lista liberada.");
+    ).rejects.toThrow("The channel doesn't allow this outreach yet: telefone fora da lista liberada.");
   });
 
   it("preflight que permite: nada muda — o envio acontece e a campanha não pausa", async () => {
@@ -1008,7 +1008,7 @@ describe("a abordagem fria leva a estratégia e a prévia guardada (par com a te
     expect(args.dados["Rascunho de abordagem"]).toBe("Rascunho guardado pela tela");
     // A mesma estratégia que a tela mostra ("Sem site", sem-site derivado).
     expect(args.instrucao).toContain("No website");
-    expect(args.instrucao).toContain("Estratégia");
+    expect(args.instrucao).toContain("Strategy");
   });
 
   it("F) sem prévia guardada o rascunho não vai — mas a estratégia continua indo", async () => {

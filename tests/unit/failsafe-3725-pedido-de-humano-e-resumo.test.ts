@@ -138,7 +138,7 @@ describe("#3725 (b) — o summary do caso vem da conversa", () => {
     // #3816: o motivo abre o resumo, junto da última fala do cliente — é o que o
     // corte de 160 caracteres do aviso da equipe consegue ler.
     expect(resumo.split("\n").slice(0, 2)).toEqual([
-      "Último do cliente: fala 10",
+      "Customer's last message: fala 10",
       "Motivo: a IA prometeu humano sem caso aberto",
     ]);
     expect(resumo).not.toContain("fala 0");

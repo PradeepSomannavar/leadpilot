@@ -53,7 +53,7 @@ describe("descadastro: só o POST muda estado", () => {
   it("POST sem cookie descadastra pelo destinatário do token, e só por ele", async () => {
     const r = await POST(req, ctx(signCadenciaLink(destinatario, "descadastro")));
     expect(r.status).toBe(200);
-    expect(await r.text()).toContain("não vai mais receber");
+    expect(await r.text()).toContain("<p>You'll no longer receive these emails.");
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
     expect(mocks.rpc).toHaveBeenCalledWith("fn_cadencia_descadastrar", { p_destinatario_id: destinatario.destinatario_id });
   });
@@ -115,7 +115,7 @@ describe("descadastro: auditoria", () => {
     mocks.rpc.mockResolvedValue(gravado(false, 0));
     const r = await POST(req, ctx(signCadenciaLink(destinatario, "descadastro")));
     expect(r.status).toBe(200);
-    expect(await r.text()).toContain("não vai mais receber");
+    expect(await r.text()).toContain("<p>You'll no longer receive these emails.");
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 });

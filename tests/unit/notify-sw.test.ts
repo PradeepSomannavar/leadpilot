@@ -136,7 +136,7 @@ describe("push: todo push vira notificação", () => {
     const sw = carregar();
     await disparar(sw.handlers.push, pushDe("texto solto"));
     expect(sw.showNotification).toHaveBeenCalledTimes(1);
-    expect(sw.showNotification.mock.calls[0]?.[0]).toBe("New message");
+    expect(sw.showNotification.mock.calls[0]?.[0]).toBe("Nova mensagem");
   });
 
   it("tag vazia não derruba o aviso (renotify sem tag lança no navegador)", async () => {

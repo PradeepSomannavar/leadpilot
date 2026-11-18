@@ -213,7 +213,7 @@ describe("o que o painel GRAVA no grafo", () => {
       />,
     );
 
-    expect(screen.getByText(/A data do campo já passou há 3 dias ou mais/i)).toBeInTheDocument();
+    expect(screen.getByText(/The field's date passed 3 dias or more ago/i)).toBeInTheDocument();
   });
 
   it("com prazo 0 a frase diz «hoje ou já passou», não «há 0 dias»", async () => {
@@ -224,6 +224,6 @@ describe("o que o painel GRAVA no grafo", () => {
       />,
     );
 
-    expect(screen.getByText("A data do campo é hoje ou já passou")).toBeInTheDocument();
+    expect(screen.getByText("The field's date is today or has already passed")).toBeInTheDocument();
   });
 });

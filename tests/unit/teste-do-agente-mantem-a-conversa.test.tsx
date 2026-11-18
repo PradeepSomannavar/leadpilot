@@ -78,7 +78,7 @@ function abrir() {
 }
 
 function campoDaMensagem() {
-  return screen.getByLabelText(/mensagem do cliente/i);
+  return screen.getByLabelText(/Client message \(sample\)/i);
 }
 
 async function enviar(texto: string, rotulo: RegExp = /Run test/i) {

@@ -142,7 +142,7 @@ describe("editor do agente — o canal em modo de teste", () => {
 
     const aviso = screen.getByTestId("aviso-modo-de-teste");
     expect(aviso).toHaveTextContent(/TEST MODE/i);
-    expect(aviso).toHaveTextContent(/nenhum número autorizado neste canal/i);
+    expect(aviso).toHaveTextContent(/No number authorized on this channel:/i);
 
     // O destino é o cartão do canal em Conexões, onde o painel de acesso mora
     // (`components/connections/ChannelAiAccess.tsx`), e não uma tela nova.
@@ -169,7 +169,7 @@ describe("editor do agente — o canal em modo de teste", () => {
     });
 
     const aviso = screen.getByTestId("aviso-modo-de-teste");
-    expect(aviso).toHaveTextContent(/nenhum número autorizado neste canal/i);
+    expect(aviso).toHaveTextContent(/No number authorized on this channel:/i);
     // O painel de acesso exige administrador (`GET /api/v1/channel-sessions/
     // [id]/ai-access` → 403 abaixo disso): quem não pode editar recebe o
     // caminho por escrito, não um link que quebra.

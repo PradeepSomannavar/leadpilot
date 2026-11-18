@@ -178,7 +178,7 @@ describe("importação distingue CNPJ inválido de ausente (#3497)", () => {
     expect(linhas[0]!.dados).toMatchObject({
       status: "failed",
       error:
-        "CNPJ inválido: confira as 12 posições (dígitos ou letras) e os 2 dígitos verificadores.",
+        "Invalid CNPJ: check the 12 positions (digits or letters) and the 2 check digits.",
     });
   });
 });
@@ -199,7 +199,7 @@ describe("vínculo entre empresa e pessoa na importação", () => {
       escritas.find((e) => e.tabela === "import_rows" && e.operacao === "update")?.dados,
     ).toMatchObject({
       status: "failed",
-      error: "Falha ao vincular a pessoa à empresa.",
+      error: "Failed to link the person to the company.",
       company_id: "companies-2",
       person_id: "people-3",
     });

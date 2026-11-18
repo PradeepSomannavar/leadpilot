@@ -163,7 +163,7 @@ describe("PainelDeProvedores — o Jev no painel", () => {
     fireEvent.click(screen.getByTestId("avancado-entender"));
     const linha = screen.getByTestId("jev-no-ponto-intent_router");
     expect(linha).not.toHaveTextContent(/mede primeiro/);
-    expect(linha).toHaveTextContent("o modelo abaixo continua sendo chamado a cada mensagem");
+    expect(linha).toHaveTextContent("Jev’s choice counts, but the model below keeps being called on every message:");
   });
 
   it("com o Jev desligado, o cartão do ponto não fala dele", async () => {
@@ -508,7 +508,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     montar();
 
     expect(await screen.findByTestId("cartao-de-voz")).toBeInTheDocument();
-    expect(screen.getByTestId("voz-catalogo-antigo")).toHaveTextContent(/lista abaixo é a da última validação/);
+    expect(screen.getByTestId("voz-catalogo-antigo")).toHaveTextContent(/The list below is from the credential's last validation — and pasting a Voice ID still works\./);
     // A lista de antes continua escolhível...
     const user = userEvent.setup();
     await user.click(screen.getByTestId("voz-escolher-da-lista"));

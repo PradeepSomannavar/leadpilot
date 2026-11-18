@@ -165,7 +165,7 @@ describe("o número oficial com modelo aprovado (migration 9094)", () => {
 
   it("a conexão SALVA cujo modelo saiu de vigor continua no seletor, e diz o que falta", () => {
     montar(estado({ conexoes: [{ ...oficialComModelo, modelos: [] }], config: configOficial(MODELO.id) }));
-    expect(screen.getByTestId("conexao-sem-modelo").textContent).toContain("nenhum modelo aprovado");
+    expect(screen.getByTestId("conexao-sem-modelo").textContent).toContain("This connection has no approved template with one variable.");
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeDisabled();
   });
@@ -185,7 +185,7 @@ describe("o número oficial com modelo aprovado (migration 9094)", () => {
     );
     const bloco = screen.getByTestId("alerta-oficial_sem_modelo");
     expect(bloco.dataset.bloqueia).toBe("sim");
-    expect(bloco.textContent).toContain("modelo dela com uma variável");
+    expect(bloco.textContent).toContain("Choose one of its templates with a single variable below — the alert goes inside it.");
   });
 });
 
@@ -201,7 +201,7 @@ describe("os avisos de estado viram frase", () => {
     );
     const bloqueio = screen.getByTestId("alerta-sem_endereco_publico");
     expect(bloqueio.dataset.bloqueia).toBe("sim");
-    expect(bloqueio.textContent).toContain("endereço público do sistema ainda não foi configurado");
+    expect(bloqueio.textContent).toContain("The system's public address hasn't been configured yet, so the alert's link wouldn't open anything.");
 
     const alerta = screen.getByTestId("alerta-conexao_atende_clientes");
     expect(alerta.dataset.bloqueia).toBe("nao");
@@ -260,7 +260,7 @@ describe("os avisos de estado viram frase", () => {
       });
     const { unmount } = montar(descarte(0));
     expect(screen.getByTestId("alerta-descarte_acontecendo").textContent).toContain(
-      "não chega ao CRM",
+      "Whoever replies to that number doesn't become a conversation, doesn't become a contact, and doesn't reach the CRM.",
     );
     expect(screen.getByTestId("alerta-descarte_acontecendo").textContent).not.toContain("RESPONDER");
     unmount();
@@ -315,7 +315,7 @@ describe("a lista de entregas", () => {
   it("vazia, explica o que vai aparecer ali — e não finge que está tudo bem", () => {
     montar(estado());
     const vazia = screen.getByTestId("entregas-vazias");
-    expect(vazia.textContent).toContain("Ainda não há avisos de casos nesta lista");
+    expect(vazia.textContent).toContain("No case alerts in this list yet.");
     expect(vazia.textContent).toContain("inclusive se falharem");
     expect(screen.getByRole("heading", { name: "Latest case alerts" })).toBeInTheDocument();
     expect(screen.getByText(/o resultado dos avisos de transferência para atendimento humano/i).textContent)
@@ -353,7 +353,7 @@ describe("a lista de entregas", () => {
     );
     const lista = screen.getByTestId("lista-de-entregas");
     expect(lista.textContent).toContain("••••6398");
-    expect(lista.textContent).toContain("limite diário do período de aquecimento");
+    expect(lista.textContent).toContain("The number that sends alerts reached the daily limit of the warm-up period.");
     expect(lista.querySelectorAll("li")[0]?.textContent).toContain("Opening");
     expect(lista.querySelectorAll("li")[1]?.textContent).toContain("Client reply");
     // O número inteiro nunca entra nesta lista: quem a lê pode ser `manager`.
@@ -380,7 +380,7 @@ describe("o que a tela diz sem ninguém perguntar", () => {
   it("o laço de retorno sem amostra diz que não há amostra, e não mostra zero", () => {
     montar(estado());
     const laco = screen.getByTestId("laco-do-aviso");
-    expect(laco.textContent).toContain("Ainda não há casos suficientes");
+    expect(laco.textContent).toContain("There aren't enough cases in the last 30 days to compare yet.");
     expect(laco.textContent).not.toContain("0 min");
   });
 
@@ -416,7 +416,7 @@ describe("a remoção do destinatário (issue #3338)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove recipient" }));
 
     const bloco = screen.getByTestId("confirmar-remocao");
-    expect(bloco.textContent).toContain("volta a ser um número comum");
+    expect(bloco.textContent).toContain("The alert settings are deleted and this number goes back to being a regular number:");
     // A configuração apagada também é lida pela Agenda e pela ação "Mensagem
     // para a equipe": a confirmação tem de dizer que esses envios param junto.
     expect(bloco.textContent).toContain("Calendar");
@@ -438,7 +438,7 @@ describe("a tela degrada sem mentir", () => {
   it("falha de leitura não vira formulário vazio ligável", () => {
     montar(undefined, { error: new Error("boom") });
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.getByText(/Não foi possível abrir esta tela agora/i)).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't open this screen right now\./i)).toBeInTheDocument();
   });
 });
 
@@ -468,7 +468,7 @@ describe("o membro da equipe que também é cliente (#3900)", () => {
       }),
     );
     const frase = screen.getByTestId("membro-que-tambem-e-cliente");
-    expect(frase.textContent).toContain("continua entrando no CRM");
+    expect(frase.textContent).toContain("In that case the number still receives the alert and keeps coming into the CRM:");
     expect(frase.textContent).toContain("número interno");
   });
 });
@@ -542,7 +542,7 @@ describe("o WhatsApp da equipe quando ainda não há configuração salva (#3935
       }),
     );
 
-    expect(screen.getByTestId("equipe-indisponivel").textContent).toContain("Atualize a página");
+    expect(screen.getByTestId("equipe-indisponivel").textContent).toContain("Refresh the page before saving:");
     // Sem saber quem tem número, o modo `responsavel` não se salva às cegas.
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.queryByText("There are no other people in this organization yet.")).toBeNull();

@@ -92,7 +92,7 @@ describe("aplicaDestinoDaIntencao (#2155 — o card vai para o funil da intenç�
     expect(transferir.mock.calls[0]![4]).toBe("pipe-b");
     expect(transferir.mock.calls[0]![5]).toBe("stage-b1");
     // A linha do tempo diz QUEM levou o card: o roteador, não "a automação".
-    expect(transferir.mock.calls[0]![6]).toBe("Levado para outro funil pelo roteador de intenção");
+    expect(transferir.mock.calls[0]![6]).toBe("Moved to another pipeline by the intent router");
   });
 
   it("card JÁ no funil destino → nada a fazer (idempotente em toda mensagem seguinte)", async () => {
@@ -205,7 +205,7 @@ describe("recusa da transferência abre o aviso na Central (#2297, caminho 1)", 
       ref_id: "lead-1",
       title: TITULO_AVISO_DE_DESTINO_RECUSADO,
     });
-    expect(String(inseridos[0]!.body)).toContain("campos obrigatórios");
+    expect(String(inseridos[0]!.body)).toContain("required fields");
   });
 
   it("a recusa que NÃO lança ({ok:false}) abre o MESMO aviso", async () => {

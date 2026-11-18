@@ -14,7 +14,7 @@ it("alcança inscrições e eventos antigos e explica envio incerto", async () =
     .mockResolvedValueOnce(pagina([{ id: "evt-0", enrollment_id: "incerta", tipo: "inscrito", passo_id: null, created_at: "2026-10-25T12:00:00Z" }], null));
   vi.stubGlobal("fetch", http);
   render(<Atividade id="cad-1" ativa />);
-  expect(await screen.findByText(/O provedor pode ter aceitado/)).toBeInTheDocument();
+  expect(await screen.findByText(/The provider may have accepted this email\./)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Load more enrollments" }));
   expect(await screen.findByText("Negócio antiga")).toBeInTheDocument();
   expect(screen.getByText("Negócio incerta")).toBeInTheDocument();

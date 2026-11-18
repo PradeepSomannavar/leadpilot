@@ -421,7 +421,7 @@ describe("deriveMessageMedia", () => {
       // O turno que já correu seguiu sem o texto — isso o aviso continua
       // dizendo. O que mudou é o DEPOIS: `markFailed` grava o marcador, então
       // do próximo turno em diante o agente sabe que houve arquivo ilegível.
-      expect(String(aviso.body)).toContain("O conteúdo do arquivo não chegou ao agente.");
+      expect(String(aviso.body)).toContain("The file's content didn't reach the agent.");
       expect(String(aviso.body)).toContain("responde avisando");
       // E a frase do provedor vem no FIM, rotulada: é inglês de API, e quem lê
       // a Central não programa.

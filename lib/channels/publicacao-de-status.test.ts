@@ -175,7 +175,7 @@ describe("publicação de Status — o caminho passa pelo adapter do canal", () 
         ...entrada({ contatos: undefined, todos: true }),
       }).catch((e: Error) => e);
 
-      expect(String(erro)).toMatch(/publico_indisponivel: .*Guardar histórico/);
+      expect(String(erro)).toMatch(/publico_indisponivel: WhatsApp doesn't have this number's contact list\. Check that "Keep history" is on in the Connections Hub\. If the number was paired before that, the list may not exist yet: enter the contacts one by one\./);
       expect(String(erro)).not.toMatch(/waha/i);
     },
   );

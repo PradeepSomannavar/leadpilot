@@ -277,7 +277,7 @@ describe("POST da decisão: expiração vale ANTES de qualquer gravação (#3316
 
     expect(r.status).toBe(409);
     expect(corpo.error.code).toBe("proposal_expired");
-    expect(corpo.error.message).toContain("venceu");
+    expect(corpo.error.message).toContain("This suggestion expired due to its deadline.");
     // A linha deixou de ser pendente: a varredura não precisa passar por ela.
     expect(h.db.lead_field_proposals[0]!.status).toBe("expired");
     // E o card NÃO recebeu nada — aceitar uma leitura de um prazo que passou

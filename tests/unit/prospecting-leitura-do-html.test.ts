@@ -45,16 +45,16 @@ function extrairPrimeiroAntigo(html: string, padrao: RegExp): string | null {
 function montarResumoAntigo(html: string): string | null {
   const partes: string[] = [];
   const titulo = extrairPrimeiroAntigo(html, /<title[^>]*>(.*?)<\/title>/is);
-  if (titulo) partes.push(`Título: ${titulo}`);
+  if (titulo) partes.push(`Title: ${titulo}`);
   const descricao =
     extrairPrimeiroAntigo(html, /<meta[^>]+name=["']description["\'][^>]+content=["'](.*?)["']/is) ??
     extrairPrimeiroAntigo(html, /<meta[^>]+content=["'](.*?)["\'][^>]+name=["']description["']/is);
-  if (descricao) partes.push(`Descrição: ${descricao}`);
+  if (descricao) partes.push(`Description: ${descricao}`);
   const cabecalhos = [...html.matchAll(/<h[12][^>]*>(.*?)<\/h[12]>/gis)]
     .map((m) => (m[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .slice(0, 6);
-  if (cabecalhos.length > 0) partes.push(`Cabeçalhos: ${cabecalhos.join(" | ")}`);
+  if (cabecalhos.length > 0) partes.push(`Headers: ${cabecalhos.join(" | ")}`);
   const corpo = html
     .replace(/<(script|style|noscript)[^>]*>.*?<\/\1>/gis, " ")
     .replace(/<[^>]+>/g, " ")
@@ -74,7 +74,7 @@ function textoVisivelAntigo(html: string): string {
     .trim();
 }
 
-const TITULOS_VAZIOS = new Set(["home", "index", "início", "inicio", "untitled"]);
+const TITULOS_VAZIOS = new Set(["home", "index", "start", "inicio", "untitled"]);
 function montarChecklistAntigo(html: string): RaioXDoSite {
   const fonte = html || "";
   const minusculo = fonte.toLowerCase();

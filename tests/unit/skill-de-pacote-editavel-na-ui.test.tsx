@@ -151,12 +151,12 @@ describe("skill de pacote — a edição estrutural continua bloqueada, e a tela
     abrir(skillDePacote());
     expect(screen.getByText("references/tabela.md")).toBeInTheDocument();
     expect(screen.getByText("assets/capa.png")).toBeInTheDocument();
-    expect(screen.getByText(/somente leitura/i)).toBeInTheDocument();
+    expect(screen.getByText(/read-only/i)).toBeInTheDocument();
   });
 
   it("explica que trocar arquivo é por novo .zip, e não por esta tela", () => {
     abrir(skillDePacote());
-    expect(screen.getByText(/envie o \.zip/i)).toBeInTheDocument();
+    expect(screen.getByText(/To add, replace or remove a file, build the package again and upload the \.zip — this screen only saves text\./i)).toBeInTheDocument();
     // A frase antiga mandava reenviar o .zip para mudar o TEXTO — que é o
     // contrário do que o produto passou a fazer.
     expect(screen.queryByText(/Para mudar o texto, edite o pacote/)).toBeNull();
@@ -217,7 +217,7 @@ describe("skill SEM matcher — o editor abre e salva com matcher vazio (#4458)"
 
   it("diz na tela que ela não entra sozinha: só pelo roteiro, que puxa pelo nome", () => {
     abrir(skillSemMatcher());
-    expect(screen.getByText(/não entra sozinha na conversa/i)).toBeInTheDocument();
+    expect(screen.getByText(/Without keywords, the skill never joins the conversation on its own — it only runs when the service script pulls it by name\./i)).toBeInTheDocument();
     expect(screen.getByText(/roteiro de atendimento a puxa pelo nome/i)).toBeInTheDocument();
   });
 

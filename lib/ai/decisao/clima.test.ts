@@ -143,6 +143,6 @@ describe("medirClima", () => {
       questions: { clima: { criteria: string[] } };
     };
     expect(body.questions.clima.criteria).toEqual([...NIVEIS_DE_CLIMA]);
-    expect(body.questions.clima.criteria[0]).toMatch(/irritad|revoltad|péssim/i);
+    expect(body.questions.clima.criteria[0]).toMatch(/customer angry, outraged or threatening to leave — open hostility toward whoever is replying:/i);
   });
 });

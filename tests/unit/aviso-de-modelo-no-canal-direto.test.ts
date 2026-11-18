@@ -382,7 +382,7 @@ describe("o aviso na Central, pelo webhook do canal oficial direto", () => {
           limit: () => q,
           maybeSingle: async () => ({ data: null, error: null }),
           then: (ok: (r: unknown) => unknown) =>
-            ok(tabela === "meta_templates" ? { data: null, error: { message: "sem linha" } } : { data: [], error: null }),
+            ok(tabela === "meta_templates" ? { data: null, error: { message: "no row" } } : { data: [], error: null }),
         });
         return q;
       },

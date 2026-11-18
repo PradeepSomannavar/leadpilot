@@ -137,7 +137,7 @@ describe("crm_get_contact recusa pessoal no tool (não na ficha da tela)", () =>
       ctxMcp(bancoFicha(true)),
     )) as Record<string, unknown>;
     expect(r).toMatchObject({ permitido: false, motivo: "contato_pessoal" });
-    expect(String(r.mensagem)).toMatch(/pessoal/);
+    expect(String(r.mensagem)).toMatch(/personal/);
   });
 
   it("contato normal abre e carrega is_personal da coluna", async () => {

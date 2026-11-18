@@ -136,14 +136,14 @@ describe("'Enviar teste' diz para onde foi", () => {
   it("controle: sem grupo salvo, a linha fala só do número", () => {
     resultado.atual = { enviado: true, destinoMascarado: "••••6398", grupo: null };
     montar(estado({ grupo: null }));
-    expect(screen.getByTestId("teste-enviado-para").textContent).toBe("Enviado para ••••6398");
+    expect(screen.getByTestId("teste-enviado-para").textContent).toBe("Sent to ••••6398");
   });
 });
 
 describe("o número sem +55 ganha um aviso que não bloqueia", () => {
   it("número de outro país mostra a pergunta e o Salvar continua livre", () => {
     montar(estado({ telefone: "+15551234567" }));
-    expect(screen.getByTestId("telefone-fora-do-brasil").textContent).toContain("Ele é de fora do Brasil?");
+    expect(screen.getByTestId("telefone-fora-do-brasil").textContent).toContain("Is it from outside Brazil?");
     expect(screen.getByRole("button", { name: "Save" })).not.toHaveProperty("disabled", true);
   });
 

@@ -31,7 +31,7 @@ describe('o aviso da passagem automática do roteador (#4363)', () => {
     );
     expect(bloco).toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
     expect(bloco).toContain('Ana, do comercial');
-    expect(bloco).toMatch(/Apresente-se ao cliente/);
+    expect(bloco).toMatch(/- Introduce yourself to the customer by your name and say, in one sentence, that you'll continue the conversation\./);
     // O cliente não recebeu aviso da troca: quem avisa é o agente novo.
     expect(bloco).toMatch(/ainda NÃO foi avisado/);
     expect(bloco).toMatch(/NÃO recomece/);
@@ -65,7 +65,7 @@ describe('o aviso chega ao prompt do turno', () => {
       null, null, contexto, 'sem notas', false, [], '', undefined, undefined, '', 'json', '',
     );
     expect(texto).not.toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
-    expect(texto).toContain('## Contexto do lead');
+    expect(texto).toContain('## Lead context (contact + latest messages — the author is the label, never the text)');
   });
 
   it('o bloco vem ANTES do contexto do lead — é a instrução que governa o turno', () => {

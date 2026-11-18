@@ -132,7 +132,7 @@ describe("rótulos de tempo", () => {
   it("stageAgeLabel: compacto, cabe no rodapé", () => {
     expect(stageAgeLabel(72)).toBe("3d");
     expect(stageAgeLabel(5)).toBe("5h");
-    expect(stageAgeLabel(0.2)).toBe("agora");
+    expect(stageAgeLabel(0.2)).toBe("now");
     expect(stageAgeLabel(null)).toBe("");
   });
 });
@@ -216,7 +216,7 @@ describe("buildCardInput · o relógio da etapa", () => {
     // 20 minutos ≈ 0,33h. O número grande aqui é o da ATIVIDADE, que é o
     // relógio do radar — mostrar 288h no rodapé seria a mesma mentira de novo.
     expect(card.hoursInStage).toBeCloseTo(0.3333, 3);
-    expect(stageAgeLabel(card.hoursInStage)).toBe("agora");
+    expect(stageAgeLabel(card.hoursInStage)).toBe("now");
   });
 
   it("carimbo ausente: cai em created_at, nunca em last_activity_at", () => {

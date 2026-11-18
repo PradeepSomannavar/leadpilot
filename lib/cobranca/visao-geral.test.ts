@@ -52,12 +52,12 @@ describe("montarChecklist", () => {
     const emTeste = { ...VAZIA, provedor: "stripe" as const, modo: "teste" as const, chaveLast4: "4242", planoDoCadastro: true, compraConcluida: true, emailPronto: true };
     expect(passo(emTeste, "plano")).toMatchObject({ feito: true, href: "/admin/cobranca?aba=planos" });
     expect(passo(emTeste, "publicar")).toMatchObject({ feito: false, href: "/admin/cobranca?aba=conexao" });
-    expect(passo(emTeste, "publicar")?.comoFazer).toContain("NÃO conseguem pagar");
+    expect(passo(emTeste, "publicar")?.comoFazer).toContain("Until then, real customers can NOT pay.");
     expect(passo({ ...emTeste, modo: "producao" }, "publicar")?.feito).toBe(true);
   });
 
   it("sem endereço https público, o passo da chave diz o pré-requisito antes de pedir a chave", () => {
-    expect(passo({ ...VAZIA, urlDoWebhook: null }, "chave")?.comoFazer).toContain("https público");
+    expect(passo({ ...VAZIA, urlDoWebhook: null }, "chave")?.comoFazer).toContain("your system needs to be at a public https address (e.g.:");
   });
 });
 
@@ -137,7 +137,7 @@ describe("checklist com o Asaas (PR 3b)", () => {
     expect(passo({ ...asaas, ultimoAvisoEm: "2026-10-06T10:00:00Z" }, "aviso")?.feito).toBe(true);
     // A releitura do cron ativa sem aviso nenhum: com o aviso manual quebrado, compra feita NÃO prova o aviso.
     expect(passo({ ...asaas, compraConcluida: true }, "aviso")?.feito).toBe(false);
-    expect(passo(asaas, "compra")?.comoFazer).toContain("sandbox do Asaas");
+    expect(passo(asaas, "compra")?.comoFazer).toContain("you+test@example.com), open the invitation in a private window, click Subscribe in Plan and billing providing a valid CPF and, in the Asaas sandbox dashboard, confirm receipt of the charge.");
     expect(passo(asaas, "compra")?.comoFazer).not.toContain("4242");
     expect(passo(asaas, "publicar")?.comoFazer).toContain("$aact_prod_");
     expect(passo(asaas, "publicar")?.comoFazer).toContain("NÃO conseguem pagar");

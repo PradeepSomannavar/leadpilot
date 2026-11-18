@@ -120,7 +120,7 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/api/v1/ai/credentials", {
         provider: "custom",
-        label: "Provedor personalizado (compatível com OpenAI)",
+        label: "Custom provider (OpenAI-compatible)",
         api_key: "sk-gateway-0123456789",
         base_url: "https://gw.exemplo/v1",
       }),

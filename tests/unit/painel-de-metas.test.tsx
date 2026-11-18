@@ -113,7 +113,7 @@ describe("MetaDoMesPanel", () => {
   it("sem meta: explica e oferece a porta do cadastro (nunca um zero mudo)", () => {
     const { container } = renderizar({ estado: "vazio", metas: [], periodo: null });
     expect(container.textContent).toContain("No goal registered for this month.");
-    expect(container.textContent).toContain("Configurações › Meta de vendas");
+    expect(container.textContent).toContain("Set the goal in Settings › Sales goal to see here how much has been done and how much is left.");
     expect(container.querySelector('[data-meta="realizado"]')).toBeNull();
     expect(container.querySelector('[data-meta="alvo"]')).toBeNull();
     const porta = screen.getByRole("link", { name: "Set the goal" });
@@ -139,7 +139,7 @@ describe("MetaDoMesPanel", () => {
 
   it("erro de leitura: diz que é falha, não ausência de meta", () => {
     const { container } = renderizar({ estado: "erro", metas: [], periodo: null });
-    expect(container.textContent).toContain("falha de leitura");
+    expect(container.textContent).toContain("I couldn't load the monthly goal — this is a read failure, not the absence of a goal.");
     expect(container.textContent).not.toContain("Nenhuma meta cadastrada");
   });
 
@@ -197,7 +197,7 @@ describe("MetaDoMesPanel", () => {
   it("leitura parcial: declara que as parcelas são um piso", () => {
     const { container } = renderizar({ valores: valores({ truncado: true }) });
     expect(container.querySelector('[data-valores="piso"]')?.textContent).toContain(
-      "Leitura parcial",
+      "Partial read:",
     );
   });
 

@@ -424,7 +424,7 @@ describe("o número pareado cujo socket com o WhatsApp caiu", () => {
     const erro = (await corpo(res)).error as { code: string; message: string };
     expect(erro.code).toBe("wacalls_not_connected");
     expect(erro.message).toContain("sem conexão com o WhatsApp");
-    expect(erro.message).not.toBe("Não foi possível completar a chamada. Tente novamente em instantes.");
+    expect(erro.message).not.toBe("Couldn't complete the call. Try again in a moment.");
     // Nada foi discado, então repetir é seguro — é o que torna o 503 honesto.
     expect(inseridas.filter((i) => i.tabela === "voice_calls")).toEqual([]);
   });

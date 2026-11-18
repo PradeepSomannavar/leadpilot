@@ -55,7 +55,7 @@ describe("o painel diz QUAL veto barrou a sugestão (issue #2975)", () => {
   it("⭐ failed com código conhecido mostra a causa, não a frase genérica", async () => {
     montar([draft({ error_code: "messaging_window_closed" })]);
 
-    expect(await screen.findByText(/janela de 24 horas/)).toBeTruthy();
+    expect(await screen.findByText(/The 24-hour window with this contact has closed:/)).toBeTruthy();
     expect(screen.queryByText(GENERICA)).toBeNull();
   });
 
@@ -232,7 +232,7 @@ describe("o aviso da versão barrada não manda agir nem afirma o que não sabe 
         draft({ status, original_body: "Temos o plano anual.", error_code: "factual_claim_unsupported" }),
       ]);
 
-      expect(await screen.findByText(/Resposta aprovada: aguardando envio|Não foi possível concluir/)).toBeTruthy();
+      expect(await screen.findByText(/Reply approved: waiting to send/)).toBeTruthy();
       expect(screen.queryByText(REESCRITA)).toBeNull();
     },
   );

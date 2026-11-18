@@ -119,17 +119,17 @@ function agendaFalsa() {
   return {
     listarTipos: vi.fn(async () => "Os atendimentos são: Consulta inicial, 30 minutos e Retorno, 15 minutos."),
     horariosLivres: vi.fn(
-      async () => "Tenho segunda-feira, 10 de novembro, às 14 horas e terça-feira, 11 de novembro, às 9 horas.",
+      async () => "Tenho segunda-feira, 10 novembro, at 14 horas e terça-feira, 11 de novembro, às 9 horas.",
     ),
-    listarCompromissos: vi.fn(async () => "Você tem Consulta inicial em segunda-feira, 10 de novembro, às 14 horas."),
+    listarCompromissos: vi.fn(async () => "You have Consulta inicial on segunda-feira, 10 de novembro, às 14 horas."),
     preparar: vi.fn(
       async (_args?: unknown): Promise<PreparoDaVoz> => ({
         operacao: "marcar",
         args: { event_type_slug: "consulta-inicial", starts_at: "2026-11-10T17:00:00.000Z" },
-        resumo: "Consulta inicial, segunda-feira, 10 de novembro, às 14 horas.",
+        resumo: "Consulta inicial, segunda-feira, 10 novembro, at 14 horas.",
       }),
     ),
-    executar: vi.fn(async () => "Pronto: marquei segunda-feira, 10 de novembro, às 14 horas."),
+    executar: vi.fn(async () => "Pronto: marquei segunda-feira, 10 novembro, at 14 horas."),
   };
 }
 
@@ -305,7 +305,7 @@ describe("(d) preparar e confirmar", () => {
     });
     // Preparar NÃO escreve.
     expect(agenda.executar).not.toHaveBeenCalled();
-    expect(preparo).toContain("Consulta inicial, segunda-feira, 10 de novembro, às 14 horas.");
+    expect(preparo).toContain("Consulta inicial, segunda-feira, 10 novembro, at 14 horas.");
     expect(preparo).toMatch(/pergunte se pode confirmar/i);
 
     const codigo = /prep-\d+/.exec(preparo)?.[0];
@@ -350,7 +350,7 @@ describe("(e) remarcar", () => {
     agenda.preparar.mockResolvedValueOnce({
       operacao: "remarcar",
       args: { appointment_id: "3f0c1b7a-2d7e-4c1f-9a55-8f0f2f9e1d10", new_starts_at: "2026-11-11T12:00:00.000Z" },
-      resumo: "Remarcar Consulta inicial, de segunda-feira, 10 de novembro, às 14 horas, para terça-feira, 11 de novembro, às 9 horas.",
+      resumo: "Reschedule Consulta inicial, from segunda-feira, 10 de novembro, às 14 horas, to terça-feira, 11 de novembro, às 9 horas.",
     });
     abrirPonte(agenda);
     await abrirSessao();

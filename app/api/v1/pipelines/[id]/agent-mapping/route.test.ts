@@ -413,7 +413,7 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(body.error.code).toBe("unprocessable_entity");
     // A mensagem chega inteira, com o NOME da etapa e o rótulo em português.
     expect(body.error.details.erros).toEqual([
-      'A etapa «Novo» não é a etapa de fechamento (ganho) deste funil, então não pode representar «Ganho».',
+      'The stage «Novo» isn\'t this pipeline\'s closing (won) stage, so it can\'t represent «Ganho».',
     ]);
     expect(body.error.message).toBe(body.error.details.erros[0]);
     expect(db.updates).toEqual([]);

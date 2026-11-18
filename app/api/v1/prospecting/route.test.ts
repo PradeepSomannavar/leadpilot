@@ -316,7 +316,7 @@ describe("POST /api/v1/prospecting prever_abordagem sem contato", () => {
       dados: Record<string, string>;
     };
     expect(chamada.instrucao).toContain("Estratégia de abordagem definida para este lead");
-    expect(chamada.instrucao).toContain("Cenário: Site ok");
+    expect(chamada.instrucao).toContain("Scenario: Site ok");
   });
 
   it("a prévia gera DO ZERO: mesmo com prévia válida guardada, não manda o rascunho e grava o agente", async () => {
@@ -616,7 +616,7 @@ describe("POST /api/v1/prospecting arquivar/desarquivar por sessão", () => {
   });
 
   it("campanha de outra organização: 404 da loja chega como 404, não como 500", async () => {
-    deps.arquivar.mockRejectedValue(new ProspectingError("Campanha não encontrada.", 404));
+    deps.arquivar.mockRejectedValue(new ProspectingError("Campaign not found.", 404));
     const res = await POST(pedido("arquivar"));
     expect(res.status).toBe(404);
   });

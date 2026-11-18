@@ -340,7 +340,7 @@ describe("POST /pipelines/importar", () => {
     expect(res.status).toBe(422);
     const corpo = await res.json();
     expect(corpo.error.code).toBe("validation_failed");
-    expect(corpo.error.message).toMatch(/não é de funis/);
+    expect(corpo.error.message).toMatch(/This blueprint isn't for pipelines\./);
     expect(db.insertsDeFunil).toHaveLength(0);
     expect(db.insertsDeEtapa).toHaveLength(0);
     expect(h.audit).not.toHaveBeenCalled();

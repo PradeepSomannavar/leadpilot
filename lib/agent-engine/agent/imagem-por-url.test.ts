@@ -41,7 +41,7 @@ describe("descreverSemQuery — o que vai ao log não tem query (pode ter token)
     expect(descreverSemQuery("https://exemplo.test/a/x.jpg?token=segredo")).toBe("exemplo.test/a/x.jpg");
   });
   it("URL inválida vira marcador, nunca o texto cru", () => {
-    expect(descreverSemQuery("não é url token=segredo")).toBe("(url inválida)");
+    expect(descreverSemQuery("não é url token=segredo")).toBe("(invalid url)");
   });
 });
 

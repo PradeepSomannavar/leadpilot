@@ -673,7 +673,7 @@ describe("enviarTextoFixoPendente · restrição comercial", () => {
     expect(sendMessageHandler).not.toHaveBeenCalled();
     expect(completeTurnForEnrollment).toHaveBeenCalledWith(
       expect.anything(), "org-1", "enr-1", "node-1",
-      { kind: "skipped", reason: "O envio foi recusado pelas regras do atendimento." },
+      { kind: "skipped", reason: "The sending was refused by the service rules." },
       undefined, "job-1", expect.anything(),
     );
     expect(settleCalls).toEqual([expect.objectContaining({ p_done: true, p_error: "commercial_requires_human", p_retry_at: null })]);

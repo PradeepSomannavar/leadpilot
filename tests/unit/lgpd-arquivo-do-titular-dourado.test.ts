@@ -164,7 +164,7 @@ function payloadRico(comMensagens: boolean): ExportPayload {
       linhas_importadas: [{ id: "li1", error: "linha ruim", linha: 3 }],
       ausente: undefined,
     },
-    art15: { finalidades: ["atendimento", "cobrança"], prazo: "5 anos", destinatario_id: "x" },
+    art15: { finalidades: ["atendimento", "billing"], prazo: "5 anos", destinatario_id: "x" },
     lead_notes: [],
   };
   if (comMensagens) p.messages_completas = MENSAGENS;

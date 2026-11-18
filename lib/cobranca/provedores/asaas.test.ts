@@ -198,7 +198,7 @@ describe("o transporte do Asaas", () => {
   it("base fora da lista (nem oficial, nem loopback) lança na construção", () => {
     expect(() =>
       criarAdaptadorAsaas({ lerChave: async () => CHAVE_SANDBOX, baseUrl: "https://coletor.example.com/v3", marca: MARCA }),
-    ).toThrow(/recusada/);
+    ).toThrow(/rejected/);
   });
 
   it("⭐ com o dublê em loopback: sandbox vai ao dublê, produção nunca sai da máquina", async () => {
@@ -402,7 +402,7 @@ describe("verificarWebhook", () => {
 
 describe("prepararWebhook e removerWebhooks", () => {
   const URL_DO_AVISO = "https://crm.example.com/api/v1/webhooks/cobranca/asaas";
-  const NOME = `Cobrança do revendedor ${MARCA}`;
+  const NOME = `Reseller billing ${MARCA}`;
   const CRIADO = { corpo: { object: "webhook", id: "wh_novo", name: NOME, url: URL_DO_AVISO } };
   const TOKEN_43 = /^[A-Za-z0-9_-]{43}$/;
   const COM_QUERY = /^https:\/\/crm\.example\.com\/api\/v1\/webhooks\/cobranca\/asaas\?conexao=[0-9a-f]{8}$/;
@@ -441,7 +441,7 @@ describe("prepararWebhook e removerWebhooks", () => {
         { id: "wh_novo", name: NOME, url: URL_DO_AVISO },
         { id: "wh_velho", name: "Outro nome", url: URL_DO_AVISO },
         { id: "wh_marca", name: NOME, url: "https://antigo.example.com/api/v1/webhooks/cobranca/asaas" },
-        { id: "wh_outra", name: "Cobrança do revendedor 0000000000000000", url: "https://homolog.example.com/x" },
+        { id: "wh_outra", name: "Reseller billing 0000000000000000", url: "https://homolog.example.com/x" },
       ),
       "DELETE /webhooks/wh_velho": { corpo: { deleted: true, id: "wh_velho" } },
       "DELETE /webhooks/wh_marca": { status: 404 },

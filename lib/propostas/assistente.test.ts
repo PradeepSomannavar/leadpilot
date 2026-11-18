@@ -137,7 +137,7 @@ describe("gerarMudancas", () => {
 
     await expect(gerarMudancas({
       instrucao: "baixa 10%", estado: estado(), pool: {} as never, cfg: {} as never, tenantId: "org-1",
-    })).rejects.toThrow(/orçamento/);
+    })).rejects.toThrow(/budget/);
   });
 
   it("item sem preço aparece como 'a definir' no prompt, nunca R$ 0,00 (§5.2)", async () => {

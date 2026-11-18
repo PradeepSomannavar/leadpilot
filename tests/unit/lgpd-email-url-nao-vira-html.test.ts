@@ -39,7 +39,7 @@ describe("links dos relatórios conservam URL e idioma sem introduzir HTML", () 
     });
     const mensagem = enviados[0]!;
     const doc = new DOMParser().parseFromString(mensagem.html, "text/html");
-    expect(doc.documentElement.lang).toBe(pais === "BR" ? "pt-BR" : "pt-PT");
+    expect(doc.documentElement.lang).toBe(pais === "BR" ? "en" : "en");
     const links = doc.querySelectorAll("a");
     expect(links[0]?.getAttribute("href")).toBe(signedUrl);
     expect(links[1]?.getAttribute("href")).toBe(signedUrlDados);

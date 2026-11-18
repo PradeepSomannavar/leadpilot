@@ -84,7 +84,7 @@ describe("site-classify", () => {
   });
 
   it("descreve problema em linguagem leiga", () => {
-    expect(descreverProblema("nao-mobile")).toContain("celular");
+    expect(descreverProblema("nao-mobile")).toContain("doesn't open properly on mobile");
     expect(descreverProblema("http-404")).toContain("404");
     expect(descreverProblema("construtor-Wix")).toContain("Wix");
     expect(descreverProblema("falta-whatsapp")).toContain("WhatsApp");

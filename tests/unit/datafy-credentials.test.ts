@@ -47,13 +47,13 @@ describe("validateGraphPartnerCredentials — descoberta via /me", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("{}", { status: 401 }));
     expect(await validateGraphPartnerCredentials({ token: "x", rootUrl: "https://x" })).toEqual({
       ok: false,
-      motivo: "Token recusado pelo Datafy.",
+      motivo: "Token refused by Datafy.",
     });
 
     vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("boom"));
     const r = await validateGraphPartnerCredentials({ token: "x", rootUrl: "https://x" });
     expect(r.ok).toBe(false);
-    expect(r.ok ? "" : r.motivo).not.toMatch(/recusado/);
+    expect(r.ok ? "" : r.motivo).not.toMatch(/rejected/);
   });
 
   it("token sem phone_number_id no /me é recusado", async () => {

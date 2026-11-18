@@ -135,8 +135,8 @@ describe("o que o banco pode devolver e NÃO pode passar", () => {
     for (const semLinha of [lerJornadaDoBanco(null), lerJornadaDoBanco(undefined)]) {
       expect(semLinha.ok).toBe(false);
       if (semLinha.ok) continue;
-      expect(semLinha.motivoParaOperador).toMatch(/equipe/i);
-      expect(semLinha.motivoParaOperador).toMatch(/atendimento/i);
+      expect(semLinha.motivoParaOperador).toMatch(/Team/i);
+      expect(semLinha.motivoParaOperador).toMatch(/Support/i);
       expect(semLinha.motivoParaOperador).not.toMatch(/expected|received|\bundefined\b/i);
     }
   });

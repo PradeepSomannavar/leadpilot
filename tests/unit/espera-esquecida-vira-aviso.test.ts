@@ -43,7 +43,7 @@ interface Chamada {
 const AGORA = new Date("2026-11-03T12:00:00.000Z");
 const ORG_A = "22222222-2222-4222-8222-222222222222";
 const ORG_B = "55555555-5555-4555-8555-555555555555";
-const TITULO = "Mensagens ficaram esperando e não saíram";
+const TITULO = "Messages were left waiting and didn't go out";
 
 const minutosAtras = (min: number) => new Date(AGORA.getTime() - min * 60_000).toISOString();
 
@@ -196,7 +196,7 @@ describe("a espera esquecida vira aviso", () => {
       [ORG_B, TITULO],
     ]);
     expect(avisos(chamadas)[0]?.valores?.body).toContain("2 mensagens seguem");
-    expect(avisos(chamadas)[1]?.valores?.body).toContain("Uma mensagem segue");
+    expect(avisos(chamadas)[1]?.valores?.body).toContain("One message follows");
   });
 
   it("de 1 para 2 mensagens com o aviso aberto: não abre outro", async () => {

@@ -73,7 +73,7 @@ describe("descreveEspera", () => {
       motivo: "o cliente pediu para retomar depois do almoço",
     });
     expect(d.escolhido).toBe("4 horas");
-    expect(d.faixa).toBe("seu limite: de 1 hora a 4 horas");
+    expect(d.faixa).toBe("your limit: from 1 hora to 4 horas");
     expect(d.motivo).toBe("o cliente pediu para retomar depois do almoço");
   });
 

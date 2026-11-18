@@ -165,14 +165,14 @@ describe("testarConexaoMysql", () => {
     conexaoDeTeste(["GRANT ALL PRIVILEGES ON `wp`.* TO `u`@`%`"]);
     const r = await testarConexaoMysql(conexao());
     expect(r.ok).toBe(true);
-    expect(r.ok && r.aviso).toContain("pode escrever");
+    expect(r.ok && r.aviso).toContain("This database user can write.");
   });
 
   it("SHOW GRANTS recusado não derruba o teste: ok com o aviso de não conferir", async () => {
     conexaoDeTeste(new Error("denied"));
     const r = await testarConexaoMysql(conexao());
     expect(r.ok).toBe(true);
-    expect(r.ok && r.aviso).toContain("Não consegui conferir os privilégios");
+    expect(r.ok && r.aviso).toContain("I couldn't check this user's privileges.");
   });
 
   it("falha ao conectar: erro curto, sem senha, e a conexão não vaza", async () => {

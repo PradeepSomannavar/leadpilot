@@ -218,7 +218,7 @@ describe("1) etiqueta sem conversa no período devolve 0 — e não some da list
       {
         id: "c1",
         organization_id: ORG,
-        tags: ["dúvida"],
+        tags: ["question"],
         status: "open",
         created_at: "2026-09-10T12:00:00Z",
         service_started_at: "2026-09-10T12:00:00Z",
@@ -228,7 +228,7 @@ describe("1) etiqueta sem conversa no período devolve 0 — e não some da list
       {
         id: "c2",
         organization_id: ORG,
-        tags: ["dúvida", "urgente"],
+        tags: ["question", "urgente"],
         status: "closed",
         created_at: "2026-09-12T09:00:00Z",
         service_started_at: "2026-09-12T09:00:00Z",
@@ -272,7 +272,7 @@ describe("1) etiqueta sem conversa no período devolve 0 — e não some da list
   it("a etiqueta com conversa no período aparece com o volume delas", async () => {
     const { data } = await relatorio("?de=2026-09-01&ate=2026-09-30");
 
-    expect(linhaDe(data, "dúvida")!.conversas).toBe(2);
+    expect(linhaDe(data, "question")!.conversas).toBe(2);
     expect(linhaDe(data, "urgente")!.conversas).toBe(1);
     expect(data.total_etiquetagens).toBe(3);
   });
@@ -284,13 +284,13 @@ describe("1) etiqueta sem conversa no período devolve 0 — e não some da list
     expect(soma, "a barra fechou acima de 100% — arredondamento criou porcentagem").toBeLessThanOrEqual(100);
     expect(soma).toBeGreaterThan(0);
     // Ordem decrescente: a pergunta é qual assunto ocupou mais.
-    expect(data.linhas[0]!.etiqueta).toBe("dúvida");
+    expect(data.linhas[0]!.etiqueta).toBe("question");
   });
 
   it("o desfecho é o estado da conversa, e abertas + resolvidas = volume", async () => {
     const { data } = await relatorio("?de=2026-09-01&ate=2026-09-30");
 
-    const duvida = linhaDe(data, "dúvida")!;
+    const duvida = linhaDe(data, "question")!;
     expect(duvida.resolvidas).toBe(1); // c2 está `closed`
     expect(duvida.abertas).toBe(1); // c1 está `open`
     for (const l of data.linhas) {
@@ -303,7 +303,7 @@ describe("1) etiqueta sem conversa no período devolve 0 — e não some da list
 
     // `dúvida`: c1 ainda sem resposta (conta a espera até AGORA — só não conta
     // se não houvesse `awaiting_since`), c2 esperou 30 min. A média é ≥ 30 min.
-    expect(linhaDe(data, "dúvida")!.espera_media_segundos).toBeGreaterThanOrEqual(1800);
+    expect(linhaDe(data, "question")!.espera_media_segundos).toBeGreaterThanOrEqual(1800);
     expect(linhaDe(data, "urgente")!.espera_media_segundos).toBe(1800);
   });
 });
@@ -314,7 +314,7 @@ describe("2) período vazio devolve lista vazia", () => {
       {
         id: "c0",
         organization_id: ORG,
-        tags: ["dúvida"],
+        tags: ["question"],
         status: "closed",
         created_at: "2026-08-01T10:00:00Z",
         service_started_at: "2026-08-01T10:00:00Z",
@@ -358,7 +358,7 @@ describe("3) a rota não vaza conversa de outra organização", () => {
       {
         id: "a1",
         organization_id: ORG,
-        tags: ["dúvida"],
+        tags: ["question"],
         status: "open",
         created_at: "2026-09-10T12:00:00Z",
         service_started_at: "2026-09-10T12:00:00Z",
@@ -378,7 +378,7 @@ describe("3) a rota não vaza conversa de outra organização", () => {
       {
         id: "b2",
         organization_id: OUTRA_ORG,
-        tags: ["dúvida"],
+        tags: ["question"],
         status: "open",
         created_at: "2026-09-13T12:00:00Z",
         service_started_at: "2026-09-13T12:00:00Z",
@@ -395,7 +395,7 @@ describe("3) a rota não vaza conversa de outra organização", () => {
       data.linhas.map((l) => l.etiqueta),
       "etiqueta de outra organização apareceu no relatório",
     ).not.toContain("sigilosa");
-    expect(linhaDe(data, "dúvida")!.conversas, "contou conversa do vizinho").toBe(1);
+    expect(linhaDe(data, "question")!.conversas, "contou conversa do vizinho").toBe(1);
     expect(data.total_etiquetagens).toBe(1);
     expect(data.linhas).toHaveLength(1);
   });
@@ -419,7 +419,7 @@ describe("a janela é do fuso de quem lê, e o pedido é validado", () => {
       {
         id: "c1",
         organization_id: ORG,
-        tags: ["dúvida"],
+        tags: ["question"],
         status: "open",
         created_at: "2026-09-10T12:00:00Z",
         service_started_at: "2026-09-10T12:00:00Z",
@@ -453,15 +453,15 @@ describe("a janela é do fuso de quem lê, e o pedido é validado", () => {
   });
 
   it.each([
-    ["?de=2026-09-30&ate=2026-09-01", 422, "A data inicial é depois da final."],
+    ["?de=2026-09-30&ate=2026-09-01", 422, "The start date is after the end date."],
     ["?de=2026-01-01&ate=2026-09-30", 422, "no máximo 90"],
     ["?de=01/09/2026&ate=2026-09-30", 422, "Invalid query."],
     ["?tz=Marte/Cratera", 422, "Invalid query."],
     // Formato certo, calendário impossível: o regex deixava passar, `diasDeJanela`
     // dava NaN, o teto de 90 não disparava e a janela ia até 2034.
-    ["?de=2026-09-01&ate=2026-99-99", 422, "Data final inválida."],
+    ["?de=2026-09-01&ate=2026-99-99", 422, "Invalid end date."],
     // …e aqui `inicioDoDia` lançava RangeError: 500 em vez de 422.
-    ["?de=2026-13-01&ate=2026-13-05", 422, "Data inicial inválida."],
+    ["?de=2026-13-01&ate=2026-13-05", 422, "Invalid start date."],
   ])("%s é recusado (%i)", async (query, status, trecho) => {
     const r = await relatorio(query);
 
@@ -491,7 +491,7 @@ describe("a leitura não soma página parcial como se fosse o total", () => {
     tabela = Array.from({ length: 10_500 }, (_, i) => ({
       id: `x${String(i).padStart(5, "0")}`,
       organization_id: ORG,
-      tags: ["dúvida"],
+      tags: ["question"],
       status: "open",
       created_at: `2026-09-${String((i % 28) + 1).padStart(2, "0")}T10:00:00Z`,
       service_started_at: `2026-09-${String((i % 28) + 1).padStart(2, "0")}T10:00:00Z`,
@@ -563,7 +563,7 @@ describe("a régua de volume é o ATENDIMENTO, e a espera não cresce depois de 
       {
         id: "fechada",
         organization_id: ORG,
-        tags: ["dúvida"],
+        tags: ["question"],
         status: "closed",
         created_at: "2026-09-12T08:00:00Z",
         service_started_at: "2026-09-12T08:00:00Z",
@@ -575,7 +575,7 @@ describe("a régua de volume é o ATENDIMENTO, e a espera não cresce depois de 
       {
         id: "fechada-sem-carimbo",
         organization_id: ORG,
-        tags: ["dúvida"],
+        tags: ["question"],
         status: "closed",
         created_at: "2026-09-13T08:00:00Z",
         service_started_at: "2026-09-13T08:00:00Z",
@@ -593,9 +593,9 @@ describe("a régua de volume é o ATENDIMENTO, e a espera não cresce depois de 
       const amanha = await relatorio("?de=2026-09-01&ate=2026-09-30");
 
       // 3600 s, só a encerrada com carimbo: a sem carimbo é "não medido".
-      expect(linhaDe(hoje.data, "dúvida")!.espera_media_segundos).toBe(3600);
+      expect(linhaDe(hoje.data, "question")!.espera_media_segundos).toBe(3600);
       expect(
-        linhaDe(amanha.data, "dúvida")!.espera_media_segundos,
+        linhaDe(amanha.data, "question")!.espera_media_segundos,
         "a espera de uma conversa já encerrada cresceu com o relógio",
       ).toBe(3600);
     } finally {

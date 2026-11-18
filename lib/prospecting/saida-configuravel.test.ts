@@ -245,7 +245,7 @@ describe("enviarComSaidaConfiguravel", () => {
   // Reprocesso da MESMA mensagem (job, seq) já guardada: não conta, não audita,
   // e o corpo desta tentativa repete a decisão do corpo guardado.
   it.each([
-    ["com", "Oi\n\nSe não quiser mais receber mensagens, responda PARAR.", true],
+    ["with", "Oi\n\nSe não quiser mais receber mensagens, responda PARAR.", true],
     ["sem", "Oi", false],
   ] as const)("mensagem já guardada %s o rodapé → não conta e repete a decisão", async (_, guardado, leva) => {
     const { query } = dbFalso({ "send_ledger": [{ body: guardado, locale: "pt-BR" }] });
@@ -331,7 +331,7 @@ describe("enviarComSaidaConfiguravel", () => {
       envioFalso({ kind: "queued", idempotencyKey: "k", messageId: "m" }),
     );
     const amarrar = query.mock.calls.find(([sql]) => String(sql).includes("exit_offer_message_id"));
-    expect(amarrar?.[1]).toEqual(["org-a", "job-1", 1, "Se não quiser mais receber mensagens, responda PARAR.", "cand-5", agora]);
+    expect(amarrar?.[1]).toEqual(["org-a", "job-1", 1, "If you don't want to receive any more messages, reply PARAR.", "cand-5", agora]);
     const [sql, params] = query.mock.calls.at(-1)!;
     expect(sql).toContain("greatest(automatic_sends - 1, 0)");
     expect(params).toEqual(["org-a", "cand-5", agora]);

@@ -144,7 +144,7 @@ describe.each(["desligado", "erro"] as const)("módulo login_codex %s", (estado)
     expect(res.status).toBe(422);
     const corpo = (await res.json()) as { error: { code: string; message: string } };
     expect(corpo.error.code).toBe("provedor_desligado");
-    expect(corpo.error.message).toMatch(/assinatura/i);
+    expect(corpo.error.message).toMatch(/ChatGPT subscription/i);
     expect(banco.updates).toEqual([]);
   });
 

@@ -333,7 +333,7 @@ describe("PRÉVIA do modo assistido #2923", () => {
     // não o silêncio de antes (a camada nem era avaliada). Sem candidato não há
     // trace; o que a tela mostra é o próprio impedimento.
     expect(p.result.candidates).toEqual([]);
-    expect(p.result.impediments[0]!.message).toMatch(/não envie esta afirmação/i);
+    expect(p.result.impediments[0]!.message).toMatch(/Don't send this claim:/i);
     // O erro de ensino volta AO MODELO com a frase (é ele que reescreve).
     expect(retorno).toMatchObject({ ok: false, error: { code: "factual_claim_contradicted" } });
     expect(String((retorno as { error: { message: string } }).error.message)).toContain(CANDIDATA);
@@ -365,7 +365,7 @@ describe("SANDBOX (Testar) #2923", () => {
     expect(p.result.candidates.map((c) => c.body)).toEqual([CANDIDATA]);
     expect(p.result.warnings.map((w) => w.code)).toEqual(["factual_claim_contradicted"]);
     const aviso = p.result.warnings[0]!.message;
-    expect(aviso).toMatch(/não sairia agora/);
+    expect(aviso).toMatch(/In production this reply wouldn't go out now \(/);
     expect(aviso).toMatch(/nenhuma mensagem foi enviada/i);
     // Nunca um "pass" silencioso: o trace diz que a camada foi REBAIXADA.
     expect(rastro(p, "factual_claim")).toEqual({

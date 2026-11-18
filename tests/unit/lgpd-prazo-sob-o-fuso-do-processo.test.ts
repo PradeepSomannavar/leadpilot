@@ -180,7 +180,7 @@ describe("a leitura do prazo não muda com o fuso do processo", () => {
     expect(vespera.horas).toBe(23.5);
     expect(vespera.balde).toBe("critical");
     expect(vespera.selo).toBe("at_risk");
-    expect(vespera.colunaAdmin).toBe("23h restantes");
+    expect(vespera.colunaAdmin).toBe("23h remaining");
     expect(vespera.colunaOrg).toEqual({ label: "em 23h", urgent: true });
 
     // No dia do prazo, meio da manhã: continua sem atraso, e a contagem é do dia.

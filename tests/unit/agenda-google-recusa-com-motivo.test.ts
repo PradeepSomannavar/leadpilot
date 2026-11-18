@@ -171,7 +171,7 @@ describe("recusa do Google na publicação: o motivo volta para a frase persisti
     const leitura = await api()
       .get("primary/calendar@example.test", "event /exact")
       .then(() => null, (e: unknown) => e);
-    expect(mensagemDaRecusaDePublicacao(leitura, "PATCH")).toContain("o calendário do Google não existe mais");
+    expect(mensagemDaRecusaDePublicacao(leitura, "PATCH")).toContain("the Google calendar no longer exists, or the account lost access to it");
     const apagar = await api()
       .write("primary/calendar@example.test", "event /exact", "DELETE", undefined, '"v1"')
       .then(() => null, (e: unknown) => e);

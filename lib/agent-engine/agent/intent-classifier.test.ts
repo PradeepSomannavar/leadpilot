@@ -38,16 +38,16 @@ describe('buildClassifierPrompt', () => {
 
   it('sem contexto, o prompt é byte a byte o de antes do contexto curto', () => {
     const antes = [
-      'Você é um classificador auxiliar de intenção (NÃO responde ao lead).',
-      'Intenções possíveis:',
+      'You\'re an auxiliary intent classifier (you DON\'T reply to the lead).',
+      'Possible intents:',
       '- vendas: Quer comprar ou saber preço. Exemplos: quanto custa.',
       '- suporte: Problema técnico.',
-      '- none: nenhuma das intenções acima se aplica.',
+      '- none: none of the intents above applies.',
       '',
-      'Mensagem do lead a classificar:',
+      'Lead message to classify:',
       'oi',
       '',
-      'Responda SOMENTE JSON: {"intent": "<nome exato de uma intenção da lista ou none>", "confidence": <0 a 1>}',
+      'Reply ONLY JSON: {"intent": "<exact name of an intent from the list or none>", "confidence": <0 to 1>}',
     ].join('\n');
     expect(buildClassifierPrompt(members, 'oi')).toBe(antes);
     expect(buildClassifierPrompt(members, 'oi', [])).toBe(antes);
@@ -61,7 +61,7 @@ describe('buildClassifierPrompt', () => {
       ['cpf 123.456.789-09', 'ana@exemplo.com'],
     ));
     expect(comDado).toContain('Fatos do CRM deste contato');
-    expect(comDado).toContain('- Funil "Vendas", etapa "Ligar [PHONE]": negócio ABERTO');
+    expect(comDado).toContain('- Pipeline "Vendas", etapa "Ligar [PHONE]": OPEN deal');
     expect(comDado).not.toContain('98765');
     expect(comDado).not.toContain('123.456.789-09');
     expect(comDado).not.toContain('ana@exemplo.com');
@@ -70,8 +70,8 @@ describe('buildClassifierPrompt', () => {
       [{ funil: 'Experiência', etapa: 'Pós-viagem' }],
       ['cliente'],
     ));
-    expect(comum).toContain('- Funil "Experiência", etapa "Pós-viagem": negócio ABERTO');
-    expect(comum).toContain('- Etiquetas do contato: cliente');
+    expect(comum).toContain('- Pipeline "Experiência", etapa "Pós-viagem": OPEN deal');
+    expect(comum).toContain('- Contact\'s tags: cliente');
   });
 });
 

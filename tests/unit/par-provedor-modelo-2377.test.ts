@@ -36,7 +36,7 @@ describe("par provedor+modelo: o que é RECUSADO", () => {
     expect(motivo).toContain('"anthropic"');
     expect(motivo).toContain('"openai"');
     // O motivo é mensagem de erro do usuário final da tela — em PT-BR.
-    expect(motivo).toMatch(/provedor/);
+    expect(motivo).toMatch(/provider/);
     expect(motivo).not.toMatch(/[a-z]+_[a-z]+_[a-z]+/);
   });
 

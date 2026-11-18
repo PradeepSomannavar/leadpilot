@@ -358,7 +358,7 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     });
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { message: string } };
-    expect(body.error.message).toContain("201 linhas");
+    expect(body.error.message).toContain("skill body with 201 lines exceeds the cap of 200 (rule 9) — split it into smaller skills");
     expect(insertSkillVersion).not.toHaveBeenCalled();
   });
 
@@ -454,7 +454,7 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
     expect(storage.removidos).toEqual([`${ORG_ID}/catalogo/v2/references/tabela.md`]);
     const texto = JSON.stringify(await res.json());
-    expect(texto).toContain("arquivos do pacote");
+    expect(texto).toContain("We couldn't copy the package files to the new version.");
     // A mensagem do driver não vaza (mesma regra do 500 de banco).
     expect(texto).not.toContain("Object already exists");
   });

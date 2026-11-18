@@ -50,7 +50,7 @@ describe("resolverItensDaProposta", () => {
     const db = montarSupabase(null);
     const r = await resolverItensDaProposta(db, "org-1", [itemDoCatalogo()], "BRL");
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.motivo).toContain("não encontrado no catálogo");
+    if (!r.ok) expect(r.motivo).toContain("Product for item \"Ignorado — preço vem do catálogo\" not found in this organization's catalog.");
   });
 
   it("item sem product_id E sem preço: aceito como 'a definir' (missing)", async () => {
@@ -79,7 +79,7 @@ describe("resolverItensDaProposta", () => {
     const db = montarSupabase(5000, "USD");
     const r = await resolverItensDaProposta(db, "org-1", [itemDoCatalogo()], "BRL");
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.motivo).toContain("moeda");
+    if (!r.ok) expect(r.motivo).toContain("Product for item \"Ignorado — preço vem do catálogo\" is in currency USD, but this proposal is in");
   });
 
   it("item de catálogo na MESMA moeda da proposta: aceito normalmente", async () => {

@@ -676,7 +676,7 @@ describe('validateFlowForPublish', () => {
         expect(r.ok).toBe(false);
         if (r.ok) return;
         expect(r.errors[0]!.message).not.toContain('reduza as voltas');
-        expect(r.errors[0]!.message).toContain('Encurte a cadência.');
+        expect(r.errors[0]!.message).toContain('Shorten the cadence.');
       });
 
       it('o repeat de um ramo paralelo não leva a culpa: a recusa cita o caminho que estoura', () => {
@@ -728,7 +728,7 @@ describe('validateFlowForPublish', () => {
         expect(r.errors.map((e) => e.code)).toContain('max_engine_steps_exceeded');
         const recusa = r.errors.find((e) => e.code === 'max_engine_steps_exceeded')!;
         expect(recusa.message).not.toContain('reduza as voltas');
-        expect(recusa.message).toContain('Encurte a cadência.');
+        expect(recusa.message).toContain('Shorten the cadence.');
       });
 
       it('publica o mesmo desenho com 15 voltas: 78 ticks, dentro do orçamento', () => {
@@ -1193,7 +1193,7 @@ describe('validateFlowForPublish — a regra precisa poder decidir', () => {
     expect(codigos(r)).toEqual(['check_stage_not_found']);
     if (r.ok) return;
     expect(r.errors[0]!.message).toContain('PAGO');
-    expect(r.errors[0]!.message).toMatch(/escolha a etapa/i);
+    expect(r.errors[0]!.message).toMatch(/Choose the stage/i);
   });
 
   it('etapa apagada reprova sem ecoar o identificador', () => {

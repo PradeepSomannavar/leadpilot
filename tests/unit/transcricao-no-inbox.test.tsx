@@ -80,7 +80,7 @@ describe("Transcrição do áudio no balão do Inbox (#2133)", () => {
   });
 
   it("controle — status final falho não mostra nem transcrição nem carregamento", () => {
-    audio({ media_derived_status: "failed", media_derived_text: "[o cliente enviou uma mídia que não consegui interpretar]" });
+    audio({ media_derived_status: "failed", media_derived_text: "[the customer sent media I couldn't interpret]" });
     expect(screen.queryByTestId("transcricao-de-audio")).not.toBeInTheDocument();
     expect(screen.queryByTestId("transcricao-de-audio-pendente")).not.toBeInTheDocument();
   });

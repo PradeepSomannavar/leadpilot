@@ -51,7 +51,7 @@ describe("serializeSteps — regra de escopo da D8 (receitas do banco externo)",
     expect(json).toContain("colunas");
     expect(json).toContain("id");
     expect(json).toContain("titulo");
-    expect(json).toContain("itens resumidos pelo rastro");
+    expect(json).toContain("[{\"step\":1,\"tool_calls\":[{\"tool_name\":\"crm_consultar_receita\",\"args\":{\"acao\":\"executar\",\"instancia_id\":\"inst-1\",\"busca\":[\"busca\",\"preco_max\"]},\"result\":{\"instancia\":{\"id\":\"inst-1\",\"receita\":\"woocommerce-produtos\",\"rotulo\":\"Products\"},\"colunas\":[\"id\",\"titulo\",\"preco\"],\"linhas\":\"[2 items summarized by the trail]");
   });
 
   it("outras tools continuam tendo o resultado serializado normalmente (regra é por nome de tool)", () => {

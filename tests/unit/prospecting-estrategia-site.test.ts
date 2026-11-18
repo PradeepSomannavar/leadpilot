@@ -190,7 +190,7 @@ describe("estrategia-site", () => {
       {
         classe: "nao-medido",
         problemas: ["medicao-bloqueada"],
-        conteudo_resumo: "Título: Vitta",
+        conteudo_resumo: "Title: Vitta",
         provisorio: false,
         verificado_em: "2026-10-10T12:00:00.000Z",
       },
@@ -224,13 +224,13 @@ describe("estrategia-site", () => {
   it("dados da abordagem mantêm os 6 campos do envio + auditoria", () => {
     const dados = montarDadosDeAbordagem(
       { name: "Vitta", category: "Estética", address: "Rua X", website: "https://x.com", rating: 5, socials: ["https://instagram.com/x"] },
-      { classe: "fora-do-ar", problemas: ["fora-do-ar"], conteudo_resumo: "Título: Vitta", provisorio: false, verificado_em: "2026-10-10T12:00:00.000Z" },
+      { classe: "fora-do-ar", problemas: ["fora-do-ar"], conteudo_resumo: "Title: Vitta", provisorio: false, verificado_em: "2026-10-10T12:00:00.000Z" },
     );
     expect(dados["Business"]).toBe("Vitta");
     expect(dados["Website"]).toBe("https://x.com");
     expect(dados["Audit"]).toContain("Website down");
     expect(dados["Audit"]).toContain("verificado em 10/10/2026");
-    expect(dados["Detalhe"]).toBe("Título: Vitta");
+    expect(dados["Detalhe"]).toBe("Title: Vitta");
     const semSite = montarDadosDeAbordagem(
       { name: "V", category: null, address: null, website: null, rating: null, socials: [] },
       null,

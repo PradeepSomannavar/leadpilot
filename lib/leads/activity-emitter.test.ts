@@ -35,7 +35,7 @@ const base = {
   leadId: "lead-1",
   type: "stage_changed" as const,
   sourceModule: "crm",
-  reason: "Movido de A para B",
+  reason: "Moved from A to B",
 };
 
 describe("actorParaAtividade", () => {
@@ -90,7 +90,7 @@ describe("emitLeadActivity", () => {
       actor_kind: "user",
       performed_by_user_id: "u-1",
       actor_agent_id: null,
-      reason: "Movido de A para B",
+      reason: "Moved from A to B",
     });
   });
 
@@ -194,12 +194,12 @@ describe("emitLeadActivity", () => {
 describe("stageChangeReason", () => {
   it("com os dois nomes, diz de onde para onde", () => {
     expect(stageChangeReason("Avaliação", "Sent proposal")).toBe(
-      "Movido de Avaliação para Proposta enviada",
+      "Moved from Avaliação to Proposta enviada",
     );
   });
 
   it("sem o nome de origem, ainda diz para onde (nunca mostra UUID)", () => {
-    expect(stageChangeReason(null, "Negociação")).toBe("Movido para Negociação");
+    expect(stageChangeReason(null, "Negociação")).toBe("Moved to Negociação");
     expect(stageChangeReason(null, null)).toBe("Changed stage");
   });
 });

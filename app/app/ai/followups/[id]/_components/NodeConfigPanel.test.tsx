@@ -120,7 +120,7 @@ describe("NodeConfigPanel — o formulário do lembrete interno", () => {
 
     const titulo = screen.getByLabelText("Task title");
     expect(titulo, "o campo que quem arrasta a caixa não conseguia alcançar").toHaveValue(
-      "Ligar para {{contact.name}}",
+      "Call {{contact.name}}",
     );
     expect(screen.getByLabelText("Due in (days)")).toBeInTheDocument();
     expect(screen.getByLabelText("Priority")).toBeInTheDocument();

@@ -75,7 +75,7 @@ describe("sincronizar pela tela", () => {
     expect(res.status).toBe(502);
     const e = (await res.json()).error as { code: string; message: string };
     expect(e.code).toBe("provedor_recusou");
-    expect(e.message).toMatch(/administra/);
+    expect(e.message).toMatch(/Talk to whoever administers the system\./);
     expect(e.message).not.toMatch(/tente de novo/i);
   });
 });

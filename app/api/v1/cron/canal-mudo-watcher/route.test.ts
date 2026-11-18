@@ -119,7 +119,7 @@ describe("canal-mudo-watcher", () => {
       ref_id: CANAL,
     });
     // O corpo diz a SAÍDA, não só o diagnóstico: quem lê precisa saber o que fazer.
-    expect(String(cap.avisos[0]!.body)).toMatch(/Conexões/);
+    expect(String(cap.avisos[0]!.body)).toMatch(/Connections/);
   });
 
   it("não abre um segundo aviso enquanto o primeiro está aberto", async () => {
@@ -178,7 +178,7 @@ describe("canal-mudo-watcher", () => {
     const corpo = (await r.json()) as { data: { resolvidos: number } };
 
     expect(corpo.data.resolvidos).toBe(1);
-    expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/arquivado/);
+    expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/archived/);
   });
 
   it("canal recém-ligado não vira aviso — e a rodada não audita", async () => {

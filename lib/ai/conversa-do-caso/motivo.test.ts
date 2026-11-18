@@ -25,7 +25,7 @@ describe("motivoDaConversaDoCaso", () => {
     // novo seria mandar a pessoa bater na mesma porta até desistir.
     const m = motivoDaConversaDoCaso(new LlmBudgetExceededError());
     expect(m.codigo).toBe("orcamento_esgotado");
-    expect(m.texto).toContain("Uso de IA › Orçamento");
+    expect(m.texto).toContain("Adjust it in AI Usage › Budget.");
   });
 
   it("modelo não habilitado e provider desconhecido caem no MESMO código", () => {
@@ -45,7 +45,7 @@ describe("motivoDaConversaDoCaso", () => {
     expect(m.acionavel).toBe(false);
     // A frase fala com quem ia DECIDIR o caso, não com quem administra o
     // servidor: o que ela pode fazer é tentar de novo e a quem levar o código.
-    expect(m.texto).toContain("Tente de novo");
+    expect(m.texto).toContain("Try again; if it keeps happening, send this code to whoever installed the system.");
   });
 
   it("o que NÃO é Error também cai no genérico, sem estourar", () => {

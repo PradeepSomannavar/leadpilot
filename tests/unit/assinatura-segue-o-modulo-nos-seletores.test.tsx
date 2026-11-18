@@ -29,7 +29,7 @@ import { AgentForm, provedorInicial } from "@/app/app/ai/agents/[id]/_components
 import { InteligenciaDele } from "@/app/onboarding/setup-ai/_inteligencia";
 import { IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
 
-const ROTULO = "OpenAI pela assinatura (ChatGPT)";
+const ROTULO = "OpenAI through the subscription (ChatGPT)";
 const COM_ELA: readonly string[] = IDS_DE_PROVEDOR;
 const SEM_ELA: readonly string[] = IDS_DE_PROVEDOR.filter((id) => id !== PROVEDOR_POR_ASSINATURA);
 

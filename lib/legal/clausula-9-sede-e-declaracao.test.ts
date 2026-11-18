@@ -137,12 +137,12 @@ describe("cláusula 9 — quem não declarou não aparece como declarante", () =
   // publica os países, o OpenRouter varia por chamada; dos outros três o
   // catálogo não registra nada, e a linha diz isso — nunca "não declara".
   it.each([
-    ["anthropic", "Anthropic", "não há declaração da região de processamento registrada no sistema"],
-    ["openai", "OpenAI", "declara residência de dados por projeto, e a região depende da conta do operador"],
-    ["openai-assinatura", "OpenAI pela assinatura", "não há declaração da região de processamento registrada no sistema"],
-    ["google", "Google", "não declara a região de processamento"],
-    ["openrouter", "OpenRouter", "a região de processamento varia a cada chamada, conforme o modelo"],
-    ["typesafe", "TypeSafe AI", "não há declaração da região de processamento registrada no sistema"],
+    ["anthropic", "Anthropic", "there's no declaration of the processing region recorded in the system"],
+    ["openai", "OpenAI", "declares data residency per project, and the region depends on the operator's account"],
+    ["openai-assinatura", "OpenAI pela assinatura", "there's no declaration of the processing region recorded in the system"],
+    ["google", "Google", "doesn't declare the processing region"],
+    ["openrouter", "OpenRouter", "the processing region varies with each call, depending on the model"],
+    ["typesafe", "TypeSafe AI", "there's no declaration of the processing region recorded in the system"],
   ])("a linha da sede de %s diz só o que o catálogo registra sobre a região", (id, nome, regiao) => {
     const texto = clausulaDeTransferenciaInternacional([id]);
 
@@ -159,14 +159,14 @@ describe("cláusula 9 — quem não declarou não aparece como declarante", () =
   it("provedor que não declara NADA continua aparecendo, com a frase própria", () => {
     const texto = clausulaDeTransferenciaInternacional(["requesty"]);
 
-    expect(texto).toContain("Requesty (não declara o país; consulte a política do provedor)");
+    expect(texto).toContain("Requesty (doesn't declare the country; see the provider's policy)");
     expect(texto).not.toContain("declaração do provedor");
   });
 
   it("endpoint próprio não vira sede nem declaração", () => {
     const texto = clausulaDeTransferenciaInternacional(["custom"]);
 
-    expect(texto).toContain("Provedor personalizado (no servidor do operador)");
+    expect(texto).toContain("Provedor personalizado (on the operator's server)");
     expect(texto).not.toContain("declaração do provedor");
     expect(texto).not.toContain("sede nos Estados Unidos");
   });
@@ -176,7 +176,7 @@ describe("cláusula 9 — quem declarou aparece com fonte e data", () => {
   it("a DeepSeek leva o país declarado e a data da consulta na própria linha", () => {
     const texto = clausulaDeTransferenciaInternacional(["deepseek"]);
 
-    expect(texto).toContain("DeepSeek (China — declaração do provedor, consultada em 12/11/2026)");
+    expect(texto).toContain("DeepSeek (China — provider's declaration, consulted on 12/11/2026)");
     // A data do catálogo é da SEDE, e a DeepSeek tem sede: as duas aparecem, e
     // cada uma no seu lugar — a declaração na linha, a conferência no parágrafo.
     expect(texto).not.toContain("Estados Unidos");
@@ -188,7 +188,7 @@ describe("cláusula 9 — quem declarou aparece com fonte e data", () => {
     );
 
     expect(texto.match(/declaração do provedor/g)).toHaveLength(1);
-    expect(texto).toContain("DeepSeek (China — declaração do provedor, consultada em 12/11/2026)");
+    expect(texto).toContain("DeepSeek (China — provider's declaration, consulted on 12/11/2026)");
     // As seis sedes aparecem como sede, e a frase do defeito não volta em
     // nenhuma forma.
     expect(texto.match(/sede nos Estados Unidos/g)).toHaveLength(6);

@@ -79,7 +79,7 @@ describe("a opção 'Google Meet com acesso aberto' na tela de configurações",
     // O escopo do espaço aberto só entra no consentimento: sem esta frase, quem
     // conectou antes liga a opção e o Meet continua nascendo fechado, calado.
     const frase = screen.getByTestId("meet-acesso-aberto-reconectar");
-    expect(frase).toHaveTextContent("só passa a valer depois de reconectá-la");
+    expect(frase).toHaveTextContent("If Google Calendar was already connected, the option only takes effect after you reconnect it:");
     expect(frase.closest("section")).toContainElement(screen.getByTestId("meet-acesso-aberto-interruptor"));
   });
 

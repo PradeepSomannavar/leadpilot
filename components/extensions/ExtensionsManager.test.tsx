@@ -258,7 +258,7 @@ describe("ExtensionsManager", () => {
       vi
         .fn()
         .mockResolvedValue(
-          json({ error: { code: "upstream_unavailable", message: "Serviço indisponível." } }, 503),
+          json({ error: { code: "upstream_unavailable", message: "Service unavailable." } }, 503),
         ),
     );
     renderManager();
@@ -273,7 +273,7 @@ describe("ExtensionsManager", () => {
       .fn()
       .mockResolvedValueOnce(json({ data: list() }))
       .mockResolvedValueOnce(
-        json({ error: { code: "upstream_unavailable", message: "Serviço indisponível." } }, 503),
+        json({ error: { code: "upstream_unavailable", message: "Service unavailable." } }, 503),
       );
     vi.stubGlobal("fetch", fetchMock);
     renderManager();

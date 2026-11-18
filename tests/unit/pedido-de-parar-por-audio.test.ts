@@ -289,7 +289,7 @@ describe("o pedido ditado em áudio (#2233)", () => {
       ref_id: CONV,
       organization_id: ORG,
     });
-    expect(String(avisos()[0]!.title)).toContain("parar de receber");
+    expect(String(avisos()[0]!.title)).toContain("A client asked to stop receiving messages in a voice message");
     expect(alteracoesDe("contacts"), "sobre o transcrito nada é bloqueado").toEqual([]);
     expect(de("contacts"), "sobre o transcrito nada é bloqueado").toEqual([]);
     expect(de("llm_calls"), "sem chamada não há custo nenhum").toEqual([]);

@@ -114,7 +114,7 @@ describe("regex inválida configurada — a tela não derruba e não aprova tudo
     await user.type(screen.getByLabelText("Idades"), "2,9");
 
     const erro = screen.getByRole("alert");
-    expect(erro).toHaveTextContent("Padrão inválido configurado neste campo");
+    expect(erro).toHaveTextContent("Invalid pattern configured for this field:");
     expect(erro).not.toHaveTextContent("Use só números");
   });
 });

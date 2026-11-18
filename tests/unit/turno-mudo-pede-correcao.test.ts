@@ -50,7 +50,7 @@ describe("o turno mudo pede correção só quando nada explica o silêncio", () 
 
   it("a correção diz o que aconteceu, manda usar send_message e deixa o silêncio deliberado possível", () => {
     expect(CORRECAO_DO_TURNO_MUDO).toContain("send_message");
-    expect(CORRECAO_DO_TURNO_MUDO).toContain("não chega");
+    expect(CORRECAO_DO_TURNO_MUDO).toContain("text written outside send_message doesn't reach them.");
     expect(CORRECAO_DO_TURNO_MUDO).toMatch(/idioma da conversa/);
     expect(CORRECAO_DO_TURNO_MUDO).toMatch(/não responder, encerre/);
   });
@@ -65,7 +65,7 @@ describe("o turno mudo pede correção só quando nada explica o silêncio", () 
     // crm_reschedule_appointment.
     expect(CORRECAO_DO_TURNO_MUDO).toContain("crm_list_appointments");
     expect(CORRECAO_DO_TURNO_MUDO).toContain("crm_reschedule_appointment");
-    expect(CORRECAO_DO_TURNO_MUDO).toMatch(/sem `dia`/);
+    expect(CORRECAO_DO_TURNO_MUDO).toMatch(/find it with crm_list_appointments using ONLY the contact_id — without `dia`, because the day you guess returns an empty list and you won't find the appointment — and MOVE the same appointment with crm_reschedule_appointment\./);
     expect(CORRECAO_DO_TURNO_MUDO).toMatch(/crm_find_and_book_appointment/);
     expect(CORRECAO_DO_TURNO_MUDO).toMatch(/SEGUNDO compromisso/);
     // …e a ordem continua sendo: mudar a agenda PRIMEIRO, responder DEPOIS.

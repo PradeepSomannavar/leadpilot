@@ -147,7 +147,7 @@ function montar(visiveis: Lead[] = [MOVIDO, VISIVEL_NO_CONTATO]) {
 }
 
 async function abrirMenuDoMovido(user: ReturnType<typeof userEvent.setup>, alvo: Lead = MOVIDO) {
-  const card = screen.getByRole("group", { name: `Negócio: ${alvo.title}` });
+  const card = screen.getByRole("group", { name: `Business: ${alvo.title}` });
   const botao = Array.from(card.querySelectorAll("button")).find(
     (b) => b.getAttribute("aria-label") === "Deal actions",
   )!;

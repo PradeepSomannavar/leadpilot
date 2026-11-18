@@ -52,7 +52,7 @@ describe("ProposalEditorClient — desfecho do envio (D3)", () => {
   it("mostra 'na fila do WhatsApp' quando enviando", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "enviando", ultima_falha_envio: null } });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    await waitFor(() => expect(screen.getByText(/na fila do whatsapp/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/In the WhatsApp queue — goes out as soon as the channel connects\./i)).toBeInTheDocument());
   });
 
   it("item sem preço mostra 'A definir' no lugar do subtotal, nunca R$ 0,00", async () => {
@@ -73,7 +73,7 @@ describe("ProposalEditorClient — desfecho do envio (D3)", () => {
   it("adicionar item manual novo: nasce com preço vazio ('A definir'), não com R$ 0,00", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "rascunho", ultima_falha_envio: null } });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    const botaoAdicionar = await screen.findByRole("button", { name: /item à mão/i });
+    const botaoAdicionar = await screen.findByRole("button", { name: /\+ Manual item/i });
     fireEvent.click(botaoAdicionar);
     const camposDePreco = screen.getAllByPlaceholderText("To be defined");
     expect(camposDePreco.length).toBeGreaterThan(0);
@@ -205,7 +205,7 @@ describe("ProposalEditorClient — C2: ver como o cliente recebe", () => {
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
     fireEvent.click(await screen.findByRole("button", { name: /See how the client receives it/i }));
     const alerta = await screen.findByRole("alert");
-    expect(alerta).toHaveTextContent(/escolha e confirme o modelo/i);
+    expect(alerta).toHaveTextContent(/Choose and confirm the proposal's template before sending\./i);
     vi.unstubAllGlobals();
   });
 
@@ -297,7 +297,7 @@ describe("ProposalEditorClient — o que realmente sai no PATCH", () => {
       .mockResolvedValue({ data: { id: "p1", revision: 2, total_cents: 500000 } } as never);
 
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.click(await screen.findByRole("button", { name: /item à mão/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Manual item/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
 
     await waitFor(() => expect(patch).toHaveBeenCalled());
@@ -409,7 +409,7 @@ describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
     fireEvent.change(await screen.findByPlaceholderText("To be defined"), { target: { value: "1200" } });
     fireEvent.click(screen.getByRole("button", { name: "Send to client" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/recarregue antes de editar/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Reload before editing\./i);
     expect(post).not.toHaveBeenCalled();
   });
 });

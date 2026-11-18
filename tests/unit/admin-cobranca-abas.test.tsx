@@ -52,7 +52,7 @@ describe("Connection", () => {
     render(<ConexaoDaCobranca provedor="stripe" modo="teste" last4="0042" urlDoWebhook={VAZIA.urlDoWebhook} />);
     await u.type(screen.getByLabelText("Secret key"), CHAVE.replace("test", "live"));
     await u.click(screen.getByRole("button", { name: "Test and connect" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("2 empresas assinaram");
+    expect((await screen.findByRole("alert")).textContent).toContain("2 companies subscribed in test mode.");
     await u.click(screen.getByRole("button", { name: "Go live anyway" }));
     await waitFor(() => expect(h.post).toHaveBeenLastCalledWith("/api/v1/admin/cobranca/conexao", expect.objectContaining({ confirmar_publicacao: true })));
   });
@@ -66,7 +66,7 @@ describe("Connection", () => {
   it("⭐ sem endereço https público: avisa ANTES do clique o que fazer, e o botão fica desligado", async () => {
     const u = userEvent.setup();
     render(<ConexaoDaCobranca provedor={null} modo={null} last4={null} urlDoWebhook={null} />);
-    expect(screen.getByRole("alert").textContent).toContain("https público");
+    expect(screen.getByRole("alert").textContent).toContain("Stripe only sends payment notifications to a public https address (e.g.:");
     await u.type(screen.getByLabelText("Secret key"), CHAVE);
     expect((screen.getByRole("button", { name: "Test and connect" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -99,24 +99,24 @@ describe("Overview", () => {
   it("problemas do dono aparecem só quando existem", () => {
     const comProblema = { ...VAZIA, problemas: { ...VAZIA.problemas, cobrancaDupla: 2 } };
     render(<VisaoGeral dados={comProblema} checklist={montarChecklist(comProblema)} idioma="en" agora={new Date()} />);
-    expect(screen.getByText(/2 clientes com duas assinaturas ativas/)).toBeTruthy();
+    expect(screen.getByText(/2 customers with two active subscriptions\./)).toBeTruthy();
   });
 
   it("⭐ avisos recusados por assinatura viram problema com o que fazer (segredo trocado não fica em silêncio)", () => {
     const recusados = { ...VAZIA, problemas: { ...VAZIA.problemas, avisosRecusados: 4 } };
     render(<VisaoGeral dados={recusados} checklist={montarChecklist(recusados)} idioma="en" agora={new Date()} />);
-    expect(screen.getByText(/4 avisos de pagamento recusados/)).toBeTruthy();
+    expect(screen.getByText(/4 payment notifications rejected in the last 24 h:/)).toBeTruthy();
   });
 
   it("um problema só fala no singular, sem '(s)'", () => {
     const um = { ...VAZIA, problemas: { ...VAZIA.problemas, cobrancaDupla: 1 } };
     render(<VisaoGeral dados={um} checklist={montarChecklist(um)} idioma="en" agora={new Date()} />);
-    expect(screen.getByText(/^1 cliente com duas assinaturas ativas/)).toBeTruthy();
+    expect(screen.getByText(/^1 customer with two active subscriptions\./)).toBeTruthy();
   });
 
   it("⭐ em modo de teste, a faixa diz que as empresas reais ainda não pagam; em produção, some", () => {
     const { rerender } = render(<FaixaDoModoDeTeste modo="teste" idioma="en" />);
-    expect(screen.getByRole("alert").textContent).toContain("não conseguem pagar");
+    expect(screen.getByRole("alert").textContent).toContain("your real companies can't pay yet.");
     rerender(<FaixaDoModoDeTeste modo="producao" idioma="en" />);
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -135,7 +135,7 @@ describe("Conexão com o Asaas (PR 3b)", () => {
   it("⭐ a escolha Stripe × Asaas tem uma frase cada, sem prometer débito automático no Pix; escolher o Asaas troca o rótulo, a dica, o exemplo da chave e a URL do aviso", async () => {
     render(<ConexaoDaCobranca provedor={null} modo={null} last4={null} urlDoWebhook={VAZIA.urlDoWebhook} />);
     expect(screen.getByText(/charges the card automatically every month and accepts bank slips, but doesn't have Pix\./)).toBeTruthy();
-    expect(screen.getByText(/paga por Pix, boleto ou cartão/)).toBeTruthy();
+    expect(screen.getByText(/every month the customer receives the charge and pays by Pix, bank slip or card:/)).toBeTruthy();
     expect(screen.getByText(/Recomendado se seus clientes estão no Brasil\./)).toBeTruthy();
     expect(screen.queryByText(/recorrentes/)).toBeNull();
     await userEvent.setup().selectOptions(screen.getByLabelText("Provider"), "asaas");
@@ -161,7 +161,7 @@ describe("Conexão com o Asaas (PR 3b)", () => {
     // Os eventos se marcam um a um no painel do Asaas: um por linha, não uma lista para colar.
     expect([...passo.querySelectorAll("li[data-evento]")].map((li) => li.textContent)).toEqual(["PAYMENT_CONFIRMED", "PAYMENT_OVERDUE"]);
     // Cada campo do formulário do Asaas com o valor certo, e o aviso que já existir é EDITADO, não duplicado.
-    for (const campo of ["API version: v3", "Sync queue enabled: Yes", "Delivery type: Sequential", "edite-o e troque só o token"]) {
+    for (const campo of ["API version: v3", "Sync queue enabled: Yes", "Delivery type: Sequential", "If there's already a notification with the address below, edit it and change only the token; if not, click Add and fill it in like this:"]) {
       expect(passo.textContent).toContain(campo);
     }
     const { toast } = await import("sonner");
@@ -180,20 +180,20 @@ describe("Visão geral com o Asaas (PR 3b)", () => {
   it("⭐ avisos recusados do Asaas dizem que o token do aviso não é o do sistema e como trocá-lo, sem a palavra 'assinatura'", () => {
     const d = { ...ASAAS, problemas: { ...VAZIA.problemas, avisosRecusados: 3 } };
     render(<VisaoGeral dados={d} checklist={montarChecklist(d)} idioma="en" agora={new Date()} />);
-    expect(screen.getByText(/^3 avisos do Asaas recusados nas últimas 24 h/).textContent).toContain("troque nele o token pelo novo");
+    expect(screen.getByText(/^3 Asaas notifications rejected in the last 24 h:/).textContent).toContain("troque nele o token pelo novo");
     expect(screen.queryByText(/a assinatura não confere/)).toBeNull();
   });
 
   it("avisos sem empresa, no Asaas, lembram que a conta pode ter outras vendas (o aviso assina todos os pagamentos dela)", () => {
     const d = { ...ASAAS, problemas: { ...VAZIA.problemas, avisosComErro: 1 } };
     render(<VisaoGeral dados={d} checklist={montarChecklist(d)} idioma="en" agora={new Date()} />);
-    expect(screen.getByText(/^1 aviso do provedor sem empresa correspondente/).textContent).toContain("outras vendas");
+    expect(screen.getByText(/^1 provider notification with no matching company in the last 90 days\./).textContent).toContain("outras vendas");
   });
 
   it("controle: na Stripe, as frases de sempre", () => {
     const d = { ...VAZIA, provedor: "stripe" as const, problemas: { ...VAZIA.problemas, avisosRecusados: 1, avisosComErro: 1 } };
     render(<VisaoGeral dados={d} checklist={montarChecklist(d)} idioma="en" agora={new Date()} />);
-    expect(screen.getByText(/a assinatura não confere/)).toBeTruthy();
+    expect(screen.getByText(/the signature doesn't match\./)).toBeTruthy();
     expect(screen.queryByText(/outras vendas/)).toBeNull();
   });
 });

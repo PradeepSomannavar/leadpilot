@@ -113,7 +113,7 @@ describe("instrucaoDeBolhas", () => {
 
   it("ligado pede UM envio em parágrafos — nunca várias chamadas de send_message", () => {
     const t = instrucaoDeBolhas(true);
-    expect(t).toMatch(/ÚNICA chamada de send_message/);
+    expect(t).toMatch(/Write each reply in a SINGLE send_message call\./);
     expect(t).toMatch(/parágrafos curtos separados por uma linha em branco/);
     // Resposta curta NÃO é partida: parágrafo só quando há mais de uma ideia.
     expect(t).toMatch(/Resposta curta vai num parágrafo só/);

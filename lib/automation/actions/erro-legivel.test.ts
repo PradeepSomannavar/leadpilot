@@ -73,10 +73,10 @@ describe("mensagemDeErro — extrai o motivo do objeto que o `String()` apagava"
   });
 
   it("objeto vazio e objeto circular têm texto explícito — nunca `[object Object]`", () => {
-    expect(mensagemDeErro({})).toBe("erro sem mensagem");
+    expect(mensagemDeErro({})).toBe("error with no message");
     const circular: Record<string, unknown> = {};
     circular.eu = circular;
-    expect(mensagemDeErro(circular)).toBe("erro sem mensagem (campos: eu)");
+    expect(mensagemDeErro(circular)).toBe("error with no message (fields: eu)");
   });
 
   it("objeto sem mensagem nunca grava os VALORES dos campos (cabeçalho, token)", () => {
@@ -92,7 +92,7 @@ describe("mensagemDeErro — extrai o motivo do objeto que o `String()` apagava"
 
   it("sem `limite`, a mensagem sai inteira (a instrução do erro de configuração da IA)", () => {
     const instrucao =
-      "o endereço de IA configurado para esta empresa só é usado com a chave dela, e ela não tem chave cadastrada para este provedor — a chave da instalação não é enviada a endereço escolhido pela empresa; cadastre a chave da empresa em Agente de IA › Provedores, ou tire o endereço próprio para voltar ao provedor padrão da instalação";
+      "the AI address set for this company is only used with its own key, and it has no key saved for this provider — the installation's key isn't sent to an address chosen by the company; add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider";
     expect(instrucao.length).toBeGreaterThan(200);
     const texto = mensagemDeErro(new Error(instrucao));
     expect(texto).toBe(instrucao);

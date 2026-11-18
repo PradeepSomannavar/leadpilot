@@ -401,7 +401,7 @@ describe("o assistente move pela MESMA régua dos outros caminhos (#1536)", () =
 
     const aviso = avisoDoEspelhoRecusado({
       motivo: "campos_obrigatorios",
-      detalhe: "Preencha os campos obrigatórios antes de continuar: Concorrente.",
+      detalhe: "Fill in the required fields before continuing: Concorrente.",
       etapaDeDestino: "negotiating",
       etapaDoFunil: "Sent proposal",
     });
@@ -418,7 +418,7 @@ describe("o assistente move pela MESMA régua dos outros caminhos (#1536)", () =
     const sync = vi.fn(async () => ({
       moveu: false as const,
       motivo: "campos_obrigatorios" as const,
-      detalhe: "Preencha os campos obrigatórios antes de continuar: Concorrente.",
+      detalhe: "Fill in the required fields before continuing: Concorrente.",
     }));
     const r = await mirrorLeadStageToCrm(
       {} as never,

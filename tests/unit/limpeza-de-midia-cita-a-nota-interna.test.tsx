@@ -63,7 +63,7 @@ describe("a confirmação de ligar a limpeza cita o anexo de nota interna", () =
     expect(confirm, "o confirm precisa ser chamado").toHaveBeenCalledTimes(1);
     const chamada = confirm.mock.calls[0];
     const texto = String(chamada?.[0] ?? "");
-    expect(texto).toContain("nota interna");
+    expect(texto).toContain("When you turn this on, message media and internal-note attachments older than 90 days will start being deleted.");
     expect(texto).toContain("90");
     // a frase velha subdeclarava — não pode voltar
     expect(texto).not.toBe(

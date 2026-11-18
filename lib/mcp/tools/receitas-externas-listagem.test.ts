@@ -131,6 +131,6 @@ describe("crm_consultar_receita listar: os filtros de cada instância", () => {
       receitas: Array<{ filtros?: string }>;
     };
 
-    expect(r.receitas[0]!.filtros).toBe("filtros disponíveis: nenhum filtro configurado");
+    expect(r.receitas[0]!.filtros).toBe("available filters: no filter set up");
   });
 });

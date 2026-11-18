@@ -141,7 +141,7 @@ describe("Configurações › Segurança — Exigir da equipe no celular (ADR-00
 });
 
 describe("Configurações › Segurança — sem códigos de recuperação válidos (doc 195)", () => {
-  const AVISO = /Você está sem códigos de recuperação válidos/;
+  const AVISO = /You have no valid recovery codes:/;
 
   it("com a verificação ligada e zero códigos, a tela pede para gerar novos, e o aviso sai depois de gerar", async () => {
     const user = userEvent.setup();

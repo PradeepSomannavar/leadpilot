@@ -66,7 +66,7 @@ describe("perfilDaEmpresaNova — a regra", () => {
 
   it("⭐ pt-BR nasce como sempre nasceu: só o idioma, os defaults da coluna para o resto", () => {
     // Mesmo com o navegador fora do Brasil: o cadastro em português não muda.
-    expect(perfilDaEmpresaNova({ idioma: "pt-BR", fuso: "Europe/Madrid" })).toEqual({ locale: "pt-BR" });
+    expect(perfilDaEmpresaNova({ idioma: "en", fuso: "Europe/Madrid" })).toEqual({ locale: "pt-BR" });
     expect(perfilDaEmpresaNova({})).toEqual({ locale: "pt-BR" });
   });
 

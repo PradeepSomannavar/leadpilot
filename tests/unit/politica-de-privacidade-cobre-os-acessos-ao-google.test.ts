@@ -74,7 +74,7 @@ describe("a política de privacidade cobre os acessos ao Google", () => {
   });
 
   it("a seção carrega o selo de Uso Limitado e o caminho para revogar", () => {
-    expect(politica).toContain("requisitos de Uso Limitado");
+    expect(politica).toContain("The use and transfer of information received from Google APIs follow the Google API Services User Data Policy, including the Limited Use requirements.");
     expect(politica).toContain("myaccount.google.com/permissions");
   });
 });

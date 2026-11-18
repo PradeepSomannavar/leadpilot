@@ -136,7 +136,7 @@ describe("as variáveis do corpo exigem exemplo", () => {
 
 describe("a mensagem diz QUAL campo e QUAL número", () => {
   it("nomeia o campo do excesso, com o atual e o limite", () => {
-    const texto = textoDoProblema({ campo: "corpo", atual: 1500, limite: 1024, excesso: 476 }, t);
+    const texto = textoDoProblema({ campo: "body", atual: 1500, limite: 1024, excesso: 476 }, t);
     expect(texto).toContain("corpo");
     expect(texto).toContain("1500");
     expect(texto).toContain("1024");

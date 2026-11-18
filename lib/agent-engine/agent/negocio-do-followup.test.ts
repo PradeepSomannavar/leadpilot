@@ -86,13 +86,13 @@ describe('buildFlowStepOpeningMessage: a abertura do passo de fluxo não inventa
   it('não diz ao modelo que ele "havia combinado retornar"', () => {
     const texto = abrir(blocoDoNegocio(CARD_DA_OBRA), 'Dê boas-vindas.');
     expect(texto).not.toMatch(/havia combinado retornar/);
-    expect(texto).toMatch(/primeiro contato/);
+    expect(texto).toMatch(/first contact/);
   });
 
   it('põe o negócio antes da orientação do passo, que fica por último', () => {
     const texto = abrir(blocoDoNegocio(CARD_DA_OBRA), 'Dê boas-vindas.');
     const iNegocio = texto.indexOf('## Negócio deste contato');
-    const iHint = texto.indexOf('## Orientação do passo do fluxo');
+    const iHint = texto.indexOf('## Guidance for the flow step');
     expect(iNegocio).toBeGreaterThan(texto.indexOf('<ritual>'));
     expect(iHint).toBeGreaterThan(iNegocio);
     expect(texto.trimEnd().endsWith('Dê boas-vindas.')).toBe(true);
@@ -101,6 +101,6 @@ describe('buildFlowStepOpeningMessage: a abertura do passo de fluxo não inventa
   it('sem negócio e sem orientação, nenhum dos dois cabeçalhos aparece', () => {
     const texto = abrir('');
     expect(texto).not.toContain('## Negócio deste contato');
-    expect(texto).not.toContain('## Orientação do passo do fluxo');
+    expect(texto).not.toContain('## Guidance for the flow step');
   });
 });

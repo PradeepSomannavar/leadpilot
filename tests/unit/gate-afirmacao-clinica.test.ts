@@ -64,7 +64,7 @@ describe("clinicalClaimGate — só arma para quem ligou a camada", () => {
     const v = clinicalClaimGate.evaluate(
       baseCtx({
         clinicalClaimEnforced: true,
-        body: "Você tem preferência de dia ou horário? O diagnóstico é feito em consulta.",
+        body: "You have preferência de dia ou horário? O diagnóstico é feito on consulta.",
       }),
     );
     expect(v.pass).toBe(true);

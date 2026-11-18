@@ -210,13 +210,13 @@ describe("portaDeToken — o que a declaração não pode ser", () => {
       { slug: "abc", outro: "abc" },
     );
 
-    expect(() => portaDeToken(modelo)).toThrow("segmento outro não existe em /api/v1/paginas/[slug]");
+    expect(() => portaDeToken(modelo)).toThrow("segment outro doesn't exist in /api/v1/paginas/[slug]");
   });
 
   it("lança para uma amostra de um segmento que não existe no caminho", () => {
     const modelo = modeloDePagina({ slug: "[a-z]{3}" }, { slug: "abc", fantasma: "x" });
 
-    expect(() => portaDeToken(modelo)).toThrow("segmento fantasma não existe em /api/v1/paginas/[slug]");
+    expect(() => portaDeToken(modelo)).toThrow("segment fantasma doesn't exist in /api/v1/paginas/[slug]");
   });
 
   it("lança quando o segmento tem classe e falta a amostra dele", () => {

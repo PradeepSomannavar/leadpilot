@@ -237,7 +237,7 @@ describe("pedido novo num caso já aberto (#3097)", () => {
 
     const instrucao = res.error.message;
     // A verdade do caminho: ninguém foi avisado agora.
-    expect(instrucao).toContain("NÃO foi avisada");
+    expect(instrucao).toContain("the team was NOT notified of this new request, and nothing new went out to anyone now.");
     // A proibição da promessa que o relato flagrou.
     expect(instrucao).toContain("NÃO diga ao cliente que a equipe foi acionada");
     expect(instrucao).toContain("não prometa prazo");

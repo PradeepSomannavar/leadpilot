@@ -88,7 +88,7 @@ describe("aba Teste — modo de teste do canal", () => {
     const aviso = await screen.findByTestId("aviso-modo-de-teste");
     expect(aviso).toHaveTextContent(/TEST MODE/i);
     expect(aviso).toHaveTextContent(new RegExp(DE_FORA.replace("+", "\\+")));
-    expect(aviso).toHaveTextContent(/não está na lista de teste deste canal/i);
+    expect(aviso).toHaveTextContent(/The number \+5511955554444 isn't on this channel's test list:/i);
     // O dry-run não passa pelo canal: sem esta frase, o aviso pareceria dizer
     // que o teste falhou.
     expect(aviso).toHaveTextContent(/não passa pelo canal/i);
@@ -131,7 +131,7 @@ describe("aba Teste — modo de teste do canal", () => {
     fireEvent.change(telefone(), { target: { value: DE_FORA } });
 
     const aviso = await screen.findByTestId("aviso-modo-de-teste");
-    expect(aviso).toHaveTextContent(/nenhum número autorizado neste canal/i);
+    expect(aviso).toHaveTextContent(/No number authorized on this channel:/i);
     expect(api.get).not.toHaveBeenCalled();
   });
 });

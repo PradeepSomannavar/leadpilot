@@ -193,12 +193,12 @@ describe("conectar", () => {
 
   it("credencial recusada mostra o motivo do provedor, não um erro genérico", async () => {
     getMock.mockResolvedValue(desconectado);
-    postMock.mockRejectedValue(new Error("Chave recusada pelo provedor."));
+    postMock.mockRejectedValue(new Error("Key refused by the provider."));
     render(<CanalParceiroClient />);
     await preencher();
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
-    await waitFor(() => expect(toastErro).toHaveBeenCalledWith("Chave recusada pelo provedor."));
+    await waitFor(() => expect(toastErro).toHaveBeenCalledWith("Key refused by the provider."));
     // E NÃO mostra o passo 2: não há webhook a colar se a conexão falhou.
     expect(screen.queryByText(/Receiving isn't connected yet/)).not.toBeInTheDocument();
   });

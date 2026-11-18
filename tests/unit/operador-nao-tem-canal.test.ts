@@ -59,7 +59,7 @@ describe("briefing do Operador", () => {
     // declaração" é diferente de deixar o modelo achar que o turno foi vazio.
     const ausente = renderBriefingDoOperador(null, []);
     expect(ausente).toContain("NÃO deixou declaração");
-    expect(ausente).toContain("Na dúvida, não faça nada");
+    expect(ausente).toContain("When in doubt, do nothing");
   });
 
   it("promessa com prazo chega com o prazo — é o que decide a ação", () => {

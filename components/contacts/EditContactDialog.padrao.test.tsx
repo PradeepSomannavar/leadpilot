@@ -135,7 +135,7 @@ describe("o submit recusa o valor fora do padrão", () => {
       .getAllByRole("alert")
       .map((n) => n.textContent)
       .join(" ");
-    expect(avisos).toContain("Padrão inválido configurado neste campo");
+    expect(avisos).toContain("Invalid pattern configured for this field:");
   });
 });
 

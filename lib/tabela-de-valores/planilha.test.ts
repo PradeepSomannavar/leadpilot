@@ -74,7 +74,7 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
     const r = lerPlanilhaDaTabelaDeValores(
       planilha(["Description", "Valor de partida"], [["Consultation", "120,00"]]),
     );
-    expect("erro" in r && r.erro).toMatch(/CÓDIGO/);
+    expect("erro" in r && r.erro).toMatch(/Code/);
   });
 
   it("erro estrutural: sem coluna de valor, idem", () => {
@@ -88,9 +88,9 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
         ["codigo", "descricao", "valor de partida", "valor limite"],
         [
           ["1010", "Consultation", "120,00", "180,00"],
-          ["", "Sem código", "10,00", "20,00"],
+          ["", "No code", "10,00", "20,00"],
           ["2020", "", "10,00", "20,00"],
-          ["3030", "Sem valor"],
+          ["3030", "No value"],
           ["4040", "Faixa pela metade", "10,00", ""],
           ["5050", "Preço inválido", "a combinar", "20,00"],
           ["6060", "Invertida", "180,00", "120,00"],
@@ -112,7 +112,7 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
       [9, "repetido_na_planilha"],
     ]);
     // A recusa por repetição aponta onde o código apareceu primeiro.
-    expect(r.fora.at(-1)!.detalhe).toBe("já na linha 2");
+    expect(r.fora.at(-1)!.detalhe).toBe("already on row 2");
   });
 
   it("as duas moedas na mesma linha, e o que não veio fica nulo (não zero)", () => {

@@ -274,7 +274,7 @@ describe("a escolta do orçamento", () => {
 
     const inbox = chamadas.find((c) => c.sql.includes("agent_inbox_items"));
     const corpo = String(inbox?.params?.[2] ?? "");
-    expect(corpo).toMatch(/NÃO foi avisado/u);
+    expect(corpo).toMatch(/The client was NOT notified/u);
     // ⚠️ O código TÉCNICO do gate saiu do corpo e o que entrou é a frase em
     // português do vocabulário fechado. `outside_window` é texto para quem lê
     // log; quem lê a Central é quem vai atender o cliente.

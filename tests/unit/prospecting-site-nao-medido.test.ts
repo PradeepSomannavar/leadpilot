@@ -70,7 +70,7 @@ const GRAVADO_CASO_A: SiteEnrichment = {
   final_url: "https://vitta.test/",
   http_status: 200,
   tempo_ms: 900,
-  conteudo_resumo: "Título: VittaSP",
+  conteudo_resumo: "Title: VittaSP",
   pagespeed: null,
   verificado_em: AGORA,
   provisorio: false,

@@ -154,7 +154,7 @@ describe("validateConfig — cada falta do agente tem a SUA frase", () => {
 
   it("a frase diz que a campanha lê a VERSÃO PUBLICADA", async () => {
     const erro = await recusa({ agente: { tool_ids: [], pipeline_ids: [] } });
-    expect(erro.message).toContain("versão publicada");
+    expect(erro.message).toContain("published version");
     expect(erro.message).toContain("depois de publicar");
   });
 
@@ -164,7 +164,7 @@ describe("validateConfig — cada falta do agente tem a SUA frase", () => {
     // alcançar a versão publicada.
     const { db, consultas } = banco({ agente: { tool_ids: [], pipeline_ids: [] } });
     await expect(store.validateConfig(db, ORG, CONFIG as never)).rejects.toThrow(
-      /versão publicada/,
+      /published version/,
     );
     const daVersao = consultas.find((c) => c.sql.includes("join ai_agent_versions"));
     expect(daVersao?.sql).toContain("published_version_id");
@@ -188,7 +188,7 @@ describe("validateConfig — cada falta do agente tem a SUA frase", () => {
       ORG,
     );
 
-    expect(erro.message).toBe("Escolha um agente publicado e em operação automática.");
+    expect(erro.message).toBe("Choose a published agent in automatic operation.");
   });
 
   it("leva o código de wire e o id do agente para a tela montar o link", async () => {
@@ -246,6 +246,6 @@ describe("faltasDoAgentePublicado — a regra, sem banco no meio", () => {
     expect(mensagem).toBe(`${lista.map((f) => f.frase).join(" ")} ${store.FECHO_DA_VERSAO_PUBLICADA}`);
     // O fecho não se repete por causa — repetir era o jeito de a frase voltar a
     // ficar ilegível quando as duas faltam.
-    expect(mensagem.split("versão publicada")).toHaveLength(2);
+    expect(mensagem.split("published version")).toHaveLength(2);
   });
 });

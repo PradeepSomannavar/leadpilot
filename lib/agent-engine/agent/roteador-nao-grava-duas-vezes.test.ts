@@ -255,7 +255,7 @@ describe("turno adiado pela janela do agente — o job grava UMA decisão", () =
     // PASSAGEM 1 — 19h: janela de envio aberta, agente 8h-18h fechado. O turno
     // é adiado (o roteador já rodou e a decisão já foi gravada: é o defeito).
     const primeira = await passagem(banco, TERCA_19H, JANELA_8_18);
-    expect(String(primeira?.message)).toMatch(/fora do horário de funcionamento/);
+    expect(String(primeira?.message)).toMatch(/outside business hours — job rescheduled to the window's opening/);
     expect(banco.decisoes).toHaveLength(1);
 
     // PASSAGEM 2 — 8h: o MESMO job volta a rodar. O roteador roda de novo, mas a
@@ -306,7 +306,7 @@ describe("CONTROLES — o que já gravava uma linha segue gravando uma linha", (
 
     const erro = await passagem(banco, TERCA_15H, JANELA_8_18);
 
-    expect(String(erro?.message)).toMatch(/config LLM/);
+    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
     expect(banco.decisoes).toHaveLength(1);
     expect(espias.destino).toHaveBeenCalledTimes(1);
   });
@@ -317,7 +317,7 @@ describe("CONTROLES — o que já gravava uma linha segue gravando uma linha", (
     // PASSAGEM 1 — 23h: o gate anti-ban adia ANTES do roteador. Nada é gravado,
     // então não há decisão a reusar.
     const primeira = await passagem(banco, TERCA_23H, null);
-    expect(String(primeira?.message)).toMatch(/fora da janela anti-ban/);
+    expect(String(primeira?.message)).toMatch(/outside the anti-ban window — job rescheduled to the window's opening/);
     expect(banco.decisoes).toHaveLength(0);
 
     // PASSAGEM 2 — 12h: o job roda de verdade e grava a decisão dele.

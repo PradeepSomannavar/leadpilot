@@ -188,7 +188,7 @@ describe("conectar: os modelos seguem a conta, não a linha da conexão", () => 
       severity: "warn",
       title: AVISO_MODELOS_SAIRAM,
     });
-    expect(avisos[0]?.body).toContain("3 modelos da conta anterior saíram");
+    expect(avisos[0]?.body).toContain("3 templates from the previous account left");
     expect(avisos[0]?.body).toContain("lembrete da Agenda");
   });
 

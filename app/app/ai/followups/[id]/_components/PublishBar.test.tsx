@@ -90,7 +90,7 @@ describe("PublishBar — excluir a seleção pede confirmação", () => {
 
     const dialogo = await screen.findByRole("alertdialog");
     expect(dialogo).toHaveTextContent("Delete this node?");
-    expect(dialogo).toHaveTextContent("Não é possível desfazer");
+    expect(dialogo).toHaveTextContent("This can't be undone.");
     expect(onDeleteSelection).not.toHaveBeenCalled();
   });
 

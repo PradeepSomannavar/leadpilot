@@ -170,7 +170,7 @@ describe("a falha do agendador vira aviso na Central (critério 6 da #2388)", ()
 
     await sincronizarAvisoDoAgendador(
       db as never,
-      { estado: "falhou", motivo: "leitura da agenda: conexão recusada" },
+      { estado: "falhou", motivo: "reading the calendar: conexão recusada" },
       logFake as never,
     );
 
@@ -186,7 +186,7 @@ describe("a falha do agendador vira aviso na Central (critério 6 da #2388)", ()
     expect(String(linhas[0]?.body)).not.toContain("leitura da agenda");
     expect(logFake.info).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ motivo: "leitura da agenda: conexão recusada" }),
+      expect.objectContaining({ motivo: "reading the calendar: conexão recusada" }),
     );
   });
 
@@ -235,10 +235,10 @@ describe("a falha do agendador vira aviso na Central (critério 6 da #2388)", ()
   });
 
   it("o cron que não consegue aplicar a janela abre o aviso SEM o motivo no corpo e segue falhando alto", async () => {
-    const db = dbFalso({ erroAgenda: "leitura da agenda: conexão recusada", todasAsOrgs: [ORG] });
+    const db = dbFalso({ erroAgenda: "reading the calendar: conexão recusada", todasAsOrgs: [ORG] });
 
     await expect(aplicarAgendasEavisar(db as never, new Date("2026-10-10T03:00:00Z"))).rejects.toThrow(
-      "leitura da agenda: conexão recusada",
+      "reading the calendar: conexão recusada",
     );
 
     const linhas = db.operacoes.find((o) => o.tipo === "insert")?.valor as Array<Linha>;

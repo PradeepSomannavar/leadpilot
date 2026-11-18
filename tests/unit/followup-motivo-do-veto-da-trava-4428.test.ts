@@ -48,7 +48,7 @@ import { hashNormalized, normalizeCopy } from "@/lib/agent-engine/spinning/engin
 
 /** O texto de HOJE — o que continua valendo para toda causa que não é a trava. */
 const GENERICO =
-  "O assistente concluiu este passo sem enviar uma mensagem. Revise o próximo passo.";
+  "The assistant finished this step without sending a message. Review the next step.";
 
 /** Corpo do passo de IA — longo o bastante para não cair na isenção de copy curta. */
 const CORPO =
@@ -178,7 +178,7 @@ describe("as outras causas de cancelamento continuam com o texto de hoje (#4428)
 
     expect(r).toEqual({
       kind: "skipped",
-      reason: "O envio foi recusado pelas regras do atendimento.",
+      reason: "The sending was refused by the service rules.",
     });
   });
 

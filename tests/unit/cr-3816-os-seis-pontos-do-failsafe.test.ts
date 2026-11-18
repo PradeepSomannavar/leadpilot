@@ -234,7 +234,7 @@ describe("ponto 3 — `atender`, `assumir` e `entrar em contato` são sinal de p
 });
 
 describe("ponto 4 — o resumo abre pela ÚLTIMA fala do cliente, com o motivo", () => {
-  const MOTIVO = "a IA prometeu humano sem caso aberto (fail-safe do guardrail)";
+  const MOTIVO = "the AI promised a human without an open case (guardrail fail-safe)";
   const CONVERSA = [
     { direction: "outbound", body: "Oi, bom dia! Sou a assistente virtual da Acme." },
     { direction: "inbound", body: "Bom dia" },

@@ -45,7 +45,7 @@ describe("contaDaAgendaPrimaria", () => {
   });
 
   it("sem `id` RECUSA — gravar com e-mail vazio faria duas contas colidirem", async () => {
-    vi.mocked(fetch).mockResolvedValue(resposta({ summary: "sem id" }));
+    vi.mocked(fetch).mockResolvedValue(resposta({ summary: "no id" }));
     const r = await contaDaAgendaPrimaria("t");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.detalhe).toContain("sem `id`");

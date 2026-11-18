@@ -313,7 +313,7 @@ describe("POST /api/v1/contacts/import/agenda", () => {
     expect(r.status).toBe(502);
     expect(body.error.code).toBe("channel_session_rejected");
     expect(body.error.message).not.toContain("Guardar o histórico");
-    expect(body.error.message).toContain("Reconecte");
+    expect(body.error.message).toContain("Reconnect it in Connections and try again.");
   });
 
   it("5xx continua erro do servidor do canal — não é problema do número", async () => {

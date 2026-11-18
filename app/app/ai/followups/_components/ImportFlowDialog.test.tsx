@@ -53,7 +53,7 @@ describe("ImportFlowDialog", () => {
 
   it("JSON quebrado é recusado na própria tela, sem chamar o servidor", async () => {
     await colaEImporta("{ isto não é json");
-    expect(await screen.findByRole("alert")).toHaveTextContent("O conteúdo não é um JSON válido.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The content is not valid JSON.");
     expect(importar).not.toHaveBeenCalled();
   });
 
@@ -71,7 +71,7 @@ describe("ImportFlowDialog", () => {
     );
     await colaEImporta('{"flow":{}}');
     const alerta = await screen.findByRole("alert");
-    expect(alerta).toHaveTextContent("O arquivo não é um fluxo válido.");
+    expect(alerta).toHaveTextContent("The file is not a valid flow.");
     expect(alerta).toHaveTextContent("flow.graph.nodes.1.config.duration_ms: muito pequeno");
   });
 

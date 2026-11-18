@@ -197,7 +197,7 @@ describe("enrollFollowupFlow", () => {
       code: "service_channel_not_found",
       status: 409,
     });
-    if (!result.ok) expect(result.message).toMatch(/conecte um número/i);
+    if (!result.ok) expect(result.message).toMatch(/Connect a WhatsApp number before starting the follow-up\./i);
   });
 
   it("#3923 — OUTRO erro do banco continua propagando (a régua é da mensagem, não do P0002)", async () => {

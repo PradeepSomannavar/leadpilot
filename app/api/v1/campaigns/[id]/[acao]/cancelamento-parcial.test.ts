@@ -97,7 +97,7 @@ describe("cancelar com falha ao fechar a fila (#4498)", () => {
     expect(resposta.status).toBe(500);
     const corpo = await resposta.json();
     expect(corpo.data).toBeUndefined();
-    expect(JSON.stringify(corpo)).toContain("Cancele de novo para concluir");
+    expect(JSON.stringify(corpo)).toContain("Cancel again to finish.");
     expect(campanha.status).toBe("cancelled");
     expect(destinatarios[0]!.status).toBe("pending");
     expect(audit).toHaveBeenCalledTimes(1);

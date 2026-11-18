@@ -195,7 +195,7 @@ describe("a camada de data traduz de verdade", () => {
     );
     // E o português continua o que era — a camada acrescenta idioma, não muda o
     // que quem já usava enxerga.
-    expect(saidas[0]).toBe("quinta-feira, 5 de março");
+    expect(saidas[0]).toBe("Thursday, March 5");
   });
 
   it("a etiqueta BCP-47 é distinta por idioma", () => {

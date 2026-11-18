@@ -119,7 +119,7 @@ describe("gatilho de silêncio · os dois controles novos aparecem", () => {
     montar();
     const painel = await abrirPainel(user);
 
-    expect(painel).toHaveTextContent(/a pausa acima só espaça os reinícios/i);
+    expect(painel).toHaveTextContent(/The pause above only spaces out the restarts:/i);
     expect(painel).toHaveTextContent(/para sempre/i);
   });
 
@@ -128,7 +128,7 @@ describe("gatilho de silêncio · os dois controles novos aparecem", () => {
     montar();
     const painel = await abrirPainel(user);
 
-    expect(painel).toHaveTextContent(/mensagem da equipe não zera essa conta/i);
+    expect(painel).toHaveTextContent(/Silence time is counted from the customer's last message, and a team message doesn't reset that count — so someone who wrote and hasn't been helped yet also enters the flow\./i);
     expect(painel).toHaveTextContent(/quem está esperando resposta/i);
   });
 

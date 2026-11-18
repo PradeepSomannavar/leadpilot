@@ -33,7 +33,7 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     fireEvent.click(await screen.findByRole("switch", { name: /Família/ }));
-    expect(await screen.findByText(/passa a enviar mensagens de todos os grupos/i)).toBeInTheDocument();
+    expect(await screen.findByText(/From now on, this number's WhatsApp will send messages from every group to the system\./i)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -61,7 +61,7 @@ describe("GruposSheet", () => {
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     expect(await screen.findByText("Grupo Antigo")).toBeInTheDocument();
-    expect(screen.getByText(/o número saiu deste grupo/i)).toBeInTheDocument();
+    expect(screen.getByText(/The number left this group\./i)).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /Grupo Antigo/ })).toBeChecked();
   });
 
@@ -155,7 +155,7 @@ describe("GruposSheet", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Turn off all" }));
     expect(
-      await screen.findByText(/vão parar de aparecer no chat/i),
+      await screen.findByText(/All enabled groups for this number will stop appearing in the chat, and the number will stop receiving group messages\./i),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Turn off all anyway" }));
 
@@ -400,7 +400,7 @@ describe("GruposSheet", () => {
     ).not.toBeInTheDocument();
 
     // A descrição do topo já não promete a calos total da regra antiga.
-    expect(screen.getByText(/A IA só responde em grupo quando você liberar/i)).toBeInTheDocument();
+    expect(screen.getByText(/The AI only replies in a group when you turn on each group's key\./i)).toBeInTheDocument();
   });
 
   it("#2729: acionar a chave manda { ia_responde } na rota de grupos e não toca no filtro", async () => {

@@ -90,7 +90,7 @@ describe("copiar estes horários para os outros dias úteis", () => {
 
     expect(faixasNaTela()["2"]).toBeUndefined();
 
-    await user.click(screen.getByRole("button", { name: /copiar estes horários/i }));
+    await user.click(screen.getByRole("button", { name: /Copy these hours to the other weekdays/i }));
 
     const naTela = faixasNaTela();
     for (const dow of ["2", "3", "4", "5"]) {
@@ -145,7 +145,7 @@ describe("resumo do que foi publicado", () => {
     const onSave = vi.fn(async () => gravado);
 
     abrir([{ dow: 1, start: "08:00", end: "11:30" }], onSave);
-    await user.click(screen.getByRole("button", { name: /copiar estes horários/i }));
+    await user.click(screen.getByRole("button", { name: /Copy these hours to the other weekdays/i }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     const resumo = await screen.findByTestId("resumo-publicado");

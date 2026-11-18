@@ -161,7 +161,7 @@ describe("pausa entre respostas — conferida de novo no turno", () => {
     const erro = await turno(banco, AGORA, PAUSA_MS);
 
     expect(erro?.name).toBe("job_settled");
-    expect(String(erro?.message)).toMatch(/intervalo mínimo entre respostas/);
+    expect(String(erro?.message)).toMatch(/minimum interval between replies — job rescheduled/);
     // A régua do drain: filtra organização E conversa.
     expect(medicoes(banco)).toHaveLength(1);
     expect(medicoes(banco)[0]?.params).toEqual([ORG, CONVERSA]);
@@ -189,7 +189,7 @@ describe("pausa entre respostas — conferida de novo no turno", () => {
     // Na hora marcada, o MESMO job roda, lê a MESMA mensagem e chega ao modelo.
     const depois = bancoFingido(RESPOSTA_DO_TURNO_EM_CURSO);
     const erro = await turno(depois, new Date(RESPOSTA_DO_TURNO_EM_CURSO.getTime() + PAUSA_MS + 1_000), PAUSA_MS);
-    expect(String(erro?.message)).toMatch(/config LLM/);
+    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
     expect(reagendamentos(depois)).toHaveLength(0);
     const leitura = depois.consultas.find((c) => c.sql.includes("from messages") && /and id = \$3/.test(c.sql));
     expect(leitura?.params).toContain(MENSAGEM);
@@ -200,7 +200,7 @@ describe("pausa entre respostas — conferida de novo no turno", () => {
 
     const erro = await turno(banco, AGORA, PAUSA_MS);
 
-    expect(String(erro?.message)).toMatch(/config LLM/);
+    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
     expect(medicoes(banco)).toHaveLength(1);
     expect(reagendamentos(banco)).toHaveLength(0);
   });
@@ -212,7 +212,7 @@ describe("CONTROLES — campo vazio ou 0 é o comportamento de hoje", () => {
 
     const erro = await turno(banco, AGORA, pausa);
 
-    expect(String(erro?.message)).toMatch(/config LLM/);
+    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
     expect(medicoes(banco)).toHaveLength(0);
     expect(reagendamentos(banco)).toHaveLength(0);
   });

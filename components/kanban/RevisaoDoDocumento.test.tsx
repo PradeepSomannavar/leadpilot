@@ -71,7 +71,7 @@ describe("a revisão do documento no card (#3316)", () => {
       "href",
       "/api/v1/leads/l1/attachments/a1/media",
     );
-    expect(screen.getByText(/Nada foi gravado no card ainda/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing has been saved to the card yet\./)).toBeInTheDocument();
   });
 
   it("sem nada pendente a seção NÃO existe — seção vazia ensina a ignorar o espaço", async () => {

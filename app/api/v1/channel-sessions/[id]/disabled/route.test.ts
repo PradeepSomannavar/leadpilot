@@ -198,7 +198,7 @@ describe("PATCH …/channel-sessions/[id]/disabled e a Central", () => {
     expect(r.status).toBe(200);
     expect(estado.itens).toHaveLength(1);
     expect(estado.itens[0]!.status).toBe("resolved");
-    expect(corpo()).toContain("Resolvido pelo sistema: o canal foi reativado.");
+    expect(corpo()).toContain("Resolved by the system: o canal foi reativado.");
     expect(corpo()).toContain("Ana Silva");
   });
 

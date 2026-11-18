@@ -320,7 +320,7 @@ describe("#1758 provedor scavio (Google Maps pela API da Scavio)", () => {
       "sk_chave-revogada",
     ).catch((e: unknown) => e);
     expect(falha).toBeInstanceOf(ProspectingError);
-    expect((falha as Error).message).toBe("Chave de busca inválida.");
+    expect((falha as Error).message).toBe("Invalid search key.");
     expect(dbRuim.log.some((q) => q.sql.includes("prospecting_settings(organization_id"))).toBe(
       false,
     );

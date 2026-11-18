@@ -141,10 +141,10 @@ describe("dormente no disparo — a guarda de agenda não cancela", () => {
 
     expect(
       patches.some(
-        (p) => p.status === "cancelled" && p.cancel_reason === "Atendimento encerrado ou substituído",
+        (p) => p.status === "cancelled" && p.cancel_reason === "Conversation closed or replaced",
       ),
     ).toBe(true);
-    expect(avisos.some((a) => a.title === "Um retorno programado não pôde ser enviado")).toBe(true);
+    expect(avisos.some((a) => a.title === "A scheduled follow-up couldn't be sent")).toBe(true);
   });
 });
 
@@ -156,8 +156,8 @@ describe("o motivo do cancelamento nomeia a guarda que recusou", () => {
     await avancarEnrollmentAtivo(deps, inscricaoDormente());
 
     const cancelamento = patches.find((p) => p.status === "cancelled");
-    expect(cancelamento?.cancel_reason).toBe("Atendimento encerrado ou substituído");
-    expect(avisos.some((a) => a.title === "Um retorno programado não pôde ser enviado")).toBe(true);
+    expect(cancelamento?.cancel_reason).toBe("Conversation closed or replaced");
+    expect(avisos.some((a) => a.title === "A scheduled follow-up couldn't be sent")).toBe(true);
   });
 
   it("⭐ agenda vencida: o motivo fala da agenda, nunca do atendimento", async () => {
@@ -167,10 +167,10 @@ describe("o motivo do cancelamento nomeia a guarda que recusou", () => {
     await avancarEnrollmentAtivo(deps, inscricaoAtiva());
 
     const cancelamento = patches.find((p) => p.status === "cancelled");
-    expect(cancelamento?.cancel_reason).toBe("Agenda do acompanhamento vencida");
+    expect(cancelamento?.cancel_reason).toBe("Follow-up schedule expired");
     // O defeito de volta (um motivo só para as duas causas) deixa ESTA linha
     // vermelha — é o que prova que o texto passou a distinguir.
-    expect(cancelamento?.cancel_reason).not.toBe("Atendimento encerrado ou substituído");
+    expect(cancelamento?.cancel_reason).not.toBe("Conversation closed or replaced");
     // A inscrição estava `active`: a perda da espera longa (aviso na Central) é
     // do `dormente`, e este caminho não é ela.
     expect(avisos).toEqual([]);

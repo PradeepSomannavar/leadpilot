@@ -199,7 +199,7 @@ describe("iniciar", () => {
       idioma: string;
     };
     expect(pedido.coexistencia).toBe(true);
-    expect(pedido.idioma).toBe("es");
+    expect(pedido.idioma).toBe("en");
     const prefixo = "https://crm.exemplo.com/auth/partner-return/";
     expect(pedido.redirectUrl.startsWith(prefixo)).toBe(true);
     const estado = verificarEstadoDaVolta(pedido.redirectUrl.slice(prefixo.length), {
@@ -288,7 +288,7 @@ describe("concluir", () => {
     const erro = await recusa(
       concluirConexaoUmClique(admin, ctx, { estado: estadoValido(), erro: "payment_required" }),
     );
-    expect(erro.message).toMatch(/meio de pagamento/);
+    expect(erro.message).toMatch(/This installation's provider account needs a payment method\./);
     expect(h.save).not.toHaveBeenCalled();
   });
 

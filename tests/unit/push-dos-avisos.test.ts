@@ -124,7 +124,7 @@ describe("aviso da Central → celular", () => {
     vi.mocked(createAdminClient).mockReturnValue(banco({
       agent_inbox_items: {
         id: "i7", kind: "proposta_pronta_para_revisao", ref_kind: "proposal", ref_id: "prop-1",
-        title: "Proposta «Site» de Maria Souza está pronta para revisão",
+        title: "Proposal «Site» for Maria Souza is ready for review",
         body: "A IA rascunhou esta proposta. Confirme o modelo e confira os preços antes de enviar.",
       },
       organizations: { locale: "pt-BR" },
@@ -136,7 +136,7 @@ describe("aviso da Central → celular", () => {
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toEqual({
       // O título é o `title` do aviso — o mesmo que o cartão da tela mostra
       // (`AvisoDePropostaEmDestaque`), que já diz de quem é o orçamento.
-      title: "Proposta «Site» de Maria Souza está pronta para revisão",
+      title: "Proposal «Site» for Maria Souza is ready for review",
       // E o corpo é a MESMA frase do cartão: o que fazer, não o que a Central
       // escreveu por extenso. Antes, este aviso caía no ramo `pessoa` e saía
       // como "A IA passou uma conversa para a equipe" — falso, e mandava quem
@@ -179,7 +179,7 @@ describe("aviso da Central → celular", () => {
     vi.mocked(createAdminClient).mockReturnValue(banco({
       agent_inbox_items: {
         id: "i6", kind: "other", ref_kind: "lead", ref_id: "l1",
-        title: "O assistente quis mover um negócio — o funil exige campos antes", body: "…",
+        title: "The assistant tried to move a deal — the pipeline requires fields first", body: "…",
       },
       organizations: { locale: "pt-BR" },
     }) as never);

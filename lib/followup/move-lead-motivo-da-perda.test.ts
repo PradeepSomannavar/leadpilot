@@ -74,7 +74,7 @@ describe("publish — etapa de perda exige motivo", () => {
     const r = publicar(grafo(mover(PERDA)));
     expect(codigos(r)).toEqual(["motivo_da_perda_ausente"]);
     if (r.ok) return;
-    expect(r.errors[0]!.message).toMatch(/motivo da perda/i);
+    expect(r.errors[0]!.message).toMatch(/Loss reason/i);
   });
 
   it("recusa perda com motivo só de espaços", () => {

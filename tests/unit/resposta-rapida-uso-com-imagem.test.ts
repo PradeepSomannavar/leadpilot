@@ -48,7 +48,7 @@ describe("payload de uso da resposta rápida", () => {
       { name: "Ana Souza" },
     );
 
-    expect(payload.texto).toBe("Oi Ana Souza, tudo bem?");
+    expect(payload.texto).toBe("Hi Ana Souza, how are you?");
     expect(payload.midias).toEqual([]);
   });
 });

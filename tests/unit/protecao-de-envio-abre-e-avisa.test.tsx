@@ -173,7 +173,7 @@ describe("#669 — painel não morre mudo quando a conexão sumiu da lista", () 
     render(wrap(<AntiBanSheet item={null} canWrite onClose={vi.fn()} />));
 
     expect(screen.getByTestId("anti-ban-indisponivel")).toHaveTextContent(
-      /pode ter sido removida/,
+      /It may have been removed, or this list is out of date\./,
     );
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     // O "X" do painel também se chama "Fechar"; a saída do rodapé é a do teste.

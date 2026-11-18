@@ -80,7 +80,7 @@ describe("(a) acesso: assunto e corpo no mesmo idioma", () => {
     const idioma = idiomaDe("es-MX");
     const html = montarTemplateDeAcesso("confirmation", MARCA, idioma);
 
-    expect(assuntoDoModelo("confirmation", MARCA, idioma)).toBe("Confirma tu correo · Acme");
+    expect(assuntoDoModelo("confirmation", MARCA, idioma)).toBe("Confirm your email · Acme");
     expect(html).toContain('<html lang="es">');
     expect(html).toContain("Confirma tu correo");
     expect(html).toContain(
@@ -101,7 +101,7 @@ describe("(a) acesso: assunto e corpo no mesmo idioma", () => {
     const idioma = idiomaDe("es-AR");
     const html = montarTemplateDeAcesso("recovery", MARCA, idioma);
 
-    expect(assuntoDoModelo("recovery", MARCA, idioma)).toBe("Restablecer tu contraseña · Acme");
+    expect(assuntoDoModelo("recovery", MARCA, idioma)).toBe("Reset your password · Acme");
     expect(html).toContain("Restablecer tu contraseña");
     expect(html).toContain(
       "Recibimos una solicitud para restablecer la contraseña de tu cuenta en Acme. Haz clic en el botón de abajo para elegir una nueva.",

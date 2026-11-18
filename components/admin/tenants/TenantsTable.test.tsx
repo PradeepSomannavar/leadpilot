@@ -70,7 +70,7 @@ describe("atalhos da linha — os três botões", () => {
     );
 
     // Duas linhas × três botões — o "toda linha" da prova 1.
-    expect(screen.getAllByLabelText(/^Acompanhar a saúde de /)).toHaveLength(2);
+    expect(screen.getAllByLabelText(/^Check the health of A/)).toHaveLength(2);
     expect(screen.getAllByLabelText(/^Editar os dados de /)).toHaveLength(2);
     expect(screen.getAllByLabelText(/^Suspender /)).toHaveLength(2);
 
@@ -140,7 +140,7 @@ describe("o botão de ciclo de vida reage ao status da linha", () => {
   it("tenant ativo mantém Suspender (e a lista continua com os outros dois)", () => {
     montar(linha({}));
 
-    expect(screen.getByLabelText(/^Suspender/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Suspend e/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
     expect(screen.getByLabelText(/Assist/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Edit/)).toBeInTheDocument();

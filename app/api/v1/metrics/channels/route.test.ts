@@ -146,7 +146,7 @@ describe("GET /api/v1/metrics/channels", () => {
     );
     expect(res.status).toBe(422);
     const corpo = (await res.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("no máximo 90 dias");
+    expect(corpo.error.message).toContain("the channel report covers at most 90 days.");
     // Recusou, não cortou: a RPC nem foi chamada.
     expect(createClient).not.toHaveBeenCalled();
   });

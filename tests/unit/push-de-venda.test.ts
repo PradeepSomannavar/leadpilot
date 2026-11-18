@@ -304,7 +304,7 @@ describe("o push que chega ao celular", () => {
     );
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i6" }, "agent_inbox_item"));
     const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
-    expect(plano(textos.daCarteira.title)).toBe("Negócio entrou em «Pago» · R$ 1.250,00");
+    expect(plano(textos.daCarteira.title)).toBe("Deal entered «Pago» · R$ 1.250,00");
     expect(textos.daCarteira.body).toBe(corpoDoAvisoDeEtapa("en"));
     expect(plano(JSON.stringify(textos.daCarteira))).not.toContain("Hoje nesta etapa");
   });
@@ -322,7 +322,7 @@ describe("o push que chega ao celular", () => {
     );
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i7" }, "agent_inbox_item"));
     const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
-    expect(textos.ampla.title).toBe("Negócio entrou em «Pago»");
+    expect(textos.ampla.title).toBe("Deal entered «Pago»");
     expect(textos.ampla.body).toBe(corpoDoAvisoDeEtapa("en"));
     expect(textos.daCarteira).toEqual(textos.semValor);
     expect(plano(JSON.stringify(textos))).not.toContain("R$ 0");
@@ -418,7 +418,7 @@ describe("o push que chega ao celular", () => {
     );
     await webPushInboundHandler.handle(evento("lead.won", { lead_id: "l1" }));
     const payload = vi.mocked(enviarPushAoUsuario).mock.calls[0]![2];
-    expect(plano(payload.title)).toBe("Lead ganho · R$ 1.250,00");
+    expect(plano(payload.title)).toBe("Lead won · R$ 1.250,00");
     expect(plano(payload.body)).toBe(`Pedido da Ana · ${linha}`);
     expect(payload.corpoSemPrevia).toBe("Pedido da Ana");
   });

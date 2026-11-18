@@ -165,7 +165,7 @@ describe("ia-com-dono: ligar", () => {
     const corpo = await res.json();
 
     expect(res.status).toBe(409);
-    expect(corpo.error.message).toContain("não tem atendente");
+    expect(corpo.error.message).toContain("This conversation has no agent — take the conversation before turning on the AI with the owner.");
     expect(estado.payload).toBeNull();
   });
 });

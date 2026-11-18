@@ -322,7 +322,7 @@ describe("as bolhas depois da primeira, com a guarda real (revisão do PR #2680)
     }).catch((e: unknown) => e);
     expect(erro).toBeInstanceOf(ProspectingError);
     expect((erro as ProspectingError).message).toBe(
-      "Contato já atendido, assumido por humano ou sem autorização para esta abordagem.",
+      "Contact already served, taken over by a human or without authorization for this outreach.",
     );
     expect((erro as ProspectingError).status).toBe(409);
     expect((erro as ProspectingError).escopo).toBe("campanha");

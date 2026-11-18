@@ -345,7 +345,7 @@ describe("o banco recusou — nada lá fora caiu", () => {
     expect(recusa).toBeInstanceOf(ExclusaoRecusada);
     expect(recusa).toMatchObject({ codigo: "exclusao_com_assinatura_viva" });
     const mensagem = (recusa as Error).message;
-    expect(mensagem).toMatch(/assinatura ativa/);
+    expect(mensagem).toMatch(/This company still has an active subscription with the billing provider\./);
     expect(mensagem).toMatch(/Cancele a assinatura antes de excluir/);
     // As duas frases erradas para este caso: não é falta de pagamento, e a org segue suspensa.
     expect(mensagem).not.toMatch(/falta de pagamento|não está mais suspensa/);

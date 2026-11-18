@@ -117,7 +117,7 @@ describe("tipoDeMaterial — PDF e imagem passam, o resto é recusado", () => {
   it(".webm é RECUSADO — a mesma extensão serve a áudio e a vídeo", () => {
     const r = tipoDeMaterial("m.webm", null);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.motivo).toContain("não tem tipo identificável");
+    if (!r.ok) expect(r.motivo).toContain("This material has no identifiable type (no recognized MIME or known extension), and isn't sent:");
   });
 
   it("vídeo e áudio declarados não são material de empresa", () => {
@@ -346,7 +346,7 @@ describe("prepararMaterialDaEmpresa — os freios", () => {
     );
     const r = await resultado;
     expect(r).toMatchObject({ ok: false, code: "material_incompativel_com_canal" });
-    if (!r.ok) expect(r.message).toContain("só entrega PDF e imagem");
+    if (!r.ok) expect(r.message).toContain("This conversation's channel is instagram, which only delivers PDFs and images.");
   });
 
   it("já enviado nos últimos 7 dias e o cliente NÃO pediu → 'já enviado', sem cópia", async () => {
@@ -375,7 +375,7 @@ describe("prepararMaterialDaEmpresa — os freios", () => {
     });
     const r = await resultado;
     expect(r).toMatchObject({ ok: false, code: "material_limite_do_dia" });
-    if (!r.ok) expect(r.message).toContain("NÃO envie de novo");
+    if (!r.ok) expect(r.message).toContain("DON'T send it again; if the customer asks again, reply in text and say the file is already above in the conversation.");
     expect(copiar).not.toHaveBeenCalled();
   });
 

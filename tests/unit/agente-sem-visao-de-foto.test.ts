@@ -81,7 +81,7 @@ describe("o aviso", () => {
     // A detecção de passagem busca por TRECHO no corpo da recebida, e o aviso é
     // esse corpo. "atendimento" cadastrado já mandou toda foto para a fila.
     const palavras = palavrasDePassagem([
-      "falar com humano", "atendente", "pessoa real", "atendimento", "agente", "humano", "pessoa", "gerente", "suporte",
+      "talk to a human", "atendente", "pessoa real", "atendimento", "agente", "humano", "pessoa", "gerente", "suporte",
     ]);
     expect(matchesHandoffKeyword(MARCADOR_IMAGEM_NAO_VISTA, palavras)).toBe(false);
     expect(matchesHandoffKeyword(MARCADOR_IMAGEM_NAO_VISTA, palavrasDePassagem(["imagem"])), "controle").toBe(true);

@@ -219,7 +219,7 @@ describe("drainEventLog — evento preso volta para a fila, e a volta conta", ()
 
     const [volta] = reclamacoes(chamadas);
     expect(volta!.payload?.attempts, "voltou para a fila com as tentativas intactas").toBe(1);
-    expect(String(volta!.payload?.last_error)).toMatch(/não voltou/);
+    expect(String(volta!.payload?.last_error)).toMatch(/attempt didn't come back within 10 min \(process killed\?\)/);
     expect(
       volta!.payload?.next_attempt_at,
       "primeira volta com backoff: o órfão de deploy passaria a esperar, e a espera é o defeito do caso 9",
@@ -258,7 +258,7 @@ describe("drainEventLog — evento preso volta para a fila, e a volta conta", ()
     const aviso = chamadas.find((c) => c.op === "insert" && c.tabela === "agent_inbox_items");
     expect(aviso, "evento envenenado morreu sem abrir aviso na Central").toBeDefined();
     expect(aviso!.payload).toMatchObject({ organization_id: "org-1", kind: "event_dead" });
-    expect(String(aviso!.payload?.body)).toContain("não voltou");
+    expect(String(aviso!.payload?.body)).toContain("attempt didn't come back within 10 min (process killed?)");
   });
 
   it("a reclamação acontece ANTES da seleção, senão o evento devolvido só rodaria no próximo tique", async () => {
@@ -394,7 +394,7 @@ describe("drainEventLog — evento morto abre aviso na Central", () => {
     // botão de reprocessar. O que existe é "Marcar resolvido" — e é ele que
     // rearma o aviso, porque o dedupe é por kind.
     expect(String(aviso!.payload?.body)).not.toMatch(/reprocess/i);
-    expect(String(aviso!.payload?.body)).toContain("marque-o como resolvido");
+    expect(String(aviso!.payload?.body)).toContain("once the cause is fixed, mark it as resolved to be notified again.");
     // `refs: []` é a política de `event_dead` (lib/ai/inbox-destino.ts): não há
     // tela de `event_log`, e um ref sem destino viraria botão que não leva a
     // lugar nenhum.
@@ -447,7 +447,7 @@ describe("drainEventLog — evento morto abre aviso na Central", () => {
     // O nome do evento sai do título (quem lê a Central não programa) e fica no corpo, no detalhe técnico.
     expect(String(aviso!.payload?.title)).not.toContain(MORIBUNDO.event_type);
     expect(String(aviso!.payload?.body)).toContain(MORIBUNDO.event_type);
-    expect(String(aviso!.payload?.body)).toContain("abre o seu próprio");
+    expect(String(aviso!.payload?.body)).toContain("While this warning is open, other automatic tasks that stop trying don't open a new warning (an AI that stops replying to a customer opens its own):");
   });
 
   it("mil eventos mortos na mesma rodada abrem UM aviso, não mil", async () => {

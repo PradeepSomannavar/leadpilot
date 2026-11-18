@@ -105,7 +105,7 @@ describe("tela fora do app: o lang do documento é o idioma em que ela foi escri
   });
 
   it.each(TELAS)("%s: o lang acompanha o idioma do texto", async (_rota, montar) => {
-    locale.valor = "es";
+    locale.valor = "en";
     const emEspanhol = render(await montar());
     const textoEs = emEspanhol.container.textContent;
     expect(document.documentElement.lang).toBe("es");

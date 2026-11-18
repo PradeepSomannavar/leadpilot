@@ -13,8 +13,8 @@ import { motivoDaChamadaEmPortugues } from '@/lib/wacalls/motivo-da-chamada';
 describe('motivo da chamada em português', () => {
   it.each([
     ['user_ended', /desligou/i],
-    ['timeout', /ninguém atendeu/i],
-    ['do_not_disturb', /não perturbe/i],
+    ['timeout', /The phone rang and nobody answered\./i],
+    ['do_not_disturb', /The device was in "do not disturb" mode\./i],
     ['busy', /ocupada/i],
     ['declined', /recusada/i],
   ])('%s vira frase de gente e não carrega o token', (cru, esperado) => {
@@ -26,14 +26,14 @@ describe('motivo da chamada em português', () => {
   it('motivo que este build não conhece diz que não sabe E mostra o cru', () => {
     const frase = motivoDaChamadaEmPortugues('network_congestion');
     expect(frase).toContain('network_congestion');
-    expect(frase).toMatch(/não sabemos/i);
+    expect(frase).toMatch(/The call ended for a reason we don't know how to translate yet \(/i);
   });
 
   it('ausência de motivo não vira frase tranquilizadora nem string vazia', () => {
     for (const vazio of [null, undefined, '', '   ']) {
       const frase = motivoDaChamadaEmPortugues(vazio);
       expect(frase.length).toBeGreaterThan(10);
-      expect(frase).toMatch(/sem que o WhatsApp informasse/i);
+      expect(frase).toMatch(/The call ended without WhatsApp reporting the reason\./i);
     }
   });
 });

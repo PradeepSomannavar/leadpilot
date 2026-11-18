@@ -140,7 +140,7 @@ describe("rodapé do relatório LGPD", () => {
     // `env.LGPD_DPO_EMAIL` está vazia na suíte, então este caso exercita a ponta
     // da cadeia. Um campo em branco pareceria defeito de renderização; a frase
     // diz de quem é a pendência.
-    expect(tudo).toContain("não informado pelo controlador");
+    expect(tudo).toContain("not provided by the controller");
   });
 
   it("a organização aparece pelo NOME, e o uuid vira 'ID interno'", () => {

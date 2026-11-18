@@ -189,7 +189,7 @@ describe("normalização (base de tudo)", () => {
   it("colapsa caixa, acento e espaço", () => {
     expect(normalizarParaBusca("  MACEIÓ  ")).toBe("maceio");
     expect(normalizarParaBusca("Nova   York")).toBe("nova york");
-    expect(normalizarParaBusca("Action")).toBe("acao");
+    expect(normalizarParaBusca("Action")).toBe("action");
   });
 
   it("`opcoesDoCampo` só lê o que o campo tem", () => {

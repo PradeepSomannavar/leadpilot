@@ -77,7 +77,7 @@ describe("a recusa por revogação tem texto na tela", () => {
       "utf8",
     );
     expect(fonte).toContain("access_revoked");
-    expect(fonte).toContain("não devolve o acesso");
+    expect(fonte).toContain("Talk to whoever administers the company — creating a new organization won't restore access.");
   });
 
   it("a ação recusa antes de olhar convite — senão o motivo sai errado", () => {

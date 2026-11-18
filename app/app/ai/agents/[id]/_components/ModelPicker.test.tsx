@@ -166,7 +166,7 @@ describe("ModelPicker — busca, preço e modelo salvo", () => {
 
     const gatilho = await screen.findByRole("combobox");
     await waitFor(() => expect(gatilho).toHaveTextContent("openai/gpt-6-luna:batch"));
-    expect(screen.getByRole("alert")).toHaveTextContent(/variante de lote e não responde no chat/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/This model is the batch variant and doesn't reply in chat\./);
   });
 
   it("modelo normal salvo não dispara o aviso de lote", async () => {

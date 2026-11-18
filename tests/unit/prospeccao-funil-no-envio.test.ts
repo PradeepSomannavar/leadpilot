@@ -190,8 +190,8 @@ describe("enfileirarCandidatos: o que acontece ao iniciar", () => {
         .filter((c) => c.sql.includes("set status='skipped'"))
         .map((c) => [c.params[1], c.params[2]]);
       expect(puladas).toEqual([
-        [uuid(102), "Não selecionada pelo operador."],
-        [uuid(103), "Sem telefone brasileiro válido."],
+        [uuid(102), "Not selected by the operator."],
+        [uuid(103), "No valid Brazilian phone number."],
       ]);
     },
   );
@@ -204,7 +204,7 @@ describe("enfileirarCandidatos: o que acontece ao iniciar", () => {
     await enfileirarCandidatos(db, {} as never, ORG, campanha, config, [candidato(1)]);
     expect(m.contato).not.toHaveBeenCalled();
     expect(chamadas.find((c) => c.sql.includes("set status='skipped'"))?.params[2]).toBe(
-      "Contato já existe no CRM; atendimento preservado.",
+      "Contact already exists in the CRM; conversation kept.",
     );
   });
 });
@@ -230,7 +230,7 @@ describe("triarCandidato", () => {
   it("contato de outra origem: pula, e a consulta do contato da campanha leva o id da campanha e o lugar", async () => {
     const { db, chamadas } = bancoFalso({ contatosConhecidos: [{ id: "alheio" }] });
     expect(await triarCandidato(db, ORG, CAMPANHA, candidato(1))).toEqual({
-      motivo: "Contato já existe no CRM; atendimento preservado.",
+      motivo: "Contact already exists in the CRM; conversation kept.",
     });
     const dono = chamadas.find((c) => c.sql.includes("source='prospecting'"));
     expect(dono?.params).toEqual([ORG, "alheio", CAMPANHA, "place-1"]);
@@ -243,7 +243,7 @@ describe("triarCandidato", () => {
     const { db } = bancoFalso({ contatosConhecidos: [{ id: "alheio" }] });
     expect(
       await triarCandidato(db, ORG, CAMPANHA, candidato(1, { contact_id: CONTATO })),
-    ).toEqual({ motivo: "Contato já existe no CRM; atendimento preservado." });
+    ).toEqual({ motivo: "Contact already exists in the CRM; conversation kept." });
   });
 
   it("controle: `contact_id` preenchido e o telefone acha o MESMO contato, segue com ele", async () => {
@@ -256,7 +256,7 @@ describe("triarCandidato", () => {
   it("sem telefone: pula, e nem consulta o CRM", async () => {
     const { db, chamadas } = bancoFalso();
     expect(await triarCandidato(db, ORG, CAMPANHA, candidato(1, { phone: null }))).toEqual({
-      motivo: "Sem telefone brasileiro válido.",
+      motivo: "No valid Brazilian phone number.",
     });
     expect(chamadas).toHaveLength(0);
   });
@@ -460,7 +460,7 @@ describe("prepararCandidatoNoEnvio: a preparação na vez da empresa", () => {
     expect(m.contato).not.toHaveBeenCalled();
     const pulou = chamadas.find((c) => c.sql.includes("set status='skipped'"));
     expect(pulou?.sql).toContain("and status='queued'");
-    expect(pulou?.params[2]).toBe("Contato já existe no CRM; atendimento preservado.");
+    expect(pulou?.params[2]).toBe("Contact already exists in the CRM; conversation kept.");
   });
 
   it("recusa 4xx do cadastro é DELA: marca só essa empresa como falhada e segue", async () => {

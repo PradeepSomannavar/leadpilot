@@ -61,7 +61,7 @@ describe("motivoDaRecusaDaCriacao (#2297, caminho 4)", () => {
   });
 
   it("os rótulos novos dizem a causa, sem repetir a frase do funil/etapa", () => {
-    expect(MOTIVO_DA_RECUSA_LABEL.recusa_da_regra).toContain("régua de campos obrigatórios");
+    expect(MOTIVO_DA_RECUSA_LABEL.recusa_da_regra).toContain("The data arrived, but the required-fields rule rejected the deal:");
     expect(MOTIVO_DA_RECUSA_LABEL.erro_inesperado).toContain("não é nem o funil nem a etapa");
     expect(MOTIVO_DA_RECUSA_LABEL.erro_ao_criar_lead).toContain("funil e a etapa da fonte");
   });

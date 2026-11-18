@@ -335,7 +335,7 @@ describe('evaluateCacheHitAlert: decidido só pelas chamadas cacheáveis (#4362)
     expect(inserts).toHaveLength(1);
     const body = String(inserts[0]?.[1] ?? '');
     expect(body).toContain('16.7%');
-    expect(body).toContain('alvo ≥ 40%');
+    expect(body).toContain('Cache ratio on cacheable calls (input ≥ 1024 tokens) of the last 318 runs in the window = 16.7% (target ≥ 40%).');
     expect(body).toContain('agent_turn 20.0% (10 chamadas)');
     expect(body).toContain('checkpoint 0.2% (318 chamadas)');
     expect(body).toContain('anthropic 16.7% (328 chamadas)');

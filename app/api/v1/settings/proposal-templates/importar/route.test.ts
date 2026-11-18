@@ -90,7 +90,7 @@ describe("POST /api/v1/settings/proposal-templates/importar", () => {
   it(".docx → 415 com Salvar como", async () => {
     const res = await POST(await arquivo("proposta.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "x") as never);
     expect(res.status).toBe(415);
-    expect(await res.text()).toContain("Salvar como");
+    expect(await res.text()).toContain("I can't read Word files directly — in Word use \"Save as\" → PDF and send the PDF.");
     expect(mocks.gerarModeloDoTexto).not.toHaveBeenCalled();
   });
 
@@ -111,7 +111,7 @@ describe("POST /api/v1/settings/proposal-templates/importar", () => {
     mocks.extractPdfText.mockRejectedValueOnce(new PdfExtractError("sem texto"));
     const res = await POST(await arquivo("proposta.pdf", "application/pdf", "%PDF sem texto") as never);
     expect(res.status).toBe(422);
-    expect(await res.text()).toContain("PDF escaneado");
+    expect(await res.text()).toContain("If it's a scanned PDF, export the original proposal as a PDF with text.");
   });
 
   it(".txt válido → 200 com modelo e erros: [], audit sem o texto no metadata", async () => {

@@ -76,7 +76,7 @@ describe("POST /api/v1/contacts — o CPF que a tela deixar passar", () => {
     expect(status).toBe(422);
     const erro = body.error as { code: string; details: { fieldErrors: Record<string, string[]> } };
     expect(erro.code).toBe("validation_error");
-    expect(erro.details.fieldErrors.cpf).toContain("CPF inválido");
+    expect(erro.details.fieldErrors.cpf).toContain("invalid CPF");
     expect(createContactHandler).not.toHaveBeenCalled();
   });
 
@@ -85,7 +85,7 @@ describe("POST /api/v1/contacts — o CPF que a tela deixar passar", () => {
 
     expect(status).toBe(422);
     const erro = body.error as { details: { fieldErrors: Record<string, string[]> } };
-    expect(erro.details.fieldErrors.cpf).toContain("CPF inválido");
+    expect(erro.details.fieldErrors.cpf).toContain("invalid CPF");
     expect(createContactHandler).not.toHaveBeenCalled();
   });
 

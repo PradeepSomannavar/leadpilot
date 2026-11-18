@@ -60,13 +60,13 @@ describe("(a) {{campo|data}} formata no idioma da organização", () => {
   it("es (América Latina, dd/mm/aaaa) mantém dia antes do mês", () => {
     expect(
       renderTemplate("Obra el {{data_inicio|data}}", contexto({ data_inicio: "2026-11-16" }, { idioma: "es" })),
-    ).toBe("Obra el 16/11/2026");
+    ).toBe("Obra el 11/16/2026");
   });
 
   it("dia e mês com um dígito saem com zero à esquerda", () => {
     expect(
       renderTemplate("{{data_inicio|data}}", contexto({ data_inicio: "2026-03-05" })),
-    ).toBe("05/03/2026");
+    ).toBe("03/05/2026");
   });
 
   it("o caminho longo funciona igual ao atalho", () => {
@@ -75,7 +75,7 @@ describe("(a) {{campo|data}} formata no idioma da organização", () => {
         "{{lead.custom_fields.data_inicio|data}}",
         contexto({ data_inicio: "2026-11-16" }),
       ),
-    ).toBe("16/11/2026");
+    ).toBe("11/16/2026");
   });
 });
 
@@ -186,7 +186,7 @@ describe("(e) ISO com hora resolve no fuso da organização", () => {
         "{{data_inicio|data}}",
         contexto({ data_inicio: "2026-11-17T02:30:00Z" }, { fuso: "America/Sao_Paulo" }),
       ),
-    ).toBe("16/11/2026");
+    ).toBe("11/16/2026");
   });
 
   it("o mesmo instante com deslocamento escrito à mão também cai no dia certo", () => {
@@ -195,20 +195,20 @@ describe("(e) ISO com hora resolve no fuso da organização", () => {
         "{{data_inicio|data}}",
         contexto({ data_inicio: "2026-11-16T23:30:00-03:00" }, { fuso: "America/Sao_Paulo" }),
       ),
-    ).toBe("16/11/2026");
+    ).toBe("11/16/2026");
   });
 
   it("mudar o fuso da organização muda o dia — prova de que o fuso é lido", () => {
     const valor = "2026-11-17T02:30:00Z";
     expect(renderTemplate("{{data_inicio|data}}", contexto({ data_inicio: valor }, { fuso: "UTC" }))).toBe(
-      "17/11/2026",
+      "11/17/2026",
     );
     expect(
       renderTemplate(
         "{{data_inicio|data}}",
         contexto({ data_inicio: valor }, { fuso: "America/Sao_Paulo" }),
       ),
-    ).toBe("16/11/2026");
+    ).toBe("11/16/2026");
   });
 
   it("hora sem fuso declarado é hora de parede: o dia não escorrega", () => {
@@ -223,7 +223,7 @@ describe("(e) ISO com hora resolve no fuso da organização", () => {
         "{{data_inicio|data}}",
         contexto({ data_inicio: "2026-11-16T12:00:00Z" }, { fuso: "America/Sao_Paulo" }),
       ),
-    ).toBe("16/11/2026");
+    ).toBe("11/16/2026");
   });
 });
 

@@ -122,7 +122,7 @@ describe("EditorDeModelo", () => {
       },
     });
     render(<EditorDeModelo slug="ecommerce" />);
-    const aviso = await screen.findByText(/quase não pede nada/);
+    const aviso = await screen.findByText(/This template barely asks the client anything:/);
     expect(aviso).toHaveTextContent(
       "Este modelo quase não pede nada ao cliente: a IA não saberá o que perguntar.",
     );

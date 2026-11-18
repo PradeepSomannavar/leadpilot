@@ -119,7 +119,7 @@ describe("aviso de janela fechada", () => {
     expect(corpo).toContain("Send on Sundays");
     expect(corpo).toContain("Anti-ban");
     // E a garantia que evita o pânico: nada se perdeu.
-    expect(corpo).toMatch(/nenhuma mensagem se perde/i);
+    expect(corpo).toMatch(/No message is lost — the turns stay in the queue and go out when it opens\./i);
   });
 
   it("fora do domingo, o aviso NÃO manda mexer no botão de domingo", async () => {
@@ -130,7 +130,7 @@ describe("aviso de janela fechada", () => {
 
     const corpo = String(executados[0]!.params[2]);
     expect(corpo).not.toContain("Send on Sundays");
-    expect(corpo).toMatch(/não é preciso fazer nada/i);
+    expect(corpo).toMatch(/There's nothing to do:/i);
   });
 
   it("resolve o aviso quando a janela reabre — o laço fecha onde foi aberto", async () => {

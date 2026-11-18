@@ -548,7 +548,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
       payload: { from_stage_id: "e2", to_stage_id: "e1", stage_archived: true },
     });
     // A razão é lida por gente: cita as duas colunas e o motivo.
-    expect(linhas[0]!.reason).toBe("Movido de Proposta para Novo (a etapa «Proposta» foi arquivada)");
+    expect(linhas[0]!.reason).toBe("Moved from Proposta to Novo (a etapa «Proposta» foi arquivada)");
   });
 
   /**

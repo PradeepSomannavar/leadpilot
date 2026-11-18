@@ -136,7 +136,7 @@ describe("CartaoDoJev — (1) sem chave", () => {
   it("diz o que é e leva a quem pega e a quem cola a chave", () => {
     montar(semChave());
     expect(cartao()).toHaveAttribute("data-estado", "sem_chave");
-    expect(screen.getByText(/toma decisões rápidas e baratas/)).toBeInTheDocument();
+    expect(screen.getByText(/it makes quick, cheap decisions — like noticing if the customer is upset — usually in under a second\./)).toBeInTheDocument();
     const pegar = screen.getByRole("link", { name: /Get the key from TypeSafe/ });
     expect(pegar).toHaveAttribute("href", "https://console.typesafe.ai/keys");
     expect(pegar).toHaveAttribute("target", "_blank");
@@ -161,7 +161,7 @@ describe("CartaoDoJev — (1) sem chave", () => {
   it("quem não administra não vê o botão de colar, e sabe por quê", () => {
     montar({ ...semChave(), pode_editar: false });
     expect(screen.queryByRole("button", { name: "Paste the key" })).toBeNull();
-    expect(screen.getByText(/Só quem administra a empresa/)).toBeInTheDocument();
+    expect(screen.getByText(/Only those who administer the company can paste the key and turn on Jev\./)).toBeInTheDocument();
   });
 });
 
@@ -169,7 +169,7 @@ describe("CartaoDoJev — (2) chave que não passou no teste", () => {
   it("diz o motivo em português de gente e testa de novo pela rota de revalidar", async () => {
     montar(dados({ chave: { validada: false, erro_de_validacao: "auth_failed_401" } }));
     expect(cartao()).toHaveAttribute("data-estado", "chave_nao_validada");
-    expect(screen.getByText(/A TypeSafe recusou a chave/)).toBeInTheDocument();
+    expect(screen.getByText(/TypeSafe rejected the key\./)).toBeInTheDocument();
     // "Gere uma nova" com o caminho para gerar.
     expect(screen.getByRole("link", { name: "Get a new key on TypeSafe" })).toHaveAttribute(
       "href",
@@ -186,7 +186,7 @@ describe("CartaoDoJev — (2) chave que não passou no teste", () => {
   it("chave recém-colada, sem resultado ainda, não é tratada como recusada", () => {
     montar(dados({ chave: { validada: false, erro_de_validacao: null } }));
     // A frase não promete que se resolve sozinha: aponta o botão.
-    expect(screen.getByText(/A chave está sendo testada\. .*Testar de novo/)).toBeInTheDocument();
+    expect(screen.getByText(/The key is being tested\. If this message doesn’t disappear in a few seconds, click “Test again”\./)).toBeInTheDocument();
     expect(screen.queryByText(/declined/)).toBeNull();
   });
 
@@ -207,7 +207,7 @@ describe("CartaoDoJev — (3) pronto para ligar", () => {
     expect(cartao()).toHaveAttribute("data-estado", "pronto");
     expect(screen.getByText("Measure the conversation's mood")).toBeInTheDocument();
     expect(
-      screen.getByText(/cada mensagem que o cliente manda .* uma de cada vez e sem o resto da conversa/),
+      screen.getByText(/When turned on, every message the client sends goes to TypeSafe AI, in the United States, one at a time and without the rest of the conversation, for Jev to evaluate\./),
     ).toBeInTheDocument();
 
     const ligar = screen.getByRole("button", { name: "Turn on Jev" });
@@ -239,7 +239,7 @@ describe("CartaoDoJev — (3) pronto para ligar", () => {
     // A falta da IA principal é avisada no topo da página, não aqui (ver o bloco
     // "sem a IA de sempre, em qualquer estado").
     montar(dados({ tem_ia_de_sempre: false }));
-    expect(screen.getByText(/já começa decidindo sozinho/)).toBeInTheDocument();
+    expect(screen.getByText(/Without a main AI to measure the mood, Jev starts out deciding on its own for this task:/)).toBeInTheDocument();
   });
 
   /**
@@ -350,7 +350,7 @@ describe("CartaoDoJev — (4) ligado, observando", () => {
   it("sem nada comparado ainda, não inventa porcentagem", () => {
     montar(dados({ config: { ligado: true, modo: "observacao" } }));
     expect(screen.getByTestId("jev-concordancia")).toHaveTextContent(
-      /Ainda não há mensagens medidas pelos dois/,
+      /There are no messages measured by both yet\./,
     );
   });
 });
@@ -429,7 +429,7 @@ describe("CartaoDoJev — (5) ligado, decidindo", () => {
       ...decidindo(),
       ultima_falha: { motivo: "jev_sem_credito", em: "2026-09-22T10:00:00Z" },
     });
-    expect(screen.getByTestId("jev-ultima-falha")).toHaveTextContent(/crédito esgotado/);
+    expect(screen.getByTestId("jev-ultima-falha")).toHaveTextContent(/TypeSafe declined Jev's request, usually due to depleted credit\./);
     expect(screen.getByTestId("jev-ultima-falha")).not.toHaveTextContent("jev_sem_credito");
   });
 
@@ -456,7 +456,7 @@ describe("CartaoDoJev — (5) ligado, decidindo", () => {
     expect(screen.getByText("Stopped")).toBeInTheDocument();
     expect(screen.queryByText("Deciding")).toBeNull();
     expect(screen.queryByText(/o Jev mede primeiro/)).toBeNull();
-    expect(screen.getByText(/Ligado, mas parado/)).toBeInTheDocument();
+    expect(screen.getByText(/On, but stopped:/)).toBeInTheDocument();
   });
 
   it("custo sem preço conhecido: traço, e o aviso de conta parcial", () => {
@@ -473,7 +473,7 @@ describe("CartaoDoJev — (5) ligado, decidindo", () => {
       ...decidindo(),
       chave: { existe: false, validada: false, credencial_id: null, rotulo: null, erro_de_validacao: null },
     });
-    expect(screen.getByTestId("jev-chave")).toHaveTextContent(/sem chave ativa/);
+    expect(screen.getByTestId("jev-chave")).toHaveTextContent(/Jev is turned on, but without an active key:/);
     expect(screen.queryByRole("button", { name: "Test again" })).toBeNull();
   });
 });
@@ -482,7 +482,7 @@ describe("CartaoDoJev — (6) sem a IA de sempre", () => {
   it("explica que o Jev decide sozinho e não oferece modo", () => {
     montar(dados({ config: { ligado: true, modo: "observacao" }, tem_ia_de_sempre: false }));
     expect(cartao()).toHaveAttribute("data-estado", "sozinho");
-    expect(screen.getByText(/sem reserva/)).toBeInTheDocument();
+    expect(screen.getByText(/Deciding alone on mood — the company doesn’t yet have a main AI that measures mood, so Jev measures without a backup\./)).toBeInTheDocument();
     // O topo da página já avisa que falta a IA principal; repetido aqui, com o
     // Jev funcionando, lia-se como erro dele (medido em campo).
     expect(cartao()).not.toHaveTextContent(/falta a chave da sua IA principal/);
@@ -603,7 +603,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(nova).toHaveAttribute("data-estado", "observando");
     expect(nova).toHaveTextContent("New");
     // O selo diz o que quer dizer, e não é mais ruído permanente.
-    expect(screen.getByTestId("jev-nova-manipulacao")).toHaveTextContent(/nada muda para o cliente/);
+    expect(screen.getByTestId("jev-nova-manipulacao")).toHaveTextContent(/nothing changes for the client until you let Jev decide\./);
     expect(screen.getByTestId("jev-tarefa-clima")).not.toHaveTextContent("New");
 
     // Deixar decidir a tarefa nova não é deixar decidir o clima (que já decide).
@@ -668,7 +668,7 @@ describe("CartaoDoJev — por tarefa", () => {
     );
     expect(cartao()).toHaveAttribute("data-estado", "em_pausa");
     // "pausadas", o verbo que cada linha já usa ("Pausada").
-    expect(cartao()).toHaveTextContent("Ligado, mas com todas as tarefas pausadas");
+    expect(cartao()).toHaveTextContent("On, but with all tasks paused:");
     expect(screen.getByTestId("jev-tarefa-clima")).toHaveAttribute("data-estado", "desligada");
     expect(screen.queryByRole("button", { name: "Let Jev decide" })).toBeNull();
     expect(screen.queryByTestId("jev-concordancia")).toBeNull();
@@ -733,7 +733,7 @@ describe("CartaoDoJev — por tarefa", () => {
     montar(d);
     const linha = screen.getByTestId("jev-decide-roteador");
     expect(linha).not.toHaveTextContent(/mede primeiro|só entra se ele não responder/);
-    expect(linha).toHaveTextContent(/a cada mensagem/);
+    expect(linha).toHaveTextContent(/Your usual AI keeps being asked on every message, at the same time as Jev, and keeps costing:/);
     expect(linha).toHaveTextContent(/nunca só o Jev/);
     expect(jevNoPonto(d, "intent_router")).toEqual({ decide: TAREFA_DO_ROTEADOR.aoDecidirNoPonto });
     expect(TAREFA_DO_ROTEADOR.aoDecidirNoPonto).not.toMatch(/mede primeiro/);
@@ -925,7 +925,7 @@ describe("CartaoDoJev — por tarefa", () => {
       );
       expect(cartao()).toHaveAttribute("data-estado", "observando");
       expect(cartao()).not.toHaveTextContent(/Decide em parte|Decidindo|Decide\b/);
-      expect(screen.getByTestId("jev-tarefas").previousElementSibling).toHaveTextContent(/^Observando — /);
+      expect(screen.getByTestId("jev-tarefas").previousElementSibling).toHaveTextContent(/^Observing — where Jev compares, your usual AI still decides:/);
       expect(screen.getByTestId("jev-tarefa-humano")).toHaveTextContent("Notifies the team");
     });
 
@@ -1075,7 +1075,7 @@ describe("CartaoDoJev — por tarefa", () => {
         }),
       );
       expect(cartao()).toHaveAttribute("data-estado", "em_pausa");
-      expect(cartao()).toHaveTextContent(/nenhuma tarefa está rodando agora/);
+      expect(cartao()).toHaveTextContent(/On, but no task is running right now:/);
     });
 
     it("controle: com quem atenda, a mesma tarefa só observa, conta e oferece avisar", () => {
@@ -1236,7 +1236,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(screen.queryByText(/o Jev mede primeiro/i)).toBeNull();
     // Sem "a sua IA segue decidindo" ao lado do selo "Decide": o verbo era o mesmo para os dois.
     expect(screen.getByTestId("jev-decide-manipulacao")).toHaveTextContent(
-      "O alerta do Jev passa a contar junto com o da sua IA de sempre: vale o mais forte dos dois",
+      "Jev’s alert now counts alongside your usual AI’s: the stronger of the two counts, and Jev never clears its.",
     );
     expect(screen.queryByTestId("jev-decide-clima")).toBeNull();
   });
@@ -1277,7 +1277,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(nova).not.toHaveTextContent("Only observes");
     // O nome que a tela do agente mostra ("Segurança" é só o nosso), com o caminho.
     const semCamada = screen.getByTestId("jev-sem-camada-manipulacao");
-    expect(semCamada).toHaveTextContent(/Detectar tentativa de manipular o assistente.*empresa toda.*aba “Confere antes de enviar”/);
+    expect(semCamada).toHaveTextContent(/Doesn't run right now: the “Detect attempt to manipulate the assistant” check is off\. It applies to the whole company: turn it on by opening any agent, in the “Checks before sending” tab, under “Before the assistant reads\.” Jev only asks where your regular AI also asks\./);
     expect(semCamada).not.toHaveTextContent(/Security/);
     expect(within(semCamada).getByRole("link", { name: "Open the agents" })).toHaveAttribute("href", "/app/ai/agents");
     expect(screen.queryByTestId("jev-concordancia-manipulacao")).toBeNull();
@@ -1323,7 +1323,7 @@ describe("CartaoDoJev — por tarefa", () => {
     const roteador = screen.getByTestId("jev-tarefa-roteador");
     expect(roteador).toHaveTextContent("Doesn't run");
     const semRoteador = screen.getByTestId("jev-sem-roteador-roteador");
-    expect(semRoteador).toHaveTextContent(/nenhum roteador de intenção ativo tem intenções/);
+    expect(semRoteador).toHaveTextContent(/no active intent router has intents for Jev to choose from\./);
     expect(within(semRoteador).getByRole("link", { name: "Open the routers" })).toHaveAttribute("href", "/app/ai/routers");
     expect(screen.queryByTestId("jev-concordancia-roteador")).toBeNull();
     expect(within(roteador).queryByRole("button", { name: "Let Jev decide" })).toBeNull();
@@ -1356,7 +1356,7 @@ describe("CartaoDoJev — sem a IA de sempre, as tarefas seguem com a linha dela
   it("decidindo sozinho: o clima diz que decide sozinho e só pausa; a tarefa nova observa, com os botões dela", () => {
     montar(dados({ config: { ligado: true }, tem_ia_de_sempre: false, por_tarefa: [{ ...CLIMA, estado: "observando" }, NOVA] }));
     expect(cartao()).toHaveAttribute("data-estado", "sozinho");
-    expect(cartao()).toHaveTextContent(/Decidindo sozinho no clima/);
+    expect(cartao()).toHaveTextContent(/Deciding alone on mood — the company doesn’t yet have a main AI that measures mood, so Jev measures without a backup\./);
     const clima = screen.getByTestId("jev-tarefa-clima");
     expect(clima).toHaveTextContent("Decides on its own");
     expect(within(clima).getByRole("button", { name: "Pause this task" })).toBeInTheDocument();
@@ -1370,7 +1370,7 @@ describe("CartaoDoJev — sem a IA de sempre, as tarefas seguem com a linha dela
 
   it("o clima pausado sem a IA de sempre avisa ANTES de religar que ele volta decidindo sozinho", () => {
     montar(dados({ config: { ligado: true }, tem_ia_de_sempre: false, por_tarefa: [{ ...CLIMA, estado: "desligada" }, NOVA] }));
-    expect(screen.getByTestId("jev-religar-clima-sozinho")).toHaveTextContent(/volta decidindo sozinho/);
+    expect(screen.getByTestId("jev-religar-clima-sozinho")).toHaveTextContent(/Without a main AI, the reactivated mood check goes back to deciding on its own:/);
     expect(screen.getByTestId("jev-tarefa-clima")).toHaveTextContent("Paused");
   });
 
@@ -1391,7 +1391,7 @@ describe("CartaoDoJev — sem a IA de sempre, as tarefas seguem com a linha dela
     );
     expect(cartao()).toHaveAttribute("data-estado", "em_pausa");
     expect(cartao()).not.toHaveTextContent(/todas as tarefas pausadas/);
-    expect(cartao()).toHaveTextContent(/nenhuma tarefa está rodando agora/);
+    expect(cartao()).toHaveTextContent(/On, but no task is running right now:/);
   });
 });
 
@@ -1407,7 +1407,7 @@ describe("modo independente do roteador", () => {
     const d = comRoteador();
     d.config.modo_roteador = "sob_demanda";
     montar(d);
-    expect(screen.getByTestId("jev-decide-roteador")).toHaveTextContent("A IA de sempre só entra em caso de falha");
+    expect(screen.getByTestId("jev-decide-roteador")).toHaveTextContent("The usual AI only steps in on failure, low confidence or an invalid intent.");
     expect(screen.getByTestId("jev-decide-roteador")).not.toHaveTextContent("nunca só o Jev");
     expect(jevNoPonto(d, "intent_router")).toEqual({ decide: "Jev chooses first. The usual AI only steps in on failure, low confidence or an invalid intent." });
   });
@@ -1426,7 +1426,7 @@ describe("modo independente do roteador", () => {
     montar(comRoteador(true, false));
     const modo = screen.getByLabelText("How the router queries the AIs");
     expect(within(modo).getByRole("option", { name: "Jev; usual AI only as fallback" })).toBeDisabled();
-    expect(screen.getByTestId("jev-modo-roteador-sem-ia")).toHaveTextContent("Sem a sua IA de sempre, o Jev não escolhe o agente sozinho");
+    expect(screen.getByTestId("jev-modo-roteador-sem-ia")).toHaveTextContent("Without your usual AI, Jev doesn't choose the agent on its own:");
   });
 
   it("sem a IA de sempre, um sob demanda gravado antes vale comparação: o seletor e a frase do cartão dizem isso", () => {
@@ -1533,7 +1533,7 @@ describe("CartaoDoJev — a tarefa do follow-up, que só observa", () => {
     expect(linha).toHaveTextContent("Doesn't run");
     expect(linha).not.toHaveTextContent("Only observes");
     const semFluxo = screen.getByTestId("jev-sem-fluxo-followup");
-    expect(semFluxo).toHaveTextContent("nenhum follow-up publicado tem o passo “Classificar (IA)”");
+    expect(semFluxo).toHaveTextContent("no published follow-up has the “Classify (AI)” step with two or more outputs.");
     expect(within(semFluxo).getByRole("link", { name: "Open follow-ups" })).toHaveAttribute("href", "/app/ai/followups");
     expect(screen.queryByTestId("jev-concordancia-followup")).toBeNull();
     expect(screen.queryByTestId("jev-so-observa-followup")).toBeNull();
@@ -1598,7 +1598,7 @@ describe("CartaoDoJev — o aviso da área da saúde (DEC-012 #2)", () => {
   it("avisa quem é da área da saúde que o dado é sensível e que o contrato da TypeSafe precisa cobri-lo", () => {
     montar(dados());
     const aviso = screen.getByTestId("jev-aviso-area-saude");
-    expect(aviso).toHaveTextContent(/Se a sua empresa é da área da saúde/);
+    expect(aviso).toHaveTextContent(/If your company is in healthcare:/);
     expect(aviso).toHaveTextContent(/LGPD trata como sensível/);
     expect(aviso).toHaveTextContent(/contrato da TypeSafe/);
   });

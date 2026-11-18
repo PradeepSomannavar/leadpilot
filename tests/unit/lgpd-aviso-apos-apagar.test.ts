@@ -76,7 +76,7 @@ describe("o aviso de apagamento (art. 12.º, n.º 3 do RGPD)", () => {
     expect(r).toEqual({ enviado: true, motivo: null, mensagemId: "m1" });
     expect(enviados).toHaveLength(1);
     expect(enviados[0]!.to).toBe("titular@exemplo.test");
-    expect(enviados[0]!.subject).toContain("O seu pedido de dados pessoais foi atendido");
+    expect(enviados[0]!.subject).toContain("Your personal data request was fulfilled #");
     // O rótulo vem do PERFIL (Portugal declara "Direito exercido"), e não de um
     // "Base legal:" fixo — o mesmo caminho do e-mail de exportação.
     expect(enviados[0]!.html).toContain("Direito exercido: RGPD art. 15.º");

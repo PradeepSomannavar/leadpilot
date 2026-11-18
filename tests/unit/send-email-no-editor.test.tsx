@@ -102,7 +102,7 @@ describe("ActionConfigForm: o formulário do e-mail", () => {
     // O aviso de POR ONDE sai é o que impede a pessoa de procurar uma
     // credencial nova: o envio usa o e-mail que já está configurado.
     expect(
-      screen.getByText(/e-mail configurado em Admin/i),
+      screen.getByText(/The send uses the email configured in Admin › Email \(SMTP or Resend\)\./i),
     ).toBeInTheDocument();
   });
 

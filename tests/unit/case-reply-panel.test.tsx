@@ -34,7 +34,7 @@ describe("CaseReplyPanel", () => {
   it("desabilitado fora de awaiting_human, com explicação visível", () => {
     renderWith("awaiting_lead");
 
-    expect(screen.getByText(/aguardando o cliente responder/i)).toBeInTheDocument();
+    expect(screen.getByText(/Waiting for the customer to respond — the AI will notify you once it has the information\./i)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Complete/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(screen.getByPlaceholderText(/escreva sua resposta/i)).toBeDisabled();

@@ -53,7 +53,7 @@ describe("tarefas do contato no painel (#4630)", () => {
     const { rerender } = render(<TarefasDaDemanda demandaId={null} contactId="c-1" podeEditar />, {
       wrapper: comCliente(client),
     });
-    await waitFor(() => expect(screen.getByText(/Nenhuma tarefa para este contato/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/No tasks for this contact\./)).toBeTruthy());
 
     for (let i = 0; i < 3; i++) {
       rerender(<TarefasDaDemanda demandaId={null} contactId="c-1" podeEditar />);

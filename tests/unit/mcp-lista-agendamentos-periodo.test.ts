@@ -129,7 +129,7 @@ describe("os parâmetros novos chegam à regra", () => {
     // Aqui se fazem os DOIS: o corte mudou (medido na outra suíte) e a
     // descrição não deixa ninguém de surpresa.
     const dia = crmListAppointments.inputSchema.dia as unknown as { description?: string };
-    expect(dia.description ?? "").toMatch(/FUSO DA ORGANIZAÇÃO/i);
+    expect(dia.description ?? "").toMatch(/Organization timezone/i);
     expect(dia.description ?? "").toContain("AAAA-MM-DD");
   });
 });

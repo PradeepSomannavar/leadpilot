@@ -50,7 +50,7 @@ const VERSAO_PUBLICADA = {
   cost_budget_cents: 80,
   history_message_window: 30,
   history_token_window: 10000,
-  handoff_keywords: ["falar com humano", "atendente"],
+  handoff_keywords: ["talk to a human", "atendente"],
   handoff_tool_enabled: true,
   cases_enabled: true,
   split_messages: true,

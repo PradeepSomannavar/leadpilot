@@ -345,7 +345,7 @@ describe("a aba Atividade ainda sabe traduzir as execuções antigas", () => {
     expect(m?.[1]).toBeDefined();
     // A frase antiga continua afirmando a passagem à equipe (é o que as execuções
     // antigas e o cliente-esperando fazem); o desfecho de duas tentativas tem código próprio.
-    expect(m![1]).toMatch(/passou para o atendimento humano/);
+    expect(m![1]).toMatch(/it wasn't sent and the conversation was handed to human support\./);
     const duas = /commercial_requires_human_duas_tentativas:\s*"([^"]+)"/.exec(fonte);
     expect(duas?.[1]).toBeDefined();
     expect(duas![1]).not.toMatch(/passou para o atendimento humano/);

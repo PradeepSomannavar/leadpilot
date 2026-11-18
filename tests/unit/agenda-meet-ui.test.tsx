@@ -177,7 +177,7 @@ it("⛔ CONTROLE: com Meet, o botão continua esperando o link ficar pronto", ()
 });
 it("bloqueios explicam autonomia versus opt-out sem sugerir repetir a mesma ação", () => {
   const view = show({ ...initial, delivery_state: "blocked", delivery_error: "force_human" });
-  expect(screen.getByText(/sem ativar a IA/)).toBeInTheDocument();
+  expect(screen.getByText(/The person in charge can authorize this link with the send button, without turning on AI\./)).toBeInTheDocument();
   view.unmount();
   show({ ...initial, delivery_state: "blocked", delivery_error: "opt_out" });
   expect(screen.getByText(/respeite essa escolha/)).toBeInTheDocument();

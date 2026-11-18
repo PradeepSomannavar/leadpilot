@@ -17,18 +17,18 @@ describe("formatProductForRag — produto como a Nuvemshop manda", () => {
   it("lê a descrição por idioma e tira o HTML", () => {
     const texto = formatProductForRag(daApi);
     expect(texto).toContain("Produto: Camiseta Básica Algodão");
-    expect(texto).toContain("Descrição: Malha 100% algodão.");
-    expect(texto).toContain("Preço: R$ 59.90, SKU: DEMO-001");
+    expect(texto).toContain("Description: Malha 100% algodão.");
+    expect(texto).toContain("Price: R$ 59.90, SKU: DEMO-001");
     expect(texto).toContain("Categorias: Camisetas");
   });
 
   it("produto sem descrição (o idioma vem vazio) não quebra a fonte inteira", () => {
     const texto = formatProductForRag({ ...daApi, description: { pt: "" } });
-    expect(texto).toContain("Descrição: N/A");
+    expect(texto).toContain("Description: N/A");
   });
 
   it("descrição nula vira N/A", () => {
-    expect(formatProductForRag({ ...daApi, description: null })).toContain("Descrição: N/A");
+    expect(formatProductForRag({ ...daApi, description: null })).toContain("Description: N/A");
   });
 
   it("loja só em espanhol usa o idioma que existe", () => {
@@ -38,12 +38,12 @@ describe("formatProductForRag — produto como a Nuvemshop manda", () => {
       description: { es: "Algodón" },
     });
     expect(texto).toContain("Produto: Camiseta Básica");
-    expect(texto).toContain("Descrição: Algodón");
+    expect(texto).toContain("Description: Algodón");
   });
 
   it("texto puro continua aceito", () => {
     const texto = formatProductForRag({ ...daApi, name: "Boné", description: "<b>Aba curva</b>" });
     expect(texto).toContain("Produto: Boné");
-    expect(texto).toContain("Descrição: Aba curva");
+    expect(texto).toContain("Description: Aba curva");
   });
 });

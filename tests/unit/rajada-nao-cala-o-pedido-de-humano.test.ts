@@ -49,7 +49,7 @@ describe("rajada coalescida: o turno responde à 1ª e OUVE a 2ª", () => {
     // `currentInboundText` é o corpo da linha que o job aponta.
     const abertura = buildOpeningMessage(null, null, contexto, "sem notas", false, [], "", PRIMEIRA);
 
-    expect(abertura).toContain("## Mensagem atual do cliente — fonte prioritária");
+    expect(abertura).toContain("## The customer's current message — priority source");
     expect(abertura).toContain(JSON.stringify({ texto: PRIMEIRA }));
     // E não promove a segunda a "mensagem atual" — ela é do histórico, e é lá
     // que o modelo a lê. Promovê-la desfaria o conserto do registro concorrente.

@@ -32,14 +32,14 @@ describe("o que a tela conta da rodada de banco", () => {
     const texto = textoDaRodadaDoBanco({ disputa: false, retentativas: 0, passada: 1 });
 
     expect(texto).not.toBeNull();
-    expect(texto).toContain("primeira passada");
+    expect(texto).toContain("The database updated in one go, on the first pass, without contention with the live system.");
     expect(texto).not.toContain("retentativa");
   });
 
   it("disputa com retentativa: conta o banco ocupado e em qual passada fechou", () => {
     const texto = textoDaRodadaDoBanco({ disputa: true, retentativas: 1, passada: 2 });
 
-    expect(texto).toContain("disputa");
+    expect(texto).toContain("The database was in contention with the live system:");
     expect(texto).toContain("duas passadas");
     expect(texto).toContain("retentativa");
   });

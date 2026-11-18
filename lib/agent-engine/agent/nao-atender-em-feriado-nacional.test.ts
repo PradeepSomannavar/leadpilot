@@ -293,7 +293,7 @@ describe("opção DESLIGADA (o padrão) — feriado é dia comum", () => {
 
     const erro = await turno(banco, FINADOS_10H, opcao);
 
-    expect(String(erro?.message)).toMatch(/config LLM/);
+    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
     expect(reagendamentos(banco)).toHaveLength(0);
     expect(espiaDoAviso).not.toHaveBeenCalled();
   });
@@ -306,7 +306,7 @@ describe("opção LIGADA — feriado é dia fechado", () => {
     const erro = await turno(banco, FINADOS_10H, true);
 
     expect(erro?.name).toBe("job_settled");
-    expect(String(erro?.message)).toMatch(/fora do horário de funcionamento/);
+    expect(String(erro?.message)).toMatch(/outside business hours — job rescheduled to the window's opening/);
     const [r] = reagendamentos(banco);
     expect(reagendamentos(banco)).toHaveLength(1);
     expect(r?.params[0]).toBe(JOB);
@@ -326,7 +326,7 @@ describe("opção LIGADA — feriado é dia fechado", () => {
 
     const erro = await turno(banco, TERCA_10H, true);
 
-    expect(String(erro?.message)).toMatch(/config LLM/);
+    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
     expect(reagendamentos(banco)).toHaveLength(0);
     expect(espiaDoAviso).not.toHaveBeenCalled();
   });
@@ -336,7 +336,7 @@ describe("opção LIGADA — feriado é dia fechado", () => {
 
     const erro = await turno(banco, FINADOS_10H, true);
 
-    expect(String(erro?.message)).toMatch(/config LLM/);
+    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
     expect(reagendamentos(banco)).toHaveLength(0);
     expect(espiaDoAviso).not.toHaveBeenCalled();
   });

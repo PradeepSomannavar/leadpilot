@@ -68,7 +68,7 @@ describe("ensaio do onboarding: o que conta como sucesso", () => {
     });
 
     const alerta = await screen.findByRole("alert");
-    expect(alerta.textContent).toContain("Ele não conseguiu responder");
+    expect(alerta.textContent).toContain("It couldn't reply — and it's better to find that out now than with a real client.");
     expect(alerta.textContent).toContain("chave da empresa de IA sem saldo");
     expect(screen.queryByText(RESPOSTA)).toBeNull();
   });

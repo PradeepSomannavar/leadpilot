@@ -67,7 +67,7 @@ describe("BulkActionBar — D10, aviso agregado ao excluir em lote", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(screen.getByText(/continuam disponíveis em Propostas/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Proposals already sent stay available in Proposals\./i)).toBeInTheDocument());
   });
 
   it("nenhum negocio selecionado tem proposta enviada: sem aviso extra", async () => {

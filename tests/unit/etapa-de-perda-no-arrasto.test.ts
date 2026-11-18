@@ -167,7 +167,7 @@ describe("arrastar o card para a etapa de perda sem motivo (#917)", () => {
     // "motivo" sozinho passava com a recusa sem saída nenhuma (medido no QA do
     // lote 12: a tela dizia só "Informe o motivo da perda."). A saída é o item de
     // menu que abre a janela do motivo, e é ele que a frase tem de nomear.
-    expect(corpo.error?.message ?? "").toContain("“Marcar como perdido”");
+    expect(corpo.error?.message ?? "").toContain("use “Mark as lost” in the card menu, which asks for the reason.");
   });
 
   it("a recusa acontece ANTES da escrita: o card não é tocado", async () => {

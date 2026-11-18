@@ -226,7 +226,7 @@ function abrirEditor(opcoes: { vozEnabled: boolean; enviaNotaDeVoz: boolean }) {
 describe("tela do agente — voz ligada num canal que não entrega nota de voz", () => {
   it("avisa que ali a resposta sai em texto", () => {
     abrirEditor({ vozEnabled: true, enviaNotaDeVoz: false });
-    expect(screen.getByTestId("voz-canal-sem-nota")).toHaveTextContent(/responde em texto/i);
+    expect(screen.getByTestId("voz-canal-sem-nota")).toHaveTextContent(/There, the agent replies in text\./i);
   });
 
   it("canal que entrega nota de voz: nenhum aviso", () => {

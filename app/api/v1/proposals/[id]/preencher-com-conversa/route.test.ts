@@ -254,7 +254,7 @@ describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
     const res = await mundo.POST();
     expect(res.status).toBe(200);
     expect(res.body.data.disponivel).toBe(false);
-    expect(res.body.data.motivo).toMatch(/orçamento/);
+    expect(res.body.data.motivo).toMatch(/budget/);
     expect(res.body.data.sugestoes).toEqual([]);
   });
 });

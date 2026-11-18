@@ -5,7 +5,7 @@ import { faltouNomeDeContato, interpolateTemplate, MOTIVO_CURINGA_LITERAL, motiv
 describe("interpolateTemplate", () => {
   it("substitui nome e primeiro_nome", () => {
     expect(interpolateTemplate("Hi {{primeiro_nome}}, how are you?", { name: "Rafael Melgaço" })).toBe(
-      "Oi Rafael, tudo bem?",
+      "Hi Rafael, how are you?",
     );
     expect(interpolateTemplate("Falo com {{nome}}?", { name: "Rafael Melgaço" })).toBe(
       "Falo com Rafael Melgaço?",
@@ -28,7 +28,7 @@ describe("interpolateTemplate", () => {
         name: null,
         displayName: "Rafael Melgaço",
       }),
-    ).toBe("Oi Rafael, tudo bem?");
+    ).toBe("Hi Rafael, how are you?");
     expect(
       interpolateTemplate("Falo com {{nome}}?", { name: null, displayName: "Rafael Melgaço" }),
     ).toBe("Falo com Rafael Melgaço?");

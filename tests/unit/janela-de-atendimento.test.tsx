@@ -117,7 +117,7 @@ describe("o selo na tela", () => {
 
   it("cliente que nunca escreveu não ganha um prazo inventado", () => {
     render(<JanelaSelo provider="zernio" lastInboundAt={null} />);
-    expect(screen.getByText(/nunca escreveu/i)).toBeInTheDocument();
+    expect(screen.getByText(/The client never wrote/i)).toBeInTheDocument();
   });
 });
 

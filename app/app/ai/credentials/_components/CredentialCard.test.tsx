@@ -69,7 +69,7 @@ describe("CredentialCard — chave do Jev", () => {
     montar(credencial({ provider: "typesafe", label: "Jev" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit credential" }));
     const dialogo = screen.getByRole("dialog");
-    expect(dialogo).toHaveTextContent(/mantém o Jev ligado: na próxima mensagem ele já usa a chave nova/);
+    expect(dialogo).toHaveTextContent(/Changing the key here keeps Jev active: its next message will already use the new key\. Leave the key blank to change only the name\./);
     expect(dialogo).not.toHaveTextContent(/agentes ligados/);
     expect(screen.getByRole("link", { name: "Where to get the key" })).toHaveAttribute(
       "href",
@@ -79,7 +79,7 @@ describe("CredentialCard — chave do Jev", () => {
 
   it("chave do Jev recusada: a frase diz que foi a TypeSafe", () => {
     montar(credencial({ provider: "typesafe", validated_at: null, validation_error: "auth_failed_401" }));
-    expect(screen.getByText(/^A TypeSafe recusou a chave/)).toBeInTheDocument();
+    expect(screen.getByText(/^TypeSafe rejected the key\./)).toBeInTheDocument();
   });
 
   it("controle: chave que o Jev não usa não tem a linha nem o aviso", () => {
@@ -106,7 +106,7 @@ describe("CredentialCard — modelos", () => {
 describe("CredentialCard — erro de validação", () => {
   it("401 vira frase e link para pegar chave nova", () => {
     montar(credencial({ validated_at: null, validation_error: "auth_failed_401" }));
-    expect(screen.getByText(/recusou a chave/)).toBeInTheDocument();
+    expect(screen.getByText(/The provider rejected the key\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Where to get the key" })).toHaveAttribute(
       "href",
       "https://console.anthropic.com/settings/keys",

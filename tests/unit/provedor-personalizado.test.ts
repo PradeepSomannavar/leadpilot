@@ -43,7 +43,7 @@ describe("a opção existe e é executável", () => {
   it("está na lista de quem tem chave, com o rótulo da issue", () => {
     expect(IDS_COM_CHAVE).toContain("custom");
     expect(PROVEDOR_POR_ID.get("custom")?.rotulo).toBe(
-      "Provedor personalizado (compatível com OpenAI)",
+      "Custom provider (OpenAI-compatible)",
     );
   });
 

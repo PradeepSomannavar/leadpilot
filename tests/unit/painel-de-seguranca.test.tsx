@@ -146,7 +146,7 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
     renderPainel();
     await waitFor(() => {
       expect(screen.getByTestId("conferencia-semantic_promise-escolha").textContent).toContain(
-        "configuração do servidor",
+        "— comes from the server configuration",
       );
     });
     expect(screen.getByTestId("conferencia-jailbreak_detect-escolha").textContent).toContain(
@@ -182,7 +182,7 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
     ]);
     for (const c of fixas) {
       const linha = screen.getByTestId(`conferencia-${c.nome}-fixa`);
-      expect(linha.textContent).toContain("não se desliga");
+      expect(linha.textContent).toContain("This can't be turned off.");
       // Proibição sem razão é o que faz alguém procurar como contornar.
       expect(linha.textContent?.length ?? 0).toBeGreaterThan(50);
     }
@@ -191,7 +191,7 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
   it("a conferência de fato diz ONDE se liga, e não que não se desliga", () => {
     renderPainel();
     const linha = screen.getByTestId("conferencia-factual_claim-fixa");
-    expect(linha.textContent).toContain("cartão do Jev");
+    expect(linha.textContent).toContain("Turned on in the Jev card, under AI Providers.");
     expect(linha.textContent).not.toContain("não se desliga");
   });
 
@@ -208,7 +208,7 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
       if (c.escolha === null) continue;
       const linha = screen.getByTestId(`conferencia-${c.nome}-escolha`);
       if (c.escolha.consultaModelo) {
-        expect(linha.textContent).toContain("consulta ao modelo");
+        expect(linha.textContent).toContain("+1 model call per message sent");
       } else {
         // A que não consulta modelo diz que não custa — e NÃO manda a pessoa a
         // Provedores escolher um modelo que ela não usa.

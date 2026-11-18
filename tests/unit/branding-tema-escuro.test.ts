@@ -184,7 +184,7 @@ describe("o que o sistema ajustou, com as duas cores (#2482)", () => {
           "cor_escura_acromatica|escuro|--color-accent",
         ]);
         const texto = textos(camada);
-        expect(texto).toContain("A cor do modo escuro é um tom neutro");
+        expect(texto).toContain("The dark mode color is a neutral tone (gray, black or white), and a color like that doesn't highlight anything on screen.");
         expect(texto).not.toContain("reservada ao logo");
         expect(texto).not.toMatch(/atenção|erro|sucesso/);
       });

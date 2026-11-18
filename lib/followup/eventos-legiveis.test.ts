@@ -119,7 +119,7 @@ describe("descreveEvento", () => {
       nos, "pt-BR",
     );
     expect(r.titulo).toBe("Moved forward");
-    expect(r.detalhe).toBe("foi para Primeira cutucada");
+    expect(r.detalhe).toBe("went to Primeira cutucada");
     expect(r.onde).toBe("Deixa esfriar");
     expect(r.autor).toBe("motor");
   });
@@ -152,7 +152,7 @@ describe("descreveEvento", () => {
       nos,
       "pt-BR",
     );
-    expect(r.titulo).toBe("Segurou o envio até o horário permitido");
+    expect(r.titulo).toBe("Held the sending until the allowed time");
     expect(r.detalhe).toContain("envia em");
     expect(r.autor).toBe("motor");
   });
@@ -197,7 +197,7 @@ describe("descreveEvento", () => {
       "pt-BR",
     );
     expect(r.titulo).toBe("The client didn't reply within the time limit");
-    expect(r.detalhe).toBe("foi para Primeira cutucada");
+    expect(r.detalhe).toBe("went to Primeira cutucada");
   });
 
   it("o mover recusado diz que o card NÃO andou, com o motivo da recusa", () => {
@@ -236,7 +236,7 @@ describe("rotuloDaAresta", () => {
         priority: 0,
         condition: { type: "class_match", value: "no_reply" },
       }),
-    ).toBe("quando ninguém responde");
+    ).toBe("when nobody replies");
     expect(
       rotuloDaAresta({
         id: "e",
@@ -245,7 +245,7 @@ describe("rotuloDaAresta", () => {
         priority: 0,
         condition: { type: "cond_result", value: false },
       }),
-    ).toBe("quando a condição é falsa");
+    ).toBe("when the condition is false");
     // v1 e v2 leem a MESMA classe com a MESMA frase — é o risco que centralizar
     // o dicionário mata: o mesmo fluxo lido de dois jeitos conforme a versão.
     expect(
@@ -256,7 +256,7 @@ describe("rotuloDaAresta", () => {
         priority: 0,
         condition: { type: "class_match", value: "quente" },
       }),
-    ).toBe("quando a IA classifica a resposta como “quente”");
+    ).toBe("when the AI classifies the reply as “quente”");
   });
 });
 
@@ -313,18 +313,18 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
 
   it("usa o NOME que a pessoa deu ao ramo, que só existe no nó — e diz que quem julgou foi a IA", () => {
     expect(rotuloDaAresta(aresta("b-quente"), classify)).toBe(
-      "quando a IA classifica a resposta como “quente”",
+      "when the AI classifies the reply as “quente”",
     );
   });
 
   it("sem o nó de origem, NÃO ecoa o branch_id — ele é identificador interno", () => {
     // A distinguibilidade entre duas opções vem do rótulo do DESTINO, que a
     // lista de saídas do dossiê mostra ao lado da frase.
-    expect(rotuloDaAresta(aresta("b-quente"))).toBe("por um caminho sem nome");
+    expect(rotuloDaAresta(aresta("b-quente"))).toBe("through an unnamed path");
   });
 
   it("ramo que o nó não declara mais também não vira id na tela", () => {
-    expect(rotuloDaAresta(aresta("b-sumiu"), classify)).toBe("por um caminho sem nome");
+    expect(rotuloDaAresta(aresta("b-sumiu"), classify)).toBe("through an unnamed path");
   });
 
   it("regra do negócio não se lê como resposta de ninguém", () => {
@@ -350,11 +350,11 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
       condition: { type: "branch" as const, branch_id: id },
     });
 
-    expect(rotuloDaAresta(paraRamo("r-quente"), condicao)).toBe("quando vale a regra “Lead quente”");
+    expect(rotuloDaAresta(paraRamo("r-quente"), condicao)).toBe("when the rule “Lead quente” holds");
     // Regra sem nome vira a condição POR EXTENSO — `regra-2` na tela é o que o
     // vocabulário existe para impedir.
     expect(rotuloDaAresta(paraRamo("r-passos"), condicao)).not.toContain("r-passos");
-    expect(rotuloDaAresta(paraRamo("r-passos"), condicao)).toMatch(/^quando /);
+    expect(rotuloDaAresta(paraRamo("r-passos"), condicao)).toMatch(/^when/);
   });
 
   it("regra de etapa aparece pelo NOME da etapa — o id é o que o motor compara, não o que se lê", () => {
@@ -377,9 +377,9 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
   });
 
   it("os ramos reservados do contrato viram frase sem depender do nó", () => {
-    expect(rotuloDaAresta(aresta("no_reply"))).toBe("quando ninguém responde");
-    expect(rotuloDaAresta(aresta("true"))).toBe("quando a condição é verdadeira");
-    expect(rotuloDaAresta(aresta("false"))).toBe("quando a condição é falsa");
+    expect(rotuloDaAresta(aresta("no_reply"))).toBe("when nobody replies");
+    expect(rotuloDaAresta(aresta("true"))).toBe("when the condition is true");
+    expect(rotuloDaAresta(aresta("false"))).toBe("when the condition is false");
   });
 });
 
@@ -423,7 +423,7 @@ describe("os eventos que o plano de tempo trouxe", () => {
 
   it("retorno do cliente é proveniência, não código cru", () => {
     const r = descreveEvento(evento({ event_type: "enrolled_by_inbound_after_silence" }), nos, "pt-BR");
-    expect(r.titulo).toBe("Começou porque o cliente voltou a escrever");
+    expect(r.titulo).toBe("Started because the customer wrote again");
     expect(r.autor).toBe("motor");
   });
 });

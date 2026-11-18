@@ -118,7 +118,7 @@ describe("painel do inbox — campos do lead", () => {
     renderPainel();
 
     const secao = await screen.findByTestId("inbox-campos-lead");
-    await waitFor(() => expect(secao.textContent).toMatch(/não tem campos extras/i));
+    await waitFor(() => expect(secao.textContent).toMatch(/This pipeline has no extra fields\./i));
     expect(screen.queryByLabelText("Business")).toBeNull();
   });
 
@@ -168,7 +168,7 @@ describe("painel do inbox — campos do lead", () => {
     renderPainel();
 
     const secao = await screen.findByTestId("inbox-campos-lead");
-    await waitFor(() => expect(secao.textContent).toMatch(/não consegui ler/i));
+    await waitFor(() => expect(secao.textContent).toMatch(/Couldn't read this data\./i));
     expect(secao.textContent).not.toMatch(/No deals/i);
   });
 });

@@ -137,7 +137,7 @@ describe("activateCampaign respeita a seleção do operador (#1896)", () => {
     ]);
     await activateCampaign(pool, {} as SupabaseClient, ORG, CAMP, config);
     const motivos = updates.map((u) => u.sql + JSON.stringify(u.params));
-    expect(motivos.some((m) => m.includes("Sem telefone brasileiro válido."))).toBe(true);
+    expect(motivos.some((m) => m.includes("No valid Brazilian phone number."))).toBe(true);
     expect(motivos.some((m) => m.includes("Contato já existe no CRM"))).toBe(true);
     expect(motivos.some((m) => m.includes(RAZAO_NAO_SELECIONADA))).toBe(false);
   });

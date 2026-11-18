@@ -93,15 +93,15 @@ describe("lote da Inbox em PT-BR — a chave é o próprio texto", () => {
   });
 
   it("fechar 3: plural dos dois lados", async () => {
-    expect(await rodar(3, 0, "close")).toBe("3 conversas fechadas.");
+    expect(await rodar(3, 0, "close")).toBe("3 conversations closed.");
   });
 
   it("lote parcial de 1: singular dos DOIS lados — era '1 fechadas, 1 recusadas'", async () => {
-    expect(await rodar(1, 1, "close")).toBe("1 fechada, 1 recusada.");
+    expect(await rodar(1, 1, "close")).toBe("1 closed, 1 rejected.");
   });
 
   it("lote parcial de 2 e 3: plural dos dois lados", async () => {
-    expect(await rodar(2, 3, "close")).toBe("2 fechadas, 3 recusadas.");
+    expect(await rodar(2, 3, "close")).toBe("2 closed, 3 rejected.");
   });
 
   it("marcar como lida UMA: o verbo de então é 'atualizada', no singular", async () => {
@@ -109,15 +109,15 @@ describe("lote da Inbox em PT-BR — a chave é o próprio texto", () => {
   });
 
   it("arquivar 4: plural", async () => {
-    expect(await rodar(4, 0, "archive")).toBe("4 conversas atualizadas.");
+    expect(await rodar(4, 0, "archive")).toBe("4 conversations updated.");
   });
 
   it("lote parcial de 1 em 'atualizadas': '1 atualizada, 1 recusada'", async () => {
-    expect(await rodar(1, 1, "pause-ai")).toBe("1 atualizada, 1 recusada.");
+    expect(await rodar(1, 1, "pause-ai")).toBe("1 updated, 1 rejected.");
   });
 
   it("zero feito leva o plural, como em Contatos", async () => {
-    expect(await rodar(0, 1, "reactivate-bot")).toBe("0 atualizadas, 1 recusada.");
+    expect(await rodar(0, 1, "reactivate-bot")).toBe("0 updated, 1 rejected.");
   });
 });
 

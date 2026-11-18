@@ -499,7 +499,7 @@ describe("Composer + recursos: o clique injeta, e o operador decide o resto (#28
     renderComposer();
 
     fireEvent.click(screen.getByRole("button", { name: /boas vindas/i }));
-    expect(campo().value).toBe("Oi Ana, tudo bem?");
+    expect(campo().value).toBe("Hi Ana, how are you?");
 
     // O atendente completa a frase como faria escrevendo do zero.
     const editado = `${campo().value} O horário é 14h.`;
@@ -547,7 +547,7 @@ describe("Composer + recursos: o clique injeta, e o operador decide o resto (#28
 
     // Um caminho só de interpolação: `{{primeiro_nome}}` virou "Ana" nos dois,
     // e a barra não tem regra própria que possa divergir do `/`.
-    expect(pelaBarra).toBe("Oi Ana, tudo bem?");
+    expect(pelaBarra).toBe("Hi Ana, how are you?");
     expect(peloMenu).toBe(pelaBarra);
     expect(sendMock).not.toHaveBeenCalled();
   });

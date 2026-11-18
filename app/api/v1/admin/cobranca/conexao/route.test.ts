@@ -362,7 +362,7 @@ describe("conexão da cobrança pelo Asaas (PR 3b)", () => {
     expect(res.status).toBe(422);
     const e = (await res.json()) as { error: { code: string; message: string; details: { motivo: string } } };
     expect(e.error).toMatchObject({ code: "chave_recusada", details: { motivo: "chave_formato_antigo" } });
-    expect(e.error.message).toContain("formato antigo");
+    expect(e.error.message).toContain("This Asaas key is in the old format, without the test or production marker.");
     expect(h.ad.testarChave).not.toHaveBeenCalled();
     expect(h.gravar).not.toHaveBeenCalled();
   });

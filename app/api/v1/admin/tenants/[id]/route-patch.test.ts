@@ -109,7 +109,7 @@ describe("PATCH /admin/tenants/[id]", () => {
     h.erroNoUpdate = { code: "23505", message: "duplicate key" };
     const res = await PATCH(pedido(CADASTRO), ctx);
     expect(res.status).toBe(409);
-    expect((await res.json()).error.message).toBe("Este CNPJ já pertence a outra organização.");
+    expect((await res.json()).error.message).toBe("This company registration number already belongs to another organization.");
   });
 
   it("país sem perfil revisado: 400, nada gravado", async () => {

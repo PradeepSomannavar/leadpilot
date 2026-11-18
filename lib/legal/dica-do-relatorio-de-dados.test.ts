@@ -24,7 +24,7 @@ const PT = { lei: "RGPD", rotuloNomeLegal: "Corporate name" };
 
 /** A frase que a tela escrevia em duro até este PR — a régua do Brasil. */
 const LITERAL_ANTIGO =
-  'The LGPD report delivered to the client shows your company\'s RAZÃO SOCIAL, not the name above — it\'s the legal name that\'s liable for the data. Check the "Razão social" field in Settings → Organization.';
+  'The LGPD report delivered to the client shows your company\'s LEGAL NAME, not the name above — it\'s the legal name that\'s liable for the data. Check the "Legal name" field in Settings → Organization.';
 
 describe("a dica do relatório fala a língua do país", () => {
   it("⭐ no Brasil o texto não muda um byte", () => {

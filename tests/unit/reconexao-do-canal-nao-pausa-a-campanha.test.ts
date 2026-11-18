@@ -380,7 +380,7 @@ describe("a reconexão de segundos não pausa a campanha (issue #3073)", () => {
     const db = await rodarOTick();
 
     expect(motivoDaPausa(db), "o canal arquivado deixou de pausar a campanha").toBe(
-      "A conexão escolhida não existe nesta organização ou foi arquivada. Escolha uma conexão ativa para esta campanha.",
+      "The chosen connection doesn't exist in this organization or was archived. Choose an active connection for this campaign.",
     );
     expect(envios).toHaveLength(0);
   });
@@ -391,7 +391,7 @@ describe("a reconexão de segundos não pausa a campanha (issue #3073)", () => {
     const db = await rodarOTick();
 
     expect(motivoDaPausa(db), "o canal sem a capability deixou de pausar a campanha").toBe(
-      "Esta conexão exige modelo aprovado e ainda não participa desta campanha. Escolha uma conexão que permita iniciar conversas de texto.",
+      "This connection requires an approved template and isn't part of this campaign yet. Choose a connection that allows starting text conversations.",
     );
     expect(envios).toHaveLength(0);
   });
@@ -401,7 +401,7 @@ describe("a reconexão de segundos não pausa a campanha (issue #3073)", () => {
     const db = await rodarOTick();
 
     expect(motivoDaPausa(db), "o canal caído de vez deixou de pausar a campanha").toBe(
-      "A conexão de saída está desconectada e precisa ser reconectada antes de a campanha continuar.",
+      "The outgoing connection is disconnected and needs to be reconnected before the campaign continues.",
     );
     expect(envios).toHaveLength(0);
   });
@@ -559,7 +559,7 @@ describe("a checagem do canal separa os três motivos (store.validateConfig)", (
       );
       expect(erro).toBeInstanceOf(ProspectingError);
       expect((erro as ProspectingError).message).toBe(
-        "A conexão de saída está desconectada e precisa ser reconectada antes de a campanha continuar.",
+        "The outgoing connection is disconnected and needs to be reconnected before the campaign continues.",
       );
     }
   });

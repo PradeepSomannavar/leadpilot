@@ -77,7 +77,7 @@ describe("Testar agente — o veto da trava tem nome na tela (#4592)", () => {
     });
 
     abrir();
-    fireEvent.change(screen.getByLabelText(/mensagem do cliente/i), {
+    fireEvent.change(screen.getByLabelText(/Client message \(sample\)/i), {
       target: { value: "meu voo foi cancelado, e agora?" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Run test/i }));

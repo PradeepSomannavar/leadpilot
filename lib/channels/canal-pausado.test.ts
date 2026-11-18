@@ -86,7 +86,7 @@ describe("o aviso de canal pausado", () => {
     expect(d.acao).toBe("resolver");
     if (d.acao !== "resolver") throw new Error("decisão inesperada");
     expect(d.motivo).toBe("reativado");
-    expect(d.corpo).toContain("Resolvido pelo sistema: o canal foi reativado.");
+    expect(d.corpo).toContain("Resolved by the system: o canal foi reativado.");
     // O corpo antigo (quem pausou, quando) continua lá: a resolução acrescenta,
     // não apaga a história do item.
     expect(d.corpo).toContain("Corpo antigo.");
@@ -101,7 +101,7 @@ describe("o aviso de canal pausado", () => {
     expect(d.acao).toBe("resolver");
     if (d.acao !== "resolver") throw new Error("decisão inesperada");
     expect(d.motivo).toBe("canal_arquivado");
-    expect(d.corpo).toContain("Resolvido pelo sistema: o canal foi arquivado.");
+    expect(d.corpo).toContain("Resolved by the system: o canal foi arquivado.");
   });
 
   it("arquivar sem item não faz nada", () => {

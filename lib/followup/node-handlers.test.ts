@@ -1051,7 +1051,7 @@ describe("processNode — match_reply", () => {
       expect(result.purpose).toBe("send_message");
       expect(result.wake_status).toBe("waiting_reply");
       expect(result.fixed_body).toContain("Ian");
-      expect(result.fixed_body).toMatch(/SIM/i);
+      expect(result.fixed_body).toMatch(/Yes/i);
     }
   });
 

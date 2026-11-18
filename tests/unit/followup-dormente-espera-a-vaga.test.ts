@@ -329,7 +329,7 @@ describe("a dormente acorda e encontra outro fluxo no contato", () => {
 
     expect(l.avisos).toHaveBeenCalledTimes(1);
     const aviso = l.avisos.mock.calls[0]![0];
-    expect(aviso.title).toBe("Um retorno programado não pôde ser enviado");
+    expect(aviso.title).toBe("A scheduled follow-up couldn't be sent");
     expect(aviso.body).toContain("Prospecção · abordagem por IA");
     expect(aviso.body).toContain("esperou 7 dias");
     expect(aviso.body).toContain("enrollment enr-1");

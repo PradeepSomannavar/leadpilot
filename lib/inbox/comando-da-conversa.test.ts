@@ -125,7 +125,7 @@ describe("comandoDaConversa — o automático está ativo?", () => {
       fatos({
         status: "claimed",
         bot_silenced_until: "infinity",
-        last_handoff_reason: "Atendimento manual pelo canal (resposta fora do CRM)",
+        last_handoff_reason: "Manual support through the channel (reply outside the CRM)",
       }),
       AGORA,
     );

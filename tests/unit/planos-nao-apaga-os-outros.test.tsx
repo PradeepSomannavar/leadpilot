@@ -63,7 +63,7 @@ describe("Tarefas › Planos não grava uma lista que a tela não leu", () => {
     vi.mocked(apiClient.get).mockRejectedValue(new Error("falha de rede"));
     montar();
 
-    await screen.findByText(/Não foi possível carregar os planos/);
+    await screen.findByText(/Couldn't load the plans\./);
     expect(screen.queryByText("No plans registered yet.")).toBeNull();
 
     const novo = screen.getByRole("button", { name: "New plan" });

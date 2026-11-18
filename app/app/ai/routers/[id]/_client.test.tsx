@@ -176,19 +176,19 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
   it("decidindo: quem atende é o escolhido pelo Jev", () => {
     comResultado({ ...RESULTADO, jev: { ...DO_JEV, estado: "decidindo", decide: true } });
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Suporte");
-    expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/vale a escolha dele/);
+    expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/in production, its choice counts, and your AI stays on standby\./);
   });
 
   it("sob demanda distingue a reserva dispensada de falha de resposta", () => {
     comResultado({ ...RESULTADO, confidence: null, ia_consultada: false, modo_roteador: "sob_demanda", jev: { ...DO_JEV, estado: "decidindo", decide: true } });
-    expect(screen.getByTestId("teste-escolha-da-ia").textContent).toContain("Não foi necessário consultar");
+    expect(screen.getByTestId("teste-escolha-da-ia").textContent).toContain("There was no need to consult the usual AI.");
     expect(screen.getByTestId("teste-quem-decide").textContent).toContain("O Jev decidiu sozinho");
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Suporte");
   });
 
   it("sob demanda explica reserva por baixa confiança mesmo quando Jev respondeu", () => {
     comResultado({ ...RESULTADO, ia_consultada: true, modo_roteador: "sob_demanda", jev: { ...DO_JEV, confidence: 0.3, estado: "decidindo", decide: false } });
-    expect(screen.getByTestId("teste-quem-decide").textContent).toContain("O Jev precisou de reserva");
+    expect(screen.getByTestId("teste-quem-decide").textContent).toContain("Jev needed a fallback.");
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Financiamento");
   });
 
@@ -203,7 +203,7 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
     });
     expect(screen.getByTestId("teste-escolha-da-ia").textContent).toContain("did not respond");
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).not.toContain("Agente Suporte");
-    expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/nunca só o Jev/);
+    expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/Jev decides this task, but without your AI’s response, the usual rule applies — never Jev alone\./);
   });
 
   /**
@@ -244,7 +244,7 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
       },
     });
     const quemDecide = screen.getByTestId("teste-quem-decide").textContent;
-    expect(quemDecide).toMatch(/nunca só o Jev/);
+    expect(quemDecide).toMatch(/Jev decides this task, but without your AI’s response, the usual rule applies — never Jev alone\./);
     expect(quemDecide).not.toMatch(/a sua IA decidiria/);
   });
 
@@ -253,7 +253,7 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
       ...RESULTADO,
       jev: { ...DO_JEV, estado: "decidindo", decide: false, respondeu: false, intent_name: null, confidence: null, agent_id: null, agent_name: null },
     });
-    expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/a sua IA decidiria no lugar dele/);
+    expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/in production, your AI would decide in its place\./);
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Financiamento");
   });
 
@@ -266,7 +266,7 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
     comResultado({ ...RESULTADO, intent_name: null, confidence: null, agent_id: "a9", agent_name: "Agente Reserva", jev: DO_JEV });
     const quemDecide = screen.getByTestId("teste-quem-decide").textContent;
     expect(quemDecide).toMatch(/only observes/);
-    expect(quemDecide).toMatch(/regra de sempre/);
+    expect(quemDecide).toMatch(/Without your AI’s response, in production the usual rule applies:/);
     expect(quemDecide).not.toMatch(/vale a escolha da sua IA/);
   });
 

@@ -47,7 +47,7 @@ describe("DocumentoCanvas", () => {
   it("sem modelo escolhido, mostra aviso em vez de tela vazia ou erro (Review Focus)", async () => {
     responderDocumento(docBase());
     render(<DocumentoCanvas propostaId="p1" />);
-    await waitFor(() => expect(screen.getByText(/nenhum modelo escolhido/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/No template chosen for this proposal yet\./i)).toBeInTheDocument());
   });
 
   it("com seções, mostra o título e o corpo de cada uma", async () => {

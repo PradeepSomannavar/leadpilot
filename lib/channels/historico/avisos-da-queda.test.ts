@@ -291,23 +291,23 @@ describe("texto do resumo, por motivo", () => {
     expect(linha!.body).toMatch(
       /^Recuperamos 12 mensagens de 3 conversas do período em que o número ficou fora \(27\/10\/\d{2,4}[,\s  ]+07:00 a 28\/10\/\d{2,4}[,\s  ]+07:00\)\.$/,
     );
-    expect(linha!.title).toBe("Conversas da queda recuperadas");
+    expect(linha!.title).toBe("Conversations from the outage recovered");
     // Sabotagem: trocar a data por ISO cru (sem formatar) deixa a expressão acima sem casar.
   });
 
   it("erro: diz que parou, com o motivo resumido e o atalho para Conexões", async () => {
     const linha = await corpoDe("erro", { erro: "canal desconectado no meio da leitura" });
     expect(linha!.body).toBe(
-      "A recuperação das conversas da queda parou: canal desconectado no meio da leitura. Veja em Conexões.",
+      "The recovery of conversations from the outage stopped: canal desconectado no meio da leitura. See Connections.",
     );
-    expect(linha!.title).toBe("A recuperação das conversas da queda parou");
+    expect(linha!.title).toBe("The recovery of conversations from the outage stopped");
     // Sabotagem: apagar o trecho "Veja em Conexões." tira o caminho para a tela e este teste fica vermelho.
   });
 
   it("número mudou: diz o motivo e que não trouxe o outro aparelho", async () => {
     const linha = await corpoDe("numero_mudou");
     expect(linha!.body).toBe(
-      "O número da conexão mudou na reconexão. As conversas do período fora do ar não foram recuperadas, para não trazer mensagens de outro aparelho.",
+      "The connection's number changed on reconnection. The conversations from the downtime weren't recovered, so as not to bring in messages from another device.",
     );
     // Sabotagem: trocar o motivo por "recuperação concluída" faz a expressão exata deixar de casar.
   });
@@ -315,7 +315,7 @@ describe("texto do resumo, por motivo", () => {
   it("número não confirmado: diz que não conseguimos confirmar o número", async () => {
     const linha = await corpoDe("numero_nao_confirmado");
     expect(linha!.body).toBe(
-      "Não conseguimos confirmar o número da conexão depois da volta. As conversas do período fora do ar não foram recuperadas.",
+      "We couldn't confirm the connection's number after it came back. The conversations from the downtime weren't recovered.",
     );
     // Sabotagem: usar o texto de "número mudou" no lugar deste faz o teste ficar vermelho.
   });
@@ -323,7 +323,7 @@ describe("texto do resumo, por motivo", () => {
   it("histórico desligado: nomeia o botão \"Guardar o histórico\"", async () => {
     const linha = await corpoDe("acervo_desligado");
     expect(linha!.body).toBe(
-      "A conexão voltou, mas \"Guardar o histórico\" está desligado nela: não há como recuperar as conversas do período fora do ar.",
+      "The connection came back, but \"Keep history\" is turned off on it: there's no way to recover the conversations from the downtime.",
     );
     // Sabotagem: remover as aspas do nome do botão deixa o texto diferente e este teste fica vermelho.
   });

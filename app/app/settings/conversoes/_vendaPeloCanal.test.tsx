@@ -36,7 +36,7 @@ describe("a chave da venda pelo canal na tela de Conversões (#4552)", () => {
   it("sem canal que envie e com a chave desligada, não oferece a chave e aponta a conexão direta", () => {
     render(<VendaPeloCanal ligada={false} idioma="en" temCanalQueEnvia={false} />);
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.getByText(/Indisponível: nenhum canal desta organização/)).toBeTruthy();
+    expect(screen.getByText(/Unavailable: no channel in this organization can send the sale\. This send only exists for WhatsApp connected through a brokered provider\. With the number via QR code or the direct official API, the sale goes out through the direct Meta connection \(dataset and token\), just above\./)).toBeTruthy();
     expect(screen.getByText(/conexão direta com a Meta/)).toBeTruthy();
   });
 
@@ -44,7 +44,7 @@ describe("a chave da venda pelo canal na tela de Conversões (#4552)", () => {
     render(<VendaPeloCanal ligada idioma="en" temCanalQueEnvia={false} />);
     const chave = screen.getByRole("switch", { name: ROTULO });
     expect(chave.getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("status").textContent).toMatch(/nada sai enquanto isto estiver ligado/);
+    expect(screen.getByRole("status").textContent).toMatch(/No channel in this organization can send the sale from here, so nothing goes out while this is on\./);
     fireEvent.click(chave);
     await waitFor(() => expect(deps.definir).toHaveBeenCalledWith(false));
   });

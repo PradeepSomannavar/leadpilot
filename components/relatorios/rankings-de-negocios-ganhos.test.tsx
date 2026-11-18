@@ -142,7 +142,7 @@ describe("RankingsDeNegociosGanhos", () => {
     render(<RankingsDeNegociosGanhos {...PERIODO} />);
 
     const lista = screen.getByRole("list");
-    expect(lista.textContent).toContain("outra moeda");
+    expect(lista.textContent).toContain("deal(s) in another currency were left out:");
     expect(lista.textContent).toContain("sem data de fechamento");
     expect(lista.textContent).toContain("sem valor preenchido");
   });

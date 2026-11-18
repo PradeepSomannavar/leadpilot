@@ -13,7 +13,7 @@ const estado = vi.hoisted(() => ({
   organizacao: { id: "org-a" } as { id: string } | null,
   config: {
     whatsapp_e164: "+5511999999999",
-    message_template: "Olá! Vim pelo site. [ref:{token}]",
+    message_template: "Hi! I came from the website. [ref:{token}]",
     enabled: true,
   } as { whatsapp_e164: string; message_template: string; enabled: boolean } | null,
   erroDoInsert: null as { code: string; message: string } | null,
@@ -67,7 +67,7 @@ beforeEach(() => {
   estado.organizacao = { id: "org-a" };
   estado.config = {
     whatsapp_e164: "+5511999999999",
-    message_template: "Olá! Vim pelo site. [ref:{token}]",
+    message_template: "Hi! I came from the website. [ref:{token}]",
     enabled: true,
   };
   estado.erroDoInsert = null;
@@ -137,7 +137,7 @@ describe("GET /api/v1/anuncios/meta/[org]", () => {
   it("captura desligada: mesma régua da organização inexistente", async () => {
     estado.config = {
       whatsapp_e164: "+5511999999999",
-      message_template: "Olá! Vim pelo site. [ref:{token}]",
+      message_template: "Hi! I came from the website. [ref:{token}]",
       enabled: false,
     };
 
@@ -161,7 +161,7 @@ describe("textoSemRef", () => {
   it("tira o marcador INTEIRO, não só o placeholder", () => {
     // `[ref:]` na mensagem do lead não casa com padrão nenhum na ingestão e
     // lê como link quebrado para quem recebe.
-    expect(textoSemRef("Olá! Vim pelo site. [ref:{token}]")).toBe("Hi! I came from the site.");
+    expect(textoSemRef("Hi! I came from the website. [ref:{token}]")).toBe("Hi! I came from the site.");
   });
 
   it("template que escreve o placeholder fora de colchetes também sai limpo", () => {

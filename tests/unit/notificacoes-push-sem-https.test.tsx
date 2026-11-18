@@ -29,7 +29,7 @@ describe("tela de Notificações com o par presente", () => {
     vi.stubGlobal("isSecureContext", true);
     vi.stubGlobal("PushManager", function PushManager() {});
     render(await NotificationsPage());
-    expect(screen.getByTestId("push-status-pronto")).toHaveTextContent("inclusive com a aba fechada");
+    expect(screen.getByTestId("push-status-pronto")).toHaveTextContent("In-app (toast) and Push (Chrome) already work for every category, including with the tab closed.");
     expect(screen.queryByTestId("push-status-sem-https")).toBeNull();
   });
 
@@ -37,6 +37,6 @@ describe("tela de Notificações com o par presente", () => {
     vi.stubGlobal("isSecureContext", false);
     render(await NotificationsPage());
     expect(screen.queryByTestId("push-status-pronto")).toBeNull();
-    expect(screen.getByTestId("push-status-sem-https")).toHaveTextContent(/não usa conexão segura \(https\)/);
+    expect(screen.getByTestId("push-status-sem-https")).toHaveTextContent(/This address does not use a secure connection \(https\), and without it no browser delivers notifications with the site closed\./);
   });
 });

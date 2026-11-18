@@ -310,14 +310,14 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
     const manha = new Date("2026-10-05T12:00:00.000Z"); // 09:00 em São Paulo
     expect(emSaoPaulo(manha)).toBe("2026-10-05");
     expect(contagemAntiga(manha)).toBe("12h em atraso"); // o defeito
-    expect(contagemDoPrazo(prazo, "received", t, manha)).toBe("12h restantes");
+    expect(contagemDoPrazo(prazo, "received", t, manha)).toBe("12h remaining");
   });
 
   it("às 21h da véspera ainda resta um dia inteiro", () => {
     const noite = new Date("2026-10-05T00:00:00.000Z"); // 04/10 21:00 em São Paulo
     expect(emSaoPaulo(noite)).toBe("2026-10-04");
     expect(contagemAntiga(noite)).toBe("0h restantes"); // o defeito
-    expect(contagemDoPrazo(prazo, "received", t, noite)).toBe("1d restantes");
+    expect(contagemDoPrazo(prazo, "received", t, noite)).toBe("1d remaining");
   });
 
   it("'em atraso' começa na primeira hora cheia depois de o DIA acabar", () => {
@@ -325,7 +325,7 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
     const vinteHoras = new Date("2026-10-05T23:00:00.000Z");
     expect(emSaoPaulo(vinteHoras)).toBe("2026-10-05");
     expect(contagemAntiga(vinteHoras)).toBe("23h em atraso"); // o defeito
-    expect(contagemDoPrazo(prazo, "received", t, vinteHoras)).toBe("1h restantes");
+    expect(contagemDoPrazo(prazo, "received", t, vinteHoras)).toBe("1h remaining");
 
     // 05/10 22:00 em São Paulo: uma hora e meia depois do fim do dia.
     const umaHoraDepois = new Date("2026-10-06T01:30:00.000Z");
@@ -345,7 +345,7 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
       // O selo diz vencido nesta hora inteira...
       expect(computeRiskLevel(prazo, prazo, instante)).toBe("expired");
       // ...e a linha diz a mesma coisa, na menor unidade que ela tem.
-      expect(contagemDoPrazo(prazo, "received", t, instante)).toBe("1h em atraso");
+      expect(contagemDoPrazo(prazo, "received", t, instante)).toBe("1h overdue");
       expect(computeSlaBucket(prazo, prazo, instante)).toBe("overdue");
     }
   });
@@ -397,7 +397,7 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
       return `[${texto}]`;
     };
     const virada = new Date("2026-10-06T01:30:00.000Z");
-    expect(contagemDoPrazo(prazo, "received", coletor, virada)).toBe("1h [em atraso]");
+    expect(contagemDoPrazo(prazo, "received", coletor, virada)).toBe("1h [overdue]");
     expect(chamada).toEqual(["overdue"]);
   });
 });
@@ -435,7 +435,7 @@ describe("o rótulo da lista da organização mede até o FIM do dia do prazo", 
     expect(emSaoPaulo(vesperaNoite)).toBe("2026-10-04");
     expect(rotuloAntigo(vesperaNoite)).toBe("overdue today"); // o defeito
     expect(diasDeAtraso(prazo, vesperaNoite)).toBe(0);
-    expect(distanciaDoPrazo(prazo, t, vesperaNoite).label).toBe("em 23h");
+    expect(distanciaDoPrazo(prazo, t, vesperaNoite).label).toBe("in 23h");
   });
 
   it("mede 23 horas de defeito, uma por vez", () => {
@@ -462,7 +462,7 @@ describe("o rótulo da lista da organização mede até o FIM do dia do prazo", 
     expect(computeRiskLevel(prazo, recebido, fim)).toBe("expired");
     expect(computeSlaBucket(prazo, recebido, fim)).toBe("overdue");
     // um minuto antes ainda não:
-    expect(distanciaDoPrazo(prazo, t, new Date(fim.getTime() - 60_000)).label).toBe("em 0h");
+    expect(distanciaDoPrazo(prazo, t, new Date(fim.getTime() - 60_000)).label).toBe("in 0h");
   });
 
   it("os rótulos continuam os quatro de antes, e o 'em Nd' conta até o fim", () => {

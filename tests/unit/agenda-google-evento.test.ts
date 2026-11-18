@@ -206,7 +206,7 @@ describe("paraEventoDoGoogle", () => {
   });
 
   it("recusa a linha que não é traduzível, em vez de mandar evento pela metade", () => {
-    expect(() => paraEventoDoGoogle(agendamento({ title: "   " }))).toThrow(/sem título/);
+    expect(() => paraEventoDoGoogle(agendamento({ title: "   " }))).toThrow(/untitled/);
     expect(() => paraEventoDoGoogle(agendamento({ starts_at: "ontem" }))).toThrow(/starts_at inválido/);
     expect(() => paraEventoDoGoogle(agendamento({ ends_at: "2026-09-02T16:00:00.000Z" }))).toThrow(
       /fim antes do início/,

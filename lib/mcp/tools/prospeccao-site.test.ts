@@ -151,7 +151,7 @@ describe("crm_get_prospecting_site_audit — o que o agente lê", () => {
       { codigo: "tel", rotulo: "Phone" },
     ]);
     expect(r.checklist.falta).toEqual([{ codigo: "mapa", rotulo: ROTULOS_DO_CHECKLIST.mapa }]);
-    expect(r.orientacao).toContain("Pode citar como fato");
+    expect(r.orientacao).toContain("You can cite it as a fact, with the date.");
   });
 
   it("(b) sem auditoria: devolve sem_auditoria, e não inventa leitura", async () => {
@@ -199,7 +199,7 @@ describe("crm_get_prospecting_site_audit — o que o agente lê", () => {
     );
     if (!r.disponivel) throw new Error("esperava análise disponível");
     expect(r.provisoria).toBe(true);
-    expect(r.orientacao).toContain("provisória");
+    expect(r.orientacao).toContain("The reading is still provisional (the site didn't respond conclusively).");
     expect(r.orientacao).toContain("Não a cite como fato");
   });
 

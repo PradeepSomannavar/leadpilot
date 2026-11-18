@@ -56,7 +56,7 @@ describe("montarBlocoDeOrigem com o anúncio do clique mais recente", () => {
     const iRecente = bloco.indexOf("Ventilador de mesa silencioso");
     expect(iOrigem).toBeGreaterThan(-1);
     expect(iRecente).toBeGreaterThan(iOrigem);
-    expect(bloco).toContain("voltou por OUTRO anúncio");
+    expect(bloco).toContain("came back through another ad");
     expect(bloco).toContain(DESEMPATE);
   });
 

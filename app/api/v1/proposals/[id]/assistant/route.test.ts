@@ -141,7 +141,7 @@ describe("POST /api/v1/proposals/[id]/assistant", () => {
     const res = await mundo.POST({ instrucao: "baixa 10%" });
     expect(res.status).toBe(200);
     expect(res.body.data.disponivel).toBe(false);
-    expect(res.body.data.motivo).toMatch(/orçamento/);
+    expect(res.body.data.motivo).toMatch(/budget/);
   });
 
   it("com sucesso: devolve a lista de mudancas, NÃO aplica nada no banco", async () => {

@@ -242,7 +242,7 @@ describe("#4340 (a) número sem roteador grava UMA decisão no_match e mantém o
 
     // O turno segue o caminho de produção e para na falta de config de LLM —
     // ou seja, chegou ao mesmo ponto de antes: o agente principal atende.
-    expect(String(erro?.message)).toMatch(/config LLM/);
+    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
     expect(banco.decisoes, "número sem roteador não gravou decisão nenhuma").toHaveLength(1);
 
     const [org, routerId, conversa, intencao, confianca, agente, outcome, jobId] = banco.decisoes[0]!;

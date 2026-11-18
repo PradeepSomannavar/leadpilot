@@ -331,7 +331,7 @@ describe("registrarWebhookDoNumero — a conversa com a Meta, na ordem certa", (
     });
 
     expect(desfecho.ok).toBe(false);
-    expect((desfecho as { ok: false; motivo: string }).motivo).toContain("rede indisponível");
+    expect((desfecho as { ok: false; motivo: string }).motivo).toContain("network unavailable");
   });
 });
 

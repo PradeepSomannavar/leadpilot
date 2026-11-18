@@ -201,7 +201,7 @@ describe("com Supabase separado, o update.sh não leva o modo ao GoTrue", () => 
       await abrirTela();
 
       expect(screen.getByText(TITULO)).toBeInTheDocument();
-      expect(screen.getByText(PAINEL).textContent).toMatch(/desligue "Allow new users to sign up"/);
+      expect(screen.getByText(PAINEL).textContent).toMatch(/In the Supabase dashboard, under Authentication → Sign In \/ Up, turn off "Allow new users to sign up"\./);
       expect(screen.getByText("DISABLE_SIGNUP=true")).toBeInTheDocument();
       expect(screen.queryByText(COMANDO)).toBeNull();
       expect(document.body.textContent).not.toMatch(/update\.sh/);

@@ -69,7 +69,7 @@ describe("crm_book_appointment — marcado não é confirmado", () => {
     expect(r.marcado).toBe(true);
     expect(r.aguarda_confirmacao).toBe(true);
     const msg = String(r.mensagem);
-    expect(msg).toContain("RESERVADO");
+    expect(msg).toContain("The time was RESERVED for this person, and nobody else can take it — but");
     expect(msg).toContain("NÃO está confirmado");
     // A instrução precisa nomear o que NÃO dizer, senão o modelo escolhe sozinho.
     expect(msg).toContain("Não diga que está confirmado");
@@ -96,7 +96,7 @@ describe("crm_book_appointment — marcado não é confirmado", () => {
     const msg = String(r.mensagem);
 
     expect(r.aguarda_confirmacao).toBe(true);
-    expect(msg).toContain("NÃO está confirmado"); // status do compromisso
+    expect(msg).toContain("is NOT confirmed yet:"); // status do compromisso
     expect(msg).toContain("link ainda está sendo criado"); // meeting_state
   });
 
@@ -108,7 +108,7 @@ describe("crm_book_appointment — marcado não é confirmado", () => {
     const r = (await crmBookAppointment.handler(ENTRADA, CTX)) as Record<string, unknown>;
 
     expect(r.aguarda_confirmacao).toBe(false);
-    expect(String(r.mensagem)).toContain("link ainda está sendo criado");
+    expect(String(r.mensagem)).toContain("The link is still being created.");
     expect(String(r.mensagem)).not.toContain("RESERVADO");
   });
 });

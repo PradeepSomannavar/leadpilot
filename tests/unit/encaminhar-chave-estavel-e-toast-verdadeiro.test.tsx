@@ -167,7 +167,7 @@ describe("encaminhar: o toast diz a verdade sobre o desfecho", () => {
     expect(toastSuccess).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledTimes(1);
     expect(toastError.mock.calls[0]![0]).toBe(
-      "Couldn't forward: Não conseguimos falar com o serviço de WhatsApp. Confira se ele está no ar.",
+      "Couldn't forward: We couldn't reach the WhatsApp service. Check that it's up and running.",
     );
   });
 
@@ -191,7 +191,7 @@ describe("encaminhar: o toast diz a verdade sobre o desfecho", () => {
 
     expect(toastError).toHaveBeenCalledTimes(1);
     expect(toastError.mock.calls[0]![0]).toBe(
-      "Couldn't forward: Este número foi excluído da Central de Conexões.",
+      "Couldn't forward: This number was removed from the Connections Center.",
     );
     expect(toastError.mock.calls[0]![0]).not.toContain("automation");
   });

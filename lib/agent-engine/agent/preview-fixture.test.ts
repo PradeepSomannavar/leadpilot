@@ -41,12 +41,12 @@ describe("provider de QA mantém silêncio até receber o pedido humano", () => 
     expect(await gerar(CENARIO_DE_SILENCIO_ASSISTIDO, [
       inbound,
       { role: "user", content: INSTRUCAO_DO_PEDIDO_HUMANO },
-    ])).toEqual(["Bom dia! Posso ajudar com o seu pedido?"]);
+    ])).toEqual(["Good morning! Can I help with your order?"]);
   });
 
   it("o cenário comum preserva sua resposta anterior", async () => {
     expect(await gerar("Ajude com informações confirmadas.", [inbound])).toEqual([
-      "Olá! Posso ajudar com as informações do atendimento. O que você gostaria de saber?",
+      "Hi! I can help with the service information. What would you like to know?",
     ]);
   });
 });

@@ -187,7 +187,7 @@ describe("crm_find_and_book_appointment", () => {
     // resposta. O texto herdado da marcação avulsa mandava chamar
     // `crm_find_free_slots` outra vez — o laço que esta ferramenta veio desfazer.
     expect(String(r.mensagem)).not.toContain("crm_find_free_slots");
-    expect(String(r.mensagem)).toContain("desta mesma resposta");
+    expect(String(r.mensagem)).toContain("Offer the customer one of the options in `horarios` from this same response — don't call the lookup again.");
   });
 
   it("recusa de OUTRA natureza mantém o ensino dela — não vira 'ofereça um horário da lista'", async () => {
@@ -205,7 +205,7 @@ describe("crm_find_and_book_appointment", () => {
 
     expect(r.marcado).toBe(false);
     expect(r.motivo).toBe("agenda_tipo_desativado");
-    expect(String(r.mensagem)).toContain("Pergunte que outro atendimento serve");
+    expect(String(r.mensagem)).toContain("Ask which other service works, or say someone from the team will confirm.");
     expect(String(r.mensagem)).not.toContain("acabou de ficar indisponível");
   });
 
@@ -252,7 +252,7 @@ describe("crm_find_and_book_appointment", () => {
 
     expect(r.marcado).toBe(true);
     expect(r.agenda_externa_nunca_lida).toBe(true);
-    expect(String(r.mensagem)).toContain("O horário ficou RESERVADO");
+    expect(String(r.mensagem)).toContain("The time was RESERVED for this person, and nobody else can take it — but");
     expect(String(r.mensagem)).toContain("nunca foi sincronizada");
     expect(String(r.mensagem)).toContain("não afirme que está confirmado");
   });
@@ -267,7 +267,7 @@ describe("crm_find_and_book_appointment", () => {
 
     // Compromisso confirmado não produz `mensagem` nenhuma (ver `crmBookAppointment`):
     // a ressalva não pode depender de haver texto anterior para se pendurar.
-    expect(String(r.mensagem)).toContain("nunca foi sincronizada");
+    expect(String(r.mensagem)).toContain("This agent's external calendar has never been synced, so there may be appointments that don't show up here.");
     expect(String(r.mensagem).startsWith(" ")).toBe(false);
   });
 
@@ -331,7 +331,7 @@ describe("temFerramentaDeMarcacao (#831)", () => {
     ]);
     expect(soRemarca).not.toBeNull();
     // O bloco de consulta é o que NÃO manda marcar — é o que lhe cabe.
-    expect(soRemarca!).toContain("quem confirma");
+    expect(soRemarca!).toContain("a team member confirms the time.");
     expect(soRemarca!).not.toContain("nunca confirme sem checar");
     expect(soRemarca!).not.toContain("crm_book_appointment");
   });

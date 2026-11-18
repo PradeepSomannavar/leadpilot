@@ -34,7 +34,7 @@ describe("listarModelosDaOrganizacao", () => {
     expect(lista).toHaveLength(8);
     expect(lista.find((m) => m.slug === "catalogo_imobiliario")).toMatchObject({
       origem: "personalizado",
-      nome: "Catálogo imobiliário",
+      nome: "Real estate catalog",
       version: 3,
       secoes: 2,
       oculto: false,

@@ -138,7 +138,7 @@ describe("validarEscopoDaVersao — skill_names", () => {
     });
     expect(r).toEqual({ ok: false, campo: "skill_names", ausentes: ["agendamneto", "so-da-vizinha"] });
     if (r.ok) return;
-    expect(mensagemDoEscopo(r)).toContain("skills marcadas não existe mais");
+    expect(mensagemDoEscopo(r)).toContain("One of the checked skills no longer exists in this organization (");
   });
 });
 

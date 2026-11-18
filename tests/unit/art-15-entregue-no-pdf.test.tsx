@@ -213,9 +213,9 @@ describe("art. 15.º, n.º 1 — alínea a alínea no PDF", () => {
     // a), c), d) — preenchidas pelo responsável, vindo de settings.art15.
     expect(tudo).toContain("a) Finalidades:");
     expect(tudo).toContain("Atendimento ao cliente, gestão de pedidos e faturação.");
-    expect(tudo).toContain("c) Destinatários:");
+    expect(tudo).toContain("c) Recipients:");
     expect(tudo).toContain("Prestadores de serviços de alojamento e de envio de e-mail, dentro da UE.");
-    expect(tudo).toContain("d) Conservação:");
+    expect(tudo).toContain("d) Retention:");
     expect(tudo).toContain("5 anos depois do último contacto.");
 
     // e) — o texto fixo da lei (retificação, apagamento, oposição).
@@ -224,12 +224,12 @@ describe("art. 15.º, n.º 1 — alínea a alínea no PDF", () => {
     expect(tudo).toContain("artigos 16.º, 17.º, 18.º e 21.º do RGPD");
 
     // f) — do `autoridadeDeSupervisao` do PERFIL do país.
-    expect(tudo).toContain("f) Reclamação a uma autoridade de controlo");
-    expect(tudo).toContain("Comissão Nacional de Proteção de Dados (CNPD)");
+    expect(tudo).toContain("f) Complaint to a supervisory authority");
+    expect(tudo).toContain("National Data Protection Commission (CNPD)");
     expect(tudo).toContain("https://www.cnpd.pt");
 
     // h) — dos agentes de IA NO AR; arquivado, pausado e rascunho ficam fora.
-    expect(tudo).toContain("h) Decisões automatizadas");
+    expect(tudo).toContain("h) Automated decisions");
     expect(tudo).toContain("Agente de Atendimento");
     expect(tudo).not.toContain("Agente Arquivado");
     expect(tudo).not.toContain("Agente Pausado");
@@ -250,11 +250,11 @@ describe("art. 15.º, n.º 1 — alínea a alínea no PDF", () => {
     // O vazio repete o nome que a lei DO PAÍS dá ao papel (#2344): em Portugal
     // a alínea fala em "responsável pelo tratamento", não no controlador da LGPD.
     expect(
-      tudo.match(/não informado pelo responsável pelo tratamento/g),
+      tudo.match(/not provided by the responsável pelo tratamento/g),
       "as 3 alíneas vazias",
     ).toHaveLength(3);
     expect(tudo, "o vazio de Portugal não usa o vocabulário brasileiro").not.toContain(
-      "não informado pelo controlador",
+      "not provided by the controller",
     );
     // O vazio não pode virar mentira: nenhuma finalidade inventada.
     expect(tudo).not.toContain("Atendimento ao cliente");
@@ -295,18 +295,18 @@ describe("art. 15.º, n.º 1, al. h) — só o que o sistema sabe", () => {
   it("agente publicado com is_active:false em modo automático: diz que responde sozinho", async () => {
     banco.agentes = [agente({ id: "a1", name: "Agente de Atendimento" })];
     const h = alineaH(await coleta("PT"));
-    expect(h).toContain("Responde(m) automaticamente às suas mensagens 1 assistente(s) de IA: Agente de Atendimento.");
+    expect(h).toContain("1 AI assistant(s) automatically reply to your messages: Agente de Atendimento.");
     expect(h).not.toContain("Sugere(m)");
     // A frase que o automático desmente, e a afirmação que o sistema não sabe.
     expect(h).not.toContain("não decide por si só");
-    expect(h).not.toMatch(/^Sim\./);
+    expect(h).not.toMatch(/^Yes\./);
     expect(h).toContain("quem o informa é o controlador");
   });
 
   it("só modo assistido: a IA sugere e uma pessoa decide", async () => {
     banco.agentes = [agente({ id: "a2", name: "Agente Assistente", operation_mode: "assisted" })];
     const h = alineaH(await coleta("PT"));
-    expect(h).toContain("Sugere(m) respostas que uma pessoa revê e decide enviar 1 assistente(s) de IA: Agente Assistente.");
+    expect(h).toContain("1 AI assistant(s) suggest replies that a person reviews and decides to send: Agente Assistente.");
     expect(h).not.toContain("automaticamente");
   });
 
@@ -319,7 +319,7 @@ describe("art. 15.º, n.º 1, al. h) — só o que o sistema sabe", () => {
   it("nenhum agente no ar (pausado, arquivado, rascunho com is_active:true): não há assistente a responder", async () => {
     banco.agentes = banco.agentes.filter((a) => ["a3", "a4", "a5"].includes(a.id as string));
     const h = alineaH(await coleta("PT"));
-    expect(h).toBe("Não há assistente de IA a responder às suas mensagens nesta organização.");
+    expect(h).toBe("There's no AI assistant replying to your messages in this organization.");
     // Nada de afirmar ausência de definição de perfis ou de decisão: o sistema não sabe.
     expect(h).not.toMatch(/perfil|decisão/i);
   });

@@ -357,7 +357,7 @@ describe("recusaDeMotivoDoGanho — a lista do funil", () => {
       idioma: "en",
     });
     expect(recusa).toMatchObject({ codigo: "won_reason_invalid" });
-    expect(recusa?.mensagem).toContain("não está na lista");
+    expect(recusa?.mensagem).toContain("This win reason isn't on the pipeline's list.");
   });
 });
 

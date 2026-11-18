@@ -139,7 +139,7 @@ describe("painel de previsão em Métricas", () => {
     dados = { ...previsao(baldeDe("BRL", 100_000, 50_000)), truncado: true };
     const { unmount } = render(<PrevisaoPanel />);
     expect(screen.getByTestId("previsao-truncada").textContent).toContain(
-      "Os valores abaixo são parciais.",
+      "The values below are partial.",
     );
     unmount();
 

@@ -181,7 +181,7 @@ describe("o catálogo da loja chega ao acervo", () => {
     // cheia também. O que não pode é truncado virar versão ativa: o
     // `content_hash` do truncado faz a carga seguinte ser pulada por
     // "sem_mudanca", e aí ninguém mais percebe.
-    expect(worker).toContain("catálogo incompleto: página");
+    expect(worker).toContain("incomplete catalog: page ${pagina} failed (");
     expect(worker).toContain("catálogo maior que o teto desta carga");
     expect(worker).not.toMatch(/console\.warn\([^)]*página do catálogo falhou[\s\S]{0,200}break;/);
   });

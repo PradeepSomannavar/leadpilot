@@ -43,7 +43,7 @@ describe("avaliarDesqualificacao — só os 2 bloqueios técnicos/legais reais",
 
   it("'Ainda não posso investir' NÃO desqualifica mais (decisão 2026-08-25 — vira sinal de classe D)", () => {
     const r = avaliarDesqualificacao(
-      base({ customFields: { viable_investment_range: "Ainda não posso investir" } }),
+      base({ customFields: { viable_investment_range: "I can't invest yet" } }),
     );
     expect(r).toBeNull();
   });
@@ -209,7 +209,7 @@ describe("classificarLeadInicial — orquestração e precedência", () => {
   it("'Ainda não posso investir' força D mesmo com score alto — sinal forte do respondente vence o número", () => {
     const r = classificarLeadInicial(
       base({
-        customFields: { respondi_score: "90", viable_investment_range: "Ainda não posso investir" },
+        customFields: { respondi_score: "90", viable_investment_range: "I can't invest yet" },
       }),
     );
     expect(r).toEqual({ status: "classificado", classe: "D", percentual: 90 });

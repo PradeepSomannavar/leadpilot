@@ -339,7 +339,7 @@ describe("clone para outro funil: o dono vem da ORIGEM", () => {
     });
     expect(vi.mocked(emitLeadActivity)).toHaveBeenCalledWith(
       banco,
-      expect.objectContaining({ type: "lead_edited", reason: expect.stringContaining("sem responsável") }),
+      expect.objectContaining({ type: "lead_edited", reason: expect.stringContaining("no owner") }),
     );
   });
 

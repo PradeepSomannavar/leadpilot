@@ -370,7 +370,7 @@ describe("renderVetoDeVazamento — o veto ensina a SAÍDA, não só o problema"
 
   it("manda REESCREVER — um veto que só nega faz o modelo tentar de novo igual", () => {
     const texto = renderVetoDeVazamento(["webhook"]);
-    expect(texto).toMatch(/REESCREVA/);
+    expect(texto).toMatch(/REWRITE the SAME message swapping the technical term for its EFFECT on their life:/);
     expect(texto).toMatch(/em português de gente/);
   });
 

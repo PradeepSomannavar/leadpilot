@@ -70,7 +70,7 @@ function fixture() {
       conversation_id: null,
       data: {
         name: "Empresa de teste",
-        category: "Serviços",
+        category: "Services",
         phone: null,
         address: null,
         website: null,

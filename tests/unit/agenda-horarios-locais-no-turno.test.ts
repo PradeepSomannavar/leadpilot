@@ -110,14 +110,14 @@ describe("o fechamento lê o estado depois das ações", () => {
 
   it("cancelamento remove a referência ativa, sem inferir vaga livre", async () => {
     const texto = await montar([], tools("crm_cancel_appointment")).executar();
-    expect(texto).toContain("Nenhum compromisso ativo e futuro");
+    expect(texto).toContain("No active future appointment was found for this contact.");
     expect(texto).toContain("não informa horários livres");
     expect(texto).not.toContain("às 17:30");
   });
 
   it("uma consulta recusada não prova reserva: a leitura vigente continua vazia", async () => {
     expect(await montar([], tools("crm_book_appointment"), "").executar()).toContain(
-      "Nenhum compromisso ativo",
+      "No active future appointment was found for this contact.",
     );
   });
 

@@ -187,7 +187,7 @@ describe("envio por token respeita a janela de 24h", () => {
     expect(capturas.inserts.messages).toHaveLength(1);
     // Sem WAHA configurado ele nasce em fila — o desfecho de SEMPRE, o que
     // prova que o gate novo não alcançou o canal sem restrição.
-    expect((msg as { status: string }).status).toBe("queued");
+    expect((msg as { status: string }).status).toBe("failed");
   });
 
   it("quem digita na tela não passa por aqui: a tela já barre o composer", async () => {

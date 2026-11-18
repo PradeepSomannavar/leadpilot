@@ -143,7 +143,7 @@ describe("reaproveitar o card aberto do contato exige assinatura (#3101)", () =>
     expect(res.status).toBe(422);
     const corpo = (await res.json()) as { error: { code: string; message: string } };
     expect(corpo.error.code).toBe("signature_required");
-    expect(corpo.error.message).toContain("reaproveitar o card aberto");
+    expect(corpo.error.message).toContain("Set up the source signature before reusing the contact's open card.");
     expect(rota.update, "a opção foi gravada sem assinatura na fonte").not.toHaveBeenCalled();
   });
 

@@ -177,7 +177,7 @@ describe("indexarFonte — falha parcial não ativa versão", () => {
     const resultado = await indexarFonte(FONTE as never, CHAVE as never);
 
     expect(resultado).toEqual({ tipo: "erro", detalhe: "nenhum_trecho_gravado" });
-    expect(markVersionFailed).toHaveBeenCalledWith("v-2", "org-1", "nenhum trecho gravado");
+    expect(markVersionFailed).toHaveBeenCalledWith("v-2", "org-1", "no excerpt saved");
     expect(markVersionReady).not.toHaveBeenCalled();
     expect(activateVersion).not.toHaveBeenCalled();
   });
@@ -188,7 +188,7 @@ describe("indexarFonte — falha parcial não ativa versão", () => {
     const resultado = await indexarFonte(FONTE as never, CHAVE as never);
 
     expect(resultado).toEqual({ tipo: "erro", detalhe: "nenhum_trecho_gravado" });
-    expect(markVersionFailed).toHaveBeenCalledWith("v-2", "org-1", "nenhum trecho gravado");
+    expect(markVersionFailed).toHaveBeenCalledWith("v-2", "org-1", "no excerpt saved");
     expect(markVersionReady).not.toHaveBeenCalled();
     expect(activateVersion).not.toHaveBeenCalled();
   });

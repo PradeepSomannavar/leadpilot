@@ -95,7 +95,7 @@ describe("convite acompanha os dois caminhos", () => {
       renderToStaticMarkup(await Page({ params: Promise.resolve({ token }) })),
       "text/html",
     );
-    expect(doc.querySelectorAll("a")[0]?.textContent).toBe("Crear mi cuenta");
+    expect(doc.querySelectorAll("a")[0]?.textContent).toBe("Create my account");
     expect(doc.querySelectorAll("a")[1]?.textContent).toBe("¿Ya tienes cuenta? Iniciar sesión");
     expect(doc.body.textContent).toContain("Usa el correo");
     expect(doc.body.textContent).toContain("para unirte al equipo que te invitó");

@@ -1082,7 +1082,7 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
   "myaccount.google.com": {
     categoria: "CONSOLE",
     motivo:
-      "página do Google onde a PESSOA revoga o acesso que deu ao app (`/permissions`). A política de privacidade (`app/legal/privacy/page.tsx`) tem de apontar para ela — o Google exige que o texto diga como revogar, e o endereço é dele, não nosso.",
+      "page do Google onde a PESSOA revoga o acesso que deu ao app (`/permissions`). A política of privacidade (`app/legal/privacy/page.tsx`) tem de apontar para ela — o Google exige que o texto diga como revogar, e o endereço é dele, não nosso.",
   },
   "aistudio.google.com": {
     categoria: "CONSOLE",

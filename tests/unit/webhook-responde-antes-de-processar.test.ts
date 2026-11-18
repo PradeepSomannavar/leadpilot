@@ -514,7 +514,7 @@ describe("o cron reprocessa a entrada aceita que ficou no meio", () => {
     expect(arquivo()[0]).toMatchObject({ status: "dead", attempts: 2 });
     expect(avisos()).toHaveLength(1);
     expect(avisos()[0]).toMatchObject({ title: MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU.titulo });
-    expect(String(avisos()[0]!.body)).toContain("passou da janela");
+    expect(String(avisos()[0]!.body)).toContain("past the reprocessing window without finishing");
   });
 
   it("⭐ passou da janela com a mensagem já no CRM (só o fechamento falhou): fecha, sem aviso falso", async () => {
@@ -557,7 +557,7 @@ describe("o cron reprocessa a entrada aceita que ficou no meio", () => {
     expect(arquivo()[0]).toMatchObject({ status: "processed", error_message: "vencida_efeitos_sem_ia" });
     expect(avisos()).toHaveLength(1);
     expect(avisos()[0]).toMatchObject({ title: MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO.titulo });
-    expect(String(avisos()[0]!.body)).toMatch(/está no Inbox/);
+    expect(String(avisos()[0]!.body)).toMatch(/A customer wrote to the official number and the message is in the Inbox, but its processing stopped halfway and the deadline to resume it passed\./);
   });
 
   it("⭐ a linha que volta (o fechamento falhou) não repete auditoria, não lida nem aviso", async () => {
@@ -829,7 +829,7 @@ describe("o cron reprocessa a entrada aceita que ficou no meio", () => {
       severity: "critical",
       title: MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU.titulo,
     });
-    expect(String(avisos()[0]!.body)).toMatch(/^Um cliente escreveu para o número oficial/);
+    expect(String(avisos()[0]!.body)).toMatch(/^A customer wrote to the official number, but the message couldn't be saved, even after several attempts\./);
     // O número oficial não tem celular: quem lê é mandado ao painel do provedor.
     expect(String(avisos()[0]!.body)).toContain("painel do provedor");
     expect(String(avisos()[0]!.body)).toContain("marque-o como resolvido");

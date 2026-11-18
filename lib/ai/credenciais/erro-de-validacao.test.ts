@@ -45,7 +45,7 @@ describe("descreverErroDeValidacao", () => {
   it("código desconhecido não some: vira frase genérica COM o código", () => {
     const r = descreverErroDeValidacao("unknown_provider:foo");
     expect(r.chaveErrada).toBe(false);
-    expect(r.frase).toBe("Falha na validação (unknown_provider:foo).");
+    expect(r.frase).toBe("Validation failed (unknown_provider:foo).");
   });
 
   it("chave do Jev: diz QUEM recusou, e os outros provedores seguem com a frase comum", () => {

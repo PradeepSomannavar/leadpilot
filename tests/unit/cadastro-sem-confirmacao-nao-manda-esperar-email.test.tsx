@@ -78,7 +78,7 @@ describe("cadastro quando o provedor já abriu a sessão", () => {
     await preencherEEnviar();
 
     await waitFor(() =>
-      expect(screen.getByText(/Enviamos um link de confirmação/i)).toBeTruthy(),
+      expect(screen.getByText(/We sent a confirmation link to/i)).toBeTruthy(),
     );
     expect(replace).not.toHaveBeenCalled();
   });

@@ -260,7 +260,7 @@ describe("a chamada de ferramenta", () => {
     if (v.permitido) return;
     expect(v.motivo).toBe("indisponivel");
     if (v.motivo !== "indisponivel") return;
-    expect(v.detalhe).toMatch(/2 negócios abertos/);
+    expect(v.detalhe).toMatch(/contact with 2 open deals:/);
   });
 
   it("⚠️ SEM o resolvedor, RECUSA — dependência que falta não vira liberação", async () => {
@@ -302,7 +302,7 @@ describe("o que o modelo lê", () => {
     const fora = recusaParaOModelo(podeOperarNoFunil([FUNIL_A], FUNIL_B));
     expect(vazio).not.toBe(fora);
     // Acidente de configuração: aponta para quem resolve.
-    expect(vazio).toMatch(/configuração|cuida do sistema/i);
+    expect(vazio).toMatch(/Don't try another way — whoever looks after the system needs to enable it in the settings\./i);
     // Restrição deliberada: a configuração está certa e funcionou.
     expect(fora).toMatch(/não é da sua alçada|não alterar/i);
   });

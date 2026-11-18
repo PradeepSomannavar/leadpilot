@@ -142,7 +142,7 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
     expect(err.details).toMatchObject({
       conversa_que_continua: { id: CONVERSA_NOVA, nome: "Ana Vendedora", propria: true },
     });
-    expect(err.message).toMatch(/seu número/i);
+    expect(err.message).toMatch(/This conversation continues on your number, in another conversation with the same contact\./i);
     expect(err.message).toMatch(/Abra a conversa/i);
     // A regra do banco é consultada com a conversa e QUEM envia — nunca com id
     // vindo do corpo da requisição.
@@ -179,7 +179,7 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
 
     const err = await enviar();
 
-    expect(err.message).toMatch(/seu número/i);
+    expect(err.message).toMatch(/This conversation continues on your number, in another conversation with the same contact\./i);
     expect(err.details).toMatchObject({
       conversa_que_continua: { id: CONVERSA_NOVA, nome: null, propria: true },
     });
@@ -189,7 +189,7 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
     const err = await enviar();
 
     expect(err.status).toBe(409);
-    expect(err.message).toMatch(/número de outro atendente/i);
+    expect(err.message).toMatch(/This conversation is on another agent's number, and you have your own number\./i);
     expect(err.details).not.toHaveProperty("conversa_que_continua");
   });
 });

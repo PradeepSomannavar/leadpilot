@@ -92,7 +92,7 @@ describe("erros do Google são sanitizados no ponto que os persiste", () => {
       new Error("segredo interno maria.souza@exemplo.test"),
     );
     expect(mensagem).toBe(
-      "A leitura não terminou. Tente sincronizar novamente nas configurações.",
+      "The reading didn't finish. Try syncing again in the settings.",
     );
     expect(mensagem).not.toContain("@");
   });

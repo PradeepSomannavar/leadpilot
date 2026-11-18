@@ -155,7 +155,7 @@ describe("GET /api/v1/metrics/attendants — mediana e recorte por etiqueta", ()
     const res = await chamar(`${URL}&excluir_etiqueta=%20Fornecedor%20`);
     expect(res.status).toBe(200);
     expect((chamadas[0]?.args as { p_excluir_etiqueta: unknown }).p_excluir_etiqueta).toBe(
-      "Supplier",
+      "Fornecedor",
     );
   });
 

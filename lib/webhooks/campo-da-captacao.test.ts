@@ -32,7 +32,7 @@ describe("chaveCadastravel", () => {
 describe("rotuloSugerido", () => {
   it("troca _ por espaço e põe a primeira maiúscula", () =>
     expect(rotuloSugerido("servico_desejado")).toBe("Servico desejado"));
-  it("ignora _ à esquerda", () => expect(rotuloSugerido("_origem")).toBe("Source"));
+  it("ignora _ à esquerda", () => expect(rotuloSugerido("_origem")).toBe("Origem"));
   it("chave só de símbolos volta como veio", () => expect(rotuloSugerido("___")).toBe("___"));
 });
 

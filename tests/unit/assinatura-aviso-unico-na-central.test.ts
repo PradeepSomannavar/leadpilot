@@ -86,7 +86,7 @@ describe("a regra: 107 turnos, UM aviso", () => {
     // `run-model-call.ts` grava `${r.motivo}:${r.motivoDetalhe}`; o mapa era
     // consultado pela string inteira e todo aviso real dizia "sem motivo".
     const corpo = corpoDoAvisoDeAssinatura("falha:refresh_token_revoked");
-    expect(corpo).toContain("revogou o acesso da conta");
+    expect(corpo).toContain("OpenAI revoked the account's access — someone disconnected, or the token was changed outside of here");
     expect(corpo).not.toContain("sem motivo identificado");
     expect(corpoDoAvisoDeAssinatura("falha")).toContain("sem motivo identificado");
   });
@@ -155,7 +155,7 @@ describe("o aplicador: o item é UM na Central", () => {
     expect(desfecho).toBe("resolvido");
     expect(db.linha?.status).toBe("resolved");
     expect(db.linha?.id).toBe(idDoItem);
-    expect(String(db.linha?.body)).toContain("login da conta foi renovado");
+    expect(String(db.linha?.body)).toContain("the account's login was renewed and the AI is replying again.");
     // Fechar não cria um segundo item.
     expect(db.operacoes.filter((o) => o.tipo === "insert")).toHaveLength(1);
   });

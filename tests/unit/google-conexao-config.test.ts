@@ -102,7 +102,7 @@ describe("conexão do Google Ads", () => {
     linhas = [];
     expect(await updateGoogleAdsConnection(input)).toMatchObject({
       error: "erro_ao_gravar",
-      details: "conecte com o Google primeiro",
+      details: "connect with Google first",
     });
   });
   it.each(["agent", "viewer", "manager"])("papel %s não altera a conexão", async (role) => {

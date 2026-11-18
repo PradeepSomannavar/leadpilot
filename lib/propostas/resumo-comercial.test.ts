@@ -17,7 +17,7 @@ describe("gerarResumoComercial", () => {
   it("monta projeto + investimento + prazo + pagamento + validade", () => {
     const resumo = gerarResumoComercial(BASE);
     expect(resumo).toContain("Site catálogo de imóveis");
-    expect(resumo).toContain("20 dias úteis");
+    expect(resumo).toContain("20 business days");
     expect(resumo).toContain("50_50");
     expect(resumo).toContain("31/12/2026");
   });
@@ -30,7 +30,7 @@ describe("gerarResumoComercial", () => {
 
   it("prazo ausente não aparece como '0 dias úteis'", () => {
     const resumo = gerarResumoComercial({ ...BASE, prazoDiasUteis: null });
-    expect(resumo).not.toContain("0 dias úteis");
+    expect(resumo).not.toContain("0 business days");
     expect(resumo).toContain("Prazo: a combinar");
   });
 

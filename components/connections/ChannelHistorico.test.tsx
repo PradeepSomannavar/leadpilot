@@ -153,7 +153,7 @@ describe("ChannelHistorico", () => {
   it("nenhuma frase menciona o transporte", async () => {
     get.mockResolvedValue(resposta(true, { id: "i1", status: "previa", dias: 30, previa }));
     const { container } = tela();
-    await screen.findByText(/12 conversas/);
+    await screen.findByText(/12 conversations, 340 messages, 20 audios and 5 images/);
     expect(container.textContent).not.toMatch(new RegExp(["wa", "ha"].join(""), "i"));
   });
 });

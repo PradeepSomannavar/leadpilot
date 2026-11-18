@@ -118,18 +118,18 @@ describe("a tela de consentimento diz que o módulo GUARDA informação", () => 
   // fechar.
   it("a concessão de dados próprios aparece como guardar, não como abrir", () => {
     const frase = portasLegiveis(["dados.proprios"]);
-    expect(frase).toMatch(/guarda/i);
+    expect(frase).toMatch(/Stores its own records in this installation; doesn't read your data\./i);
     expect(frase).not.toMatch(/^Abre/);
   });
 
   it("com porta de navegação E dados, a frase diz as duas coisas", () => {
     const frase = portasLegiveis(["navigation.inbox", "dados.proprios"]);
     expect(frase).toMatch(/Conversations/);
-    expect(frase).toMatch(/guarda/i);
+    expect(frase).toMatch(/Opens Conversations and stores its own records in this installation; doesn't read your data\./i);
   });
 
   it("só navegação continua com a frase de sempre, sem mencionar guardar", () => {
     const frase = portasLegiveis(["navigation.inbox"]);
-    expect(frase).toBe("Opens Conversas; doesn't read your data.");
+    expect(frase).toBe("Opens Conversations; doesn't read your data.");
   });
 });

@@ -143,7 +143,7 @@ describe("TelefonesDaFicha — a mensagem do servidor chega à tela (#4242)", ()
     await adicionarNumero("912345678");
 
     const alerta = screen.getByRole("alert");
-    expect(alerta.textContent).toContain("formato E.164");
+    expect(alerta.textContent).toContain("Enter the phone in E.164 format, with the country code.");
     expect(alerta.textContent).not.toContain("DDD");
   });
 });

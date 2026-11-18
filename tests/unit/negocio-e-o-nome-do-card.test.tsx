@@ -243,7 +243,7 @@ describe("o funil chama o card de NEGÓCIO (#3811)", () => {
     const { container } = montarCard();
 
     const cartao = screen.getByRole("group", { name: /^Deal:/ });
-    expect(cartao.getAttribute("aria-label")).toBe(`Negócio: ${LEAD.title}`);
+    expect(cartao.getAttribute("aria-label")).toBe(`Business: ${LEAD.title}`);
     expect(screen.getByRole("button", { name: "Deal actions" })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/pipeline/i);
   });

@@ -76,7 +76,7 @@ describe("avisos na publicação", () => {
 
     expect(aviso).toHaveBeenCalledTimes(3);
     const mostrados = aviso.mock.calls.map((c) => c[0] as string);
-    expect(mostrados[0]).toContain("silêncio máximo");
+    expect(mostrados[0]).toContain("Without a “maximum silence”, the flow reaches EVERY contact silent for longer than the minimum — including those who disappeared months ago — and starts for all of them on the first sweep, one minute after publishing.");
     expect(mostrados[1]).toContain("Sem limite de repetições");
     expect(mostrados[2]).toContain("mensagem da equipe não zera essa conta");
   });
@@ -107,7 +107,7 @@ describe("avisos na publicação", () => {
     await publicar({ id: FLUXO, avisos: [TRES_AVISOS[1]] });
 
     expect(aviso).toHaveBeenCalledTimes(1);
-    expect(aviso.mock.calls[0]![0]).toContain("Sem limite de repetições");
+    expect(aviso.mock.calls[0]![0]).toContain("Without a repetition limit, the pause only SPACES OUT the restarts:");
   });
 
   it("resposta SEM o campo avisos (servidor antigo) não quebra nem inventa aviso", async () => {

@@ -232,7 +232,7 @@ describe("GET /pipelines/exportar", () => {
     const res = await GET(pedido());
 
     expect(res.status).toBe(409);
-    expect((await res.json()).error.message).toMatch(/sem etapas ativas/);
+    expect((await res.json()).error.message).toMatch(/There's a pipeline without active stages in this organization, and the pipelines blueprint doesn't create a board without columns\./);
     expect(h.audit).not.toHaveBeenCalled();
   });
 

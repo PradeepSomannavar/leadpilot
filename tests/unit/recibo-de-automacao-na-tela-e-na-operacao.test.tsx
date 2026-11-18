@@ -68,7 +68,7 @@ describe("o recibo protegido conserva uma causa útil para a tela e a operação
     const { texto, operacao } = await lerNosDoisLados(
       falhaDeExecucaoParaRecibo("call_webhook", erro),
     );
-    expect(texto).toContain("Não foi possível concluir a ação");
+    expect(texto).toContain("We couldn't complete the action.");
     expect(texto).toContain("Detalhe técnico: TypeError · ECONNRESET");
     expect(operacao[0]?.falhas).toEqual([{ acao: "call_webhook", erro: "ECONNRESET" }]);
     expect(texto).not.toContain(PESSOAL);

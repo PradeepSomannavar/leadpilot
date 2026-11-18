@@ -228,7 +228,7 @@ describe("trocarPlanoDaOrg", () => {
   });
 
   it("⭐ outra moeda (migration 9332): 422 plano_invalido, nem a empresa nem o dono trocam", async () => {
-    expect(await trocar("dolar")).toMatchObject({ ok: false, status: 422, code: "plano_invalido", message: "Escolha um plano na mesma moeda da assinatura atual." });
+    expect(await trocar("dolar")).toMatchObject({ ok: false, status: 422, code: "plano_invalido", message: "Choose a plan in the same currency as the current subscription." });
     expect(await trocar("dolar", "dono")).toMatchObject({ ok: false, status: 422, code: "plano_invalido" });
     expect(escritas()).toEqual([]);
   });

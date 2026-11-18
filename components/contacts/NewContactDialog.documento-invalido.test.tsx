@@ -51,7 +51,7 @@ describe("documento do contato: a tela valida no campo", () => {
     await usuario.tab();
 
     const erro = await screen.findByRole("alert");
-    expect(erro.textContent).toBe("CPF inválido");
+    expect(erro.textContent).toBe("invalid CPF");
     // O fio é o CAMPO: o erro nasce apontado por aria-describedby/aria-invalid.
     expect(campo.getAttribute("aria-invalid")).toBe("true");
     expect(campo.getAttribute("aria-describedby")).toBe("cpf-erro");

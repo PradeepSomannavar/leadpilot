@@ -385,7 +385,7 @@ describe("troca de e-mail de membro", () => {
   it("(a) sem nome no cadastro, o aviso diz 'uma pessoa da equipe' — nunca cai para o e-mail", async () => {
     const { insercoes } = adminFalso({ nome: null });
     await pedir("novo@exemplo.com");
-    expect(String(insercoes[0]!.body)).toContain("uma pessoa da equipe");
+    expect(String(insercoes[0]!.body)).toContain("a team member");
     expect(String(insercoes[0]!.body)).not.toContain("@");
   });
 

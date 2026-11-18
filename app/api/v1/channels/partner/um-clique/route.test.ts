@@ -160,7 +160,7 @@ it("recusa do fluxo sai com o status e a frase traduzida", async () => {
     erro: "connection_cancelled",
   });
   expect(r.status).toBe(422);
-  expect((await r.json()).error.message).toBe("La conexión se canceló en la ventana de Meta.");
+  expect((await r.json()).error.message).toBe("The connection was canceled in the Meta window.");
   expect(h.audit).not.toHaveBeenCalled();
 });
 

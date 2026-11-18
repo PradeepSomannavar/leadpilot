@@ -31,7 +31,7 @@ describe('description — o critério da etapa, escrito por quem montou o funil'
   });
 
   it('a ferramenta crm_list_stages anuncia o campo na descrição', () => {
-    expect(crmListStages.description).toContain('description (o criterio da etapa');
+    expect(crmListStages.description).toContain('Lists a pipeline\'s active stages, in board order, with id, name, slug, position, is_won/is_lost, win_probability (win probability 0-100 or null when the stage wasn\'t calibrated), expected_duration_hours (cooling window in HOURS, or null when the stage uses the 24 h default), description (the stage\'s criterion:');
   });
 });
 

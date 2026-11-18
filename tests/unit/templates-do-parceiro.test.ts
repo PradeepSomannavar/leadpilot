@@ -398,7 +398,7 @@ describe("subir a imagem e ver a prévia", () => {
     // isso antes poupa o ciclo de revisão inteiro.
     const fonte = readFileSync("components/connections/PreviaDaDefinicao.tsx", "utf8");
     expect(fonte).toMatch(/faltando/);
-    expect(fonte).toMatch(/numeração é sequencial/);
+    expect(fonte).toMatch(/Numbering is sequential and the platform rejects it when there's a gap\./);
   });
 
   it("as variáveis aparecem COMO variáveis, não substituídas", () => {

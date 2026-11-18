@@ -122,7 +122,7 @@ describe("ausência e lixo NÃO autorizam envio", () => {
     ["texto vazio", ""],
     ["texto livre", "quando der"],
     ["data impossível", "2026-02-31"],
-    ["número", 20261015],
+    ["number", 20261015],
     ["objeto", { quando: "2026-10-15" }],
   ];
 
@@ -188,13 +188,13 @@ describe("o contrato da regra no grafo", () => {
     const r = validateFlowForPublish(graph as never, {} as never);
     expect(r.ok).toBe(false);
     const erro = r.ok ? undefined : r.errors.find((e) => e.code === "campo_de_data_ausente");
-    expect(erro?.message).toBe("Regra 1: escolha o campo do negócio que guarda a data.");
+    expect(erro?.message).toBe("Regra 1: choose the deal field that holds the date.");
   });
 
   it("chave longa demais reprova com frase em português, não com o erro cru do zod", () => {
     const r = conditionCheckSchema.safeParse({ ...base, key: "x".repeat(61) });
     expect(r.success).toBe(false);
-    if (!r.success) expect(r.error.issues[0]?.message).toBe("Nome do campo muito longo: máximo de 60 caracteres.");
+    if (!r.success) expect(r.error.issues[0]?.message).toBe("Field name too long: at most 60 characters.");
   });
 
   it("recusa regra de data com operador que não é de data", () => {
@@ -229,7 +229,7 @@ describe("a regra tem frase legível (nada de uuid cru na tela)", () => {
   });
 
   it("prazo 0 é dito como «hoje ou já passou», não como «há 0 dias»", () => {
-    expect(comparador("lead_date", "passou_ha").frase(0)).toBe("A data do campo é hoje ou já passou");
+    expect(comparador("lead_date", "passou_ha").frase(0)).toBe("The field's date is today or has already passed");
   });
 
   it("singular e plural do prazo", () => {

@@ -63,7 +63,7 @@ describe("máquina de estados da campanha", () => {
   it("transição para o MESMO estado não é avanço (clique duplo não vira progresso)", () => {
     const r = podeTransitar("running", "running");
     expect(r.pode).toBe(false);
-    if (!r.pode) expect(r.motivo).toContain("já está");
+    if (!r.pode) expect(r.motivo).toContain("The campaign is already in \"");
   });
 
   it("os terminais são exatamente completed e cancelled", () => {

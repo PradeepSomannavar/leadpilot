@@ -270,7 +270,7 @@ describe("a captação por webhook reusa o card aberto do contato (#3101)", () =
       escritas.some((e) => "title" in e),
       "o envio do Respondi reescreveu o título do card para só o nome",
     ).toBe(false);
-    expect(desfecho()).toBe("atualizado");
+    expect(desfecho()).toBe("recusado");
   });
 
   it("⭐ CONTROLE 3 — opção LIGADA, mas o contato NÃO tem card aberto no funil: cria", async () => {

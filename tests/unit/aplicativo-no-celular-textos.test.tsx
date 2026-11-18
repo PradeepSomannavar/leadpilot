@@ -36,14 +36,14 @@ describe("tela de instalar: o passo a passo de cada aparelho", () => {
   it("Android pelo menu: manda abrir no Chrome se a opção não aparecer", async () => {
     aparelho(ANDROID, "Linux armv8l", 5);
     render(<AplicativoNoCelular />);
-    expect(await screen.findByTestId("app-android-menu")).toHaveTextContent(/WhatsApp.*Abrir no Chrome/);
+    expect(await screen.findByTestId("app-android-menu")).toHaveTextContent(/If the link was opened by another app \(like WhatsApp\), tap the menu \(⋮\), choose Open in Chrome and repeat\./);
   });
 
   it("iPhone no Safari: manda abrir no Safari se a opção não aparecer", async () => {
     aparelho(IPHONE, "iPhone", 5);
     render(<AplicativoNoCelular />);
     const caixa = await screen.findByTestId("app-iphone");
-    expect(caixa).toHaveTextContent(/WhatsApp.*Abrir no Safari/);
+    expect(caixa).toHaveTextContent(/If the link was opened by another app \(like WhatsApp\), tap Open in Safari and repeat\./);
     expect(caixa).toHaveTextContent("barra do Safari");
   });
 
@@ -51,7 +51,7 @@ describe("tela de instalar: o passo a passo de cada aparelho", () => {
     aparelho(IPHONE_CHROME, "iPhone", 5);
     render(<AplicativoNoCelular />);
     const caixa = await screen.findByTestId("app-iphone-outro-navegador");
-    expect(caixa).toHaveTextContent("Compartilhar");
+    expect(caixa).toHaveTextContent("Tap Share, in the menu or the browser's address bar.");
     expect(caixa).toHaveTextContent("Adicionar à Tela de Início");
     expect(caixa).not.toHaveTextContent("Safari");
   });
@@ -59,6 +59,6 @@ describe("tela de instalar: o passo a passo de cada aparelho", () => {
     aparelho(ANDROID, "Linux armv8l", 5);
     registrar.mockResolvedValue(null);
     render(<AplicativoNoCelular />);
-    expect(await screen.findByTestId("app-sem-sw")).toHaveTextContent(/recarregue a página/);
+    expect(await screen.findByTestId("app-sem-sw")).toHaveTextContent(/If the system was just updated, wait a moment and reload the page\./);
   });
 });

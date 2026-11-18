@@ -74,7 +74,7 @@ describe("update_lead_state com uma frase que não diz nada", () => {
 
     expect(upserts[0]?.[4]).toBeNull(); // next_action
     expect(upserts[0]?.[5]).toBe(false); // reescreveu a proposta?
-    expect(r.ok && r.message).toContain("NÃO foi gravada");
+    expect(r.ok && r.message).toContain("The next action was NOT saved:");
   });
 
   it("o resto da chamada vale: o estágio avança mesmo com a frase vazia", async () => {
@@ -121,7 +121,7 @@ describe("a descrição do campo ensina o modelo", () => {
     ).shape;
     const descricao = shape.next_action?.description ?? "";
 
-    expect(descricao).toContain("até quando"); // o que faz a frase ser concreta
+    expect(descricao).toContain("concrete next action agreed with the lead (what and by when; e.g.:"); // o que faz a frase ser concreta
     expect(descricao).toContain("não é próxima ação");
     expect(descricao).toContain("não envie este campo");
   });

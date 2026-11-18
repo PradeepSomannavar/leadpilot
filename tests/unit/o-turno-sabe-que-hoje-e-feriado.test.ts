@@ -73,7 +73,7 @@ describe("feriadoNacionalNoTurno — hoje e amanhã, no fuso da organização", 
     expect(f).not.toBeNull();
     expect(f?.hoje).toBe(false);
     expect(f?.amanha).toBe(false);
-    expect(blocoDoFeriado(f)).toContain("NÃO são feriados nacionais");
+    expect(blocoDoFeriado(f)).toContain("and tomorrow (05/11/2026) are NOT national holidays in Brazil.");
   });
 
   it("O FUSO MANDA NA DATA: 21h30 de 02/11 em São Paulo já é 03/11 em UTC", () => {

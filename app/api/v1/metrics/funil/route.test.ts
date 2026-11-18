@@ -295,7 +295,7 @@ describe("GET /api/v1/metrics/funil", () => {
     };
     expect(contra.turnos?.p50).toBe(6);
     expect(contra.opt_outs?.quantidade).toBe(2);
-    expect(contra.nota).toContain("turnos até o desfecho");
+    expect(contra.nota).toContain("the conversion rate is published together with the cost of pushing it — turns until the outcome and opt-outs.");
 
     expect(corpo.truncado).toBe(false);
     expect(corpo.vazio).toBeNull();
@@ -481,7 +481,7 @@ describe("GET /api/v1/metrics/funil", () => {
     const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
 
     const vazio = corpo.vazio as { motivo: string } | null;
-    expect(vazio?.motivo).toContain("sem dado");
+    expect(vazio?.motivo).toContain("This is 'no data', not 'zero conversion' — the rate stays null until a sample arrives.");
     expect((corpo.conversao as { etapas: unknown[] }).etapas).toEqual([]);
     expect((corpo.dias_ate_fechar as { mediana: number | null }).mediana).toBeNull();
     expect((corpo.origem as { linhas: unknown[] }).linhas).toEqual([]);
@@ -506,7 +506,7 @@ describe("GET /api/v1/metrics/funil", () => {
     const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
     const contra = corpo.contra_metrica as { turnos: unknown; nota: string };
     expect(contra.turnos).toBeNull();
-    expect(contra.nota).toContain("não medida");
+    expect(contra.nota).toContain("Counter-metric not measured in this response:");
     expect(temNaN(corpo)).toBe(false);
   });
 

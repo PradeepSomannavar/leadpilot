@@ -54,7 +54,7 @@ describe("SkillsDoAgente", () => {
 
   it("lista vazia é dita na tela: o agente não carrega skill nenhuma", () => {
     montar([]);
-    expect(screen.getByTestId("skills-nenhuma-marcada").textContent).toContain("nem as de plataforma");
+    expect(screen.getByTestId("skills-nenhuma-marcada").textContent).toContain("this agent loads no skills at all, not even the platform ones.");
     // A exceção que o runtime cumpre (`skillsPuxadasPeloRoteiro`): a tela não pode
     // prometer "nenhuma" e o roteiro injetar a skill que ele nomeia.
     expect(screen.getByTestId("skills-nenhuma-marcada").textContent).toContain("roteiro de atendimento");
@@ -63,7 +63,7 @@ describe("SkillsDoAgente", () => {
 
   it("nome marcado que não existe mais aparece sinalizado e desmarca a um clique", () => {
     const { onChange } = montar(["agendamento", "skill-renomeada"]);
-    expect(screen.getByTestId("skill-skill-renomeada-inexistente").textContent).toContain("não existe mais");
+    expect(screen.getByTestId("skill-skill-renomeada-inexistente").textContent).toContain("selected, but it no longer exists — unselect it to save again");
     fireEvent.click(screen.getByTestId("skill-skill-renomeada"));
     expect(onChange).toHaveBeenCalledWith(["agendamento"]);
   });

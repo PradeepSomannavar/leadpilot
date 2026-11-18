@@ -111,7 +111,7 @@ describe("o handler recusa sozinho (cliente MCP externo que chama direto)", () =
       },
       { ...ctx, supabase } as never,
     );
-    expect(r).toEqual({ error: "Propostas estão desligadas nesta organização." });
+    expect(r).toEqual({ error: "Proposals are turned off in this organization." });
     expect(insert).not.toHaveBeenCalled();
   });
 });

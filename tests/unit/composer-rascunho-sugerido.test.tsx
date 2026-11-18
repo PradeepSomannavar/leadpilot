@@ -135,7 +135,7 @@ describe("Composer + rascunho sugerido", () => {
     });
 
     expect(screen.getByLabelText(/Message/i)).toHaveValue("");
-    expect(screen.getByTestId("aviso-rascunho")).toHaveTextContent(/expirou/i);
+    expect(screen.getByTestId("aviso-rascunho")).toHaveTextContent(/The suggested text expired\./i);
     expect(sendMock).not.toHaveBeenCalled();
   });
 

@@ -140,7 +140,7 @@ describe("a tela, ao lado do interruptor", () => {
   it("sim + interruptor desligado: diz quando foi a última e sugere ligar", () => {
     render(<FormularioDeComportamento inicial={DESLIGADO} assinatura={SIM} />);
     const bloco = screen.getByTestId("assinatura-das-entregas").textContent;
-    expect(bloco).toContain("chegaram assinadas: sim (última em 06/10/2026, 09:00)");
+    expect(bloco).toContain("The latest WhatsApp deliveries arrived signed: yes (last one on 06/10/2026, 09:00).");
     expect(bloco).toContain("You can turn it on: WhatsApp already signs.");
   });
 
@@ -159,7 +159,7 @@ describe("a tela, ao lado do interruptor", () => {
       />,
     );
     const bloco = screen.getByTestId("assinatura-das-entregas").textContent;
-    expect(bloco).toContain("chegaram assinadas: não.");
+    expect(bloco).toContain("The latest WhatsApp deliveries arrived signed: no.");
     expect(bloco).toContain("Last signed: 05/10/2026, 08:00.");
     expect(bloco).toContain("Last unsigned: 06/10/2026, 10:00.");
     expect(bloco).not.toContain("Pode ligar");

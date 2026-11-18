@@ -99,7 +99,7 @@ describe('validarArquivamento', () => {
     // Mandar "eleja outro padrão" para quem só tem um funil é um beco sem saída.
     const soUm = [funis[0]!];
     const r = validarArquivamento(soUm, 'f1', semDependencia);
-    expect(r.ok === false && r.erro).toMatch(/único/i);
+    expect(r.ok === false && r.erro).toMatch(/«Orders» is the only active pipeline\./i);
   });
 
   /**
@@ -113,7 +113,7 @@ describe('validarArquivamento', () => {
     expect(r.ok).toBe(false);
     const erro = r.ok === false ? r.erro : '';
     expect(erro).toMatch(/client pipeline/);
-    expect(erro).toMatch(/Marque OUTRO funil como funil de clientes/);
+    expect(erro).toMatch(/Mark ANOTHER pipeline as the client pipeline before archiving this one\./);
     // O nome vem como {nome}: quem devolve à tela é quem traduz e preenche.
     expect(erro).toContain('{nome}');
   });
@@ -153,13 +153,13 @@ describe('podeExcluirDeVez', () => {
   it('recusa excluir funil com negócios, oferecendo arquivar', () => {
     const r = podeExcluirDeVez(funis, 'f2', { ...semDependencia, negocios: 3 });
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erro).toMatch(/arquiv/i);
+    expect(r.ok === false && r.erro).toMatch(/Archive/i);
   });
 
   it('funil ATIVO com negócios → segue mandando arquivar, que é a porta certa de quem tem lista viva', () => {
     const r = podeExcluirDeVez(funis, 'f2', { ...semDependencia, negocios: 3 });
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erro).toMatch(/Arquive em vez de excluir/);
+    expect(r.ok === false && r.erro).toMatch(/Archive instead of deleting — the pipeline leaves the list and nothing is lost\./);
   });
 
   /**
@@ -174,7 +174,7 @@ describe('podeExcluirDeVez', () => {
     expect(r.ok).toBe(false);
     const erro = r.ok === false ? r.erro : '';
     expect(erro).not.toMatch(/Arquive em vez de excluir/);
-    expect(erro).toMatch(/já está no arquivo/i);
+    expect(erro).toMatch(/It's already archived, so archiving again doesn't solve it:/i);
     expect(erro).toMatch(/tire-o do arquivo/i);
     expect(erro).toMatch(/3 negócios/);
   });

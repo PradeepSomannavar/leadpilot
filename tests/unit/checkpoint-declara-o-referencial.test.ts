@@ -54,7 +54,7 @@ describe("a instrução do checkpoint declara O QUANDO da próxima ação", () =
   it("a declaração obrigatória do turno continua dentro da instrução", () => {
     // Guarda contra o conserto quebrar o que já estava certo: `declaracao-do-turno`
     // exige que DECLARACAO_INSTRUCTION esteja aqui, e a concatenação é posicional.
-    expect(CHECKPOINT_INSTRUCTION).toContain("Sem texto fora do JSON.");
+    expect(CHECKPOINT_INSTRUCTION).toContain("No text outside the JSON.");
     expect(CHECKPOINT_INSTRUCTION).toContain('"next_action"');
   });
 });

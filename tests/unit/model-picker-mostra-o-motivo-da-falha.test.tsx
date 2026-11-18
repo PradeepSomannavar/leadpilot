@@ -34,7 +34,7 @@ describe("seletor de modelo mostra por que a lista não veio", () => {
     renderizar("openai-assinatura");
 
     const aviso = await screen.findByRole("alert");
-    expect(aviso.textContent).toContain("A conta continua conectada");
+    expect(aviso.textContent).toContain("The account is still connected; try again or reconnect it in AI › Credentials.");
     expect(aviso.textContent).toContain("(http_403)");
     expect(screen.getByRole("textbox", { name: "Model" })).toBeTruthy();
   });
@@ -46,7 +46,7 @@ describe("seletor de modelo mostra por que a lista não veio", () => {
     renderizar("openai-assinatura");
 
     const aviso = await screen.findByRole("alert");
-    expect(aviso.textContent).toContain("Conecte a assinatura do ChatGPT em IA › Credenciais");
+    expect(aviso.textContent).toContain("Connect the ChatGPT subscription in AI › Credentials to list the models.");
   });
 
   it("falha de outro provedor: avisa sem falar de assinatura", async () => {
@@ -56,7 +56,7 @@ describe("seletor de modelo mostra por que a lista não veio", () => {
     renderizar("openrouter");
 
     const aviso = await screen.findByRole("alert");
-    expect(aviso.textContent).toContain("Não consegui carregar a lista de modelos");
+    expect(aviso.textContent).toContain("Couldn't load the model list.");
     expect(aviso.textContent).not.toContain("assinatura");
   });
 

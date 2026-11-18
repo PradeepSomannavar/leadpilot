@@ -56,7 +56,7 @@ import {
 
 const ETAPA: EtapaAberta = {
   id: "et1",
-  nome: "Orçamento enviado",
+  nome: "Quote sent",
   funil: "Comercial",
   primeira: false,
 };

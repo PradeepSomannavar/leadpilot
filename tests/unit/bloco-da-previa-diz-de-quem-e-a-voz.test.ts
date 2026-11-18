@@ -59,7 +59,7 @@ describe("bloco do modo de prévia — assisted fala como o atendente", () => {
 
   it("o assisted proíbe falar como IA e proíbe propor passar o atendimento", () => {
     const bloco = blocoDoModoDePrevia("assisted");
-    expect(bloco).toContain("Não fale como assistente nem como IA");
+    expect(bloco).toContain("Don't speak as an assistant or as an AI, don't say you'll notify, call or transfer to someone, and don't propose handing off the conversation.");
     expect(bloco).toContain("não diga que vai avisar, chamar ou transferir");
     expect(bloco).toContain("não proponha passar o atendimento");
   });
@@ -67,7 +67,7 @@ describe("bloco do modo de prévia — assisted fala como o atendente", () => {
   it("a garantia de que NADA é enviado sobrevive à separação", () => {
     // O bloco novo não pode ter perdido o "nenhum envio real acontece" — é o que
     // impede o rascunho de virar promessa de envio ao cliente.
-    expect(blocoDoModoDePrevia("assisted")).toContain("Nenhum envio real acontece");
+    expect(blocoDoModoDePrevia("assisted")).toContain("No real send happens.");
     expect(blocoDoModoDePrevia("assisted")).toContain("nunca diga que executou uma proposta");
   });
 });

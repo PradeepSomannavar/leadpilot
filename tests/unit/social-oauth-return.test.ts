@@ -32,7 +32,7 @@ describe("social OAuth return", () => {
       createHash("sha256").update(script).digest("base64"),
     );
     expect(html).not.toContain("connect_token");
-    expect(html).toContain("Voltando para suas conexões…");
+    expect(html).toContain("Going back to your connections…");
     expect(html).toContain("Marca &lt;b&gt;&amp; Cia&lt;/b&gt;");
     expect(html).not.toContain("<b>");
   });

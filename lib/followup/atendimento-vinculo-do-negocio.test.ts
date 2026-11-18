@@ -344,7 +344,7 @@ describe("(b) dois cards abertos: escolha obrigatória, sem default silencioso",
     });
     const estado = await carregar(banco.pool);
     const bloco = renderBlocoDeAtendimento(estado!);
-    expect(bloco).toContain("2 negócios abertos");
+    expect(bloco).toContain("This contact has 2 open deals (Viagem Chile, Viagem Bahia) and this run isn't linked to one yet:");
     expect(bloco).toContain("Viagem Chile");
     expect(bloco).toContain("Viagem Bahia");
     expect(bloco).toContain("não pergunte");
@@ -489,7 +489,7 @@ describe("(zero cards) o passo diz o que fazer quando não há negócio aberto",
     const estado = await carregar(banco.pool);
     expect(estado!.negocio).toEqual({ tipo: "nenhum" });
     const bloco = renderBlocoDeAtendimento(estado!);
-    expect(bloco).toContain("não tem negócio aberto");
+    expect(bloco).toContain("This contact has no open deal:");
 
     await responder(banco.pool, estado!, "Cancun");
     expect(banco.sqls.some((s) => /update crm_leads/.test(s))).toBe(false);

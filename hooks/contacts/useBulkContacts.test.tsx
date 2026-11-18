@@ -43,14 +43,14 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("toast do lote parcial", () => {
   it("1 e 1: singular dos dois lados", async () => {
-    expect(await rodar(1, 1)).toBe("1 atualizado, 1 recusado.");
+    expect(await rodar(1, 1)).toBe("1 updated, 1 rejected.");
   });
 
   it("2 e 3: plural dos dois lados", async () => {
-    expect(await rodar(2, 3)).toBe("2 atualizados, 3 recusados.");
+    expect(await rodar(2, 3)).toBe("2 updated, 3 rejected.");
   });
 
   it("0 e 1: zero leva o plural", async () => {
-    expect(await rodar(0, 1)).toBe("0 atualizados, 1 recusado.");
+    expect(await rodar(0, 1)).toBe("0 updated, 1 rejected.");
   });
 });

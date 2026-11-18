@@ -99,7 +99,7 @@ describe("o passo do telefone pergunta como a pessoa já usa o número", () => {
   it("abre com a pergunta e as três formas, não com o código", () => {
     montar();
 
-    expect(screen.getByText(/como você já usa esse número/i)).toBeTruthy();
+    expect(screen.getByText(/How do you already use that number\?/i)).toBeTruthy();
     expect(screen.getByTestId("forma-qr")).toBeTruthy();
     expect(screen.getByTestId("forma-oficial")).toBeTruthy();
     expect(screen.getByTestId("forma-parceiro")).toBeTruthy();
@@ -158,7 +158,7 @@ describe("o passo do telefone pergunta como a pessoa já usa o número", () => {
 
     // A pergunta volta inteira. Se a escolha fosse gravada em vez de viver em
     // memória, não haveria como desfazê-la — e o passo já estaria "cumprido".
-    await waitFor(() => expect(screen.getByText(/como você já usa esse número/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/How do you already use that number\?/i)).toBeTruthy());
     expect(screen.getByTestId("forma-qr")).toBeTruthy();
   });
 
@@ -180,7 +180,7 @@ describe("o passo do telefone pergunta como a pessoa já usa o número", () => {
     // recém-feita este é o estado NORMAL, e a hora de dizer isso é antes de a
     // pessoa ir buscar três credenciais no painel — não depois de conectar.
     await waitFor(() =>
-      expect(screen.getByText(/ainda não está pronto para RECEBER/i)).toBeTruthy(),
+      expect(screen.getByText(/This server isn't ready to RECEIVE through this path yet\./i)).toBeTruthy(),
     );
   });
 

@@ -170,7 +170,7 @@ describe("leitura que falha não pode ter a cara de memória vazia", () => {
       "I couldn't read the version history right now.",
     );
     expect(screen.getByTestId("memoria-aprendizados-falha").textContent).toContain(
-      "Não consegui ler os aprendizados agora.",
+      "I couldn't read the learnings right now.",
     );
     expect(screen.getByTestId("memoria-tentar-de-novo")).not.toBeNull();
   });

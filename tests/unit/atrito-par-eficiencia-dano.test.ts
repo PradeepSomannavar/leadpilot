@@ -139,7 +139,7 @@ describe("regra 3.3 — nenhuma eficiência é publicada sozinha", () => {
     const p90 = iguais
       .find((p) => p.chave === "custo_humano")
       ?.danos.find((d) => d.chave === "espera_humana_p90_s");
-    expect(p90?.nota).toMatch(/poucas esperas/i);
+    expect(p90?.nota).toMatch(/there are too few measured waits in the period for the two to diverge\./i);
 
     // E quando diferem, a nota volta a ser a que explica o próprio p90.
     const p90Diferente = pares
@@ -271,7 +271,7 @@ describe("repetição e espera (Fase 3)", () => {
       .find((p) => p.chave === "automacao")!
       .danos.find((d) => d.chave === "taxa_de_repergunta")!;
     expect(dano.nota).toMatch(/Floor/i);
-    expect(dano.nota).toMatch(/escapa/i);
+    expect(dano.nota).toMatch(/Only counts the near-literal repeated question — rephrased in other words, it escapes this metric\./i);
   });
 
   it("a espera calada é dano do CUSTO HUMANO e traz a régua no rótulo", () => {

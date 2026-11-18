@@ -62,13 +62,13 @@ const PRONTA = {
 
 describe("tituloDoAviso", () => {
   it("nomeia a proposta e o cliente", () => {
-    expect(tituloDoAviso("Site catálogo", "Maria")).toBe("Proposta «Site catálogo» de Maria está pronta para revisão");
+    expect(tituloDoAviso("Site catálogo", "Maria")).toBe("Proposal «Site catálogo» for Maria is ready for review");
   });
   it("sem cliente, só a proposta", () => {
-    expect(tituloDoAviso("Site catálogo", null)).toBe("Proposta «Site catálogo» está pronta para revisão");
+    expect(tituloDoAviso("Site catálogo", null)).toBe("Proposal «Site catálogo» is ready for review");
   });
   it("corta título enorme em 80 caracteres", () => {
-    expect(tituloDoAviso("x".repeat(300), null)).toBe(`Proposta «${"x".repeat(80)}» está pronta para revisão`);
+    expect(tituloDoAviso("x".repeat(300), null)).toBe(`Proposal «${"x".repeat(80)}» is ready for review`);
   });
 });
 
@@ -84,7 +84,7 @@ describe("avisarQuePropostaPrecisaDeRevisao", () => {
       organization_id: "org-1",
       kind: "proposta_pronta_para_revisao",
       severity: "warn",
-      title: "Proposta «Site catálogo» de Maria está pronta para revisão",
+      title: "Proposal «Site catálogo» for Maria is ready for review",
       ref_kind: "proposal",
       ref_id: "prop-1",
       status: "open",

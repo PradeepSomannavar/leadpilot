@@ -214,7 +214,7 @@ describe("#3732 — a carteira registra o número que mudou", () => {
         conversationId: "conv-1",
         contactId: CONTATO,
         tipo: "conversation_transferred",
-        motivo: "Continua pelo número de Bruno Vendedor",
+        motivo: "Continues through Bruno Vendedor's number",
         payload: { numero_anterior: "numero-a", numero_novo: "numero-b" },
       }),
     );

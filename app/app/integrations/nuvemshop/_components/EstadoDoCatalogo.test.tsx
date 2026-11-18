@@ -94,7 +94,7 @@ describe("estado do catálogo na tela da Nuvemshop", () => {
     montar(<EstadoDoCatalogo podePreparar />);
 
     const vazio = screen.getByTestId("catalogo-vazio");
-    expect(vazio.textContent).toContain("ainda não foi preparado");
+    expect(vazio.textContent).toContain("The catalog hasn't been prepared yet.");
     // O que NÃO pode estar escrito: a conclusão errada que a issue relata.
     expect(vazio.textContent?.toLowerCase()).not.toMatch(/quebrad|falh|erro/);
   });
@@ -105,7 +105,7 @@ describe("estado do catálogo na tela da Nuvemshop", () => {
     montar(<EstadoDoCatalogo podePreparar />);
 
     const erro = screen.getByTestId("catalogo-erro-leitura");
-    expect(erro.textContent).toContain("Não consegui ler o estado do catálogo agora");
+    expect(erro.textContent).toContain("I couldn't read the catalog status right now.");
     expect(erro.textContent?.toLowerCase()).not.toMatch(/quebrad/);
   });
 

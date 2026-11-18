@@ -110,7 +110,7 @@ it("#2335 — a sessão mudou em outra aba: AVISA, sem refresh silencioso nem re
 
   await waitFor(() => expect(mocks.aviso).toHaveBeenCalledOnce());
   const [mensagem, opcoes] = mocks.aviso.mock.calls[0]!;
-  expect(mensagem).toContain("organização diferente da sessão");
+  expect(mensagem).toContain("This tab is on a different organization than the session.");
   expect(mensagem).toContain("(A → B)");
   expect(opcoes.id).toBe("org-divergente");
   expect(opcoes.action.label).toBe("Reload");

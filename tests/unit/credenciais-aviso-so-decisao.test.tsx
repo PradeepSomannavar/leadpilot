@@ -150,7 +150,7 @@ describe("tela de Credenciais — o aviso de que falta a IA principal", () => {
   it("só a chave do Jev e nenhuma IA na instalação: avisa", async () => {
     ambiente([]);
     await abrir([JEV]);
-    expect(screen.getByTestId("aviso-so-decisao")).toHaveTextContent(/falta a chave da sua IA principal/);
+    expect(screen.getByTestId("aviso-so-decisao")).toHaveTextContent(/Jev doesn't talk to the customer — your main AI's key is missing\./);
     // Controle positivo: a chave do Jev está na lista (não sumiu no agrupamento).
     expect(screen.getByText("Jev (TypeSafe AI)")).toBeInTheDocument();
   });
@@ -273,14 +273,14 @@ describe("tela de Credenciais — o que excluir a chave do Jev faz", () => {
 
   it("com a IA principal medindo: ela volta a medir sozinha", async () => {
     await abrir([JEV, ANTHROPIC]);
-    expect(excluirAChaveEmUso()).toHaveTextContent(/volta a ser medido só pela sua IA principal/);
+    expect(excluirAChaveEmUso()).toHaveTextContent(/The conversation's mood goes back to being measured only by your main AI\./);
   });
 
   it("sem IA principal: o diálogo diz que o clima para de ser medido", async () => {
     banco.iaPrincipal = false;
     await abrir([JEV]);
     const dialogo = excluirAChaveEmUso();
-    expect(dialogo).toHaveTextContent(/deixa de ser medido/);
+    expect(dialogo).toHaveTextContent(/The conversation's mood stops being measured:/);
     expect(dialogo).not.toHaveTextContent(/volta a ser medido/);
   });
 
@@ -288,7 +288,7 @@ describe("tela de Credenciais — o que excluir a chave do Jev faz", () => {
     const maisNova = { ...JEV, id: "55555555-5555-4555-8555-555555555555", created_at: "2099-01-01T00:00:00.000Z" };
     await abrir([JEV, maisNova, ANTHROPIC]);
     const dialogo = excluirAChaveEmUso();
-    expect(dialogo).toHaveTextContent(/passa a usar a outra chave/);
+    expect(dialogo).toHaveTextContent(/Without it, it switches to its other key that already passed the test\./);
     expect(dialogo).not.toHaveTextContent(/é desligado/);
   });
 

@@ -135,7 +135,7 @@ describe("#3310 · 1+2 — o gate separa a passagem para a equipe do opt-out rea
 
     expect(copy.kind).toBe("handoff");
     expect(copy.title).toBe("Reply paused: the conversation is with the team");
-    expect(copy.description).toContain("O atendimento automático está pausado");
+    expect(copy.description).toContain("Automatic support is paused because the conversation was handed to the team.");
     expect(copy.description).toContain("Return to automatic");
     // O que NÃO pode estar lá: a acusação de opt-out que a issue mediu.
     expect(copy.description).not.toMatch(/pediu para não receber/i);

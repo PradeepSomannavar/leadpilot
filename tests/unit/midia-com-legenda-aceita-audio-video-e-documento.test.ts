@@ -195,7 +195,7 @@ describe("classificarMidiaComLegenda — os tipos novos (#2972)", () => {
     ]) {
       const r = classificarMidiaComLegenda(url);
       expect(r.ok, url).toBe(false);
-      if (!r.ok) expect(r.motivo).toMatch(/imagem/);
+      if (!r.ok) expect(r.motivo).toMatch(/image/);
     }
   });
 });

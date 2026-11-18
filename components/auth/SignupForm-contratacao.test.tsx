@@ -20,7 +20,7 @@ describe("compromisso explícito no formulário nativo", () => {
     await waitFor(() => expect(h.signup).toHaveBeenCalledTimes(1));
     expect(h.signup.mock.calls[0]?.[0]).toMatchObject({ cobranca_plan_id: P, continuar_pagamento: true });
     expect(await screen.findByText("Confirm your email")).toBeVisible();
-    expect(screen.getByText(/Seu plano está preservado/)).toBeVisible();
+    expect(screen.getByText(/Your plan is saved\./)).toBeVisible();
   });
   it("trocar para trial antes do envio remove o compromisso automático de pagamento", async () => {
     render(<SignupForm planos={planos} planoInicial={P} />); preencher();

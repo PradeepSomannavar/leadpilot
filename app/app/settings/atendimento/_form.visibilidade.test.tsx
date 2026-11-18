@@ -67,7 +67,7 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
   it("em português, as três opções avisam que Contatos, empresas e pessoas continuam visíveis", () => {
     renderizar("pt-BR");
 
-    expect(textoDaOpcao("all")).toContain("Contatos, empresas e pessoas continuam visíveis");
+    expect(textoDaOpcao("all")).toContain("Contacts, companies and people remain visible to the whole company.");
     for (const modo of MODOS_RESTRITIVOS) {
       expect(
         textoDaOpcao(modo),
@@ -82,7 +82,7 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
     // O modo estrito continua dizendo o que some (conversa e negócio) e o
     // preço de combiná-lo com distribuição manual.
     const estrito = textoDaOpcao("own");
-    expect(estrito).toContain("conversas e os negócios direcionados a ele");
+    expect(estrito).toContain("The agent sees only the conversations and deals routed to them — not even the queue.");
     expect(estrito).toContain("nem a fila");
     expect(estrito).toContain("rotation");
 

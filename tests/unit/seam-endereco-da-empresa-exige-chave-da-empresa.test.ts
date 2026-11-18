@@ -195,7 +195,7 @@ describe("endereço da empresa + chave da INSTALAÇÃO: a chave não sai", () =>
     expect(avisos[0]!.sql).toContain("'critical'");
     // A dedup: uma rajada de conversas não pode virar uma rajada de avisos.
     expect(avisos[0]!.sql).toContain("not exists");
-    expect(corpo).toContain("cadastre a chave da empresa em Agente de IA › Provedores");
+    expect(corpo).toContain("add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider.");
     expect(corpo).toContain("tire o endereço próprio");
     expect(corpo).toContain("gateway.da-empresa.exemplo");
     // Quem lê a Central é a equipe inteira: usuário, senha e token da URL não
@@ -323,7 +323,7 @@ describe("o degrau do prazo", () => {
     expect(titulo).toBe(TITULO_ENDERECO_SEM_CHAVE_PRAZO);
     expect(titulo).toContain(prazoLegivel());
     expect(corpo).toContain(prazoLegivel());
-    expect(corpo).toContain("A chamada SEGUIU desta vez");
+    expect(corpo).toContain("The call WENT THROUGH this time, but that has a deadline:");
     // Quem lê o alerta três semanas depois precisa saber o DIA.
     expect(corpo, "contagem relativa envelhece na tela").not.toMatch(/em \d+ dias/);
   });

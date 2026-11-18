@@ -87,7 +87,7 @@ describe('prévia de send_message com imagem_url — nada é buscado nem enviado
       body: 'Olá, posso ajudar?',
       imagem_url: 'https://exemplo.test/receitas/casa-1.jpg',
     });
-    expect(r).toMatchObject({ ok: true, foto_enviada: false, foto_prevista: 'recusada: url_fora_dos_resultados' });
+    expect(r).toMatchObject({ ok: true, foto_enviada: false, foto_prevista: 'refused: url_fora_dos_resultados' });
     expect(p.result.warnings.map((w) => w.code)).toContain('imagem_recusada');
   });
 

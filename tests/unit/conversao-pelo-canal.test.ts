@@ -357,7 +357,7 @@ describe("o handler escolhe UM caminho", () => {
     const r = await conversaoDeVendaHandler.handle(evento);
 
     expect(r.status).toBe("retry");
-    expect(r.detail).toContain("leitura do canal falhou");
+    expect(r.detail).toContain("reading the channel failed:");
     expect(f).not.toHaveBeenCalled();
     expect(gravados).toEqual([]);
   });

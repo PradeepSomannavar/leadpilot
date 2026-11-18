@@ -1331,7 +1331,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
     montar(funilCom({ entrada_do_inbox: { ativa: true, stage_id: ETAPA_ARQUIVADA } }));
 
     expect(screen.getByRole("alert").textContent).toContain("pipeline's first stage");
-    expect(seletor().textContent?.trim()).toBe("Antiga (indisponível)");
+    expect(seletor().textContent?.trim()).toBe("Antiga (unavailable)");
   });
 
   it("etapa apagada (nem aparece na lista) também avisa, como removida", () => {
@@ -1342,7 +1342,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
     );
 
     expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(seletor().textContent?.trim()).toBe("Etapa removida (indisponível)");
+    expect(seletor().textContent?.trim()).toBe("Stage removed (unavailable)");
   });
 
   it("ajuste DESLIGADO com etapa lembrada não avisa — não há queda acontecendo", () => {
@@ -1373,7 +1373,7 @@ describe("o recorte de encerrados antigos do quadro (#2995)", () => {
   });
 
   const caixa = () =>
-    screen.getByRole("checkbox", { name: /Esconder do quadro os negócios encerrados/i });
+    screen.getByRole("checkbox", { name: /Hide from the board deals closed more than/i });
   const campoDeDias = () =>
     screen.getByLabelText(/Days closed before hiding from the board/i) as HTMLInputElement;
   const salvar = () =>

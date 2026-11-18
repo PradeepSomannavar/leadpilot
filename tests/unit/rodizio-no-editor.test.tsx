@@ -114,6 +114,6 @@ describe("fila do rodízio no editor", () => {
 
     const grupoDoBeto = within(itens[1]!).getByTestId("pessoa-da-fila");
     expect(within(grupoDoBeto).getByText("Beto Lima")).toBeTruthy();
-    expect(within(grupoDoBeto).getByText("pausado")).toBeTruthy();
+    expect(within(grupoDoBeto).getByText("paused")).toBeTruthy();
   });
 });

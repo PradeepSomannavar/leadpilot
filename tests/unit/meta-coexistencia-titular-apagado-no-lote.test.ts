@@ -163,7 +163,7 @@ describe("perguntarTitularesApagadosNoLote", () => {
 
     estado.lote = { data: null, error: null };
     const semLista = await perguntarTitularesApagadosNoLote(adminFalso(), "org-1", [TELEFONE]);
-    expect(semLista.erro).toBe("resposta sem lista");
+    expect(semLista.erro).toBe("response without a list");
   });
 
   it("telefonesDoLote resolve variantes para a forma canônica do CRM", () => {

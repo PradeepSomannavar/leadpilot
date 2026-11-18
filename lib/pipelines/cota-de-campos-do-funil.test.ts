@@ -68,7 +68,7 @@ describe("cota de campos do funil (#3111)", () => {
     expect(mensagens(r)).toContain(MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO);
     // A frase diz o número e o que não entra na conta — é ela que o servidor devolve.
     expect(mensagens(r)).toContain("50");
-    expect(mensagens(r)).toMatch(/negócio/i);
+    expect(mensagens(r)).toMatch(/deal/i);
     expect(mensagens(r)).toContain("contato");
     // E diz QUANTO chegou, para a pessoa saber o que tirar.
     expect(mensagens(r)).toContain("Recebidos 51");

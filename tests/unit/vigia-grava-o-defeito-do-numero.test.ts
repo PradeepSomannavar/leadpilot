@@ -146,6 +146,6 @@ describe("o vigia e o motivo do número de pé", () => {
     await rodar();
 
     expect(motivosGravados()).toEqual([]);
-    expect(sincronizou.mock.calls[0]![5]).toBe("pt-BR");
+    expect(sincronizou.mock.calls[0]![5]).toBe("en");
   });
 });

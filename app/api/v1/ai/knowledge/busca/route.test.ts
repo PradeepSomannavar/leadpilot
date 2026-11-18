@@ -119,7 +119,7 @@ describe("perguntar ao acervo", () => {
     const vazio = await resultadoDe({ pergunta: "qual o horario" });
     const a = (await vazio.json()) as { data: { motivo: string; trechos: unknown[] } };
     expect(a.data.trechos).toEqual([]);
-    expect(a.data.motivo).toContain("material publicado");
+    expect(a.data.motivo).toContain("This library doesn't have published material yet.");
 
     // (b) a base TEM material, mas não tem essa informação.
     vi.mocked(createClient).mockResolvedValue(supabaseFalso({ linhas: [] }) as never);
@@ -148,7 +148,7 @@ describe("perguntar ao acervo", () => {
     expect(corpo.data.trechos).toEqual([]);
     // …mas o número chega, e é ele que separa "reformule" de "peça ajuda".
     expect(corpo.data.melhorSimilaridade).toBeCloseTo(0.31, 5);
-    expect(corpo.data.motivo).toContain("parecido");
+    expect(corpo.data.motivo).toContain("There's something similar in the library, but still below the threshold — try other words.");
   });
 
   it("pega a organização da SESSÃO, ignorando a do corpo", async () => {

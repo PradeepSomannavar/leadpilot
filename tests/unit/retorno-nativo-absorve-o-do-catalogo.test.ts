@@ -22,7 +22,7 @@ describe("o retorno nativo de quem tinha a do catálogo", () => {
   it("⭐ com crm_schedule_followup ligada, a nativa leva a frase de compromisso e o lead_id", async () => {
     const def = defDoRetornoNativo(["crm_list_tags", "crm_schedule_followup"]);
     expect(def).toBe(SCHEDULE_FOLLOWUP_COM_NEGOCIO);
-    expect(def.description).toContain("NÃO é compromisso");
+    expect(def.description).toContain("This is NOT an appointment at a set time:");
     expect(def.description).toContain("ferramenta de marcar compromisso");
     expect(def.description).toContain("alguém da equipe confirma");
     expect(def.description).toContain("NÃO registre");

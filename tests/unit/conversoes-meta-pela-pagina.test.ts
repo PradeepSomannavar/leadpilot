@@ -227,7 +227,7 @@ describe("o envio sem clique", () => {
     );
     expect(r).toEqual({
       tipo: "permanente",
-      detalhe: "Sem o clique do anúncio e sem telefone no contato, a Meta não tem como reconhecer o cliente.",
+      detalhe: "Without the ad click and without a phone on the contact, Meta has no way to recognize the customer.",
     });
     expect(spy).not.toHaveBeenCalled();
   });
@@ -275,7 +275,7 @@ describe("a venda ganha sem valor, de ponta a ponta no handler", () => {
     );
     vi.mocked(lerValorDaConversa).mockResolvedValue({
       ok: false,
-      motivo: "A IA não encontrou o valor da venda dito na conversa.",
+      motivo: "The AI didn't find the sale amount stated in the conversation.",
     });
     const spy = vi.spyOn(globalThis, "fetch");
 
@@ -286,7 +286,7 @@ describe("a venda ganha sem valor, de ponta a ponta no handler", () => {
     const linha = upserts.at(-1)?.valores;
     expect(linha?.status).toBe("skipped");
     expect(linha?.reason).toBe("sem_valor");
-    expect(linha?.detail).toBe("A IA não encontrou o valor da venda dito na conversa.");
+    expect(linha?.detail).toBe("The AI didn't find the sale amount stated in the conversation.");
   });
 
   it("valor preenchido no negócio vence: a conversa nem é lida", async () => {

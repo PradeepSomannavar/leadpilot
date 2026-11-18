@@ -99,7 +99,7 @@ async function adicionarReceita(escolha: "wordpress" | "woocommerce") {
   });
   const botao =
     escolha === "wordpress"
-      ? screen.getByRole("button", { name: /Conteúdo do WordPress/ })
+      ? screen.getByRole("button", { name: /WordPress content \(any post type\)/ })
       : screen.getByRole("button", { name: /WooCommerce store products/ });
   await act(async () => {
     fireEvent.click(botao);
@@ -131,7 +131,7 @@ describe("Receitas prontas — escolher a receita ao adicionar", () => {
 
     expect(screen.getByText("Which recipe do you want to use?")).toBeInTheDocument();
     // As duas receitas do registro aparecem, com o rótulo e a descrição.
-    expect(screen.getByRole("button", { name: /Conteúdo do WordPress/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /WordPress content \(any post type\)/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /WooCommerce store products/ })).toBeInTheDocument();
     // E NENHUMA instância foi criada ainda.
     expect(deps.salvarReceitas).not.toHaveBeenCalled();

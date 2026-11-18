@@ -271,7 +271,7 @@ describe("parsePromiseClassification — retornoSoDoAssistente (degrade fechado)
       '{"isPromise": false, "suspectPhrase": null, "prometeuRetornoHumano": true, "retornoSoDoAssistente": "true"}',
     ],
     ["saída sem JSON", "desculpe, não consegui"],
-    ["JSON inválido", "{retornoSoDoAssistente: true}"],
+    ["Invalid JSON", "{retornoSoDoAssistente: true}"],
   ])("%s → false", (_rotulo, saida) => {
     expect(parsePromiseClassification(saida, FRASE_DO_ASSISTENTE).retornoSoDoAssistente).toBe(
       false,

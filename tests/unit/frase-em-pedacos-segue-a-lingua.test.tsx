@@ -69,7 +69,7 @@ describe("a conjunção entre as duas variáveis do laço passa por t()", () => 
 describe("'há' + duração é uma chave com lacuna", () => {
 
   it("em português, a faixa de suspensão sai como antes", () => {
-    expect(faixaDeSuspensao("en", 3)).toContain("há 3 dias");
+    expect(faixaDeSuspensao("en", 3)).toContain("3 days ago");
     expect(faixaDeSuspensao("en", 14)).toContain("há 2 semanas");
   });
 

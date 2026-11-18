@@ -120,7 +120,7 @@ describe("selecionarNaFila: só com a campanha pausada", () => {
     });
     await selecionarNaFila(pool, ORG, CAMPANHA, [EMPRESA], false);
     const q = consultas.find((c) => c.texto === FILA_DESMARCAR_SQL);
-    expect(q?.params).toEqual([ORG, CAMPANHA, [EMPRESA], "Não selecionada pelo operador."]);
+    expect(q?.params).toEqual([ORG, CAMPANHA, [EMPRESA], "Not selected by the operator."]);
   });
 
   it("marcar leva `true` para quem cria a empresa só no envio, e `false` para o modo antigo ou sem a chave", async () => {
@@ -152,7 +152,7 @@ describe("descartarDesmarcadas: só rascunho ou pausada", () => {
       expect(consultas.find((c) => c.texto === DESCARTAR_DESMARCADAS_SQL)?.params).toEqual([
         ORG,
         CAMPANHA,
-        "Não selecionada pelo operador.",
+        "Not selected by the operator.",
       ]);
     },
   );

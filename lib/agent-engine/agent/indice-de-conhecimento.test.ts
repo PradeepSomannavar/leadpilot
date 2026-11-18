@@ -246,7 +246,7 @@ describe("índice da base — corte DECLARADO, nunca silencioso", () => {
 
   it("orçamento mínimo: o AVISO sai sozinho, sem esconder que o acervo existe", () => {
     const bloco = renderizarIndiceComOrcamento(materiais, 5);
-    expect(bloco).toBe("+12 materiais fora do índice — peça pelo nome.");
+    expect(bloco).toBe("+12 materiais outside the index — ask for it by name.");
   });
 
   it("cortarTexto declara o corte com reticências", () => {

@@ -301,7 +301,7 @@ describe("a visão de imagem respeita o teto de gasto", () => {
     expect(avisoInsertMock).toHaveBeenCalledTimes(1);
     const aviso = avisoInsertMock.mock.calls[0]![0] as Record<string, string>;
     expect(aviso.kind).toBe("midia_nao_lida");
-    expect(aviso.title).toContain("áudio");
+    expect(aviso.title).toContain("audio");
     expect(aviso.body).toContain("o áudio não foi enviado ao provedor");
     expect(aviso.body).toContain("Uso de IA › Orçamento");
   });

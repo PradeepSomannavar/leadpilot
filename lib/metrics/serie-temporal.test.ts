@@ -147,7 +147,7 @@ describe("a série temporal de ganhos", () => {
     expect(granularidadeValida("trimestre")).toBe(false);
     expect(granularidadeValida("")).toBe(false);
     expect(granularidadeValida(null)).toBe(false);
-    expect(() => agregarGanhos([], JANELA_DE_DIAS, "trimestre", "UTC")).toThrow(/granularidade/i);
+    expect(() => agregarGanhos([], JANELA_DE_DIAS, "trimestre", "UTC")).toThrow(/Granularity/i);
   });
 
   it("data ilegível no negócio é ignorada, nunca vira balde inventado", () => {

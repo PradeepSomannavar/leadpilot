@@ -134,7 +134,7 @@ Reescreva o texto mantendo o que ele diz.`;
     expect(out.ok).toBe(false);
     if (!out.ok) {
       expect(out.error.code).toBe('skill_frontmatter_invalid');
-      expect(out.error.message).toContain('em bloco');
+      expect(out.error.message).toContain('The SKILL.md "matcher" must come as a block, one key per line (e.g.:');
     }
   });
 

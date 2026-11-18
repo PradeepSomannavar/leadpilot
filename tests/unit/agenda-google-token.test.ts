@@ -74,7 +74,7 @@ describe("trocarCodigoPorToken", () => {
     vi.mocked(fetch).mockRejectedValue(new Error("fetch failed"));
     const r = await trocarCodigoPorToken(APP, "c", { agora: AGORA });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.detalhe).toContain("sem resposta do Google");
+    if (!r.ok) expect(r.detalhe).toContain("no response from Google:");
     // Sem resposta HTTP, o status é `null` — não inventa 0 nem 500.
     if (!r.ok) expect(r.status).toBeNull();
   });

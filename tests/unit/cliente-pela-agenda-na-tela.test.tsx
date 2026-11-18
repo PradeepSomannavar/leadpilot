@@ -181,7 +181,7 @@ describe("funil de clientes na tela de Funis", () => {
     // "Clientes" é também o NOME do funil f2: o selo é o SEGUNDO texto igual.
     expect(screen.getAllByText("Clients")).toHaveLength(1);
     expect(screen.getByTestId("funis-rodape-clientes")).toHaveTextContent(
-      "Para separar quem já é cliente, ligue “Clientes pela agenda” em Configurações › Tipos de agendamento.",
+      "To separate out who's already a client, turn on “Clients by calendar” in Settings › Appointment types.",
     );
     expect(screen.getByTestId("funis-rodape-ligar")).toHaveAttribute("href", "/app/settings/tenant/agenda");
   });
@@ -193,7 +193,7 @@ describe("funil de clientes na tela de Funis", () => {
     expect(screen.getByTestId("clientes-f2")).toHaveTextContent("Stop being the client pipeline");
     expect(screen.getAllByText("Clients")).toHaveLength(2);
     expect(screen.getByTestId("funis-rodape-clientes")).toHaveTextContent(
-      "Quem já tem atendimento marcado entra pelo funil de clientes.",
+      "Anyone who already has an appointment scheduled enters through the client pipeline.",
     );
   });
 });

@@ -313,7 +313,7 @@ describe("prepararRecuperacoesAguardando (Spec 32, item 2)", () => {
     h.verificar.mockResolvedValue(viva("5521999990000"));
     const r = await prepararRecuperacoesAguardando(admin() as never, AGORA);
     expect(r).toEqual({ promovidas: 0, canceladas: 1 });
-    expect(importacoes()[0]).toMatchObject({ status: "cancelada", erro: "o número da conexão mudou" });
+    expect(importacoes()[0]).toMatchObject({ status: "cancelada", erro: "the connection's number changed" });
     expect(avisoEspiao).toHaveBeenCalledTimes(1);
     expect(avisoEspiao).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ motivo: "numero_mudou", organizationId: ORG }));
     // Sabotagem: comparar o phone_number do evento (igual nos dois) deixaria esta importação seguir.
@@ -332,7 +332,7 @@ describe("prepararRecuperacoesAguardando (Spec 32, item 2)", () => {
     h.verificar.mockResolvedValue(null);
     const r = await prepararRecuperacoesAguardando(admin() as never, AGORA);
     expect(r).toEqual({ promovidas: 0, canceladas: 1 });
-    expect(importacoes()[0]).toMatchObject({ status: "cancelada", erro: "número não confirmado" });
+    expect(importacoes()[0]).toMatchObject({ status: "cancelada", erro: "number not confirmed" });
     expect(avisoEspiao).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ motivo: "numero_nao_confirmado" }));
   });
 

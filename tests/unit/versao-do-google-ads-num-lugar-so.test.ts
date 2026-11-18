@@ -100,13 +100,13 @@ describe("erro sem JSON vira motivo legível", () => {
     if (r.tipo !== "permanente") throw new Error("inalcançável");
     expect(r.detalhe).not.toMatch(/[<>]/);
     expect(r.detalhe).toContain(VERSAO_DA_API_DO_GOOGLE_ADS);
-    expect(r.detalhe).toMatch(/desativada/);
+    expect(r.detalhe).toMatch(/disabled/);
   });
 
   it("outro status sem JSON: diz o status, sem a pista da versão", () => {
     const corpo = INTERNOS.lerCorpoDeErro(400, "Bad Request");
     expect(corpo.message).toContain("HTTP 400");
-    expect(corpo.message).not.toMatch(/desativada/);
+    expect(corpo.message).not.toMatch(/disabled/);
   });
 
   it("erro em JSON continua lido como o Google manda", () => {

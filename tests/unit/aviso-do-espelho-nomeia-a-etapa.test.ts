@@ -174,7 +174,7 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
 
     expect(a.motivo).toBe("fora_do_escopo");
     expect(a.nomeDaEtapa).toBeUndefined();
-    expect(a.corpo).toContain("a etapa de destino do funil");
+    expect(a.corpo).toContain("the pipeline's destination stage");
     expect(a.corpo).not.toContain("lost");
     expect(a.corpo).not.toBe("");
   });
@@ -234,7 +234,7 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
       etapaDoFunil: "   ",
     });
 
-    expect(aviso!.body).toContain("a etapa de destino do funil");
+    expect(aviso!.body).toContain("the pipeline's destination stage");
     expect(aviso!.body).not.toContain('""');
     expect(aviso!.body).not.toContain("lost");
   });

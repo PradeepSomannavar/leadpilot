@@ -251,7 +251,7 @@ describe("create_or_move_lead — o gatilho lead.tag_added transfere o negócio 
     expect(encerramento.leadId).toBe(NEGOCIO_NO_FUNIL_A.id);
     expect(encerramento.desfecho).toBe("lost");
     expect(encerramento.motivo).toBe(MOTIVO_DA_TRANSFERENCIA);
-    expect(encerramento.razaoNaTimeline).toBe("Levado para outro funil pela automação");
+    expect(encerramento.razaoNaTimeline).toBe("Moved to another pipeline by the automation");
     expect(encerramento.payloadNaTimeline).toMatchObject({ to_pipeline_id: FUNIL_B });
 
     // E o CLONE é o negócio que as próximas ações da regra enxergam.

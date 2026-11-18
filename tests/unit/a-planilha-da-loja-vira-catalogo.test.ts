@@ -183,7 +183,7 @@ describe("recusa o que não dá para ler — e diz onde", () => {
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos).toHaveLength(1);
-    expect(r.erros[0]?.motivo).toContain("repetido");
+    expect(r.erros[0]?.motivo).toContain("duplicate code in the spreadsheet (\"IP15\") — already on row");
     // A mensagem aponta a OUTRA linha do par: a recusada já vem no `linha`.
     expect(r.erros[0]).toMatchObject({ linha: 3 });
     expect(r.erros[0]?.motivo).toContain("linha 2");

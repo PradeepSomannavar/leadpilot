@@ -47,7 +47,7 @@ describe('validarNomeDeEtapa', () => {
 
 describe('slugDeNome', () => {
   it('gera slug estável a partir do nome com hífens', () => {
-    expect(slugDeNome('In negotiation')).toBe('em-negociacao');
+    expect(slugDeNome('In negotiation')).toBe('in-negotiation');
     expect(slugDeNome('Pós-venda!')).toBe('pos-venda');
     expect(slugDeNome('Agendamento solicitado')).toBe('agendamento-solicitado');
     expect(slugDeNome('Chamar humano')).toBe('chamar-humano');
@@ -175,7 +175,7 @@ describe('validarArquivamento', () => {
     // texto ("recarregue a página") que manda o usuário fazer a coisa errada.
     const r = validarArquivamento(etapas, 'e2', { negocios: 3, destinoId: 'e2' });
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erro).toMatch(/ela mesma/);
+    expect(r.ok === false && r.erro).toMatch(/The deals in «Proposal» need to go to another stage, not to itself\./);
   });
 
   it('recusa destino que não está no funil', () => {
@@ -188,7 +188,7 @@ describe('validarArquivamento', () => {
     // por estágio: N negócios virariam receita porque alguém arrumou o quadro.
     const r = validarArquivamento(etapas, 'e2', { negocios: 3, destinoId: 'e3' });
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.erro).toMatch(/encerrados/);
+    expect(r.ok === false && r.erro).toMatch(/sending the deals from «Proposal» there would close them\./);
   });
 
   it('recusa mandar os negócios para a etapa de PERDA — o banco levantaria 22023', () => {

@@ -52,7 +52,7 @@ describe("montarMensagemDoValidador", () => {
     const msg = montarMensagemDoValidador([], [], [], [
       { key: "cpf", label: "CPF", type: "text", question: "Pode me passar seu CPF?" },
     ]);
-    expect(msg).toContain("encerrados por não resposta");
+    expect(msg).toContain("## Fields closed for no answer (ONLY include them if the message provides them)");
     expect(msg).toContain("chave: cpf");
   });
 });

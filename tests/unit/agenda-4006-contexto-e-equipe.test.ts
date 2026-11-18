@@ -126,9 +126,9 @@ describe("#4006 · o bloco do negócio", () => {
 
     expect(bloco).toBe(
       [
-        "<b>Negócio:</b> Plano Anual – Clínica Rosa<br>",
+        "<b>Deal:</b> Plano Anual – Clínica Rosa<br>",
         "<b>Etapa:</b> Proposta enviada<br>",
-        "<b>Produtos / serviços:</b>",
+        "<b>Products / services:</b>",
         "<ul>",
         "  <li>Implantação (1×)</li>",
         "  <li>Mensalidade (12×)</li>",

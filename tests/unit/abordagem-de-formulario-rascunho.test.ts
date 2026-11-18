@@ -63,7 +63,7 @@ describe("a prévia guardada entra nos dados e tem teto próprio", () => {
     expect(formatarDados({ "Rascunho de abordagem": exato })).toContain(exato);
     expect(
       formatarDados({ "Rascunho de abordagem": "q".repeat(1201) }),
-    ).toBe("(o formulário não trouxe nenhum campo além do contato)");
+    ).toBe("(the form brought no field besides the contact)");
   });
 
   it("E) os OUTROS campos continuam com teto de 500", () => {

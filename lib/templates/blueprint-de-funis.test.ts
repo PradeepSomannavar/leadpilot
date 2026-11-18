@@ -171,7 +171,7 @@ describe("lerBlueprintDeFunis", () => {
     expect(doisGanhos.ok).toBe(false);
     if (doisGanhos.ok) return;
     expect(doisGanhos.motivo).toBe("itens");
-    expect(JSON.stringify(doisGanhos.detalhes)).toContain("mais de uma etapa de ganho");
+    expect(JSON.stringify(doisGanhos.detalhes)).toContain("The pipeline has more than one won stage.");
   });
 
   it("recusa lista vazia e lista acima do teto pelo motivo `itens`", () => {

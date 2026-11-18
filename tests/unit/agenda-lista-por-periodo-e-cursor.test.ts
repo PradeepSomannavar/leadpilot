@@ -117,7 +117,7 @@ describe("a janela de `de`/`ate` (issue #1744)", () => {
     // A recusa ENSINA o teto para o operador…
     expect(r.motivoParaOperador).toContain("62");
     // …e diz o que FAZER na face do cliente (DECISÃO 20), sem nomear campo.
-    expect(r.motivoParaCliente).toMatch(/Divida/i);
+    expect(r.motivoParaCliente).toMatch(/Split it into parts of up to 62 days and read one at a time\./i);
     // A face do cliente não nomeia campo nem apelido técnico (DECISÃO 20).
     expect(r.motivoParaCliente).not.toContain("`");
     // Recusar ANTES de qualquer leitura é o que torna o teto barato.

@@ -173,7 +173,7 @@ describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
     await user.click(await screen.findByRole("option", { name: "Pago · Vendas" }));
 
     expect(gravados.at(-1)!.checks[0]!.value).toBe(ID_PAGO);
-    expect(screen.getByText("O lead está na etapa “Pago · Vendas”")).toBeInTheDocument();
+    expect(screen.getByText("The lead is in stage “Pago · Vendas”")).toBeInTheDocument();
   });
 
   it("o nome digitado à mão num fluxo antigo aparece como AVISO, não como etapa escolhida", () => {

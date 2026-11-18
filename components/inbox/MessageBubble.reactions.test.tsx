@@ -22,7 +22,7 @@ it("mostra os cinco mais usados antes do modal e atualiza após reagir", async (
   const onReagir = vi.fn(async () => undefined);
   const { unmount } = render(<MessageBubble message={message} onReagir={onReagir} />);
   await user.click(screen.getByRole("button", { name: "Message options" }));
-  expect(screen.getAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(5);
+  expect(screen.getAllByRole("menuitem", { name: /^React with / })).toHaveLength(5);
   await user.click(screen.getByRole("menuitem", { name: "More emojis" }));
   await user.click(await screen.findByRole("button", { name: "Escolher 🤩" }));
   unmount();
@@ -37,7 +37,7 @@ it("abre seletor completo e só exibe emoji após confirmação do servidor", as
   const onReagir = vi.fn(() => new Promise<void>((resolve) => { confirmar = resolve; }));
   const { rerender } = render(<MessageBubble message={message} onReagir={onReagir} />);
   await user.click(screen.getByRole("button", { name: "Message options" }));
-  expect(screen.getAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(5);
+  expect(screen.getAllByRole("menuitem", { name: /^React with / })).toHaveLength(5);
   await user.click(screen.getByRole("menuitem", { name: "More emojis" }));
   expect(screen.getByRole("dialog", { name: "Choose a reaction" })).toBeInTheDocument();
   await user.click(await screen.findByRole("button", { name: "Escolher 🤩" }));

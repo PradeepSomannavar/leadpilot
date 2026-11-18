@@ -38,7 +38,7 @@ import { avisarLeadDaEscalacao } from "@/lib/agent-engine/agent/aviso-de-escalac
 import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const FRASE = "Já chamei o time, pode ficar tranquilo!";
-const FECHO_DO_OPT_OUT = "Encaminhei seu pedido para uma pessoa da equipe confirmar.";
+const FECHO_DO_OPT_OUT = "I forwarded your request to a person from the team to confirm.";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTATO = "22222222-2222-4222-8222-222222222222";

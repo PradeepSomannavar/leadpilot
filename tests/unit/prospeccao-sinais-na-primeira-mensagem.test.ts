@@ -82,8 +82,8 @@ describe("#4459 — a empresa SEM site leva os outros sinais para a 1ª mensagem
   it("o número de avaliações, o nome da rede e o tipo de telefone chegam ao prompt", () => {
     const { ficha, dados } = promptDe(SEM_SITE_COM_REPUTACAO);
     // O que o defeito escondia: a CONTAGEM, não só a nota.
-    expect(dados["Ficha do Google"]).toBe("nota 4,9 com 37 avaliações");
-    expect(ficha).toContain("nota 4,9 com 37 avaliações");
+    expect(dados["Ficha do Google"]).toBe("rating 4,9 with 37 avaliações");
+    expect(ficha).toContain("rating 4,9 with 37 avaliações");
     // A rede pelo NOME — URL crua o modelo copia ou ignora.
     expect(dados["Redes"]).toBe("Instagram: https://instagram.com/clinicasorriso");
     expect(ficha).toContain("Instagram");

@@ -201,7 +201,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     const bloco = body.data.tempo_na_etapa;
     // O bloco DIZ o que é: população diferente da `taxas` da mesma resposta.
     expect(bloco.medida).toBe("etapa atual");
-    expect(bloco.base).toContain("AGORA");
+    expect(bloco.base).toContain("deals that are in the stage NOW — outside the window of days");
     expect(bloco.amostra).toBe(2);
 
     const proposta = bloco.etapas.find((l) => l.etapa_id === "e2");

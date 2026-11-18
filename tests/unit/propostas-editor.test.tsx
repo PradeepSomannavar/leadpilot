@@ -207,7 +207,7 @@ describe("editor de propostas", () => {
         JSON.stringify({
           error: {
             code: "proposal_context_stale",
-            message: "A proposta mudou (ou não está mais em rascunho). Recarregue antes de editar.",
+            message: "The proposal changed (or is no longer a draft). Reload before editing.",
           },
         }),
       ),

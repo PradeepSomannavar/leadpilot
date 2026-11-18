@@ -96,7 +96,7 @@ describe("conversão por etapa (#1750)", () => {
     });
     expect(relatorio.conversao.etapas).toEqual([]);
     expect(relatorio.vazio).not.toBeNull();
-    expect(relatorio.vazio?.motivo).toContain("sem dado");
+    expect(relatorio.vazio?.motivo).toContain("This is 'no data', not 'zero conversion' — the rate stays null until a sample arrives.");
     expect(relatorio.dias_ate_fechar.mediana).toBeNull();
     expect(relatorio.origem.linhas).toEqual([]);
     expect(temNaN(relatorio)).toBe(false);
@@ -180,7 +180,7 @@ describe("dias até fechar (#1750)", () => {
     expect(dias.por_funil).toEqual([
       { pipeline_id: "f1", funil: "Sales", mediana: 3, p25: 2.5, p75: 3.5, amostra: 2 },
     ]);
-    expect(dias.exclui).toContain("abertos e perdidos");
+    expect(dias.exclui).toContain("open and lost ones are left out.");
     expect(temNaN(dias)).toBe(false);
   });
 

@@ -104,7 +104,7 @@ describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
     const rotulos = botoes.map((b) => b.getAttribute("aria-label"));
     expect(rotulos).toHaveLength(3);
     expect(rotulos[0]).toMatch(/Conversation/i);
-    expect(rotulos[1]).toBe("Editar contato Web Speed");
+    expect(rotulos[1]).toBe("Edit contact Web Speed");
     expect(rotulos[2]).toBe("Excluir contato Web Speed");
   });
 

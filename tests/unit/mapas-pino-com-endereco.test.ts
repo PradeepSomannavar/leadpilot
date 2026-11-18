@@ -154,7 +154,7 @@ describe("a resposta do Google vira endereço aproximado", () => {
   });
 
   it("o idioma dos nomes segue o da organização, pelo registro de idiomas", () => {
-    expect(idiomaDaConsulta("es")).toBe("es");
+    expect(idiomaDaConsulta("en")).toBe("es");
     expect(idiomaDaConsulta("es-MX")).toBe("es");
     expect(idiomaDaConsulta("pt-BR")).toBe("pt-BR");
     expect(idiomaDaConsulta(null)).toBe("pt-BR");
@@ -262,7 +262,7 @@ describe("o pino que chega pelo canal", () => {
     expect(msg.location?.aproximado).toEqual({ rua: "Rua XV de Novembro", cidade: "Curitiba", regiao: "Paraná" });
     expect(corpoDaLocalizacao(msg.location!)).toContain("Rua XV de Novembro, Curitiba, Paraná (aprox.)");
     const google = f.mock.calls.find(([u]) => String(u).includes("maps.googleapis.com"));
-    expect(new URL(String(google![0])).searchParams.get("language")).toBe("es");
+    expect(new URL(String(google![0])).searchParams.get("language")).toBe("en");
     expect(chamouOProvedor(f), "as coordenadas já vieram no webhook").toBe(false);
   });
 

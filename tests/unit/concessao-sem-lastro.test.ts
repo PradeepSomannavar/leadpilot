@@ -587,16 +587,16 @@ describe("o ensino", () => {
   const reason = renderVetoDeConcessaoSemLastro(["installments:10"]);
 
   it("manda consultar antes e confirmar a condição do material sem ir além do pedido", () => {
-    expect(reason).toContain("consulte antes de responder");
+    expect(reason).toContain("If you have a catalog, orders or knowledge tool and haven't looked it up yet, look it up before replying.");
     expect(reason).toContain("confirme-a como está lá, sem oferecer mais do que o cliente pediu");
   });
 
   it("só diz que não encontrou o registro quando o material não traz a condição", () => {
-    expect(reason).toMatch(/se não traz, diga que não encontrou esse registro/);
+    expect(reason).toMatch(/If your material or the lookup brings the condition, confirm it as it is there, without offering more than the customer asked; if it doesn't, say you didn't find that record and offer to confirm with the team\./);
   });
 
   it("quando não encontrou, oferece confirmar com a equipe já na primeira resposta", () => {
-    expect(reason).toContain("diga que não encontrou esse registro e ofereça confirmar com a equipe.");
+    expect(reason).toContain("If your material or the lookup brings the condition, confirm it as it is there, without offering more than the customer asked; if it doesn't, say you didn't find that record and offer to confirm with the team.");
     expect(reason).not.toContain("Se o cliente insistir");
   });
 });

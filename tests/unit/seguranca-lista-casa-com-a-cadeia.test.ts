@@ -86,7 +86,7 @@ describe("a lista da tela casa com a cadeia que roda", () => {
         ).toBeGreaterThan(30);
       } else {
         expect(c.escolha.custo, `${c.nome} é configurável e não diz o custo`).toMatch(
-          c.escolha.consultaModelo ? /consulta/i : /não custa/i,
+          c.escolha.consultaModelo ? /Consultation/i : /não custa/i,
         );
       }
     }

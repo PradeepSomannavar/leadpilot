@@ -58,8 +58,8 @@ describe("fórmula do score", () => {
     expect(r.score).toBe(54);
     // TRÊS parcelas nomeadas (as de maior peso) — a quarta vira agregado, e não
     // some: truncar em silêncio quebraria a reconstrução da frase.
-    expect(r.reason).toContain("compromisso do cliente");
-    expect(r.reason).toContain("itens de qualificação");
+    expect(r.reason).toContain("customer commitment");
+    expect(r.reason).toContain("qualification items");
     expect(r.reason).toContain("conversa em dia");
     expect(r.reason).toContain("outro fator");
     expect(r.reason.split(",").length).toBe(4); // 3 nomeadas + o agregado
@@ -71,8 +71,8 @@ describe("fórmula do score", () => {
     const r = calculaScore(
       sinais({ commitments: ["a", "b", "c"], objections: ["x"], risco: "em_dia" }),
     );
-    expect(r.reason.indexOf("compromissos do cliente")).toBeLessThan(
-      r.reason.indexOf("objeção em aberto"),
+    expect(r.reason.indexOf("customer commitments")).toBeLessThan(
+      r.reason.indexOf("open objection"),
     );
   });
 

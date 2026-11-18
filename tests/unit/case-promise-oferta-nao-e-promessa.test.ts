@@ -233,7 +233,7 @@ describe("#3725 — o erro-de-ensino aponta para o RETORNO marcado, não para ca
     );
     expect(verdict.pass).toBe(false);
     if (verdict.pass) return;
-    expect(verdict.reason).toContain("sem prometer retorno");
+    expect(verdict.reason).toContain("Rephrase the message without promising a follow-up (there's no schedulable follow-up this turn) OR call the open_human_case tool if the conversation really needs a person now.");
     expect(verdict.reason.startsWith("Você prometeu envolver um humano")).toBe(false);
   });
 

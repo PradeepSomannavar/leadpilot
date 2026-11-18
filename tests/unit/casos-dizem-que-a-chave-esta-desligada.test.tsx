@@ -73,7 +73,7 @@ describe("Casos — a tela vazia explica por que está vazia", () => {
     expect(bloco).toHaveTextContent(/Let the agent ask someone for a task and keep talking/);
     expect(bloco).toHaveTextContent(/Ask for help without leaving the conversation/);
     // O MOTIVO, dito por extenso.
-    expect(bloco).toHaveTextContent(/está desligada/);
+    expect(bloco).toHaveTextContent(/This screen is empty because the option “Let the agent ask someone for a task and keep talking”, in the agent’s “Ask for help without leaving the conversation” card, is turned off — it comes off by default\./);
 
     // O LINK, para o cartão onde se liga (o `id` do Switch em AgentForm).
     const link = within(bloco).getByRole("link", { name: "Open the agent" });
@@ -143,7 +143,7 @@ describe("Casos — a tela vazia explica por que está vazia", () => {
     render(wrap(<CaseList aviso={{ ...DESLIGADO, motivo: "falta_publicar" }} />));
 
     const bloco = screen.getByTestId("casos-sem-chave");
-    expect(bloco).toHaveTextContent(/está ligada, mas o agente não foi publicado/i);
+    expect(bloco).toHaveTextContent(/The option to open cases is on, but the agent has not been published/i);
     expect(bloco).toHaveTextContent(/publique a versão/i);
     expect(bloco).not.toHaveTextContent(/está desligada/i);
   });

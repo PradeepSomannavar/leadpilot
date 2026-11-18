@@ -118,7 +118,7 @@ describe("busca de produtos do agente: 'não achei' não é sucesso (#484)", () 
     // 1) A conversa NÃO muda: o modelo continua recebendo a resposta honesta.
     //    O defeito era a auditoria, não a fala do agente.
     expect(resposta).toMatchObject({ produtos: [] });
-    expect((resposta as { mensagem: string }).mensagem).toContain("não há nada com esse nome");
+    expect((resposta as { mensagem: string }).mensagem).toContain("there's nothing with that name in the store's catalog.");
 
     // 2) A auditoria para de dizer sucesso — é esse `success: false` que
     //    `fn_agent_tool_usage` conta como falha.
@@ -141,7 +141,7 @@ describe("busca de produtos do agente: 'não achei' não é sucesso (#484)", () 
       { termo: "iphone", somente_disponiveis: true },
     );
 
-    expect((resposta as { mensagem: string }).mensagem).toContain("sem estoque");
+    expect((resposta as { mensagem: string }).mensagem).toContain("that product exists in the catalog, but it's out of stock.");
     expect(auditoria?.metadata.success).toBe(false);
     // "não achei NADA" e "achei e não dá para vender" são vazios diferentes:
     // sem isso o dono não sabe se falta cadastro ou se falta reposição.

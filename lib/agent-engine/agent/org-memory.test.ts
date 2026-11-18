@@ -136,7 +136,7 @@ describe('renderOrgMemory', () => {
       content: 'Doc.',
       entries: [{ id: 'e1', title: 'T', body: 'B', valid_until: null }],
     });
-    expect(out).toContain('=== memória da organização (regras e aprendizados — valem para TODO atendimento) ===');
+    expect(out).toContain('=== organization memory (rules and learnings — they apply to EVERY conversation) ===');
     expect(out).toContain('Doc.');
     expect(out).toContain('- T: B');
   });
@@ -147,7 +147,7 @@ describe('renderOrgMemory', () => {
     });
     expect(out).toBe(
       [
-        '=== memória da organização (regras e aprendizados — valem para TODO atendimento) ===',
+        '=== organization memory (rules and learnings — they apply to EVERY conversation) ===',
         '--- aprendizados ---',
         '- Programação: Sexta: Fulano.',
       ].join('\n'),

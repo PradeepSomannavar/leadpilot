@@ -216,6 +216,6 @@ describe("receita woocommerce-produtos (unit, sem MySQL)", () => {
 
   it("a descricao cita termos e o exemplo [\"camiseta\", \"sorvete\"]", () => {
     expect(RECEITA_WOOCOMMERCE_PRODUTOS.descricao).toContain("termos");
-    expect(RECEITA_WOOCOMMERCE_PRODUTOS.descricao).toContain('["camiseta", "sorvete"]');
+    expect(RECEITA_WOOCOMMERCE_PRODUTOS.descricao).toContain('["t-shirt", "ice cream"]).');
   });
 });

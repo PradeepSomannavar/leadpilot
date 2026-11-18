@@ -95,7 +95,7 @@ describe("registroSemEfeitoGate — a fala só afirma o que existe", () => {
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.reason).toContain("crm_create_lead");
-    expect(v.reason).toContain("NESTE turno");
+    expect(v.reason).toContain("You claimed you recorded the interest without having called `crm_create_lead` THIS turn.");
     // O ensino do gate não é "cale": é registrar de fato, ou dizer a verdade e passar para a
     // equipe — as duas saídas em que o cliente não fica esperando um contato que não vem.
     expect(v.reason).toContain("equipe");
@@ -105,7 +105,7 @@ describe("registroSemEfeitoGate — a fala só afirma o que existe", () => {
     const v = registroSemEfeitoGate.evaluate(armado(FRASE_MEDIDA, [["crm_create_lead", "incerto"]]));
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
-    expect(v.reason).toContain("SEM DESFECHO");
+    expect(v.reason).toContain("You said the interest was recorded, but `crm_create_lead` had NO confirmed outcome this turn:");
     expect(v.reason).toContain("equipe");
   });
 

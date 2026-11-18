@@ -128,7 +128,7 @@ describe("/admin/meta — o que a página entrega ao navegador", () => {
       temNoAmbiente: true,
       leituraFalhou: false,
     });
-    expect(props.tokenGeradoEm).toBe("15/09/2026, 10:00");
+    expect(props.tokenGeradoEm).toBe("9/15/26, 10:00 AM");
     expect(decifrar).not.toHaveBeenCalled();
   });
 
@@ -179,7 +179,7 @@ describe("/admin/meta — o formulário", () => {
   it("sem nada configurado: pede a chave, explica que o token nasce sozinho e não oferece rotação", async () => {
     render(<FormularioDaMeta {...NADA_CONFIGURADO} />);
 
-    expect(screen.getByTestId("meta-token-estado").textContent).toMatch(/Ainda não existe/);
+    expect(screen.getByTestId("meta-token-estado").textContent).toMatch(/It doesn't exist yet\./);
     expect(screen.queryByTestId("meta-gerar-token")).toBeNull();
     expect(screen.queryByTestId("meta-token-gerado")).toBeNull();
 
@@ -193,7 +193,7 @@ describe("/admin/meta — o formulário", () => {
     render(<FormularioDaMeta {...TUDO_CONFIGURADO} />);
 
     expect(screen.getByLabelText("App secret key").getAttribute("placeholder")).toMatch(
-      /já cadastrada/,
+      /••••••••  \(already registered\)/,
     );
     expect(screen.getByTestId("meta-token-estado").textContent).toBe("Gerado em 15/09/2026, 10:00.");
     expect(screen.getByTestId("meta-gerar-token").textContent).toBe("Generate new token");
@@ -235,7 +235,7 @@ describe("/admin/meta — o formulário", () => {
 
     await userEvent.click(screen.getByTestId("meta-gerar-token"));
 
-    expect(await screen.findByText(/O token atual deixa de valer na hora/)).toBeTruthy();
+    expect(await screen.findByText(/The current token stops working immediately\./)).toBeTruthy();
     expect(rotacionarVerifyTokenDaMeta).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByTestId("meta-confirmar-novo-token"));

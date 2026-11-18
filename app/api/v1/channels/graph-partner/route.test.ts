@@ -147,7 +147,7 @@ describe("limite de números do plano", () => {
     const corpo = await r.json();
     expect(r.status).toBe(409);
     expect(corpo.error.code).toBe("plan_limit_reached");
-    expect(corpo.error.message).toContain("Seu plano permite 2 números conectados");
+    expect(corpo.error.message).toContain("Your plan allows 2 connected numbers.");
     expect(h.audit).not.toHaveBeenCalled();
   });
 });

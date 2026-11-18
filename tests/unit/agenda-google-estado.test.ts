@@ -100,6 +100,6 @@ describe("emitirEstado / verificarEstado", () => {
     );
     expect(() =>
       emitirEstado({ ...DADOS, organizationId: "org.com.ponto" }, { segredo: SEGREDO, agora: AGORA }),
-    ).toThrow(/ponto/);
+    ).toThrow(/point/);
   });
 });

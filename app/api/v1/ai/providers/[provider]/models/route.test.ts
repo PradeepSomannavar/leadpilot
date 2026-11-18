@@ -301,6 +301,6 @@ describe("GET /api/v1/ai/providers/:provider/models — a falha da listagem apar
 
     expect(res.status).toBe(409);
     const corpo = (await res.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("Conecte a assinatura do ChatGPT");
+    expect(corpo.error.message).toContain("Connect the ChatGPT subscription to list the models.");
   });
 });

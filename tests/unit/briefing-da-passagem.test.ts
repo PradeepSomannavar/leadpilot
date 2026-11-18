@@ -87,8 +87,8 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
     // A ordem não é gosto: quem assume lê de cima para baixo e a primeira linha
     // decide se ele responde ou encaminha. O motivo vem antes de tudo.
     expect(pos("Por que a IA passou:")).toBeLessThan(pos("O que o cliente quer"));
-    expect(pos("O que o cliente quer")).toBeLessThan(pos("O que a IA já tentou:"));
-    expect(pos("O que a IA já tentou:")).toBeLessThan(pos("palavras dele"));
+    expect(pos("O que o cliente quer")).toBeLessThan(pos("What the AI already tried:"));
+    expect(pos("What the AI already tried:")).toBeLessThan(pos("palavras dele"));
     // E o bloco de hoje fica por último — é a compatibilidade com o gate de
     // formato de `declaracao-do-turno.test.ts`, que mede a ordem relativa entre
     // a declaração e os compromissos.
@@ -124,7 +124,7 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
 
   it("sem tentativas, o cabeçalho NÃO é impresso — nada de seção órfã", () => {
     const b = montarBriefingDaPassagem({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
-    expect(b.body).not.toContain("O que a IA já tentou:");
+    expect(b.body).not.toContain("What the AI already tried:");
     expect(b.tentativas).toEqual([]);
   });
 
@@ -225,7 +225,7 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
       declaradoPeloModelo: { tentativas: [{ o_que: "   " }, { o_que: "", desfecho: "x" }] },
     });
     expect(b.tentativas).toEqual([]);
-    expect(b.body).not.toContain("O que a IA já tentou:");
+    expect(b.body).not.toContain("What the AI already tried:");
     expect(b.body).toBe(PISO_DO_BRIEFING);
   });
 
@@ -254,7 +254,7 @@ describe("buildHandoffSummary — o adaptador não muda o caminho que já existi
     expect(resumo).toContain("Compromissos: enviar orçamento");
     expect(resumo).not.toContain("Por que a IA passou:");
     expect(resumo).not.toContain("palavras dele");
-    expect(resumo).not.toContain("O que a IA já tentou:");
+    expect(resumo).not.toContain("What the AI already tried:");
   });
 
   it("sem checkpoint, devolve o mesmo piso de sempre", () => {

@@ -35,7 +35,7 @@ describe("send_message aceita imagem_url", () => {
 
   it("a descrição diz de onde a URL vem, o que acontece com outra e proíbe a combinação com produto_codigo", () => {
     const descricao = AGENT_TOOL_DEFS.send_message.inputSchema.shape.imagem_url.description ?? "";
-    expect(descricao).toContain("deste turno");
+    expect(descricao).toContain("Image URL (jpg, png, webp) copied from a data result of this turn; any other URL isn't fetched.");
     expect(descricao).toContain("outra URL não é buscada");
     expect(descricao).toContain("produto_codigo");
   });

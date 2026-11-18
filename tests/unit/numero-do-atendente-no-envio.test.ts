@@ -117,7 +117,7 @@ describe("#3642 — o envio humano não fala pelo número do colega", () => {
     const err = resultado as ApiError;
     expect(err.status).toBe(409);
     expect(err.code).toBe("conversa_em_numero_de_outro_atendente");
-    expect(err.message).toMatch(/número de outro atendente/i);
+    expect(err.message).toMatch(/This conversation is on another agent's number, and you have your own number\./i);
     // E o que importa de verdade: nada saiu. Nem mensagem, nem mudança na conversa.
     expect(duble.capturas.inserts.messages).toHaveLength(0);
     expect(duble.capturas.patches.conversations).toHaveLength(0);

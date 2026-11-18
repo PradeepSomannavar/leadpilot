@@ -327,7 +327,7 @@ describe("o aviso da Central: adendo em vez de descarte", () => {
     const aviso = chamadas.find((c) => c.sql.includes("agent_inbox_items"));
     const corpo = String(aviso?.params?.[2] ?? "");
     expect(corpo).not.toContain("JÁ FOI avisado");
-    expect(corpo).toContain("ficou na fila");
+    expect(corpo).toContain("The alert stayed queued (the channel is down) — the client hasn't received it yet.");
   });
 });
 
@@ -374,7 +374,7 @@ describe("o motor do CRM grava a passagem", () => {
     const aviso = inseridos.find((i) => i.tabela === "agent_inbox_items");
     expect(aviso?.linha.ref_kind).toBe("conversation");
     expect(aviso?.linha.ref_id).toBe(CONVERSA);
-    expect(String(aviso?.linha.body)).toContain("O cliente demonstrou irritação");
+    expect(String(aviso?.linha.body)).toContain("The client showed irritation in the conversation");
     expect(String(aviso?.linha.body), "código cru na tela de quem opera").not.toContain(
       "low_sentiment",
     );
@@ -403,7 +403,7 @@ describe("o motor do CRM grava a passagem", () => {
       metadata: { sentiment_score: 0, sentiment_engine: "llm" },
     });
     const aviso = inseridos.find((i) => i.tabela === "agent_inbox_items");
-    expect(String(aviso?.linha.body)).toContain("O cliente demonstrou irritação");
+    expect(String(aviso?.linha.body)).toContain("The client showed irritation in the conversation");
     expect(String(aviso?.linha.body)).not.toContain("Jev");
   });
 

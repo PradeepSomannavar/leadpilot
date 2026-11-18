@@ -580,7 +580,7 @@ describe("falha do sistema externo não mata o turno", () => {
 
       expect(resposta).toMatchObject({ error: "erro_externo", motivo: "erro_externo" });
       // O modelo é PROIBIDO de confirmar o que não foi confirmado.
-      expect(resposta.mensagem).toMatch(/NÃO diga ao cliente/);
+      expect(resposta.mensagem).toMatch(/DON'T tell the customer it was completed\./);
       expect(resposta.mensagem).toContain("erp_criar_agendamento");
 
       const metadata = ultimaAuditoriaDa("erp_criar_agendamento");

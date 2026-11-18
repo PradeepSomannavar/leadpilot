@@ -264,7 +264,7 @@ describe("aviso da conexão do Google — cada desfecho no seu formato", () => {
       "dizer 'algo deu errado' a quem só mudou de ideia ensina a pessoa a " +
         "desconfiar dos avisos que, nas outras vezes, são verdadeiros",
     ).not.toHaveBeenCalled();
-    expect(String(toastFalso.mock.calls[0]?.[0])).toMatch(/cancelou/i);
+    expect(String(toastFalso.mock.calls[0]?.[0])).toMatch(/You canceled the connection\./i);
   });
 
   it("problema da INSTALAÇÃO não oferece um botão que não resolveria nada", () => {

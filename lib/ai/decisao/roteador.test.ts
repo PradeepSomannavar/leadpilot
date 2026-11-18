@@ -78,11 +78,11 @@ describe("perguntaDoRoteador — uma escolha entre as intenções do roteador, e
   it("critérios iguais aos do prompt da IA de sempre, intenção a intenção", () => {
     expect(perguntaDoRoteador(MEMBROS)).toEqual({
       tipo: "choice",
-      instrucao: expect.stringContaining("ÚLTIMA mensagem do cliente"),
+      instrucao: expect.stringContaining("Client's last message"),
       criterios: {
         vendas: "Quer comprar. Exemplos: quanto custa.",
         suporte: "Tem um problema.",
-        none: "Nenhuma das intenções acima se aplica.",
+        none: "None of the intents above applies.",
       },
     });
   });
@@ -342,7 +342,7 @@ describe("o que se grava", () => {
    * uma a cada 5 minutos, com centenas de mensagens cobertas sem rastro.
    */
   const casosSemRede: Array<{ caso: string; codigo: string; chave: string | null; disjuntorAberto: boolean }> = [
-    { caso: "sem chave", codigo: "jev_sem_credencial", chave: null, disjuntorAberto: false },
+    { caso: "no key", codigo: "jev_sem_credencial", chave: null, disjuntorAberto: false },
     { caso: "com o disjuntor aberto", codigo: "jev_disjuntor_aberto", chave: "tsk_x", disjuntorAberto: true },
   ];
   it.each(casosSemRede)("decidindo e $caso: a cobertura deixa linha, sem observação de concordância", async ({ codigo, chave, disjuntorAberto }) => {
@@ -460,7 +460,7 @@ describe("#3917 — o contexto do CRM entra na pergunta feita ao Jev", () => {
     expect(p?.instrucao).toContain("negócio ABERTO");
     expect(p?.instrucao).toContain("Etiquetas do contato: cliente, viagem-fechada");
     // O pedido original continua primeiro: o bloco é contexto, não a tarefa.
-    expect(p?.instrucao?.indexOf("ÚLTIMA mensagem do cliente")).toBeLessThan(
+    expect(p?.instrucao?.indexOf("Client's last message")).toBeLessThan(
       p?.instrucao?.indexOf("Fatos do CRM deste contato") ?? -1,
     );
     // E a lista de intenções não muda — o contexto não vira critério novo.
@@ -526,8 +526,8 @@ describe("#3917 — o contexto do CRM entra na pergunta feita ao Jev", () => {
 
     // Controle: sem dado pessoal, o scrub não toca em nada.
     const comum = await instrucaoEnviada(FATOS);
-    expect(comum).toContain('- Funil "Experiência", etapa "Pós-viagem": negócio ABERTO');
-    expect(comum).toContain("- Etiquetas do contato: cliente, viagem-fechada");
+    expect(comum).toContain('- Pipeline "Experiência", etapa "Pós-viagem": OPEN deal');
+    expect(comum).toContain("- Contact's tags: cliente, viagem-fechada");
   });
 
   it("a tarefa desligada NÃO paga a leitura dos fatos", async () => {

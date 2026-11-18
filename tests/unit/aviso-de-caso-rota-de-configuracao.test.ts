@@ -258,7 +258,7 @@ describe("PUT — salvar a configuração", () => {
     expect(r.status).toBe(422);
     const corpo = (await r.json()) as { error: { code: string; message: string } };
     expect(corpo.error.code).toBe("aviso_numero_de_cliente");
-    expect(corpo.error.message).toContain("param de chegar ao CRM");
+    expect(corpo.error.message).toContain("If you continue, their messages stop reaching the CRM.");
     // Pergunta não é efeito: nada foi salvo, e nada é auditado.
     expect(audit).not.toHaveBeenCalled();
   });

@@ -356,7 +356,7 @@ describe("preencher modelo com as variáveis do integrador", () => {
 
     expect(erro.status).toBe(422);
     expect(erro.message).toContain('"Link-Formulario"');
-    expect(erro.message).toContain("letras minúsculas");
+    expect(erro.message).toContain("\" doesn't work as a variable name (use lowercase letters and _, up to 40 characters)");
   });
 
   it("valor acima do teto é recusado, e a mensagem diz o teto", async () => {
@@ -395,7 +395,7 @@ describe("preencher modelo com as variáveis do integrador", () => {
       preencherModeloDeMensagem(deps(db), { templateId: "t1", valores: { oi: "x" } }),
     );
 
-    expect(erro.message).toContain("não usa nenhuma variável");
+    expect(erro.message).toContain("this template doesn't use any variable, so \"oi\" has nowhere to go");
   });
 });
 

@@ -120,7 +120,7 @@ describe("aviso na Central ao entrar numa etapa marcada", () => {
     const texto = JSON.stringify(inseridos[0]);
     expect(texto).not.toContain("Maria");
     expect(texto).not.toContain("99999");
-    expect(inseridos[0]!.title).toBe("Negócio entrou em «Pedido confirmado»");
+    expect(inseridos[0]!.title).toBe("Deal entered «Pedido confirmado»");
   });
 
   it("etapa sem a marca não avisa", async () => {
@@ -152,7 +152,7 @@ describe("aviso na Central ao entrar numa etapa marcada", () => {
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ avisar: true, erroNoInsert: true }) as never);
     const gravacao = await avisoDeEtapaHandler.handle(evento({ to_stage_id: ETAPA }));
     expect(gravacao.status).toBe("error");
-    expect(gravacao.detail).toContain("aviso não entrou na Central");
+    expect(gravacao.detail).toContain("notification didn't reach the Hub:");
   });
 });
 

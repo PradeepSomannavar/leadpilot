@@ -186,7 +186,7 @@ function abrir(cena: Cena = {}) {
     // de descrição também é textarea, e casar por valor quebraria no segundo uso.
     prompt: () => container.querySelector<HTMLTextAreaElement>("textarea.font-mono")!,
     publicar: () => screen.getByRole("button", { name: /^Publish/ }),
-    salvar: () => screen.getByRole("button", { name: /salvar rascunho|salvando/i }),
+    salvar: () => screen.getByRole("button", { name: /Save draft/i }),
     motivo: () => container.querySelector('[data-testid="motivo-do-publicar"]')?.textContent ?? null,
   };
 }

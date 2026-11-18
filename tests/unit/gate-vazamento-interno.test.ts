@@ -92,7 +92,7 @@ describe("internalVocabularyGate — arma só onde há modelo para ensinar", () 
     );
     if (v.pass) throw new Error("inalcançável");
     expect(v.reason).toContain("crm_list_webhook_sources");
-    expect(v.reason).toMatch(/REESCREVA/);
+    expect(v.reason).toMatch(/REWRITE the SAME message swapping the technical term for its EFFECT on their life:/);
   });
 
   it("o detail vai ao trace SEM o termo — só contagem e categoria", () => {

@@ -95,13 +95,13 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
   it("provedor que não declara o país aparece — com a frase que manda consultar a política dele", () => {
     const texto = clausulaDeTransferenciaInternacional(["requesty"]);
 
-    expect(texto).toContain("Requesty (não declara o país; consulte a política do provedor)");
+    expect(texto).toContain("Requesty (doesn't declare the country; see the provider's policy)");
   });
 
   it("endpoint próprio: aparece como 'no servidor do operador', não como país estrangeiro", () => {
     const texto = clausulaDeTransferenciaInternacional(["custom"]);
 
-    expect(texto).toContain("Provedor personalizado (no servidor do operador)");
+    expect(texto).toContain("Provedor personalizado (on the operator's server)");
     expect(texto).not.toContain("Estados Unidos");
   });
 
@@ -139,7 +139,7 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
     const texto = clausulaDeTransferenciaInternacional(["anthropic", "elevenlabs"]);
 
     expect(texto).toContain("Anthropic (sede nos Estados Unidos");
-    expect(texto).toContain("ElevenLabs (não declara o país; consulte a política do provedor)");
+    expect(texto).toContain("ElevenLabs (doesn't declare the country; see the provider's policy)");
   });
 
   it.each([...PROVEDORES, ...PROVEDORES_DE_DECISAO, ...PROVEDORES_DE_SERVICO])(
@@ -176,7 +176,7 @@ describe("provedoresAtivosDaInstalacao — o registro que a cláusula lê", () =
     const texto = clausulaDeTransferenciaInternacional(ativos);
     expect(texto).toContain("Anthropic (sede nos Estados Unidos");
     expect(texto).toContain("OpenAI (sede nos Estados Unidos");
-    expect(texto).toContain("DeepSeek (China — declaração do provedor, consultada em 12/11/2026)");
+    expect(texto).toContain("DeepSeek (China — provider's declaration, consulted on 12/11/2026)");
   });
 
   it("credencial desativada ou ainda não validada NÃO entra na lista", async () => {

@@ -136,7 +136,7 @@ describe("/api/v1/settings/art15 — a entrada que faltava", () => {
     );
     // O que a tela devolve é o que o relatório lê: a MESMA função do PDF.
     expect(art15DoControlador(estado.settings)).toEqual(CHEIO);
-    expect(NAO_INFORMADO_PELO_CONTROLADOR).toBe("não informado pelo controlador");
+    expect(NAO_INFORMADO_PELO_CONTROLADOR).toBe("not provided by the controller");
   });
 
   it("o campo em branco vira null — o documento segue dizendo que não foi informado", async () => {

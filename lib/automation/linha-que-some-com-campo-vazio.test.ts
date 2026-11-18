@@ -119,7 +119,7 @@ describe("(b) bloco com valor e data no idioma da organização, na mesma linha"
   it("o mesmo corpo em espanhol mantém dia antes do mês", () => {
     const corpo = "{{#data_inicio}}Inicio: {{data_inicio|data}}{{/data_inicio}}";
     expect(renderTemplate(corpo, contexto({ data_inicio: "2026-11-20" }, { idioma: "es" }))).toBe(
-      "Inicio: 20/11/2026",
+      "Inicio: 11/20/2026",
     );
   });
 });

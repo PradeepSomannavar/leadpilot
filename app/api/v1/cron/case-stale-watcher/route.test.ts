@@ -129,7 +129,7 @@ describe("case-stale-watcher", () => {
       ref_id: "c1",
     });
     // O título fala de quem espera, não da idade de uma linha.
-    expect(String(cap.avisos[0]!.title)).toContain("espera decisão");
+    expect(String(cap.avisos[0]!.title)).toContain("A conversation is waiting for a decision");
   });
 
   it("quem venceu vem da função do banco, com o limite da rodada", async () => {
@@ -195,7 +195,7 @@ describe("case-stale-watcher", () => {
     const { POST } = await import("./route");
     await POST(req());
 
-    expect(String(cap.avisos[0]!.body)).toContain("último aviso");
+    expect(String(cap.avisos[0]!.body)).toContain("This is the last automatic warning about it.");
     expect(cap.updates[0]).toEqual({ followup_attempts: 3, cobrancas_na_espera: 3 });
   });
 
@@ -215,7 +215,7 @@ describe("case-stale-watcher", () => {
     const { POST } = await import("./route");
     await POST(req());
 
-    expect(String(cap.avisos[0]!.body)).not.toContain("último aviso");
+    expect(String(cap.avisos[0]!.body)).not.toContain("This is the last automatic warning about it.");
     expect(String(cap.avisos[1]!.body)).toContain("último aviso");
   });
 

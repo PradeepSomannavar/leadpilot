@@ -167,7 +167,7 @@ describe("prova em par: rota (clique) × preparo (tick)", () => {
     expect(preparo).toEqual(rota);
     // Garantia de que o `toEqual` não passou por vazio: os campos que importam existem.
     const args = preparo as { instrucao: string; dados: Record<string, string>; leadId: unknown };
-    expect(args.instrucao).toContain("Estratégia de abordagem definida para este lead");
+    expect(args.instrucao).toContain("Outreach strategy defined for this lead (follow the angle):");
     expect(args.dados["Audit"]).toContain("verificado em 10/10/2026");
     expect(args.leadId).toBe(contactId);
   });
