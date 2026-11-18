@@ -166,7 +166,7 @@ const TAG_ADDED_FIELD: CuratedField = {
  * ("Manutenção" pega as três).
  */
 const AGENDAMENTO_FIELDS: CuratedField[] = [
-  { value: "event.event_type_name", label: "Tipo de atendimento", op: "contains" },
+  { value: "event.event_type_name", label: "Service type", op: "contains" },
   { value: "contact.tags", label: "Contact tags", op: "contains", lista: true },
 ];
 

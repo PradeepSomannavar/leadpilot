@@ -46,7 +46,7 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
 
   const limite = await checkRateLimit(`external-db:test:${activeOrg.orgId}`, 10, 60);
   if (!limite.allowed) {
-    return fail("rate_limited", t("Muitos testes seguidos. Tente de novo em instantes."), 429, {
+    return fail("rate_limited", t("Too many tests in a row. Try again in a moment."), 429, {
       requestId,
     });
   }

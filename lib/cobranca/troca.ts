@@ -370,7 +370,7 @@ export async function trocarPlanoDaOrg(
           ? "The payment provider didn't respond. The change wasn't made; try again."
           : `The payment provider didn't respond and the change couldn't be confirmed. ${divergiu}`);
       }
-      return recusa(502, "provedor_recusou", "O provedor de pagamento recusou a troca.");
+      return recusa(502, "provedor_recusou", "The payment provider refused the change.");
     }
   } else if (!emTeste) {
     return recusa(409, "state_conflict", "The subscription hasn't been created at the provider yet. Complete the payment before changing.");

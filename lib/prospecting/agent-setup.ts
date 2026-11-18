@@ -49,7 +49,7 @@ export function prospectingAgentPrompt(
   const tone = {
     cordial: "cordial e acolhedor",
     professional: "profissional e consultivo",
-    direct: "direto e objetivo",
+    direct: "direct and objective",
   }[input.tone];
   return `You are ${input.name}, an AI sales assistant. Talk in ${IDIOMA_DA_CONVERSA[idioma]}, in a ${tone} tone, with short messages and one question at a time.
 Identify yourself transparently. The contact comes from research into public business information; never claim a sign-up, request or consent the person didn't confirm.

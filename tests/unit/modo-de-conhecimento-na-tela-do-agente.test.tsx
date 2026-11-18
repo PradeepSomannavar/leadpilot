@@ -152,7 +152,7 @@ describe("modo de conhecimento na tela do agente (#4358)", () => {
     expect(texto).not.toContain("Ele procura ali antes de responder");
     // O que a tela diz agora, e é verdade nos dois modos.
     expect(texto).toContain("Who decides, on every message, is the model:");
-    expect(texto).toContain("pode responder sem consultar");
+    expect(texto).toContain("It may answer without checking anything — the agent's instructions are the place to require the lookup.");
   });
 
   it("o texto de cada modo descreve o que ele faz de fato", () => {
@@ -164,7 +164,7 @@ describe("modo de conhecimento na tela do agente (#4358)", () => {
     fireEvent.change(seletor(), { target: { value: "leitura_direta" } });
 
     expect(screen.getByTestId("modo-de-conhecimento-explicacao").textContent).toContain(
-      "lista dos materiais",
+      "The list of materials (name and summary) goes into the context of every message, with no call from the model; it opens the whole material when needed.",
     );
   });
 

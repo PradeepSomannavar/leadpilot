@@ -20,7 +20,7 @@ export const CONTEXTO_DE_EXEMPLO: ContextoDeVariaveis = {
   email: "ana@exemplo.com",
   contact: { name: "Ana Souza" },
   lead: {
-    title: "Plano Pro",
+    title: "Pro Plan",
     custom_fields: { servico: "Site institucional", gancho: "from the website" },
   },
   camposDoNegocio: { servico: "Site institucional", gancho: "from the website" },

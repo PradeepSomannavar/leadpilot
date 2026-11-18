@@ -87,7 +87,7 @@ export const fontesSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [indice],
-          message: "fonte repetida (mesmo schema e mesma tabela)",
+          message: "repeated source (same schema and same table)",
         });
       }
       vistas.add(chave);
@@ -98,7 +98,7 @@ export const fontesSchema = z
   // 500 em vez de 422. A medida é a do jsonb (`tamanhoComoJsonb`), não a do
   // `JSON.stringify` — ver o teste "mede como o jsonb" ao lado.
   .refine((fontes) => tamanhoComoJsonb(fontes) <= MAX_BYTES_DAS_FONTES, {
-    message: "a lista de fontes passa de 256 KiB; libere menos tabelas ou menos colunas",
+    message: "the source list is over 256 KiB; enable fewer tables or fewer columns",
   });
 
 export type Fonte = z.infer<typeof fonteSchema>;

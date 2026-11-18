@@ -84,7 +84,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
       // `agent_stage_hint` — o painel relatava uma lacuna e parava aí. Agora leva
       // à tela que a conserta, e o verbo diz o que se faz lá.
       href: "/app/settings/tenant/pipelines",
-      cta: "Escolher a etapa de cada passo",
+      cta: "Choose the stage for each step",
     });
   }
 
@@ -94,7 +94,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
       texto:
         `${gaps.knowledge_empty} ${plural(gaps.knowledge_empty, "customer question didn't find", "customer questions didn't find")} an answer in your materials. These are the topics still to be written — each one is a conversation where the agent had to improvise or pass it on.`,
       href: "/app/ai/knowledge/sources",
-      cta: "Abrir a base de conhecimento",
+      cta: "Open the knowledge base",
     });
   }
 
@@ -102,9 +102,9 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "knowledge-near",
       texto:
-        `Of these, ${gaps.knowledge_near_misses} ${plural(gaps.knowledge_near_misses, "chegou perto", "chegaram perto")}: there was similar material, but not similar enough for the agent to risk using it. Here the content probably already exists — it's just written in different words from the ones the customer uses. It's worth rewriting these materials with the questions the way they arrive.`,
+        `Of these, ${gaps.knowledge_near_misses} ${plural(gaps.knowledge_near_misses, "came close", "came close")}: there was similar material, but not similar enough for the agent to risk using it. Here the content probably already exists — it's just written in different words from the ones the customer uses. It's worth rewriting these materials with the questions the way they arrive.`,
       href: "/app/ai/knowledge/sources",
-      cta: "Abrir a base de conhecimento",
+      cta: "Open the knowledge base",
     });
   }
 
@@ -122,7 +122,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "router-failed",
       texto:
-        `In ${gaps.router_failed} ${plural(gaps.router_failed, "conversa a leitura falhou", "conversas a leitura falhou")} because of a technical problem, and it fell into the default conversation. This isn't configuration: it's the AI that didn't answer in time. If the number is high, it's worth checking the connection to the AI provider.`,
+        `In ${gaps.router_failed} ${plural(gaps.router_failed, "conversation whose reading failed", "conversations whose reading failed")} because of a technical problem, and it fell into the default conversation. This isn't configuration: it's the AI that didn't answer in time. If the number is high, it's worth checking the connection to the AI provider.`,
       href: "/app/ai/credentials",
       cta: "Check the AI connection",
     });
@@ -148,7 +148,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
  */
 export function boaNoticia(buscas: number, decisoes: number, funis: number): string {
   const partes: string[] = [];
-  if (buscas > 0) partes.push("toda pergunta encontrou resposta nos seus materiais");
+  if (buscas > 0) partes.push("every question found an answer in your materials");
   if (decisoes > 0) partes.push("every conversation found where to go");
   if (funis > 0) partes.push("every step of the conversation has a pipeline stage that receives it");
 

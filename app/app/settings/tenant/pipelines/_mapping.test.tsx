@@ -134,7 +134,7 @@ describe("motivoDaListaVazia — lista vazia sempre explica por quê", () => {
 
   it("etapas todas em uso diz que dá para liberar uma — sem apontar direção", () => {
     const t = motivoDaListaVazia("qualifying", ETAPAS);
-    expect(t).toContain("já estão sendo usadas");
+    expect(t).toContain("The stages that would work for this step are already being used by other steps.");
     // O passo que segura a etapa pode estar em qualquer linha, inclusive abaixo.
     expect(t).not.toContain("acima");
   });

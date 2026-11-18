@@ -314,7 +314,7 @@ export async function chamarFerramentaRemota(
     .join("\n");
 
   if (resposta.isError) {
-    throw new Error(texto || `o servidor MCP externo recusou "${nome}"`);
+    throw new Error(texto || `the external MCP server refused "${nome}"`);
   }
 
   return resposta.structuredContent === undefined

@@ -23,8 +23,8 @@ const RISK_META: Record<
   { label: string; variant: "error" | "warning" | "info" }
 > = {
   critico: { label: "Critical", variant: "error" },
-  em_risco: { label: "Em risco", variant: "warning" },
-  em_voo: { label: "Em voo", variant: "info" },
+  em_risco: { label: "At risk", variant: "warning" },
+  em_voo: { label: "In flight", variant: "info" },
 };
 
 function coldFor(hours: number, t: (texto: string) => string): string {

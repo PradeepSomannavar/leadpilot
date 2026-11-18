@@ -70,7 +70,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       reason:
         parsed.data.decisao === "aceita"
           ? "Proposal accepted by the customer"
-          : `Proposta recusada${parsed.data.motivo ? `: ${parsed.data.motivo}` : ""}`,
+          : `Proposal declined${parsed.data.motivo ? `: ${parsed.data.motivo}` : ""}`,
     });
   }
 

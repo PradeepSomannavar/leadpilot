@@ -191,7 +191,7 @@ export function motivoDoMeet(erro: unknown): MotivoDoMeet {
     return {
       codigo: "conflict",
       status: 409,
-      texto: "O compromisso ou atendimento mudou. Atualize e tente novamente.",
+      texto: "The appointment or conversation changed. Refresh and try again.",
       naoRepetir: true,
     };
   // `55P03` = `lock_not_available`: a espera pela trava do atendimento estourou

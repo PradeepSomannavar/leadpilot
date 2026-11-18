@@ -39,7 +39,7 @@ import {
 /** Texto fixo, igual para todos os destinatários. */
 const fonteFixaSchema = z.strictObject({
   kind: z.literal("fixed"),
-  value: z.string().trim().min(1, "Escreva o texto fixo").max(1000),
+  value: z.string().trim().min(1, "Write the fixed text").max(1000),
 });
 
 export const fonteDaCampanhaSchema = z.discriminatedUnion("kind", [
@@ -142,7 +142,7 @@ function valorDaFonte(fonte: FonteDaCampanha, dados: DadosParaVariaveis): string
 }
 
 function descrever(fonte: FonteDaCampanha): string {
-  return fonte.kind === "fixed" ? "texto fixo" : descreverFonte(fonte);
+  return fonte.kind === "fixed" ? "fixed text" : descreverFonte(fonte);
 }
 
 export type ResolucaoDaCampanha =
@@ -173,7 +173,7 @@ export function resolverValoresDaCampanha(
     const valor =
       bruto === null ? "" : tipoDaVariavel(slot) === "midia" ? bruto.trim() : valorParaParametro(bruto);
     if (!valor) {
-      problemas.push(`${rotulo} vazio neste contato (${descrever(fonte)})`);
+      problemas.push(`${rotulo} empty for this contact (${descrever(fonte)})`);
       continue;
     }
     values[chave] = valor;

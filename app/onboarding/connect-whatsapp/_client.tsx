@@ -304,7 +304,7 @@ export function ConnectWhatsappClient({
         if (!res.ok) {
           setInfo((antes) =>
             antes.status === "INIT" || antes.status === "STARTING"
-              ? { status: "ERROR", session: sessionName, error: `o servidor respondeu ${res.status}` }
+              ? { status: "ERROR", session: sessionName, error: `the server responded ${res.status}` }
               : antes,
           );
         }

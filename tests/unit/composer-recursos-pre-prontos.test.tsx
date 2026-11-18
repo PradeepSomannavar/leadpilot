@@ -364,19 +364,19 @@ describe("BarraDeRecursos — marcação e recolhimento na tela (#3282)", () => 
     // Uma linha: RECURSOS_VISIVEIS_RECOLHIDA botões + o "mais (N)".
     expect(within(barra).getAllByRole("button")).toHaveLength(RECURSOS_VISIVEIS_RECOLHIDA + 1);
     const mais = within(barra).getByRole("button", { name: "mais (2)" });
-    expect(within(barra).queryByRole("button", { name: /resposta 8/i })).toBeNull();
+    expect(within(barra).queryByRole("button", { name: /Reply 8/i })).toBeNull();
 
     // Abrir mostra o resto.
     fireEvent.click(mais);
     const aberta = screen.getByTestId("barra-de-recursos");
-    expect(within(aberta).getByRole("button", { name: /resposta 8/i })).toBeInTheDocument();
+    expect(within(aberta).getByRole("button", { name: /Reply 8/i })).toBeInTheDocument();
     expect(within(aberta).queryByRole("button", { name: /mais \(/i })).toBeNull();
 
     // "Recarregar a página" do mesmo usuário: a barra volta ABERTA.
     unmount();
     render(<BarraDeRecursos recursos={MUITAS} onEscolher={vi.fn()} usuarioId="u-1" />);
     const recarregada = screen.getByTestId("barra-de-recursos");
-    expect(within(recarregada).getByRole("button", { name: /resposta 8/i })).toBeInTheDocument();
+    expect(within(recarregada).getByRole("button", { name: /Reply 8/i })).toBeInTheDocument();
     expect(within(recarregada).queryByRole("button", { name: /mais \(/i })).toBeNull();
   });
 

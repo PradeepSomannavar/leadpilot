@@ -168,7 +168,7 @@ describe('renderVetoDeAfirmacaoClinica', () => {
     const texto = renderVetoDeAfirmacaoClinica(['diagnostico', 'prescricao']);
     expect(texto).toContain('don\'t say what the person has — only the doctor, in a consultation, defines that');
     expect(texto).toContain('don\'t recommend medication, ointment or dosage');
-    expect(texto).toContain('quem avalia é o médico');
+    expect(texto).toContain('say the doctor is the one who evaluates, in a consultation, and offer to book.');
     expect(texto).toContain('ofereça o agendamento');
   });
 });

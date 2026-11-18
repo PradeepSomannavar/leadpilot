@@ -447,7 +447,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
        where c.organization_id=$1 and c.id=$2 and c.contact_id=$3`,
       [tenantId, boundary!.conversation_id, leadId]);
     if (!targetRows[0]) throw new Error('source conversation unavailable');
-    if (targetRows[0].archived_at) throw new Error('canal arquivado');
+    if (targetRows[0].archived_at) throw new Error('channel archived');
     // Canal DESATIVADO (#2329): consumir SEM ERRO, em vez de `throw`.
     //
     // `throw` mandava o job para a fila de retentativa: 5 tentativas gastas para

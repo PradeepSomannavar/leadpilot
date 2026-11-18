@@ -10,8 +10,8 @@ import {
 describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
   it("traduz kinds conhecidos do schema (agent_inbox_items.kind)", () => {
     expect(kindLabel("qr_rescan")).toContain("QR");
-    expect(kindLabel("budget_exceeded")).toContain("orçamento");
-    expect(kindLabel("handoff")).toContain("humano");
+    expect(kindLabel("budget_exceeded")).toContain("budget");
+    expect(kindLabel("handoff")).toContain("The assistant handed a conversation off to a human");
   });
 
   it("kind desconhecido cai no rótulo genérico sem quebrar", () => {
@@ -49,7 +49,7 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
     // "Aviso do assistente" — genérico num item cuja razão de existir é pedir
     // uma escolha. O teste falha se alguém remover o rótulo.
     expect(kindLabel("next_action_ambiguous")).not.toBe("Assistant alert");
-    expect(kindLabel("next_action_ambiguous")).toContain("escolha");
+    expect(kindLabel("next_action_ambiguous")).toContain("Next action with no deal defined — needs your choice");
   });
 
   /**
@@ -63,8 +63,8 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
 
   it("severidades têm rótulo leigo", () => {
     expect(SEVERITY_LABEL.info).toBe("informativo");
-    expect(SEVERITY_LABEL.warn).toBe("atenção");
-    expect(SEVERITY_LABEL.critical).toBe("crítico");
+    expect(SEVERITY_LABEL.warn).toBe("attention");
+    expect(SEVERITY_LABEL.critical).toBe("critical");
   });
 });
 
@@ -99,12 +99,12 @@ describe("copyDaPromessaSemDono — o aviso só afirma o que foi apurado", () =>
     // O rótulo é o que aparece na lista da Central, antes de alguém abrir o item
     // — se ele afirma e o corpo não, a tela se contradiz.
     expect(kindLabel("promise_unfulfilled").toLowerCase()).not.toContain("cumpri");
-    expect(kindLabel("promise_unfulfilled")).toContain("responsável");
+    expect(kindLabel("promise_unfulfilled")).toContain("owner");
   });
 
   it("sem capacidade marcada, manda para a tela do assistente", () => {
     const { body } = copyDaPromessaSemDono(1, "operador_sem_ferramentas");
-    expect(body).toContain("capacidade");
+    expect(body).toContain("It doesn't have any capability marked yet to record this in the system, so nothing was scheduled or noted.");
     expect(body).toContain("tela do assistente");
   });
 
@@ -114,7 +114,7 @@ describe("copyDaPromessaSemDono — o aviso só afirma o que foi apurado", () =>
     // configuração por um problema que não é de configuração.
     const { body } = copyDaPromessaSemDono(1, "operador_nao_agiu");
     expect(body).not.toContain("capacidade");
-    expect(body).toContain("decida quem faz");
+    expect(body).toContain("Open the conversation, check what was agreed, and decide who'll do it.");
   });
 
   it("plural: o título conta as promessas", () => {

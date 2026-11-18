@@ -104,7 +104,7 @@ export async function gerarPreviaDoCandidato(
       // A mesma regra do envio: a prévia é byte a byte o que o tick mandaria.
       cfg.data.exit_offer !== "first_message",
     ),
-    origem: "Pesquisa de empresas",
+    origem: "Company search",
     origemDaAbordagem: "prospeccao_fria",
     // Modo "saída na 2ª": sem Auditoria/Detalhe, como no envio (worker.ts).
     dados: montarDadosDeAbordagem(linha.data, cfg.data.exit_offer !== "first_message" ? null : site),

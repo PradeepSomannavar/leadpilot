@@ -142,7 +142,7 @@ describe("#1758 provedor de prospecção escolhido por organização", () => {
     );
 
     expect(fetch).not.toHaveBeenCalled();
-    expect(campanha.run_id).toMatch(/^teste:/);
+    expect(campanha.run_id).toMatch(/^test:/);
     expect(campanha.search_status).toBe("running");
   });
 
@@ -252,7 +252,7 @@ describe("#1758 provedor de prospecção escolhido por organização", () => {
       BUSCA,
     ).catch((e: unknown) => e);
     expect(falha).toBeInstanceOf(ProspectingError);
-    expect((falha as Error).message).toContain("desconhecido");
+    expect((falha as Error).message).toContain("Unknown search provider in this organization:");
 
     await expect(
       synchronizeSearch(db.client as never, {} as never, (await campanhaDoTeste(ORG_A)) as never),

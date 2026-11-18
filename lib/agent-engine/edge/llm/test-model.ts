@@ -29,7 +29,7 @@ export async function testModelConnection(
     {
       tenantId,
       purpose: 'connection_test',
-      messages: [{ role: 'user', content: 'Responda apenas: ok' }],
+      messages: [{ role: 'user', content: 'Reply only: ok' }],
     },
     deps,
   );

@@ -89,7 +89,7 @@ export async function telefoniaEmUso(db: SupabaseClient, organizationId: string)
           .select("organization_id")
           .eq("organization_id", organizationId)
           .limit(1),
-      "tronco salvo",
+      "trunk saved",
       organizationId,
     ),
     temLinha(

@@ -93,13 +93,13 @@ describe("CredentialCard — editar/rotacionar", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Edit credential/i }));
     const campoNome = await screen.findByLabelText("Name");
-    fireEvent.change(campoNome, { target: { value: "Produção 2" } });
+    fireEvent.change(campoNome, { target: { value: "Production 2" } });
     fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith(
         `/api/v1/ai/credentials/${credencial.id}`,
-        { label: "Produção 2" },
+        { label: "Production 2" },
       ),
     );
   });

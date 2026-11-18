@@ -42,7 +42,7 @@ export function OrganizationTransitionProvider({ children }: { children: ReactNo
         if (consumido !== null) sessionStorage.setItem(AVISO, consumido);
       } catch { /* armazenamento bloqueado: a aba segue sem o carimbo */ }
       resetRealtimeAuthentication();
-      setPending("Atualizando acompanhamento…");
+      setPending("Updating support session…");
       window.location.reload();
     };
     const changed = (event: StorageEvent) => { if (event.key === AVISO) reload(); };

@@ -94,7 +94,7 @@ describe("a instrução pede somente a mensagem destinada ao cliente", () => {
   it("identifica o clique e conserva as regras de conteúdo e a aprovação", () => {
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("Suggest reply");
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("A team member clicked \"Suggest reply\" and asked for a text for this conversation.");
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/regras de conteúdo/);
+    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/The content rules and the sending chain still apply:/);
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/cadeia de envio/);
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/approval/);
   });

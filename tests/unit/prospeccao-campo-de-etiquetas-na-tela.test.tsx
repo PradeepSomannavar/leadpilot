@@ -165,7 +165,7 @@ describe("o texto digitado é da campanha, não da tela", () => {
     expect(aviso()).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Clínicas A/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("até 40 caracteres");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Each tag has up to 40 characters.");
     expect(campo()).toHaveValue(longa);
     expect(iniciar()).toBeDisabled();
   });

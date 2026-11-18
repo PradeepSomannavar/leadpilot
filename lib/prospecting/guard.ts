@@ -296,7 +296,7 @@ export async function assertProspectingContinuation(
     (c.bot_silenced_until && Date.parse(c.bot_silenced_until) > Date.now())
   )
     throw new ProspectingError(
-      "A pessoa respondeu ou o atendimento foi assumido; a abordagem parou aqui.",
+      "The person replied or the conversation was taken over; the outreach stopped here.",
       409,
       "candidato",
     );

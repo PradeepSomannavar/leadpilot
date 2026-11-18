@@ -43,7 +43,7 @@ describe("a descrição de marcar empurra quem deve remarcar para a ferramenta c
       expect(d).toContain("crm_reschedule_appointment");
     }
     // De qualquer forma, a ressalva precisa existir — mesmo sem a frase acima.
-    expect(d).toMatch(/remarc/i);
+    expect(d).toMatch(/⚠️ It's NOT for RESCHEDULING:/i);
     expect(d).toContain("crm_reschedule_appointment");
   });
 
@@ -82,7 +82,7 @@ describe("a descrição de marcar empurra quem deve remarcar para a ferramenta c
     expect(d).toContain("crm_reschedule_appointment");
     // A pergunta de ação é o contrato com o turno do aceite: sem ela, o "pode
     // confirmar as 9h" da cliente não mapeia em "mover agora".
-    expect(d).toContain("posso aplicar");
+    expect(d).toContain("first find it with `crm_list_appointments` (without `dia` for this conversation) and, with the free slot from here, close with the action question — \"I'll move your [service] to [day] at [time] — shall I apply it?\" — never \"do you want to confirm?\":");
     // E o aceite tem que MOVER nesta resposta, não oferecer de novo.
     expect(d).toMatch(/mesma resposta/i);
   });

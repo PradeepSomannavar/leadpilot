@@ -11,5 +11,5 @@ export const ROTULO_DO_MODELO: Record<string, string> = {
   site_profissional: "Professional website",
   sistema_web: "Sistema web",
   automacao: "Automation",
-  projeto_personalizado: "Projeto personalizado",
+  projeto_personalizado: "Custom project",
 };

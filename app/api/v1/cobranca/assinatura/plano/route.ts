@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return fail("validation_failed", "Escolha um plano.", 400, { requestId, details: corpo.error.flatten() });
+  if (!corpo.success) return fail("validation_failed", "Choose a plan.", 400, { requestId, details: corpo.error.flatten() });
 
   const orgId = authz.org.orgId;
   if (!(await limiteDoProvedorPorOrg(orgId))) {

@@ -297,7 +297,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // O nome do provedor só batiza a conexão; depois dela o nome é do operador
     // (Renomear), e salvar a credencial de novo não o apaga. Mesma regra do
     // `coalesce(display_name, ...)` do pareamento por QR.
-    display_name: existente?.display_name || (validacao.verifiedName ?? "Canal oficial"),
+    display_name: existente?.display_name || (validacao.verifiedName ?? "Official channel"),
     status: "WORKING",
   };
 

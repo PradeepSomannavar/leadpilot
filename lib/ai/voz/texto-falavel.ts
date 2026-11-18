@@ -118,7 +118,7 @@ function moedaPorExtenso(inteiros: string, centavosStr: string | undefined): str
   if (centavosStr === undefined) return reais;
   const centavos = Number(centavosStr);
   if (centavos === 0) return reais;
-  const centavosTexto = centavos === 1 ? "um centavo" : `${porExtenso(centavos)} centavos`;
+  const centavosTexto = centavos === 1 ? "one cent" : `${porExtenso(centavos)} centavos`;
   return `${reais} e ${centavosTexto}`;
 }
 

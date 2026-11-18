@@ -69,7 +69,7 @@ describe('#3917 — fatos do CRM no prompt do classificador', () => {
     const p = buildClassifierPrompt(members, 'Agradeço', [], fatosDaClienteComViagemFechada);
     expect(p).toContain('This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):');
     // O contrato de saída não muda: continua pedindo SÓ o JSON de intenção.
-    expect(p).toContain('Responda SOMENTE JSON');
+    expect(p).toContain('Reply ONLY JSON:');
     expect(p).toContain('"intent"');
   });
 

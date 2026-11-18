@@ -47,7 +47,7 @@ describe("o motivo da recusa chega inteiro à tela", () => {
     const m = motivoDoMeet({ message: "meet_conversation_stale" });
     expect(m.texto).not.toMatch(/link/i);
     expect(m.texto).toMatch(/The support handling this conversation changed\./i);
-    expect(m.texto).toMatch(/autorize o envio de novo/i);
+    expect(m.texto).toMatch(/Choose the current conversation and authorize sending again\./i);
   });
 
   it("⛔ e ele NÃO volta como 5xx — é isto que acaba com os 20 segundos", () => {

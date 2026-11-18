@@ -25,8 +25,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (await mfaEmDividaEstrita()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   if (!isImpersonateSecretReady()) return fail("upstream_unavailable", "Support sessions aren't set up on this installation.", 503, { requestId });
   const user = await loadAuthUser();
-  if (!user) return fail("unauthenticated", "Entre novamente.", 401, { requestId });
-  if (user.support) return fail("state_conflict", "Encerre o acompanhamento atual primeiro.", 409, { requestId });
+  if (!user) return fail("unauthenticated", "Sign in again.", 401, { requestId });
+  if (user.support) return fail("state_conflict", "End the current support session first.", 409, { requestId });
   // Sem o porteiro das telas: com a org ativa do próprio admin suspensa,
   // `resolveActiveOrg` redireciona, o handler responde 307, o fetch segue e o
   // admin cai em "Conta suspensa" sem acompanhamento nenhum aberto. Aqui só se

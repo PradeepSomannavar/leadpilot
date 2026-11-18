@@ -24,7 +24,7 @@ describe("EditorDeAtalhos — a forma da discagem", () => {
         onChange={() => {}}
       />,
     );
-    const discagem = screen.getByRole("combobox", { name: /Discagem do atalho 1/ });
+    const discagem = screen.getByRole("combobox", { name: /Shortcut dialing 1/ });
     expect(discagem).toHaveTextContent("With the country code");
   });
 
@@ -37,7 +37,7 @@ describe("EditorDeAtalhos — a forma da discagem", () => {
         onChange={() => {}}
       />,
     );
-    expect(screen.getByRole("combobox", { name: /Discagem do atalho 1/ })).toHaveTextContent(
+    expect(screen.getByRole("combobox", { name: /Shortcut dialing 1/ })).toHaveTextContent(
       "Without the country code (area code + number)",
     );
   });

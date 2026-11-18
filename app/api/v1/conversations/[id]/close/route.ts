@@ -115,7 +115,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // o 409 sai daqui, sem tocar em nada.
   const revisaoEsperada = parsed.data.expected_revision ?? visible.service_revision;
   if (revisaoEsperada !== visible.service_revision) {
-    return fail("conflict", t("O atendimento mudou. Atualize e tente novamente."), 409, { requestId });
+    return fail("conflict", t("The conversation changed. Refresh and try again."), 409, { requestId });
   }
 
   // (2) A ESCOLHA VEM ANTES DO FECHAMENTO — a ordem é o conserto do CR (#3323).
@@ -164,7 +164,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // PT409: revisão obsoleta (migration 0514). 40001: contato trocou no meio, ou banco anterior à 0514.
   const conflito = error?.code === "PT409" || error?.code === "40001";
   if (error) return fail(conflito ? "conflict" : "internal_error",
-    conflito ? t("O atendimento mudou. Atualize e tente novamente.") : error.message,
+    conflito ? t("The conversation changed. Refresh and try again.") : error.message,
     conflito ? 409 : 500, { requestId });
   const convFechada = data as unknown as Conversation;
 

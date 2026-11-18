@@ -214,7 +214,7 @@ describe("(e) ISO com hora resolve no fuso da organização", () => {
   it("hora sem fuso declarado é hora de parede: o dia não escorrega", () => {
     expect(
       renderTemplate("{{data_inicio|data}}", contexto({ data_inicio: "2026-11-16T12:00:00" })),
-    ).toBe("16/11/2026");
+    ).toBe("11/16/2026");
   });
 
   it("a hora é descartada na saída — o cliente lê a data, não o timestamp", () => {

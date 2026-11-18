@@ -70,7 +70,7 @@ export function origemDoNegocioPeloCanal(canal: string | null | undefined): Orig
     return {
       rotulo: "Telegram",
       source: "telegram",
-      motivo: "primeira mensagem recebida no Telegram",
+      motivo: "first message received on Telegram",
     };
   }
   const rede = SOCIAL_NETWORKS.find((r) => r.inbox && r.id === canal);
@@ -78,6 +78,6 @@ export function origemDoNegocioPeloCanal(canal: string | null | undefined): Orig
   return {
     rotulo: rede.label,
     source: rede.id,
-    motivo: `primeira mensagem recebida no ${rede.label}`,
+    motivo: `first message received on ${rede.label}`,
   };
 }

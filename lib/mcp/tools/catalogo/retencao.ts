@@ -46,7 +46,7 @@ export const TOOLS_RETENCAO = declararTools([
   {
     name: "crm_enroll_followup_flow",
     category: "write",
-    rotulo: "Iniciar um acompanhamento configurado",
+    rotulo: "Start a configured follow-up",
     explicacao:
       "Puts the customer into a follow-up already built on the screen, which decides when to talk, what to say and when to stop.",
     oQueToca: "Follow-ups",

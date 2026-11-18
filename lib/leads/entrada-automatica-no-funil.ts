@@ -27,7 +27,7 @@ import { garantirLeadDaConversa, type MotivoSemLead } from "./nascimento-do-lead
 export const ORIGEM_DA_ENTRADA_AUTOMATICA = {
   rotulo: "Inbox",
   source: "inbox_entrada_automatica",
-  motivo: "conversa nova entrou no funil automaticamente",
+  motivo: "a new conversation entered the pipeline automatically",
 } as const;
 
 /** Os motivos do nascimento, mais o da chave desligada — nenhum escondido. */

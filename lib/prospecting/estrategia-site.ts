@@ -623,8 +623,7 @@ export function montarDadosDeAbordagem(
     const problemas = problemasMedidos(site.problemas).map((p) => descreverProblema(p)).filter(Boolean);
     const dataMedicao = site.verificado_em.slice(0, 10).split("-").reverse().join("/");
     dados["Audit"] =
-      `${ROTULOS_DA_CLASSE[site.classe]} (verificado em ${dataMedicao})` +
-      (problemas.length > 0 ? ` — ${problemas.slice(0, 3).join("; ")}` : "");
+      `${ROTULOS_DA_CLASSE[site.classe]} (checked on ${dataMedicao})${(problemas.length > 0 ? ` — ${problemas.slice(0, 3).join("; ")}` : "")}`;
     if (site.conteudo_resumo) dados["Detalhe"] = site.conteudo_resumo;
   }
   // A PRÉVIA guardada (pelo botão ou pelo preparo automático — nem sempre lida por

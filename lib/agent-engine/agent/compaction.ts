@@ -138,7 +138,7 @@ function buildTranscriptMessage(
     '## Running summary so far',
     previousSummary.trim() || '—',
     '',
-    '## Conversa a processar (transcript)',
+    '## Conversation to process (transcript)',
     JSON.stringify(context),
     '',
     instruction,

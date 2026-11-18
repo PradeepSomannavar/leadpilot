@@ -182,7 +182,7 @@ describe("o catálogo da loja chega ao acervo", () => {
     // `content_hash` do truncado faz a carga seguinte ser pulada por
     // "sem_mudanca", e aí ninguém mais percebe.
     expect(worker).toContain("incomplete catalog: page ${pagina} failed (");
-    expect(worker).toContain("catálogo maior que o teto desta carga");
+    expect(worker).toContain("catalog larger than this load's cap:");
     expect(worker).not.toMatch(/console\.warn\([^)]*página do catálogo falhou[\s\S]{0,200}break;/);
   });
 

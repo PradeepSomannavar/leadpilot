@@ -101,11 +101,11 @@ function lerContraMetrica(dado: unknown, motivo: string | null): unknown {
     turnos: {
       p50: numeroOuNull(cliente?.turnos_p50),
       p90: numeroOuNull(cliente?.turnos_p90),
-      denominador: "demandas encerradas na janela",
+      denominador: "requests closed in the window",
     },
     opt_outs: {
       quantidade: numeroOuNull(cliente?.descadastros),
-      denominador: "contatos bloqueados na janela",
+      denominador: "contacts blocked in the window",
     },
     fonte:
       "fn_atrito_metrics (same window; the /api/v1/metrics/atrito route measures the rest of the index)",

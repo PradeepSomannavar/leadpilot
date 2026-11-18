@@ -1037,7 +1037,7 @@ function exigirConfigDoGatilhoDeData(
   ctx.addIssue({
     code: "custom",
     path: ["trigger_config"],
-    message: "Escolha o funil, o campo de data e em quantos dias avisar.",
+    message: "Choose the pipeline, the date field and how many days ahead to notify.",
   });
 }
 
@@ -1059,7 +1059,7 @@ export const updateAutomationRuleSchema = z
     ctx.addIssue({
       code: "custom",
       path: ["trigger_config"],
-      message: "Escolha o funil, o campo de data e em quantos dias avisar.",
+      message: "Choose the pipeline, the date field and how many days ahead to notify.",
     });
   })
   .superRefine((patch, ctx) => {

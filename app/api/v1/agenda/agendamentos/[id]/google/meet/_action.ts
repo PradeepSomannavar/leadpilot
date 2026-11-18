@@ -39,7 +39,7 @@ export async function meetingAction(
   )
     return fail(
       "validation_failed",
-      "Atualize o compromisso e escolha a conversa de destino.",
+      "Refresh the appointment and choose the destination conversation.",
       422,
       { requestId },
     );

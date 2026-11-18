@@ -201,7 +201,8 @@ async function pedacosDeFaq(fonte: FonteRow): Promise<Pedaco[]> {
 
   const pedacos: Pedaco[] = [];
   for (const it of (data ?? []) as Array<{ question: string; answer: string }>) {
-    const texto = `Pergunta: ${it.question}\nResposta: ${it.answer}`;
+    const texto = `Question: ${it.question}
+Answer: ${it.answer}`;
     for (const c of chunkText(texto)) {
       pedacos.push({ content: c, metadata: { source_type: "faq", pergunta: it.question } });
     }
@@ -528,7 +529,7 @@ export async function indexarFonte(
       // Dizer "trecho 100" quando a culpa pode ser do 173 é mentir com número.
       const faixa = `${inicio}-${inicio + lote.length - 1}`;
       await markVersionFailed(versionId, fonte.organization_id, `embed@lote ${faixa}: ${detalhe}`);
-      return { tipo: "erro", detalhe: `embedding falhou no lote ${faixa}: ${detalhe}` };
+      return { tipo: "erro", detalhe: `embedding failed in batch ${faixa}: ${detalhe}` };
     }
 
     const linhas = lote.map((p, j) => ({
@@ -752,7 +753,7 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
       return {
         consumer_key: consumerKey,
         status: "ok",
-        detail: `fonte=${fonte.id} versao=${resultado.versionId} trechos=${resultado.chunks}`,
+        detail: `source=${fonte.id} version=${resultado.versionId} excerpts=${resultado.chunks}`,
       };
     }
 

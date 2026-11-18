@@ -188,7 +188,7 @@ export function ProvedorDaOcupacaoDoRodape({ children }: { children: ReactNode }
 export function useOcupacaoDoRodape(): number {
   const contrato = useContext(ContratoCtx);
   if (!contrato) {
-    throw new Error("useOcupacaoDoRodape precisa estar dentro de <ProvedorDaOcupacaoDoRodape>");
+    throw new Error("useOcupacaoDoRodape must be inside <ProvedorDaOcupacaoDoRodape>");
   }
   return contrato.ocupacao;
 }

@@ -235,7 +235,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
       "No external server responded.",
     );
     expect(screen.getByTestId("erro-preserva-o-salvo").textContent).toContain(
-      "continuam como estão",
+      "Tools already checked in this version stay as they are.",
     );
     // O essencial: o que estava salvo continua lá. Nada de "lista vazia ⇒
     // apaga as escolhas".

@@ -143,7 +143,7 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
       conversa_que_continua: { id: CONVERSA_NOVA, nome: "Ana Vendedora", propria: true },
     });
     expect(err.message).toMatch(/This conversation continues on your number, in another conversation with the same contact\./i);
-    expect(err.message).toMatch(/Abra a conversa/i);
+    expect(err.message).toMatch(/Open that conversation to reply\./i);
     // A regra do banco é consultada com a conversa e QUEM envia — nunca com id
     // vindo do corpo da requisição.
     expect(admin.rpc).toHaveBeenCalledWith("fn_conversa_que_continua", {

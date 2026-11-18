@@ -169,7 +169,7 @@ function parseXlsx(bytes: ArrayBuffer, maxLinhas: number): Leitura {
   }
   const caminho = alvo ? `xl/${alvo.replace(/^\/?xl\//, "").replace(/^\//, "")}` : "xl/worksheets/sheet1.xml";
   const aba = texto(caminho);
-  if (aba === null) return { ok: false, error: "Planilha vazia." };
+  if (aba === null) return { ok: false, error: "Empty spreadsheet." };
 
   const compartilhados = [...(texto("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
     textoDosRuns(m[1] ?? ""),

@@ -34,7 +34,7 @@ describe("montarBlocoDeOrigem — o anúncio que o contato clicou, para o agente
   it("o anúncio só identifica a campanha: o agente é mandado a NÃO resumir datas, horários e preços", () => {
     const bloco = montarBlocoDeOrigem(anuncio, AGORA);
     expect(bloco).toContain("never copy or summarize dates, times, airports or prices from it.");
-    expect(bloco).toContain("palavra por palavra");
+    expect(bloco).toContain("If memory has a ready message for the campaign, send it word for word; otherwise, don't make up dates or times.");
   });
 
   it("não veio de anúncio (WhatsApp direto, sem negócio) ⇒ nada, e nada é pago", () => {

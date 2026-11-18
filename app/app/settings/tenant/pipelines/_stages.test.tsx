@@ -169,11 +169,11 @@ describe("destinosPossiveis — para onde os negócios podem ir", () => {
 
 describe("contagemDeNegocios — a tela recompõe a frase, então pluraliza", () => {
   it("um negócio não vira «1 negócios»", () => {
-    expect(contagemDeNegocios(1)).toBe("1 negócio");
+    expect(contagemDeNegocios(1)).toBe("1 deal");
   });
 
   it("zero e muitos ficam no plural", () => {
-    expect(contagemDeNegocios(0)).toBe("0 negócios");
+    expect(contagemDeNegocios(0)).toBe("0 deals");
     expect(contagemDeNegocios(38)).toBe("38 negócios");
   });
 });
@@ -305,7 +305,7 @@ describe("StagesSection — a marcação de fechamento", () => {
 
     const aviso = await screen.findByTestId("confirmar-papel-e2");
     // O nome, não um aviso genérico: «Pago» é a coluna que vai deixar de fechar.
-    expect(aviso).toHaveTextContent("Só uma etapa pode ser a de fechamento.");
+    expect(aviso).toHaveTextContent("Only one stage can be the closing one.");
     expect(aviso).toHaveTextContent("desmarca «Pago»");
     expect(apiClient.patch).not.toHaveBeenCalled();
 
@@ -354,7 +354,7 @@ describe("StagesSection — a marcação de fechamento", () => {
         "unprocessable_entity",
         undefined,
         "r",
-        "A etapa «Pago» é a etapa de ganho deste funil e o funil precisa de uma. Marque OUTRA etapa como de ganho — a marcação se muda, não se apaga.",
+        "The stage «Pago» is this pipeline's de ganho stage and the pipeline needs one. Mark ANOTHER stage as de ganho — the mark moves, it isn't deleted.",
       ),
     );
     montar();
@@ -364,7 +364,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     await user.click(await screen.findByRole("option", { name: "Nothing special" }));
 
     expect(await screen.findByTestId("etapa-erro-e3")).toHaveTextContent(
-      "a marcação se muda, não se apaga",
+      "Mark ANOTHER stage as de ganho — the mark moves, it isn't deleted.",
     );
     // O seletor volta a dizer o que o BANCO tem — deixá-lo em «nenhuma» faria a
     // tela afirmar um estado que não existe.
@@ -418,7 +418,7 @@ describe("StagesSection — arquivar", () => {
     // sem tela para desfazer.
     expect(apiClient.delete).not.toHaveBeenCalled();
     const painel = await screen.findByTestId("arquivar-painel-e1");
-    expect(painel).toHaveTextContent("A coluna sai do quadro");
+    expect(painel).toHaveTextContent("The column leaves the board and stops receiving new deals.");
     // Honestidade: não existe tela que desarquive. Dizer isso ANTES é a
     // diferença entre uma escolha e uma armadilha.
     expect(painel).toHaveTextContent("there's no way to bring the column back from here");
@@ -439,7 +439,7 @@ describe("StagesSection — arquivar", () => {
         "unprocessable_entity",
         { negocios: 38, precisa_destino: true },
         "r",
-        "A etapa «Carrinho abandonado» tem 38 negócios. Escolha para qual etapa eles vão antes de arquivá-la.",
+        "The stage «Carrinho abandonado» has 38 negócios. Choose which stage they go to before archiving it.",
       ),
     );
     montar();
@@ -509,7 +509,7 @@ describe("StagesSection — arquivar", () => {
         "unprocessable_entity",
         { negocios: 12, precisa_destino: false },
         "r",
-        "«Pago» é a etapa de ganho deste funil. Marque OUTRA etapa como de ganho antes de arquivar esta — senão os negócios continuariam indo parar numa coluna fora do quadro.",
+        "«Pago» is this pipeline's de ganho stage. Mark ANOTHER stage as de ganho before archiving this one — otherwise deals would keep ending up in a column off the board.",
       ),
     );
     montar();
@@ -615,7 +615,7 @@ describe("StagesSection — arquivar", () => {
     const aviso = await screen.findByTestId("arquivar-erro-e1");
     expect(aviso).not.toHaveTextContent("violates");
     expect(aviso).not.toHaveTextContent("crm_leads");
-    expect(aviso).toHaveTextContent("Não deu para salvar");
+    expect(aviso).toHaveTextContent("Couldn't save right now.");
   });
 });
 
@@ -847,7 +847,7 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     tempo_na_etapa: {
       medida: "etapa atual",
       ancora: "crm_leads.stage_changed_at (created_at de reserva)",
-      base: "negócios que estão na etapa AGORA — fora da janela de dias",
+      base: "deals that are in the stage NOW — outside the window of days",
       amostra: 3,
       limite: 1000,
       truncado: false,

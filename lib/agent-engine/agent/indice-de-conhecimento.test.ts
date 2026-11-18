@@ -239,7 +239,7 @@ describe("índice da base — corte DECLARADO, nunca silencioso", () => {
       .filter((l) => l.startsWith("- ") && l.includes(" — ")).length;
 
     expect(comResumo + linhas.length + fora).toBe(materiais.length);
-    expect(bloco).toContain("fora do índice — peça pelo nome");
+    expect(bloco).toContain("+3 materiais outside the index — ask for it by name.");
     // Os primeiros (ordem estável) são os que ficam — e todos têm id.
     expect(bloco).toContain(`[${materiais[0]!.id}]`);
   });

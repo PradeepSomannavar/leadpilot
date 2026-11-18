@@ -157,7 +157,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "support",
-        "title": "Garantia e suporte",
+        "title": "Warranty and support",
         "titleEs": null,
         "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
@@ -345,7 +345,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "support",
-        "title": "Garantia e suporte",
+        "title": "Warranty and support",
         "titleEs": null,
         "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
@@ -452,7 +452,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "shipping",
-        "title": "Entrega e frete",
+        "title": "Delivery and shipping",
         "titleEs": null,
         "body": "Regras: {{scope.shipping_rules}}.",
         "bodyEs": null,
@@ -551,7 +551,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "third_party_costs",
-        "title": "Custos de terceiros",
+        "title": "Third-party costs",
         "titleEs": null,
         "body": "Platform, gateway, plugins, shipping and external services may have separate costs.",
         "bodyEs": null,
@@ -560,7 +560,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "support",
-        "title": "Garantia e suporte",
+        "title": "Warranty and support",
         "titleEs": null,
         "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
@@ -670,7 +670,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "admin_panel",
-        "title": "Painel administrativo",
+        "title": "Admin panel",
         "titleEs": null,
         "body": "When included, it will allow adding, editing, publishing and organizing properties.",
         "bodyEs": null,
@@ -697,7 +697,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "content",
-        "title": "Cadastro inicial",
+        "title": "Initial registration",
         "titleEs": null,
         "body": "Cadastro inicial: {{scope.content.initial_population}}. Dados fornecidos: {{scope.content.client_provided_list}}.",
         "bodyEs": null,
@@ -778,7 +778,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "support",
-        "title": "Garantia e suporte",
+        "title": "Warranty and support",
         "titleEs": null,
         "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
@@ -996,7 +996,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "support",
-        "title": "Garantia e suporte",
+        "title": "Warranty and support",
         "titleEs": null,
         "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
@@ -1099,7 +1099,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "workflows",
         "title": "Flows",
         "titleEs": null,
-        "body": "Fluxos principais: {{scope.workflows}}.",
+        "body": "Main flows: {{scope.workflows}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1205,7 +1205,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "support",
-        "title": "Garantia e suporte",
+        "title": "Warranty and support",
         "titleEs": null,
         "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
@@ -1289,7 +1289,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
         "id": "workflow",
         "title": "Flow",
         "titleEs": null,
-        "body": "Fluxo principal: {{scope.workflow}}.",
+        "body": "Main flow: {{scope.workflow}}.",
         "bodyEs": null,
         "required": true,
         "conditional": false
@@ -1413,7 +1413,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "support",
-        "title": "Garantia e suporte",
+        "title": "Warranty and support",
         "titleEs": null,
         "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,
@@ -1621,7 +1621,7 @@ export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
       },
       {
         "id": "support",
-        "title": "Garantia e suporte",
+        "title": "Warranty and support",
         "titleEs": null,
         "body": "Fixes directly related to development will be assessed within the defined warranty. New features, scope changes and third-party problems aren't part of the warranty.",
         "bodyEs": null,

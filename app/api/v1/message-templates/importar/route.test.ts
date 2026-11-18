@@ -366,8 +366,8 @@ describe("POST /message-templates/importar", () => {
     const res = await POST(
       await pedido(
         blueprint([
-          { titulo: "Áudio 1", corpo: "" },
-          { titulo: "Áudio 2", corpo: "   " },
+          { titulo: "Audio 1", corpo: "" },
+          { titulo: "Audio 2", corpo: "   " },
         ]),
       ),
     );
@@ -408,7 +408,7 @@ describe("POST /message-templates/importar", () => {
 
     const outroTipo = await POST(await pedido(blueprint([{ titulo: "x" }], { tipo: "funis_e_etapas" })));
     expect(outroTipo.status).toBe(422);
-    expect((await outroTipo.json()).error.message).toMatch(/não é de respostas rápidas/);
+    expect((await outroTipo.json()).error.message).toMatch(/This blueprint isn't for quick replies\./);
     // Só a recusa de formato paga a leitura da marca.
     expect(h.marca).toHaveBeenCalledTimes(1);
 

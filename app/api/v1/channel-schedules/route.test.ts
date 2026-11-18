@@ -166,7 +166,7 @@ describe("POST /api/v1/channel-schedules", () => {
     expect(r.status).toBe(422);
     const corpo = (await r.json()) as { error: { message: string } };
     expect(corpo.error.message).toContain("The window must start in the future.");
-    expect(corpo.error.message).toContain("pausa manual");
+    expect(corpo.error.message).toContain("To pause now, use the manual pause in Connections — this window is for when you can go to sleep.");
   });
 
   it("fim antes do início é recusado com mensagem clara", async () => {

@@ -78,7 +78,7 @@ export async function loadCredential(
     throw new CredentialUnavailableError("not_found", "credential not found");
   }
   if (data.organization_id !== organizationId) {
-    throw new CredentialUnavailableError("wrong_org", "credential pertence a outra org");
+    throw new CredentialUnavailableError("wrong_org", "credential belongs to another org");
   }
   if (!data.is_active) {
     throw new CredentialUnavailableError("inactive", "credential desativada");

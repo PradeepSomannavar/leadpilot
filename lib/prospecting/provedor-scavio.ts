@@ -141,7 +141,7 @@ async function pedir(chave: string, caminho: string, corpo?: unknown): Promise<u
       resposta.status === 401
         ? "Invalid search key."
         : resposta.status === 402
-          ? "Saldo ou limite de uso insuficiente no provedor de busca."
+          ? "Insufficient balance or usage limit at the search provider."
           : `Search unavailable (HTTP ${resposta.status}).`,
       502,
     );

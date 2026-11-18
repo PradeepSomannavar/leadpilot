@@ -141,7 +141,7 @@ function statusDoEngine(status: string): string {
       return "FAILED";
     default:
       throw new ProspectingError(
-        `O engine de busca local devolveu um estado desconhecido: ${status}.`,
+        `The local search engine returned an unknown state: ${status}.`,
         502,
       );
   }

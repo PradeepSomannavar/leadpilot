@@ -126,7 +126,7 @@ export type ResultadoDaProposta =
 export function validarProposta(p: PropostaDeFunil): ResultadoDaProposta {
   const erros: string[] = [];
 
-  if (!p.nome) erros.push("O quadro precisa de um nome.");
+  if (!p.nome) erros.push("The board needs a name.");
 
   if (p.etapas.length < MIN_ETAPAS) {
     erros.push(

@@ -108,7 +108,7 @@ describe("tela fora do app: o lang do documento é o idioma em que ela foi escri
     locale.valor = "en";
     const emEspanhol = render(await montar());
     const textoEs = emEspanhol.container.textContent;
-    expect(document.documentElement.lang).toBe("es");
+    expect(document.documentElement.lang).toBe("en");
     emEspanhol.unmount();
 
     locale.valor = "pt-BR";

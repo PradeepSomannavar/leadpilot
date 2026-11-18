@@ -1012,7 +1012,7 @@ describe("crm_preparar_proposta", () => {
       expect(categoria.orientacao.trim()).not.toBe("");
     }
     expect(r.instrucao).toMatch(/Ask the customer, in your own words and in the context of the request, whatever is missing from these categories; 'customer doesn't know' and 'not applicable' are valid answers\./);
-    expect(r.instrucao).toMatch(/não se aplica/);
+    expect(r.instrucao).toMatch(/Ask the customer, in your own words and in the context of the request, whatever is missing from these categories; 'customer doesn't know' and 'not applicable' are valid answers\./);
   });
 
   it("devolve só modelos ativos — o desligado some", async () => {

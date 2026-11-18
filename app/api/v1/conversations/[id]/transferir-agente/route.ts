@@ -103,7 +103,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   } catch {
     return fail(
       "invalid_request",
-      t("Informe o agente de destino (agente_id)."),
+      t("Provide the destination agent (agente_id)."),
       422,
       { requestId },
     );

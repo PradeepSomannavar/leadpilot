@@ -192,14 +192,14 @@ describe("rótulos dos tipos de campo (#3037)", () => {
     render(<PipelinesClient pipelines={[FUNIL_DE_TIPOS]} podeEditarConfig />);
     abrirEditores();
 
-    expect(screen.getByLabelText(/Tipo do campo 1/i).textContent?.trim()).toBe(
+    expect(screen.getByLabelText(/Field type 1/i).textContent?.trim()).toBe(
       "Single-choice list",
     );
-    expect(screen.getByLabelText(/Tipo do campo 2/i).textContent?.trim()).toBe(
+    expect(screen.getByLabelText(/Field type 2/i).textContent?.trim()).toBe(
       "Multiple-choice list",
     );
-    expect(screen.getByLabelText(/Tipo do campo 3/i).textContent?.trim()).toBe("Searchable list");
-    expect(screen.getByLabelText(/Tipo do campo 4/i).textContent?.trim()).toBe("Short text");
+    expect(screen.getByLabelText(/Field type 3/i).textContent?.trim()).toBe("Searchable list");
+    expect(screen.getByLabelText(/Field type 4/i).textContent?.trim()).toBe("Short text");
   });
 });
 
@@ -220,7 +220,7 @@ describe("a coluna do tipo não corta o rótulo (#3099)", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditores();
 
-    const linha = screen.getByLabelText(/Tipo do campo 1/i).closest("div");
+    const linha = screen.getByLabelText(/Field type 1/i).closest("div");
     expect(linha?.className).toContain("lg:grid-cols-[1fr_1fr_13rem_auto]");
     expect(linha?.className).not.toContain("8rem");
   });
@@ -231,7 +231,7 @@ describe("a coluna do tipo não corta o rótulo (#3099)", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditores();
 
-    const linha = screen.getByLabelText(/Tipo do campo 1/i).closest("div");
+    const linha = screen.getByLabelText(/Field type 1/i).closest("div");
     expect(linha?.className).not.toMatch(/(^|\s)md:grid-cols-/);
     // Um bloco com `md:col-span-4` cria 4 colunas implícitas em md e espreme a linha
     // do mesmo jeito — medido: 43 px a 768 só com o template trocado.
@@ -243,7 +243,7 @@ describe("a coluna do tipo não corta o rótulo (#3099)", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditores();
 
-    expect(screen.getByLabelText(/Tipo do campo 1/i).getAttribute("title")).toBe(
+    expect(screen.getByLabelText(/Field type 1/i).getAttribute("title")).toBe(
       "Multiple-choice list",
     );
   });
@@ -254,7 +254,7 @@ describe("um campo multiselect já gravado", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditores();
 
-    const seletor = screen.getByLabelText(/Tipo do campo 1/i);
+    const seletor = screen.getByLabelText(/Field type 1/i);
     // O texto do gatilho do Radix é o RÓTULO do item casado (issue #3037).
     // Vazio = nenhum `SelectItem` bateu com o `value`, que é o defeito antigo.
     expect(seletor.textContent?.trim()).toBe("Multiple-choice list");
@@ -265,7 +265,7 @@ describe("um campo multiselect já gravado", () => {
     abrirEditores();
     abrirOpcoes(1);
 
-    const opcoes = screen.getByLabelText(/Opções do campo 1/i);
+    const opcoes = screen.getByLabelText(/Field options 1/i);
     expect(opcoes).toHaveValue("Clareamento Dental, Implantes");
   });
 });
@@ -305,7 +305,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     abrirEditores();
     abrirOpcoes(1);
 
-    const opcoes = screen.getByLabelText(/Opções do campo 1/i) as HTMLInputElement;
+    const opcoes = screen.getByLabelText(/Field options 1/i) as HTMLInputElement;
     digitar(opcoes, "Dor,");
 
     // O item vazio que a vírgula criou sobrevive à digitação, e o `join(", ")`
@@ -319,7 +319,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     abrirEditores();
     abrirOpcoes(1);
 
-    const opcoes = screen.getByLabelText(/Opções do campo 1/i) as HTMLInputElement;
+    const opcoes = screen.getByLabelText(/Field options 1/i) as HTMLInputElement;
     digitar(opcoes, "Dor, Orçamento, Prazo");
 
     // Com o filtro de vazio no `onChange`, isto sairia "DorOrçamentoPrazo":
@@ -332,7 +332,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     abrirEditores();
     abrirOpcoes(1);
 
-    const opcoes = screen.getByLabelText(/Opções do campo 1/i) as HTMLInputElement;
+    const opcoes = screen.getByLabelText(/Field options 1/i) as HTMLInputElement;
     digitar(opcoes, "Clareamento Dental, Implantes");
 
     // Mesma classe da vírgula: aparar o FIM do item a cada tecla apaga o espaço
@@ -346,7 +346,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     abrirEditores();
     abrirOpcoes(1);
 
-    const opcoes = screen.getByLabelText(/Opções do campo 1/i) as HTMLInputElement;
+    const opcoes = screen.getByLabelText(/Field options 1/i) as HTMLInputElement;
     // A vírgula final deixa um terceiro item vazio, que o input agora preserva.
     digitar(opcoes, "Dor, Orçamento,");
     fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
@@ -367,7 +367,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     abrirEditores();
     abrirOpcoes(1);
 
-    const opcoes = screen.getByLabelText(/Opções do campo 1/i) as HTMLInputElement;
+    const opcoes = screen.getByLabelText(/Field options 1/i) as HTMLInputElement;
     // O espaço antes da vírgula sobrevive à digitação (a pessoa ainda pode
     // estar no meio da palavra); é o salvar que o apara.
     digitar(opcoes, "Clareamento Dental , Implantes ,");
@@ -398,13 +398,13 @@ describe("lista pesquisável: editar as opções à mão depois de importar (#25
     abrirEditores();
     abrirOpcoes(1);
 
-    fireEvent.change(screen.getByLabelText(/Importar opções \(CSV\) 1/i), {
+    fireEvent.change(screen.getByLabelText(/Import options \(CSV\) 1/i), {
       target: { value: "maceio-al,Maceió (AL),maceio;mcz" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Importar opções do campo 1/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Import field options 1/i }));
 
     // Rótulo exato: o botão "Importar opções do campo 1" também casaria com a regex.
-    const opcoes = screen.getByLabelText("Opções do campo 1") as HTMLInputElement;
+    const opcoes = screen.getByLabelText("Field options 1") as HTMLInputElement;
     expect(opcoes).toHaveValue("Maceió (AL)");
     // Cada tecla reconstrói a lista a partir dos rótulos: é aqui que `maceio-al`
     // virava `Maceió (AL)` e os apelidos sumiam.
@@ -832,7 +832,7 @@ describe("'Este campo pertence a' só no funil padrão (#2791)", () => {
   it("sem nenhum funil marcado, o padrão é o primeiro — o seletor aparece só nele", () => {
     render(<PipelinesClient pipelines={[funil(A, "Sales"), funil(B, "Pos")]} podeEditarConfig />);
     abrirEditores();
-    expect(screen.getAllByLabelText(/Escopo do campo 1/i)).toHaveLength(1);
+    expect(screen.getAllByLabelText(/Field scope 1/i)).toHaveLength(1);
     expect(screen.getAllByText("This field belongs to:")).toHaveLength(1);
   });
 
@@ -849,7 +849,7 @@ describe("'Este campo pertence a' só no funil padrão (#2791)", () => {
     abrirEditores();
     const cards = container.querySelectorAll("h2");
     expect(cards[0]?.textContent).toBe("Sales");
-    expect(screen.getAllByLabelText(/Escopo do campo 1/i)).toHaveLength(1);
+    expect(screen.getAllByLabelText(/Field scope 1/i)).toHaveLength(1);
     const cardDoPos = cards[1]?.closest("div.space-y-6");
     expect(cardDoPos?.textContent).toContain("This field belongs to:");
   });
@@ -862,7 +862,7 @@ describe("'Este campo pertence a' só no funil padrão (#2791)", () => {
       />,
     );
     abrirEditores();
-    expect(screen.getAllByLabelText(/Escopo do campo 1/i)).toHaveLength(2);
+    expect(screen.getAllByLabelText(/Field scope 1/i)).toHaveLength(2);
   });
 });
 
@@ -898,7 +898,7 @@ describe("lista pesquisável: o controle de múltipla escolha no funil (#3182)",
   it("nasce desligado e ligar grava `multiple: true` no patch salvo", () => {
     render(<PipelinesClient pipelines={[FUNIL_FORNECEDORES]} podeEditarConfig />);
     abrirEditores();
-    const caixa = screen.getByLabelText(/Permitir várias escolhas 1/i);
+    const caixa = screen.getByLabelText(/Allow multiple choices 1/i);
     expect(caixa).not.toBeChecked();
 
     fireEvent.click(caixa);
@@ -919,7 +919,7 @@ describe("lista pesquisável: o controle de múltipla escolha no funil (#3182)",
     };
     render(<PipelinesClient pipelines={[jaMultiplo]} podeEditarConfig />);
     abrirEditores();
-    const caixa = screen.getByLabelText(/Permitir várias escolhas 1/i);
+    const caixa = screen.getByLabelText(/Allow multiple choices 1/i);
     expect(caixa).toBeChecked();
 
     fireEvent.click(caixa);
@@ -934,8 +934,8 @@ describe("lista pesquisável: o controle de múltipla escolha no funil (#3182)",
     render(<PipelinesClient pipelines={[FUNIL_SEM_OPCOES]} podeEditarConfig />);
     abrirEditores();
     // controle: o editor ABRIU — sem isto o `toBeNull` abaixo passa com a tela fechada.
-    expect(screen.getByLabelText(/Escopo do campo 1/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Permitir várias escolhas 1/i)).toBeNull();
+    expect(screen.getByLabelText(/Field scope 1/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Allow multiple choices 1/i)).toBeNull();
   });
 });
 
@@ -1025,7 +1025,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
     fireEvent.click(screen.getByTestId(`abrir-editor-${VIAGENS_1.id}`));
     const aberto = container.querySelectorAll("*").length;
     expect(aberto, `recolhido=${recolhido} aberto=${aberto}`).toBeGreaterThan(recolhido);
-    expect(screen.getAllByLabelText(/^Tipo do campo 1/)).toHaveLength(1);
+    expect(screen.getAllByLabelText(/^Field type 1/)).toHaveLength(1);
 
     // Recolher ESCONDE o editor sem desmontá-lo: desmontar jogaria fora, sem
     // aviso, o que foi editado e ainda não salvo (caso abaixo).
@@ -1037,7 +1037,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
     telaDeViagens();
     const botao = () => screen.getByTestId(`abrir-editor-${VIAGENS_1.id}`);
     fireEvent.click(botao());
-    const rotulo = () => screen.getByLabelText("Rótulo do campo 1") as HTMLInputElement;
+    const rotulo = () => screen.getByLabelText("Field label 1") as HTMLInputElement;
     const original = rotulo().value;
     fireEvent.change(rotulo(), { target: { value: `${original} EDITADO` } });
 
@@ -1083,7 +1083,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
     expect(lista.textContent).toContain("hotel 0");
 
     // A BUSCA corta o que é montado: "hotel 700" deixa só a opção que casa.
-    const busca = screen.getAllByLabelText("Buscar opções 2")[0]!;
+    const busca = screen.getAllByLabelText("Search options 2")[0]!;
     fireEvent.change(busca, { target: { value: "hotel 700" } });
     expect(lista.querySelectorAll("li")).toHaveLength(1);
     expect(lista.textContent).toContain("hotel 700");
@@ -1128,10 +1128,10 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
       expect(screen.queryByTestId("exportar-opcoes-1")).toBeNull();
       abrirOpcoes(1);
 
-      fireEvent.change(screen.getByLabelText(/Importar opções \(CSV\) 1/i), {
+      fireEvent.change(screen.getByLabelText(/Import options \(CSV\) 1/i), {
         target: { value: "maceio-al,Maceió (AL),maceio;mcz" },
       });
-      fireEvent.click(screen.getByRole("button", { name: /Importar opções do campo 1/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Import field options 1/i }));
       fireEvent.click(screen.getByTestId("exportar-opcoes-1"));
 
       expect(links).toHaveLength(1);
@@ -1726,7 +1726,7 @@ describe("categorias de perda do funil (#4437)", () => {
       expect(screen.getByTestId(`categoria-${categoria}`)).toBeInTheDocument();
     }
     // A consequência de esconder fica à vista: o "Risco" está em uso.
-    expect(screen.getByTestId("categoria-Risco").textContent).toContain("em uso: 1");
+    expect(screen.getByTestId("categoria-Risco").textContent).toContain("in use 1");
   });
 
   it("o menu do motivo oferece as categorias DO FUNIL, não a lista fixa", async () => {

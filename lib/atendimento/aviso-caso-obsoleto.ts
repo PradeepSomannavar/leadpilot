@@ -26,7 +26,7 @@ export async function avisarRespostaDeCasoObsoleto(
     {
       kind: "job_dead",
       severity: "warn",
-      title: "Resposta registrada; atendimento mudou",
+      title: "Reply recorded; conversation changed",
       body: "Response recorded; not forwarded because the conversation changed. Review the conversation.",
       refKind: "conversation",
       refId: rows[0].conversation_id,

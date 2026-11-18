@@ -200,7 +200,7 @@ describe("crm_get_prospecting_site_audit — o que o agente lê", () => {
     if (!r.disponivel) throw new Error("esperava análise disponível");
     expect(r.provisoria).toBe(true);
     expect(r.orientacao).toContain("The reading is still provisional (the site didn't respond conclusively).");
-    expect(r.orientacao).toContain("Não a cite como fato");
+    expect(r.orientacao).toContain("Don't cite it as a fact.");
   });
 
   it("(d) sem contato do turno: recusa, e NENHUMA consulta ao banco sai", async () => {

@@ -30,7 +30,7 @@ export const TOOLS_COMERCIO = declararTools([
   {
     name: "crm_draft_proposal",
     category: "write",
-    rotulo: "Rascunhar proposta comercial",
+    rotulo: "Draft a commercial proposal",
     explicacao:
       "Creates a proposal draft from what was agreed in the conversation — a person always reviews and sends it afterwards, and can edit it before sending.",
     oQueToca: "Commercial proposals",

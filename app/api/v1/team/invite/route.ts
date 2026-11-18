@@ -71,7 +71,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const failed: FailedItem[] = [];
 
   const admin = isServiceRoleConfigured() ? createAdminClient() : null;
-  const inviterName = authUser.full_name ?? authUser.email ?? "Um colega";
+  const inviterName = authUser.full_name ?? authUser.email ?? "A colleague";
   // Emails com membership ATIVA na org — para pular o reconvite de quem já é membro.
   // O schema `auth` NÃO é acessível via PostgREST (erro "Invalid schema: auth"), então
   // resolvemos email↔usuário pela GoTrue admin API (getUserById) — mesmo padrão de

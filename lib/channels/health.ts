@@ -318,7 +318,7 @@ export function avisoDaConexao(
     return {
       kind: "qr_rescan",
       severity: "critical",
-      title: `WhatsApp "${apelido}" desconectado — precisa escanear o QR de novo`,
+      title: `WhatsApp "${apelido}" disconnected — the QR needs to be scanned again`,
       body: "Until that happens, no message comes in or goes out through this connection.",
       episodio: status,
     };
@@ -593,7 +593,7 @@ export async function resolverSaudeDaConexaoRemovida(
     .eq("ref_kind", REF_KIND_SESSAO)
     .eq("ref_id", sessao.id)
     .eq("status", "open");
-  if (erroLeitura) throw falhaNaEtapa("ler os avisos abertos", erroLeitura);
+  if (erroLeitura) throw falhaNaEtapa("read the open notifications", erroLeitura);
 
   let fechou = false;
 
@@ -608,7 +608,7 @@ export async function resolverSaudeDaConexaoRemovida(
       .eq("ref_kind", REF_KIND_SESSAO)
       .eq("ref_id", sessao.id)
       .eq("status", "open");
-    if (error) throw falhaNaEtapa("resolver os avisos abertos", error);
+    if (error) throw falhaNaEtapa("resolve the open notifications", error);
     fechou = true;
   }
 

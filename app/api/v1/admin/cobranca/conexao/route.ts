@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
 
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) {
-    return fail("validation_failed", "Informe o provedor e a chave secreta.", 400, { requestId, details: corpo.error.flatten() });
+    return fail("validation_failed", "Enter the provider and the secret key.", 400, { requestId, details: corpo.error.flatten() });
   }
   const { provedor, chave, confirmar_publicacao } = corpo.data;
   const nomes = CREDENCIAIS[provedor];
@@ -312,7 +312,7 @@ function falhaDoProvedor(e: unknown, requestId: string) {
   // O adaptador pode lançar ZodError/TypeError (resposta fora do formato, URL ruim): nunca 500 cru.
   if (!(e instanceof ErroDoProvedor)) {
     logger.error("cobranca.provedor_resposta_inesperada", { erro: e instanceof Error ? e.name : "desconhecido" });
-    return fail("provedor_recusou", "O provedor de pagamento respondeu algo inesperado. Confira a chave e tente de novo.", 502, { requestId });
+    return fail("provedor_recusou", "The payment provider responded with something unexpected. Check the key and try again.", 502, { requestId });
   }
   if (e.codigo === "resource_missing" || e.codigo === "idempotency_error") {
     return fail("provedor_recusou", "The provider didn't find the requested resource or refused the repeated request. Check that the key is from the right account and try again.", 502, { requestId });

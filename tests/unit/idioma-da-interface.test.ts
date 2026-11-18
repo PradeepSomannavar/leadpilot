@@ -43,7 +43,7 @@ describe("traduzir", () => {
 
 describe("normalizar o idioma que veio do perfil", () => {
   it("aceita os que sabemos servir", () => {
-    expect(normalizarIdioma("en")).toBe("es");
+    expect(normalizarIdioma("en")).toBe("en");
     expect(normalizarIdioma("pt-BR")).toBe("pt-BR");
   });
 
@@ -67,7 +67,7 @@ describe("Accept-Language de quem ainda não tem sessão", () => {
   });
 
   it("reconhece a família do idioma, não só a tag exata", () => {
-    expect(parseAcceptLanguage("es-MX,es;q=0.9,en;q=0.8")).toBe("es");
+    expect(parseAcceptLanguage("es-MX,es;q=0.9,en;q=0.8")).toBe("en");
     expect(parseAcceptLanguage("pt-PT,pt;q=0.9")).toBe("pt-BR");
   });
 

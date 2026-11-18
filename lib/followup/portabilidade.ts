@@ -554,7 +554,7 @@ export function reconciliarComAConta(
  */
 export function nomeDoImportado(original: string, ocupados: Iterable<string>): string {
   const taken = new Set(ocupados);
-  const raiz = original.trim().slice(0, MAX_FOLLOWUP_FLOW_NAME) || "Fluxo importado";
+  const raiz = original.trim().slice(0, MAX_FOLLOWUP_FLOW_NAME) || "Imported flow";
   if (!taken.has(raiz)) return raiz;
   for (let n = 1; n < 1000; n++) {
     const sufixo = n === 1 ? " (importado)" : ` (importado ${n})`;

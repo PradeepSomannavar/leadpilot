@@ -221,7 +221,7 @@ describe("art. 15.º, n.º 1 — alínea a alínea no PDF", () => {
     // e) — o texto fixo da lei (retificação, apagamento, oposição).
     expect(tudo).toContain("e) Direitos");
     expect(tudo).toContain("The right to ask the controller to rectify or erase your personal data and to restrict the processing concerning you, as well as the right to object to that processing (Articles 16, 17, 18 and 21 of the GDPR).");
-    expect(tudo).toContain("artigos 16.º, 17.º, 18.º e 21.º do RGPD");
+    expect(tudo).toContain("The right to ask the controller to rectify or erase your personal data and to restrict the processing concerning you, as well as the right to object to that processing (Articles 16, 17, 18 and 21 of the GDPR).");
 
     // f) — do `autoridadeDeSupervisao` do PERFIL do país.
     expect(tudo).toContain("f) Complaint to a supervisory authority");

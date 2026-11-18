@@ -27,9 +27,9 @@ export interface FaqItem {
 const DEFAULT_LOCALE = "pt-BR";
 
 /** Regex matching both `## Pergunta:` and `## P:` (case-insensitive). */
-const QUESTION_RE = /^##\s+(?:pergunta|p)\s*:/i;
+const QUESTION_RE = /^##\s+(?:pergunta|p|question|q)\s*:/i;
 /** Regex matching both `## Resposta:` and `## R:` (case-insensitive). */
-const ANSWER_RE = /^##\s+(?:resposta|r)\s*:/i;
+const ANSWER_RE = /^##\s+(?:resposta|r|answer|a)\s*:/i;
 
 interface Frontmatter {
   locale: string;
@@ -137,5 +137,5 @@ export function parseFaqMarkdown(md: string): FaqItem[] {
  */
 export function formatFaqChunk(item: FaqItem): string {
   const tagsStr = item.tags.length > 0 ? item.tags.join(", ") : "";
-  return `Pergunta: ${item.question}\nResposta: ${item.answer}${tagsStr ? `\nTags: ${tagsStr}` : ""}`;
+  return `Question: ${item.question}\nAnswer: ${item.answer}${tagsStr ? `\nTags: ${tagsStr}` : ""}`;
 }

@@ -182,8 +182,8 @@ const deliveryStatus: Record<string, string> = {
   pending: "Pending",
   running: "Processing",
   done: "Processing completed",
-  failed: "Falha no processamento",
-  dead: "Tentativas encerradas",
+  failed: "Processing failed",
+  dead: "Attempts ended",
 };
 const noticeStatus: Record<string, string> = {
   open: "Open",
@@ -265,7 +265,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             <Text style={styles.value}>{data.organization_id}</Text>
           </View>
           <View style={styles.row}>
-            <Text style={styles.label}>Gerado em:</Text>
+            <Text style={styles.label}>Generated on:</Text>
             <Text style={styles.value}>{fmtDate(data.generated_at)}</Text>
           </View>
           {data.no_local_footprint ? (
@@ -358,9 +358,9 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               </Text>
               <Text style={styles.value}>
                 {data.contact.cpf_present
-                  ? "Armazenado (criptografado)"
+                  ? "Stored (encrypted)"
                   : data.contact.cpf_informado_na_conversa
-                    ? `Informado na conversa (${cpfMascarado(data.contact)})`
+                    ? `Provided in the conversation (${cpfMascarado(data.contact)})`
                     : "—"}
               </Text>
             </View>
@@ -369,7 +369,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               <Text style={styles.value}>{data.contact.source ?? "—"}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>Criado em:</Text>
+              <Text style={styles.label}>Created on:</Text>
               <Text style={styles.value}>{fmtDate(data.contact.created_at)}</Text>
             </View>
             <View style={styles.row}>
@@ -382,7 +382,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
         {/* Respostas e campos personalizados (roteiros de atendimento, etc.) */}
         {data.contact && (data.contact.campos_legiveis ?? []).length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Respostas e campos personalizados</Text>
+            <Text style={styles.sectionTitle}>Answers and custom fields</Text>
             {/* A pergunta em linha própria: rótulo de roteiro é frase, e na coluna
                 de 110pt dos dados fixos ele quebrava no meio da palavra. */}
             {data.contact.campos_legiveis.map((campo, i) => (
@@ -426,7 +426,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                 Conversa #{c.id.slice(0, 8)} · {c.channel} · {c.status}
               </Text>
               <Text style={styles.small}>
-                Last message: {fmtDate(c.last_message_at)} · Criada em{" "}
+                Last message: {fmtDate(c.last_message_at)} · Created on{" "}
                 {fmtDate(c.created_at)}
               </Text>
             </View>
@@ -436,7 +436,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
         {/* Recent messages preview */}
         {data.messages_recent.length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Mensagens Recentes (amostra)</Text>
+            <Text style={styles.sectionTitle}>Recent Messages (sample)</Text>
             {data.messages_recent.slice(0, 25).map((m) => (
               <View key={m.id} style={styles.itemBlock}>
                 <Text style={styles.small}>
@@ -476,14 +476,14 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
         {/* Leads */}
         {data.leads.length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Atividade Comercial — Leads</Text>
+            <Text style={styles.sectionTitle}>Commercial Activity — Leads</Text>
             {data.leads.map((l) => (
               <View key={l.id} style={styles.itemBlock}>
                 <Text>
                   {l.title ?? "(untitled)"} · {l.status} ·{" "}
                   {fmtMoney(l.value_cents, l.currency)}
                 </Text>
-                <Text style={styles.small}>Criado em {fmtDate(l.created_at)}</Text>
+                <Text style={styles.small}>Created on {fmtDate(l.created_at)}</Text>
               </View>
             ))}
           </View>
@@ -499,7 +499,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                   {o.external_provider ?? "—"} #{o.external_id ?? o.id.slice(0, 8)} ·{" "}
                   {o.status} · {fmtMoney(o.total_cents, o.currency)}
                 </Text>
-                <Text style={styles.small}>Pedido em {fmtDate(o.ordered_at)}</Text>
+                <Text style={styles.small}>Ordered on {fmtDate(o.ordered_at)}</Text>
               </View>
             ))}
           </View>
@@ -509,7 +509,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             seção o relatório não mencionava proposta nenhuma. */}
         {data.proposals?.length ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Propostas comerciais</Text>
+            <Text style={styles.sectionTitle}>Commercial proposals</Text>
             {data.proposals.map((p) => (
               <View key={p.id} style={styles.itemBlock}>
                 <Text>
@@ -517,9 +517,9 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                   {p.titulo} · {p.status} · {fmtMoney(p.total_cents, p.moeda)}
                 </Text>
                 <Text style={styles.small}>
-                  Criada em {fmtDate(p.created_at)}
-                  {p.sent_at ? ` · enviada em ${fmtDate(p.sent_at)}` : ""}
-                  {p.tem_pdf ? " · documento em PDF enviado" : ""}
+                  Created on {fmtDate(p.created_at)}
+                  {p.sent_at ? ` · sent on ${fmtDate(p.sent_at)}` : ""}
+                  {p.tem_pdf ? " · PDF document sent" : ""}
                 </Text>
               </View>
             ))}
@@ -562,10 +562,10 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               <Text>Estado: {reply.status}</Text>
               {reply.original_body?<Text>Suggestion: {reply.original_body}</Text>:null}
               {reply.edited_body&&reply.edited_body!==reply.original_body?<Text>Edit: {reply.edited_body}</Text>:null}
-              {reply.approved_body?<Text>Texto aprovado: {reply.approved_body}</Text>:null}
+              {reply.approved_body?<Text>Approved text: {reply.approved_body}</Text>:null}
               {reply.feedback?<Text>Review: {JSON.stringify(reply.feedback)}</Text>:null}
               {Array.isArray(reply.proposals)&&reply.proposals.length?<Text>Propostas: {JSON.stringify(reply.proposals)}</Text>:null}
-              <Text style={styles.small}>Criado em {fmtDate(reply.created_at)}</Text>
+              <Text style={styles.small}>Created on {fmtDate(reply.created_at)}</Text>
             </View>)}
           </View>
         ):null}
@@ -581,7 +581,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                   Compromisso: {delivery.appointment_id ?? "reference unavailable"}
                 </Text>
                 <Text style={styles.small}>
-                  Criado em {fmtDate(delivery.created_at)} · Scheduled for {fmtDate(delivery.run_after)}
+                  Created on {fmtDate(delivery.created_at)} · Scheduled for {fmtDate(delivery.run_after)}
                 </Text>
               </View>
             ))}
@@ -590,7 +590,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
 
         {data.appointment_notices?.length ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Avisos sobre compromissos</Text>
+            <Text style={styles.sectionTitle}>Notifications about appointments</Text>
             {data.appointment_notices.map((notice) => (
               <View key={notice.id} style={styles.itemBlock}>
                 <Text>{notice.title} · {noticeStatus[notice.status] ?? notice.status}</Text>
@@ -600,8 +600,8 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                   Compromisso: {notice.ref_id ?? "reference unavailable"}
                 </Text>
                 <Text style={styles.small}>
-                  Criado em {fmtDate(notice.created_at)}
-                  {notice.resolved_at ? ` · Resolvido em ${fmtDate(notice.resolved_at)}` : ""}
+                  Created on {fmtDate(notice.created_at)}
+                  {notice.resolved_at ? ` · Resolved on ${fmtDate(notice.resolved_at)}` : ""}
                 </Text>
               </View>
             ))}
@@ -620,7 +620,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                   {c.source_name ?? "(origin not identified)"} · {c.outcome}
                 </Text>
                 <Text style={styles.small}>
-                  Recebido em {fmtDate(c.received_at)}
+                  Received on {fmtDate(c.received_at)}
                   {c.remote_ip ? ` · IP ${c.remote_ip}` : ""}
                 </Text>
                 {c.user_agent ? (
@@ -634,7 +634,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
         {/* Audit */}
         {data.audit_log_extract.length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Atividades de Auditoria</Text>
+            <Text style={styles.sectionTitle}>Audit Activities</Text>
             {data.audit_log_extract.slice(0, 50).map((a) => (
               <View key={a.id} style={styles.row}>
                 <Text style={styles.label}>{fmtDate(a.created_at)}</Text>

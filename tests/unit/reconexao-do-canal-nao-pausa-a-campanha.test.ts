@@ -568,7 +568,7 @@ describe("a checagem do canal separa os três motivos (store.validateConfig)", (
     const arquivado = await validar(null);
     const semCapability = await validar("WORKING", CHANNEL_PROVIDER_META);
     expect((arquivado as ProspectingError).message).toContain("The chosen connection doesn't exist in this organization or was archived.");
-    expect((semCapability as ProspectingError).message).toContain("exige modelo aprovado");
+    expect((semCapability as ProspectingError).message).toContain("This connection requires an approved template and isn't part of this campaign yet.");
     expect((arquivado as ProspectingError).message).not.toBe(
       (semCapability as ProspectingError).message,
     );

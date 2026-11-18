@@ -400,7 +400,7 @@ export async function saveAgentDraftAction(
       return { ok: false, error: "internal_error", message: error?.message };
     }
   }
-  return { ok: false, error: "internal_error", message: "Conflito de versionamento." };
+  return { ok: false, error: "internal_error", message: "Versioning conflict." };
 }
 
 // ---------------------------------------------------------------------------
@@ -673,7 +673,7 @@ export async function revertToVersionAction(
     }
   }
   if (!createdId || createdNumber == null) {
-    return { ok: false, error: "internal_error", message: "Conflito de versionamento." };
+    return { ok: false, error: "internal_error", message: "Versioning conflict." };
   }
 
   const result = await publishAgentVersion(admin, {

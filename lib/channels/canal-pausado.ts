@@ -100,8 +100,8 @@ export interface ContextoDaPausa {
 
 /** O motivo vira frase — sem isto, quem lê o corpo vê um identificador cru. */
 const MOTIVO_LEGIVEL: Record<MotivoDaResolucaoDePausa, string> = {
-  reativado: "o canal foi reativado",
-  canal_arquivado: "o canal foi arquivado",
+  reativado: "the channel was reactivated",
+  canal_arquivado: "the channel was archived",
 };
 
 /** O título do item. Diz a CONSEQUÊNCIA, não a configuração. */

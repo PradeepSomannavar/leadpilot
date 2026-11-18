@@ -257,7 +257,7 @@ export async function semeiaEstadosDeRisco(
         severity: emRisco > 10 ? "warn" : "info",
         // A AÇÃO VAI NO TÍTULO. "48 negócios em risco" é um número e não move
         // ninguém; o item precisa dizer o que fazer com ele.
-        title: `Revise ${emRisco} ${emRisco === 1 ? "stalled deal" : "stalled deals"} e decida quais encerrar`,
+        title: `Review ${emRisco} ${emRisco === 1 ? "stalled deal" : "stalled deals"} and decide which to close`,
         body:
           `${porBucket.critico} without a reply for a long time and ${porBucket.em_risco} cooling down. They were already like this before the system started tracking — which is why they show up together now, and not because something happened today. Closing what's dead is what makes the radar mean something again.`,
         ref_kind: "organization",

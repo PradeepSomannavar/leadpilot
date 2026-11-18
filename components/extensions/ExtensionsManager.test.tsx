@@ -1703,7 +1703,7 @@ describe("ExtensionsManager", () => {
     );
     expect(screen.queryByTestId(`extension-save-${REMOVIDA}`)).toBeNull();
     expect(screen.getByTestId(`extension-reactivate-${INSTALLATION}`)).toHaveTextContent(
-      /Estava ativa até ser removida da instalação em .+\. Ative de novo para voltar a mostrar os guias\./,
+      /It was active until it was removed from the installation on 9\/15\/2026\. Activate it again to show the guides once more\./,
     );
   });
 

@@ -182,7 +182,7 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
   it("sob demanda distingue a reserva dispensada de falha de resposta", () => {
     comResultado({ ...RESULTADO, confidence: null, ia_consultada: false, modo_roteador: "sob_demanda", jev: { ...DO_JEV, estado: "decidindo", decide: true } });
     expect(screen.getByTestId("teste-escolha-da-ia").textContent).toContain("There was no need to consult the usual AI.");
-    expect(screen.getByTestId("teste-quem-decide").textContent).toContain("O Jev decidiu sozinho");
+    expect(screen.getByTestId("teste-quem-decide").textContent).toContain("Jev decided on its own; the usual AI wasn't called.");
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Suporte");
   });
 

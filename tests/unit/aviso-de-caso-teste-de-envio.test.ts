@@ -107,7 +107,7 @@ describe("o caminho feliz", () => {
     const corpo = enviados[0]!.body;
 
     expect(corpo).toContain("To guide the AI, reply to a case alert with RESPONDER or PERGUNTAR, the case ID and your message.");
-    expect(corpo).toContain("Responder a esta mensagem de teste não chega a ninguém.");
+    expect(corpo).toContain("Replying to this test message reaches no one.");
     expect(corpo).not.toContain("Responder aqui não chega ao cliente");
   });
 

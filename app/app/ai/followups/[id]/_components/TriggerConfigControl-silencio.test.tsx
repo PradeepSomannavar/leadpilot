@@ -120,7 +120,7 @@ describe("gatilho de silêncio · os dois controles novos aparecem", () => {
     const painel = await abrirPainel(user);
 
     expect(painel).toHaveTextContent(/The pause above only spaces out the restarts:/i);
-    expect(painel).toHaveTextContent(/para sempre/i);
+    expect(painel).toHaveTextContent(/someone who never replies keeps receiving the flow after each pause, forever\./i);
   });
 
   it("o texto do interruptor explica que mensagem da equipe não zera a conta", async () => {
@@ -129,7 +129,7 @@ describe("gatilho de silêncio · os dois controles novos aparecem", () => {
     const painel = await abrirPainel(user);
 
     expect(painel).toHaveTextContent(/Silence time is counted from the customer's last message, and a team message doesn't reset that count — so someone who wrote and hasn't been helped yet also enters the flow\./i);
-    expect(painel).toHaveTextContent(/quem está esperando resposta/i);
+    expect(painel).toHaveTextContent(/Turn this on when the flow is for people who went quiet, and not for people waiting for a reply\./i);
   });
 
   it("nenhum dos dois aparece em gatilho que não é de silêncio", async () => {

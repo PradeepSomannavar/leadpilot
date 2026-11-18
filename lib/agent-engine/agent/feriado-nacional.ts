@@ -198,27 +198,27 @@ export function blocoDoFeriado(f: FeriadoNoTurno | null): string {
 
   if (f.hoje && f.amanha) {
     return [
-      "## Feriado nacional",
+      "## National holiday",
       `${hoje} and ${amanha.charAt(0).toLowerCase()}${amanha.slice(1)} are national holidays in Brazil. A national holiday isn't a business day: the normal business hours DON'T apply to either day. Don't promise service on those days and don't invite the person to come to the store without first confirming with the team.`,
     ].join("\n");
   }
 
   if (f.hoje) {
     return [
-      "## Feriado nacional",
+      "## National holiday",
       `${hoje} is a national holiday in Brazil. A national holiday isn't a business day: the normal business hours DON'T apply today. Don't say the company is open today or invite the person to come to the store without first confirming with the team.`,
     ].join("\n");
   }
 
   if (f.amanha) {
     return [
-      "## Feriado nacional",
+      "## National holiday",
       `${amanha} is a national holiday in Brazil. A national holiday isn't a business day: the normal business hours DON'T apply tomorrow. Don't promise service for tomorrow assuming a business day or book an appointment then; if the person asks, confirm with the team.`,
     ].join("\n");
   }
 
   return [
-    "## Feriado nacional",
+    "## National holiday",
     `${hoje} and ${amanha.charAt(0).toLowerCase()}${amanha.slice(1)} are NOT national holidays in Brazil.`,
   ].join("\n");
 }

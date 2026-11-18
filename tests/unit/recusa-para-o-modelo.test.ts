@@ -45,7 +45,7 @@ describe("recusa de capacidade — o texto que vai ao modelo", () => {
     const texto = recusaDeCapacidadeParaOModelo(humana.name);
     expect(texto).toMatch(/This action \(«start a conversation with a new customer and send a message»\) is carried out by a PERSON on the team with manager access — you don't execute it\./i);
     // "não conseguiu" sem próximo passo é beco — o invariante 5 pede a saída.
-    expect(texto).toMatch(/ofereça que alguém do time faça/i);
+    expect(texto).toMatch(/"agent", "manager", "role" or "permission", and offer for someone on the team to do it\./i);
     // E a instrução tem que dizer que a culpa não é de quem está falando.
     expect(texto).toMatch(/não é falha sua/i);
   });
@@ -57,7 +57,7 @@ describe("recusa de capacidade — o texto que vai ao modelo", () => {
     const acidental = recusaDeCapacidadeParaOModelo("crm_capacidade_inexistente");
     expect(acidental).toMatch(/This is a limitation of the system's configuration, not a problem with whoever is talking to you\./i);
     expect(acidental).not.toMatch(/ofereça que alguém do time faça/i);
-    expect(acidental).toMatch(/quem cuida do sistema/i);
+    expect(acidental).toMatch(/"agent", "manager", "role" or "permission", and point the person to whoever looks after the system\./i);
   });
 
   it("usa o rótulo em português da capacidade, não o identificador técnico", () => {

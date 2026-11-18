@@ -302,7 +302,7 @@ export async function listConversationsHandler(
         "invalid_request",
         undefined,
         ctx.requestId,
-        '"assigned_to=me" requer ator humano.',
+        '"assigned_to=me" requires a human actor.',
       );
     }
     // "Minhas" é também o que eu PARTICIPO: o convite é da conversa e a aba Minhas
@@ -650,7 +650,7 @@ export async function patchConversationHandler(
     const conflito = statusError?.code === "PT409" || statusError?.code === "40001";
     if (statusError) throw new ApiError(conflito ? 409 : statusError.code === "P0002" ? 404 : 500,
       conflito ? "conflict" : statusError.code === "P0002" ? "not_found" : "internal_error", undefined, ctx.requestId,
-      conflito ? traduzir("O atendimento mudou. Atualize e tente novamente.", ctx.idioma ?? "en") : statusError.message);
+      conflito ? traduzir("The conversation changed. Refresh and try again.", ctx.idioma ?? "en") : statusError.message);
   }
   if (input.tags !== undefined) {
     update.tags = input.tags;

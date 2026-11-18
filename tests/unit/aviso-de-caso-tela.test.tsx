@@ -206,7 +206,7 @@ describe("os avisos de estado viram frase", () => {
     const alerta = screen.getByTestId("alerta-conexao_atende_clientes");
     expect(alerta.dataset.bloqueia).toBe("nao");
     // Permitido, com alerta — é decisão registrada do dono do produto.
-    expect(alerta.textContent).toContain("mais seguro");
+    expect(alerta.textContent).toContain("It works — but a number dedicated to alerts is safer.");
   });
 
   it("o aquecimento mostra os NÚMEROS, que é a informação que faltava", () => {
@@ -316,7 +316,7 @@ describe("a lista de entregas", () => {
     montar(estado());
     const vazia = screen.getByTestId("entregas-vazias");
     expect(vazia.textContent).toContain("No case alerts in this list yet.");
-    expect(vazia.textContent).toContain("inclusive se falharem");
+    expect(vazia.textContent).toContain("Attempts show up here when the assistant opens a case, even if they fail.");
     expect(screen.getByRole("heading", { name: "Latest case alerts" })).toBeInTheDocument();
     expect(screen.getByText(/o resultado dos avisos de transferência para atendimento humano/i).textContent)
       .toContain("respectivo item da Central de alertas");
@@ -469,7 +469,7 @@ describe("o membro da equipe que também é cliente (#3900)", () => {
     );
     const frase = screen.getByTestId("membro-que-tambem-e-cliente");
     expect(frase.textContent).toContain("In that case the number still receives the alert and keeps coming into the CRM:");
-    expect(frase.textContent).toContain("número interno");
+    expect(frase.textContent).toContain("unlike an internal number, which stops turning into a conversation.");
   });
 });
 

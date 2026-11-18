@@ -65,7 +65,7 @@ describe("par provedor+modelo: o que é RECUSADO", () => {
     const semProvedor = motivoDe("", "claude-sonnet-5");
     expect(semProvedor).toContain("empty");
     const semModelo = motivoDe("openai", "");
-    expect(semModelo).toContain("modelo nenhum");
+    expect(semModelo).toContain("the provider \"openai\" received no model");
     // Antes disto, `createOpenAI({apiKey})(\"\")` virava um 400 do provedor.
     expect(validarParProvedorModelo(null, null).valido).toBe(false);
   });

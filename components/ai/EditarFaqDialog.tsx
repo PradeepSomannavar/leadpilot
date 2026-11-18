@@ -46,7 +46,8 @@ interface Props {
 }
 
 function paraMarkdown(itens: ItemDaFaq[]): string {
-  return itens.map((i) => `## Pergunta: ${i.question}\n## Resposta: ${i.answer}`).join("\n\n");
+  return itens.map((i) => `## Question: ${i.question}
+## Answer: ${i.answer}`).join("\n\n");
 }
 
 export function EditarFaqDialog({ sourceId, nome, aberto, onFechar, onSalvo }: Props) {
@@ -83,11 +84,7 @@ export function EditarFaqDialog({ sourceId, nome, aberto, onFechar, onSalvo }: P
       // que `lib/ai/rag/ingest/faq.ts` casa por regex de língua fixa. Traduzi-los
       // faria a instrução ensinar um formato que o parser recusa.
       toast.error(
-        t("I couldn't find any question/answer pair. Use one line") +
-          " ## Pergunta: " +
-          t("and one") +
-          " ## Resposta: " +
-          t("per item."),
+        `${t("I couldn't find any question/answer pair. Use one line")} ## Question: ${t("and one")} ## Answer: ${t("per item.")}`,
       );
       return;
     }

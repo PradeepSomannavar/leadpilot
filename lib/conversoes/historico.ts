@@ -325,7 +325,7 @@ export async function lerDiagnosticoGoogle(
   itens.push({
     chave: "falhas",
     saude: nFalhas > 0 ? "problema" : "ok",
-    titulo: nFalhas > 0 ? `${nFalhas} envio(s) recusado(s) em 7 dias` : "No recent failures",
+    titulo: nFalhas > 0 ? `${nFalhas} send(s) refused in 7 days` : "No recent failures",
     detalhe:
       nFalhas > 0
         ? "Open the history and filter by Failures: the detail of each row is Google's response."
@@ -337,7 +337,7 @@ export async function lerDiagnosticoGoogle(
     chave: "aguardando",
     saude: nAguardando > 0 ? "atencao" : "ok",
     titulo:
-      nAguardando > 0 ? `${nAguardando} envio(s) aguardando o Google` : "Nothing waiting on Google",
+      nAguardando > 0 ? `${nAguardando} send(s) waiting for Google` : "Nothing waiting on Google",
     detalhe:
       nAguardando > 0
         ? "The confirmation is checked automatically. After 24 hours, it becomes a pending item in the Settings tab."

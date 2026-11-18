@@ -162,7 +162,7 @@ function faltaParaEnviar(c: CampanhaCarregada): Recusa | null {
     return {
       ok: false,
       codigo: "campanha_conteudo_invalido",
-      mensagem: "Escreva a mensagem antes de preparar a campanha.",
+      mensagem: "Write the message before preparing the campaign.",
       status: 422,
     };
   }
@@ -721,7 +721,7 @@ export async function testarAcao(
       ok: false,
       codigo: "campanha_canal_indisponivel",
       mensagem: frase
-        ? `O envio de teste falhou: ${frase}`
+        ? `The test send failed: ${frase}`
         : "The test send failed on the channel. Check the connection before starting the campaign.",
       status: 409,
     };

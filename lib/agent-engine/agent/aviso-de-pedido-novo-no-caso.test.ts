@@ -239,7 +239,7 @@ describe("pedido novo num caso já aberto (#3097)", () => {
     // A verdade do caminho: ninguém foi avisado agora.
     expect(instrucao).toContain("the team was NOT notified of this new request, and nothing new went out to anyone now.");
     // A proibição da promessa que o relato flagrou.
-    expect(instrucao).toContain("NÃO diga ao cliente que a equipe foi acionada");
+    expect(instrucao).toContain("DON'T tell the customer the team was called, notified or that the request was forwarded, and don't promise a time frame or that someone will reply because of it.");
     expect(instrucao).toContain("não prometa prazo");
     // A guarda recusa QUALQUER caso aberto da conversa, sem comparar assunto:
     // afirmar "outro assunto" seria falso quando o cliente insiste no mesmo.

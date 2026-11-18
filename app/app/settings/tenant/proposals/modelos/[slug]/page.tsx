@@ -7,7 +7,7 @@ import type { CampoDoFunilParaRotulo } from "@/lib/propostas/documento/rotulos-d
 import { createClient } from "@/lib/supabase/server";
 import { EditorDeModelo } from "./_client";
 
-export const metadata = { title: "Modelo de proposta" };
+export const metadata = { title: "Proposal template" };
 
 /**
  * Os campos do NEGÓCIO com o rótulo que a empresa deu (#4533) — a lista que o

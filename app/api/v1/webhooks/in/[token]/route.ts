@@ -1375,7 +1375,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       actor: { type: "webhook_source", id: source.id },
       reason:
         classificacaoInicial.status === "desqualificado"
-          ? `Desqualificado na triagem inicial: ${classificacaoInicial.motivo}.`
+          ? `Disqualified in the initial screening: ${classificacaoInicial.motivo}.`
           : `Human review requested in the initial screening: ${classificacaoInicial.motivo}.`,
       payload: { webhook_source_id: source.id, motivo: classificacaoInicial.motivo },
     });

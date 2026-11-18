@@ -366,7 +366,7 @@ describe("SANDBOX (Testar) #2923", () => {
     expect(p.result.warnings.map((w) => w.code)).toEqual(["factual_claim_contradicted"]);
     const aviso = p.result.warnings[0]!.message;
     expect(aviso).toMatch(/In production this reply wouldn't go out now \(/);
-    expect(aviso).toMatch(/nenhuma mensagem foi enviada/i);
+    expect(aviso).toMatch(/The test shows the reply anyway; no message was sent\./i);
     // Nunca um "pass" silencioso: o trace diz que a camada foi REBAIXADA.
     expect(rastro(p, "factual_claim")).toEqual({
       gate: "factual_claim",

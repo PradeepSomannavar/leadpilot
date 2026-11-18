@@ -41,7 +41,7 @@ const criarSchema = z
       (v.modelo === "fixo" && v.valor_fixo_cents != null) ||
       (v.modelo === "exito" && v.percentual_exito != null) ||
       (v.modelo === "misto" && v.valor_fixo_cents != null && v.percentual_exito != null),
-    { message: "O modelo escolhido exige o valor/percentual correspondente." },
+    { message: "The chosen model requires the corresponding amount/percentage." },
   );
 
 export async function GET(req: NextRequest): Promise<Response> {

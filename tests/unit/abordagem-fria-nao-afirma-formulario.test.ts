@@ -69,13 +69,13 @@ describe("o ramo frio não afirma nada que a pessoa não fez", () => {
     // Omitir não basta: o modelo preenche a lacuna sozinho, e "obrigado por
     // entrar em contato" é o que ele escreve quando ninguém disse o contrário.
     expect(prompt("prospeccao_fria")).toMatch(/The person did NOT contact the company, did NOT fill in any form and does NOT know you\./i);
-    expect(prompt("prospeccao_fria")).toMatch(/NÃO diga nem insinue que ela preencheu/i);
+    expect(prompt("prospeccao_fria")).toMatch(/DON'T say or imply that they filled in, asked for, downloaded or signed up for anything\./i);
   });
 
   it("declara a procedência real: pesquisa pública, não declaração da pessoa", () => {
     const frio = prompt("prospeccao_fria");
     expect(frio).toMatch(/The data below came from PUBLIC RESEARCH \(a business listing on the map\)\./i);
-    expect(frio).toMatch(/NÃO é declaração desta pessoa/i);
+    expect(frio).toMatch(/This text was published by third parties in a listing open on the internet and is NOT a statement by this person\./i);
     // E diz, com todas as letras, que ela não procurou a empresa.
     expect(frio).toMatch(/NÃO procurou a empresa/i);
   });
@@ -110,7 +110,7 @@ describe("o ramo frio não afirma nada que a pessoa não fez", () => {
     expect(sobraram, "o ramo de automação pressupõe um preenchimento que não houve").toEqual([]);
     expect(auto).toMatch(/DON'T say they filled in, asked for or requested anything — they didn't fill in anything this time\./i);
     // E a procedência dele é o CADASTRO, não um formulário nem uma raspagem.
-    expect(auto).toMatch(/o que a empresa já tem no cadastro dela/i);
+    expect(auto).toMatch(/- The data below is what the company already has on file for them\./i);
   });
 
   it("os TRÊS ramos têm regras distintas — nenhum divide conjunto com outro", () => {
@@ -129,7 +129,7 @@ describe("o ramo frio não afirma nada que a pessoa não fez", () => {
     // que a mensagem se ligue ao que preencheu.
     const comForm = prompt("formulario");
     expect(comForm).toMatch(/The person JUST FILLED IN A FORM and hasn't exchanged any message with the company yet\./);
-    expect(comForm).toMatch(/ligando ao que ela preencheu/);
+    expect(comForm).toMatch(/- Greet them and say in one sentence why you're talking to them, connecting it to what they filled in\./);
   });
 
   it("a exceção da auditoria cita medição própria sem abrir invasão (spec 24)", () => {
@@ -137,7 +137,7 @@ describe("o ramo frio não afirma nada que a pessoa não fez", () => {
     // declaração de terceiro: pode ser citado como motivo do contato.
     const frio = prompt("prospeccao_fria");
     expect(frio).toMatch(/- EXCEPTION: the `Auditoria` field \(when it exists\) can be cited as the reason for contact, because it's a measurement made by the system itself on the date written in the field — never as something they said, asked for or published, never as a current measurement, and it's still forbidden to cite personal data or history that doesn't exist\./);
-    expect(frio).toMatch(/medição feita pelo próprio sistema/);
+    expect(frio).toMatch(/the `Auditoria` field \(when it exists\) can be cited as the reason for contact, because it's a measurement made by the system itself on the date written in the field — never as something they said, asked for or published, never as a current measurement, and it's still forbidden to cite personal data or history that doesn't exist\./);
     // Mas a porta continua fechada para o resto: nada de dado pessoal ou
     // histórico inventado com a desculpa da auditoria.
     expect(frio).toMatch(/dado pessoal/i);
@@ -152,7 +152,7 @@ describe("o ramo frio não afirma nada que a pessoa não fez", () => {
     // A regra manda citar a data escrita no próprio campo — e proíbe o "agora".
     const frio = prompt("prospeccao_fria");
     expect(frio).toMatch(/the `Auditoria` field \(when it exists\) can be cited as the reason for contact, because it's a measurement made by the system itself on the date written in the field — never as something they said, asked for or published, never as a current measurement, and it's still forbidden to cite personal data or history that doesn't exist\./);
-    expect(frio).toMatch(/nunca como medição de agora/);
+    expect(frio).toMatch(/the `Auditoria` field \(when it exists\) can be cited as the reason for contact, because it's a measurement made by the system itself on the date written in the field — never as something they said, asked for or published, never as a current measurement, and it's still forbidden to cite personal data or history that doesn't exist\./);
     expect(frio.toLowerCase()).not.toMatch(/pelo próprio sistema agora/);
   });
 });

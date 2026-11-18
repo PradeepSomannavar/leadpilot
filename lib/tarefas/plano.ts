@@ -274,7 +274,7 @@ export async function aplicarPlanoDeTarefas(
     sourceModule: "tarefas",
     sourceId: null,
     actor: { type: "webhook_source", id: origem },
-    reason: `Plano «${plano.nome}» aplicado (${plano.passos.length} tarefas)`,
+    reason: `Plan «${plano.nome}» applied (${plano.passos.length} tasks)`,
     payload: {
       plano_id: plano.id,
       plano_nome: plano.nome,

@@ -449,7 +449,7 @@ async function handleCallEnded(
        values ($1, 'voice_call_missed', 'warn', $2, $3, $4, $5)`,
       [
         sess.organizationId,
-        `Chamada perdida de ${row.peer_phone}`,
+        `Missed call from ${row.peer_phone}`,
         motivoDaChamadaEmPortugues(ev.reason),
         row.contact_id ? 'contact' : null,
         row.contact_id,
@@ -497,9 +497,9 @@ async function handleCallEnded(
       // `fn_update_last_activity_at`: ninguém falou com ninguém.
       type: atendida ? 'voice_call' : recebida ? 'voice_call_missed' : 'voice_call_unanswered',
       reason: atendida
-        ? 'Chamada de voz atendida'
+        ? 'Voice call answered'
         : recebida
-          ? `Chamada de voz perdida — ${motivoDaChamadaEmPortugues(ev.reason)}`
+          ? `Missed voice call — ${motivoDaChamadaEmPortugues(ev.reason)}`
           : `Voice call unanswered — ${motivoDaChamadaEmPortugues(ev.reason)}`,
       sourceModule: 'voice_calls',
       sourceId: row.id,

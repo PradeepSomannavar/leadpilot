@@ -196,7 +196,7 @@ describe("texto da contagem — o caminho que saiu do alcance do E2E", () => {
 
   it("com capacidades, conta quantas estão ligadas", () => {
     expect(textoDaContagem(6, 0)).toBe("0 of 6 capabilities enabled");
-    expect(textoDaContagem(6, 3)).toBe("3 de 6 capacidades ligadas");
+    expect(textoDaContagem(6, 3)).toBe("3 of 6 capabilities enabled");
   });
 
   it("com uma só, substantivo E particípio ficam no singular", () => {
@@ -205,6 +205,6 @@ describe("texto da contagem — o caminho que saiu do alcance do E2E", () => {
     // defeito: um teste respondendo com confiança sobre o que não mediu.
     // Achado pelo Arquiteto (W1) conferindo o merge.
     expect(textoDaContagem(1, 1)).toBe("1 of 1 capability enabled");
-    expect(textoDaContagem(1, 0)).toBe("0 de 1 capacidade ligada");
+    expect(textoDaContagem(1, 0)).toBe("0 of 1 capability enabled");
   });
 });

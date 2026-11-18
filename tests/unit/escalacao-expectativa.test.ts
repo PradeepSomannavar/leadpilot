@@ -37,7 +37,7 @@ describe("a frase que o agente recebe ao escalar", () => {
   it("equipe existe mas ninguém online: proíbe prometer contato imediato", () => {
     const f = fraseDeExpectativa({ disponiveis: 0, total: 4 });
     expect(f).toMatch(/DON'T promise immediate contact or give a short time frame — say the request was recorded and the team will get back as soon as possible\./i);
-    expect(f).toMatch(/registrado/i);
+    expect(f).toMatch(/DON'T promise immediate contact or give a short time frame — say the request was recorded and the team will get back as soon as possible\./i);
     // A diferença entre "ninguém agora" e "ninguém nunca" importa para o texto
     // que o cliente lê — a primeira ainda promete retorno.
     expect(f).toMatch(/retorna assim que possível/i);
@@ -49,7 +49,7 @@ describe("a frase que o agente recebe ao escalar", () => {
     // prometendo contato para o vazio.
     const f = fraseDeExpectativa({ disponiveis: 0, total: 0 });
     expect(f).toMatch(/this account doesn't have anyone set up to receive conversations yet\./i);
-    expect(f).toMatch(/NÃO prometa/i);
+    expect(f).toMatch(/DON'T promise that someone will get in touch — say the request was recorded and the team will reply as soon as possible\./i);
   });
 
   it("as três situações produzem frases DIFERENTES", () => {

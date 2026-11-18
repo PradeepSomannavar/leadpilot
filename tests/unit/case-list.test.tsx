@@ -75,7 +75,7 @@ describe("CaseList", () => {
     // quem abre caso (o interruptor exato) e para onde vai a conversa passada a uma pessoa.
     const explicacao = screen.getByText(/Cases show up here when a published agent with "Let the agent ask someone for a task and keep talking" turned on asks you for something\./i);
     expect(explicacao.textContent).toContain(
-      '"Deixar o agente pedir uma tarefa a alguém e seguir conversando"',
+      'Cases show up here when a published agent with "Let the agent ask someone for a task and keep talking" turned on asks you for something.',
     );
     expect(explicacao.textContent).toMatch(/agente publicado/);
     expect(explicacao.textContent).toMatch(/vai para o Inbox/);

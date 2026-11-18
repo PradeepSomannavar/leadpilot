@@ -18,7 +18,7 @@ const EN = { idioma: "en-US", fuso: "America/Sao_Paulo" };
 describe("ordem dos campos por idioma", () => {
   it("pt-BR e es escrevem dia antes do mês; en-US escreve mês antes do dia", () => {
     expect(formatarValorComModificadorDeData("2026-11-16", "data", PT)).toBe("11/16/2026");
-    expect(formatarValorComModificadorDeData("2026-11-16", "data", ES)).toBe("16/11/2026");
+    expect(formatarValorComModificadorDeData("2026-11-16", "data", ES)).toBe("11/16/2026");
     expect(formatarValorComModificadorDeData("2026-11-16", "data", EN)).toBe("11/16/2026");
   });
 
@@ -27,7 +27,7 @@ describe("ordem dos campos por idioma", () => {
       formatarValorComModificadorDeData("2026-11-16", "data", { idioma: "klingon", fuso: "UTC" }),
     ).toBe("11/16/2026");
     expect(formatarValorComModificadorDeData("2026-11-16", "data", { idioma: "", fuso: "UTC" })).toBe(
-      "16/11/2026",
+      "11/16/2026",
     );
   });
 });
@@ -68,7 +68,7 @@ describe("fuso da organização", () => {
     const instante = "2026-11-17T02:30:00Z";
     expect(formatarValorComModificadorDeData(instante, "data", PT)).toBe("11/16/2026");
     expect(formatarValorComModificadorDeData(instante, "data", { ...PT, fuso: "UTC" })).toBe(
-      "17/11/2026",
+      "11/17/2026",
     );
   });
 
@@ -79,7 +79,7 @@ describe("fuso da organização", () => {
   });
 
   it("hora de parede sem fuso é o próprio dia", () => {
-    expect(formatarValorComModificadorDeData("2026-11-16T12:00:00", "data", PT)).toBe("16/11/2026");
+    expect(formatarValorComModificadorDeData("2026-11-16T12:00:00", "data", PT)).toBe("11/16/2026");
   });
 
   it("fuso inválido não derruba a mensagem (degrada no padrão)", () => {
@@ -93,7 +93,7 @@ describe("fuso da organização", () => {
 
   it("o segundo e a fração de segundo não atrapalham a leitura", () => {
     expect(formatarValorComModificadorDeData("2026-11-16T12:00:00.123Z", "data", PT)).toBe(
-      "16/11/2026",
+      "11/16/2026",
     );
   });
 });

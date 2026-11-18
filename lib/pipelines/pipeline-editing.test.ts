@@ -175,7 +175,7 @@ describe('podeExcluirDeVez', () => {
     const erro = r.ok === false ? r.erro : '';
     expect(erro).not.toMatch(/Arquive em vez de excluir/);
     expect(erro).toMatch(/It's already archived, so archiving again doesn't solve it:/i);
-    expect(erro).toMatch(/tire-o do arquivo/i);
+    expect(erro).toMatch(/unarchive it and resolve the deals before deleting\./i);
     expect(erro).toMatch(/3 negócios/);
   });
 

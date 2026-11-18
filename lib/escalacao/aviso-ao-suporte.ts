@@ -698,7 +698,7 @@ export async function aplicaAvisoDeCaso(
       erro_codigo: "falha_no_envio",
       erro_detalhe: causa.slice(0, 300),
     });
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "envio recusado");
+    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
   }
 
   // ── 15. Saiu ─────────────────────────────────────────────────────────────
@@ -731,7 +731,7 @@ export async function aplicaAvisoDeCaso(
     metadata: { entrega_id: entrega.id, canal: channelSessionId, tentativas },
   });
 
-  return { status: "ok", detail: `enviado canal=${channelSessionId} tentativas=${tentativas}` };
+  return { status: "ok", detail: `sent channel=${channelSessionId} attempts=${tentativas}` };
 }
 
 /**
@@ -831,7 +831,7 @@ async function condena(
       titulo: "A conversation alert didn't reach the team's WhatsApp",
       // A frase de gente, nunca o código cru. Quem lê a Central não sabe o que
       // é `canal_nao_aceita_aviso_livre`, e não precisa saber.
-      corpo: `${fraseDoErro(codigo)} O atendimento continua esperando na fila.`,
+      corpo: `${fraseDoErro(codigo)} The conversation is still waiting in the queue.`,
     });
   } catch (err) {
     logger.warn("[aviso-de-caso] item da Central não foi aberto", {

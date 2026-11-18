@@ -65,7 +65,7 @@ export async function emitVetoActivity(
 export function vetoReason(gate: string, code: string, trecho?: string | null): string {
   if (gate === "commercial_restriction") {
     const base = "I didn't send it: the message touched on amounts or negotiation, which are only handled by the team";
-    return trecho ? `${base} (o texto tinha "${trecho}")` : base;
+    return trecho ? `${base} (the text had "${trecho}")` : base;
   }
   // A conversa passou para a equipe: o contato NÃO pediu para parar (#3310).
   if (gate === "stop" && code === "atendimento_com_humano") return "I didn't send it: the conversation is with the team";

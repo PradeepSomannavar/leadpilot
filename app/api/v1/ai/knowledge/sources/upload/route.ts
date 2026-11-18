@@ -64,7 +64,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("O arquivo passa de 20 MB."),
+    acimaDoTeto: t("The file is larger than 20 MB."),
   });
   if (!corpo.ok) return corpo.response;
 
@@ -119,7 +119,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   if (file.size > TAMANHO_MAXIMO) {
-    return fail("payload_too_large", "O arquivo passa de 20 MB.", 413, { requestId });
+    return fail("payload_too_large", "The file is larger than 20 MB.", 413, { requestId });
   }
 
   const ext = resolverExtensao(file.name, file.type);

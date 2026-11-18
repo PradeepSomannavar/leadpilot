@@ -143,7 +143,7 @@ describe("RankingsDeNegociosGanhos", () => {
 
     const lista = screen.getByRole("list");
     expect(lista.textContent).toContain("deal(s) in another currency were left out:");
-    expect(lista.textContent).toContain("sem data de fechamento");
+    expect(lista.textContent).toContain("won deal(s) without a close date aren't included in any period slice.");
     expect(lista.textContent).toContain("sem valor preenchido");
   });
 });

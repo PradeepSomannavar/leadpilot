@@ -195,7 +195,7 @@ async function gravarConexao(
     sessionId: id,
     apiKey: chave,
     publicBase: ctx.publicBase,
-    nome: `${marca ?? "CRM"} · um clique`,
+    nome: `${marca ?? "CRM"} · one click`,
     legado: existente?.pelaInstalacao ? existente.webhookId : null,
   });
   return {

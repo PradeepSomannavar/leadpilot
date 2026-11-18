@@ -144,7 +144,7 @@ export class ErroDeToken extends Error {
     readonly status: number | null,
     detalhe?: string,
   ) {
-    super(detalhe ?? `falha na troca de token (${status ?? "without a reply"})`);
+    super(detalhe ?? `token exchange failed (${status ?? "without a reply"})`);
     this.name = "ErroDeToken";
   }
 }

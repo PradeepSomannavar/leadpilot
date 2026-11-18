@@ -175,7 +175,7 @@ export async function applyScheduleFollowup(
     organizationId: ids.tenantId,
     contactId: ids.leadId,
     type: 'followup_scheduled',
-    reason: `Retorno agendado — ${input.reason}`,
+    reason: `Follow-up scheduled — ${input.reason}`,
     sourceModule: 'followup',
     sourceId: null,
     agentId: ids.agentId ?? null,

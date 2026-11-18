@@ -74,7 +74,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (parsed.data.acao === "ocultar" || parsed.data.acao === "mostrar") {
     const slug = parsed.data.slug;
     if (!Object.hasOwn(ROTULO_DO_MODELO, slug)) {
-      return fail("validation_failed", t("Modelo desconhecido."), 422, { requestId });
+      return fail("validation_failed", t("Unknown template."), 422, { requestId });
     }
     const { data: atual } = await admin.from("organizations").select("settings").eq("id", orgId).maybeSingle();
     const bruto = (atual as { settings?: unknown } | null)?.settings;

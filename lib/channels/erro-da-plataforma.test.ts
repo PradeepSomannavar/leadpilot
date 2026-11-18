@@ -69,7 +69,7 @@ describe("falhaDoEnvioInteiro", () => {
 
 describe("fraseDaFalha", () => {
   it("código conhecido vira frase; desconhecido devolve o texto cru da plataforma", () => {
-    expect(fraseDaFalha("131050", "x")).toMatch(/desligou as mensagens de marketing/);
+    expect(fraseDaFalha("131050", "x")).toMatch(/The person turned off this company's marketing messages on WhatsApp\./);
     expect(fraseDaFalha("999999", "Algo raro")).toBe("Algo raro");
     expect(fraseDaFalha(null, "  ")).toBeNull();
   });
@@ -101,7 +101,7 @@ describe("recusaDoEnvioDeModelo: o prefixo que o envio de modelo grava", () => {
     ["meta_100: Parameter name is missing or empty", { codigo: "100", textoDoProvedor: "Parameter name is missing or empty" }],
     ["datafy_erro: build_failed", { codigo: "erro", textoDoProvedor: "build_failed" }],
     ["meta_4: (#4) Application request limit reached", { codigo: "4", textoDoProvedor: "(#4) Application request limit reached" }],
-    ["template_missing: promo (pt_BR) não está no espelho", { codigo: "template_missing", textoDoProvedor: "promo (pt_BR) não está no espelho" }],
+    ["template_missing: promo (pt_BR) isn't in the mirror", { codigo: "template_missing", textoDoProvedor: "promo (pt_BR) não está no espelho" }],
   ])("%s", (texto, esperado) => {
     expect(recusaDoEnvioDeModelo(texto)).toEqual(esperado);
   });
@@ -139,7 +139,7 @@ describe("a tela da conversa: desfecho do parceiro com código sem frase nossa",
 
   it("código com frase nossa: a frase (controle)", () => {
     expect(motivoDaFalhaDaMensagem({ error_code: "zernio_error", error_message: "131026 — Message undeliverable — x" }, t))
-      .toMatch(/^Não foi possível entregar/);
+      .toMatch(/^Couldn't deliver:/);
   });
 
   it("sem o formato do desfecho, a frase do canal segue (500 do serviço)", () => {

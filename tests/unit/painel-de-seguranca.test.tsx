@@ -150,7 +150,7 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
       );
     });
     expect(screen.getByTestId("conferencia-jailbreak_detect-escolha").textContent).toContain(
-      "por você",
+      "Turned off by you",
     );
   });
 
@@ -212,7 +212,7 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
       } else {
         // A que não consulta modelo diz que não custa — e NÃO manda a pessoa a
         // Provedores escolher um modelo que ela não usa.
-        expect(linha.textContent).toContain("Não custa nada");
+        expect(linha.textContent).toContain("Costs nothing and recognizes sentences in Portuguese and Spanish.");
         expect(linha.textContent).not.toContain("AI providers");
       }
     }

@@ -69,9 +69,9 @@ export const SECOES_DA_EQUIPE = {
 export const O_QUE_FICA = {
   request_id: "their request's reference number (the email quotes the beginning)",
   organization_id: "the \"internal ID\" the PDF already prints for support",
-  organization_legal_name: "o controlador: quem responde pelos dados",
+  organization_legal_name: "the controller: whoever is responsible for the data",
   organization_display_name: "the name the controller presents itself to them with",
-  dpo_email: "o encarregado a quem ele se dirige",
+  dpo_email: "the officer they contact",
   lei_citada: "the law that grounds the reply",
   lei_rotulo: "that law's label in their country",
   papel_controlador:
@@ -87,7 +87,7 @@ export const O_QUE_FICA = {
   no_local_footprint: "whether or not the installation has data about them",
   contact: "their profile, including custom fields and the ad origin",
   consents: "the consents they gave or denied",
-  conversations: "as conversas dele: canal, estado e datas",
+  conversations: "their conversations: channel, status and dates",
   messages_count_total: "quantas mensagens ele trocou",
   messages_recent: "their 100 most recent messages",
   leads: "the opportunities open for them: title, status and value",
@@ -97,7 +97,7 @@ export const O_QUE_FICA = {
   cadencias_eventos: "the sends, opens and stops recorded about them, without the provider's internal metadata",
   lead_field_proposals:
     "the fields the AI read in a document of their deal and proposed for the card (the document and the values stay in the attachment)",
-  orders: "os pedidos dele na loja",
+  orders: "their orders at the store",
   activities: "what was recorded about them and when",
   checkpoints: "the summary the machine made of the conversation with them (LGPD art. 20)",
   mcp_pedidos_de_acesso: "the authorization links generated for them to access external systems, and when they were used",
@@ -106,7 +106,7 @@ export const O_QUE_FICA = {
   calendar_waitlist:
     "their enrollment on the slot waiting list: the service, the windows they asked for, the urgency, the offer they received and the front desk note that anonymization erases (section only in data.json, like `activities`)",
   sales: "their purchases and why they were canceled or reversed",
-  proposals: "as propostas comerciais enviadas a ele",
+  proposals: "the commercial proposals sent to them",
   tasks: "what was agreed to do for them",
   scheduled_messages: "the messages scheduled for them: the text, the time and whether they went out",
   webhook_captures:
@@ -128,7 +128,7 @@ export const O_QUE_FICA = {
   avisos_de_caso: "that the team was notified of their case, and when",
   campaign_recipients: "the campaign messages they received, and why they were or weren't included",
   campaign_suppressions: "their exclusion from campaigns",
-  channel_session_groups: "os grupos de WhatsApp ligados a ele",
+  channel_session_groups: "the WhatsApp groups linked to them",
   group_messages_authored: "what they wrote in groups",
   conversation_drafts: "the text written TO them by another system",
   contact_field_proposals: "their data the AI heard in the conversation and proposed to save, and what was decided",

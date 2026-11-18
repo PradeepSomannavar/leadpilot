@@ -148,7 +148,7 @@ export async function aplicarRespostaNaCampanha(
     .gte("sent_at", piso)
     .order("sent_at", { ascending: false })
     .limit(10);
-  if (error) throw new Error(`resposta de campanha: leitura — ${error.message}`);
+  if (error) throw new Error(`campaign reply: read — ${error.message}`);
 
   const alvo = destinatarioQueEssaRespostaFecha(
     (data ?? []) as unknown as DestinatarioCandidato[],

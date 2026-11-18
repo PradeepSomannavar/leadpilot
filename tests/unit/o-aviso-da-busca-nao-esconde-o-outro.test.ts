@@ -31,7 +31,7 @@ describe("os dois avisos somam, e o relaxamento vem primeiro", () => {
   it("empate + relaxamento juntos: o agente recebe OS DOIS", () => {
     const m = avisosDaBusca({ empate: true, ignorados: ["512"] });
     expect(m).toMatch(/there's no product with 512 in this store's catalog\./);
-    expect(m).toMatch(/Pergunte qual é/);
+    expect(m).toMatch(/Ask which one before giving a price\./);
   });
 
   it("o relaxamento vem ANTES do empate — é a restrição mais forte", () => {
@@ -54,7 +54,7 @@ describe("os dois avisos somam, e o relaxamento vem primeiro", () => {
   it("cada um sozinho continua saindo sozinho", () => {
     expect(avisosDaBusca({ empate: true, ignorados: [] })).toMatch(/Ask which one before giving a price\./);
     expect(avisosDaBusca({ empate: true, ignorados: [] })).not.toMatch(/não há produto/);
-    expect(avisosDaBusca({ empate: false, ignorados: ["2"] })).toMatch(/não há produto com 2/);
+    expect(avisosDaBusca({ empate: false, ignorados: ["2"] })).toMatch(/there's no product with 2 in this store's catalog\./);
     expect(avisosDaBusca({ empate: false, ignorados: ["2"] })).not.toMatch(/Pergunte qual é/);
   });
 

@@ -458,7 +458,7 @@ export function ScheduleDialog({
                 setWindows((ws) => [...ws, { dow: 1, start: "08:00", end: "18:00" }])
               }
             >
-              <Plus size={16} className="mr-1" /> Adicionar janela
+              <Plus size={16} className="mr-1" /> Add window
             </Button>
             {/*
               O DEFEITO DA #2312 EM UMA LINHA: preenchia-se a segunda e o

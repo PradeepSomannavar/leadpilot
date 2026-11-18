@@ -102,7 +102,7 @@ it("a recusa nomeia as duas saídas da preparação: quem pediu retoma, qualquer
   const { error } = await response.json();
   expect(error.message).toContain("Recent activity");
   expect(error.message).toContain("in Recent activity, whoever requested it can resume the request, and any installation owner can cancel it before updating the system.");
-  expect(error.message).toContain("qualquer responsável pela instalação pode cancelá-lo");
+  expect(error.message).toContain("in Recent activity, whoever requested it can resume the request, and any installation owner can cancel it before updating the system.");
 });
 
 it("não disfarça falha de infraestrutura como conflito de extensão", async () => {
@@ -204,7 +204,7 @@ it("recusa a volta quando a versão de onde se saiu não é publicada — e apon
   expect(res.status).toBe(409);
   const { error } = await res.json();
   expect(error.message).toContain("I don't know which version to go back to:");
-  expect(error.message).toContain("o comando que a tela mostra");
+  expect(error.message).toContain("Whoever has access to the server can run the command the screen shows.");
   expect(mocks.audit).not.toHaveBeenCalled();
 });
 

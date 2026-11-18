@@ -80,7 +80,7 @@ const MAX_VALOR = 500;
  * DESCARTADA inteira em vez de truncada — rascunho cortado ensina o modelo a
  * escrever cortado. O nome casa com a chave que `montarDadosDeAbordagem` usa.
  */
-const CAMPO_RASCUNHO = 'Rascunho de abordagem';
+const CAMPO_RASCUNHO = 'Outreach draft';
 const MAX_VALOR_RASCUNHO = 1200;
 
 /**

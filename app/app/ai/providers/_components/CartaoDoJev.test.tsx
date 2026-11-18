@@ -142,7 +142,7 @@ describe("CartaoDoJev — (1) sem chave", () => {
     expect(pegar).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("button", { name: "Paste the key" })).toBeInTheDocument();
     // O Jev é pago à parte: a pessoa sabe antes de ir à TypeSafe.
-    expect(screen.getByTestId("jev-como-pegar-a-chave")).toHaveTextContent(/põe crédito/);
+    expect(screen.getByTestId("jev-como-pegar-a-chave")).toHaveTextContent(/To get the key, you create an account on TypeSafe AI and add credit:/);
   });
 
   it("'Colar a chave' abre o cadastro já no Jev, e não na Anthropic", () => {
@@ -213,7 +213,7 @@ describe("CartaoDoJev — (3) pronto para ligar", () => {
     const ligar = screen.getByRole("button", { name: "Turn on Jev" });
     expect(ligar).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /Concordo com o envio/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /I agree to sending each client message, one at a time and without the rest of the conversation, to TypeSafe AI, in the United States\./ }));
     expect(ligar).toBeEnabled();
     fireEvent.click(ligar);
 
@@ -734,7 +734,7 @@ describe("CartaoDoJev — por tarefa", () => {
     const linha = screen.getByTestId("jev-decide-roteador");
     expect(linha).not.toHaveTextContent(/mede primeiro|só entra se ele não responder/);
     expect(linha).toHaveTextContent(/Your usual AI keeps being asked on every message, at the same time as Jev, and keeps costing:/);
-    expect(linha).toHaveTextContent(/nunca só o Jev/);
+    expect(linha).toHaveTextContent(/Without your usual AI’s response, the previous agent or the router’s “Fallback agent” counts — never Jev alone\./);
     expect(jevNoPonto(d, "intent_router")).toEqual({ decide: TAREFA_DO_ROTEADOR.aoDecidirNoPonto });
     expect(TAREFA_DO_ROTEADOR.aoDecidirNoPonto).not.toMatch(/mede primeiro/);
   });
@@ -1599,7 +1599,7 @@ describe("CartaoDoJev — o aviso da área da saúde (DEC-012 #2)", () => {
     montar(dados());
     const aviso = screen.getByTestId("jev-aviso-area-saude");
     expect(aviso).toHaveTextContent(/If your company is in healthcare:/);
-    expect(aviso).toHaveTextContent(/LGPD trata como sensível/);
+    expect(aviso).toHaveTextContent(/the messages Jev reads may contain health data, which the LGPD treats as sensitive\./);
     expect(aviso).toHaveTextContent(/contrato da TypeSafe/);
   });
 });

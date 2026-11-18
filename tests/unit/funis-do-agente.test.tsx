@@ -66,7 +66,7 @@ describe("o que a tela EXPLICA", () => {
     render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} />);
     const aviso = screen.getByTestId("agente-sem-funil");
     expect(aviso.textContent).toMatch(/With no pipeline checked, it talks with clients normally, but doesn't touch any deals at all — it doesn't move, close, or tag them\./i);
-    expect(aviso.textContent).toMatch(/não mexe em negócio/i);
+    expect(aviso.textContent).toMatch(/With no pipeline checked, it talks with clients normally, but doesn't touch any deals at all — it doesn't move, close, or tag them\./i);
   });
 
   it("AVISA quando o funil de entrada ficou de fora — o caso silencioso", () => {

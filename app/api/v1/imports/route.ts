@@ -68,7 +68,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const corpo = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: "Arquivo grande demais.",
+    acimaDoTeto: "File too large.",
   });
   if (!corpo.ok) return corpo.response;
 
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
     if (file.size > IMPORT_MAX_BYTES) {
-      return fail("validation_failed", "Arquivo grande demais.", 422, { requestId });
+      return fail("validation_failed", "File too large.", 422, { requestId });
     }
 
     let mapping: Partial<Record<MappingField, string>> = {};

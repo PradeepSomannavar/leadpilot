@@ -60,7 +60,7 @@ describe("ConditionForm — o modo sobrevive a uma edição qualquer", () => {
     const user = usuario();
     const gravados = renderizar(POR_REGRA);
 
-    await user.type(screen.getByLabelText("Nome da saída 1"), "!");
+    await user.type(screen.getByLabelText("Output name 1"), "!");
 
     expect(gravados.at(-1)!.checks.map((c) => c.id)).toEqual(["regra-1", "regra-2"]);
   });
@@ -69,7 +69,7 @@ describe("ConditionForm — o modo sobrevive a uma edição qualquer", () => {
     const user = usuario();
     const gravados = renderizar(POR_REGRA);
 
-    await user.clear(screen.getByLabelText("Nome da saída 1"));
+    await user.clear(screen.getByLabelText("Output name 1"));
 
     expect(gravados.at(-1)!.checks[0]!.label).toBeUndefined();
     expect(gravados.at(-1)!.checks[0]!.id).toBe("regra-1");

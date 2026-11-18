@@ -114,8 +114,8 @@ describe("as variáveis do corpo", () => {
     fireEvent.change(corpo, { target: { value: "Olá {{1}}, seu pedido {{2}} saiu" } });
 
     // O campo de exemplo aparece junto com a variável — o operador vê a exigência.
-    expect(screen.getByLabelText("Exemplo do valor 1")).toBeTruthy();
-    expect(screen.getByLabelText("Exemplo do valor 2")).toBeTruthy();
+    expect(screen.getByLabelText("Value example 1")).toBeTruthy();
+    expect(screen.getByLabelText("Value example 2")).toBeTruthy();
 
     // Uma mensagem POR variável sem amostra — as duas, com o número de cada.
     const avisos = () =>
@@ -126,7 +126,7 @@ describe("as variáveis do corpo", () => {
     expect(avisos()).toContain("2");
     expect(enviar()).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText("Exemplo do valor 1"), {
+    fireEvent.change(screen.getByLabelText("Value example 1"), {
       target: { value: "Ana" },
     });
     // Ainda falta a 2: continuar bloqueado, e apontando SÓ a 2.
@@ -134,7 +134,7 @@ describe("as variáveis do corpo", () => {
     expect(avisos()).not.toContain("variável 1 ");
     expect(enviar()).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText("Exemplo do valor 2"), {
+    fireEvent.change(screen.getByLabelText("Value example 2"), {
       target: { value: "1234" },
     });
     expect(erro(container, "exemploDaVariavel")).toBeNull();
@@ -149,7 +149,7 @@ describe("as variáveis do corpo", () => {
     fireEvent.change(corpo, { target: { value: "Só texto, sem variável" } });
 
     expect(erro(container, "exemploDaVariavel")).toBeNull();
-    expect(screen.queryByLabelText("Exemplo do valor 1")).toBeNull();
+    expect(screen.queryByLabelText("Value example 1")).toBeNull();
     fireEvent.click(enviar());
     expect(enviados).toHaveLength(1);
   });

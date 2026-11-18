@@ -588,7 +588,7 @@ describe("o ensino", () => {
 
   it("manda consultar antes e confirmar a condição do material sem ir além do pedido", () => {
     expect(reason).toContain("If you have a catalog, orders or knowledge tool and haven't looked it up yet, look it up before replying.");
-    expect(reason).toContain("confirme-a como está lá, sem oferecer mais do que o cliente pediu");
+    expect(reason).toContain("If your material or the lookup brings the condition, confirm it as it is there, without offering more than the customer asked; if it doesn't, say you didn't find that record and offer to confirm with the team.");
   });
 
   it("só diz que não encontrou o registro quando o material não traz a condição", () => {

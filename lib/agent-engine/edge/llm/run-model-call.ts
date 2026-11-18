@@ -865,7 +865,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   // carrega o motivo pronto para a tela de Execuções.
   const par = validarParProvedorModelo(config.provider, model);
   if (!par.valido) {
-    deps.log?.error('llm: par provedor+modelo recusado antes de sair byte', {
+    deps.log?.error('llm: provider+model pair refused before a single byte went out', {
       organization_id: input.tenantId,
       purpose,
       provider: config.provider,
@@ -1544,7 +1544,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       ...camposDaAssinaturaQueCaiu(),
     };
     if (!vaiParaAReservaDoModelo || reservaDoModelo === undefined || fabricaAtual === undefined) {
-      deps.log?.error('llm: chamada falhou', camposDaFalha);
+      deps.log?.error('llm: call failed', camposDaFalha);
       throw err;
     }
     deps.log?.warn('llm: chamada falhou', camposDaFalha);
@@ -1573,7 +1573,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
         latencyMs: Date.now() - startedAt,
         erro: errDaReserva,
       }).catch(() => {});
-      deps.log?.error('llm: chamada falhou', {
+      deps.log?.error('llm: call failed', {
         organization_id: input.tenantId,
         purpose,
         provider: config.provider,

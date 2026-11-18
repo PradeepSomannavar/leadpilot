@@ -38,7 +38,7 @@ const Ctx = React.createContext<ContextoDoAcordeao | null>(null);
 
 function useAcordeao(): ContextoDoAcordeao {
   const ctx = React.useContext(Ctx);
-  if (!ctx) throw new Error("<AccordionItem> precisa estar dentro de <Accordion>");
+  if (!ctx) throw new Error("<AccordionItem> must be inside <Accordion>");
   return ctx;
 }
 

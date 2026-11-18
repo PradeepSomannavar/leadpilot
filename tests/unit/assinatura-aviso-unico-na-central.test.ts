@@ -87,7 +87,7 @@ describe("a regra: 107 turnos, UM aviso", () => {
     // consultado pela string inteira e todo aviso real dizia "sem motivo".
     const corpo = corpoDoAvisoDeAssinatura("falha:refresh_token_revoked");
     expect(corpo).toContain("OpenAI revoked the account's access — someone disconnected, or the token was changed outside of here");
-    expect(corpo).not.toContain("sem motivo identificado");
+    expect(corpo).not.toContain("the login renewal failed for no identified reason");
     expect(corpoDoAvisoDeAssinatura("falha")).toContain("sem motivo identificado");
   });
 

@@ -145,7 +145,7 @@ describe("LimiteDoAviso — o limite em vigor e a recomendação", () => {
     expect(screen.queryByRole("spinbutton")).toBeNull();
     // O leigo precisa saber que é um aviso da tela, e que nada é cortado.
     expect(screen.getByText(/Recommended:/).textContent).toBe(
-      "Recomendado: 1.500 tokens. A memória vai inteira em toda resposta de todo agente; o aviso só informa, nada é cortado.",
+      "Recommended: 1,500 tokens. The memory goes in full into every reply from every agent; the warning only informs, nothing is cut.",
     );
     expect(screen.getByText("Applies to the whole company. Only administrators can change it.")).toBeTruthy();
   });

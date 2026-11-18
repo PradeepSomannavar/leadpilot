@@ -59,7 +59,7 @@ describe("descreverErroDeValidacao", () => {
     );
     expect(descreverErroDeValidacao("auth_failed_401", "anthropic").frase).toMatch(/^The provider rejected the key\./);
     // Fora do ar não é recusa: a frase comum serve.
-    expect(descreverErroDeValidacao("provider_status_503", "typesafe").frase).toMatch(/^O provedor está fora/);
+    expect(descreverErroDeValidacao("provider_status_503", "typesafe").frase).toMatch(/^The provider is down\./);
   });
 
   it("null é string vazia", () => {

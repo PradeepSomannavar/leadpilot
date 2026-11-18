@@ -40,7 +40,7 @@ export function portaDeToken(modelo: ModeloDePorta): RegExp {
   const caminho = caminhoDoModelo(modelo);
   const segmentos = typeof modelo === "string" ? {} : modelo.segmentos;
   const amostras = typeof modelo === "string" ? {} : modelo.amostras;
-  if (!caminho.startsWith("/api/v1/")) throw new Error(`porta fora de /api/v1: ${caminho}`);
+  if (!caminho.startsWith("/api/v1/")) throw new Error(`port outside /api/v1: ${caminho}`);
 
   const nomes = new Set<string>();
   const partes = caminho
@@ -58,9 +58,9 @@ export function portaDeToken(modelo: ModeloDePorta): RegExp {
 
   for (const [nome, classe] of Object.entries(segmentos)) {
     if (!nomes.has(nome)) throw new Error(`segment ${nome} doesn't exist in ${caminho}`);
-    if (CLASSE_LARGA.test(classe)) throw new Error(`classe larga demais: ${nome}`);
+    if (CLASSE_LARGA.test(classe)) throw new Error(`class too broad: ${nome}`);
     const amostra = amostras[nome];
-    if (amostra === undefined) throw new Error(`falta a amostra de ${nome}`);
+    if (amostra === undefined) throw new Error(`the sample for ${nome} is missing`);
     if (!new RegExp(`^(?:${classe})$`, "i").test(amostra)) {
       throw new Error(`sample ${amostra} doesn't fit the class of ${nome}`);
     }

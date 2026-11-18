@@ -133,8 +133,8 @@ export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto>
     if (/^\s*</.test(texto)) {
       return { ok: false, motivo: "the source responded with an HTML page, not a feed" };
     }
-    if (texto.trim() === "") return { ok: false, motivo: "a origem respondeu um feed vazio" };
+    if (texto.trim() === "") return { ok: false, motivo: "the source responded with an empty feed" };
     return { ok: true, texto };
   }
-  return { ok: false, motivo: "o feed redirecionou vezes demais" };
+  return { ok: false, motivo: "the feed redirected too many times" };
 }

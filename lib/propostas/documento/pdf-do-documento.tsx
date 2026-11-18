@@ -132,7 +132,7 @@ function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
           style={styles.footer}
           fixed
           render={({ pageNumber, totalPages }) =>
-            `${d.marca.app_name ?? "Proposta comercial"} — page ${pageNumber} of ${totalPages}`
+            `${d.marca.app_name ?? "Commercial proposal"} — page ${pageNumber} of ${totalPages}`
           }
         />
       </Page>

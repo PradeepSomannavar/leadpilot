@@ -92,7 +92,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .eq("status", "open")
     .eq("title", titulo)
     .limit(1);
-  if (erroDaBusca) return falhou(`busca de aviso aberto falhou: ${erroDaBusca.message}`);
+  if (erroDaBusca) return falhou(`looking up open notification failed: ${erroDaBusca.message}`);
   if ((jaAberto ?? []).length > 0) return resultado("skipped", "aviso_ja_aberto");
 
   const { error: erroDoInsert } = await admin.from("agent_inbox_items").insert({

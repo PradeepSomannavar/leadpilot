@@ -286,7 +286,7 @@ describe("crm_list_appointments", () => {
       codigo: "sem_alvo",
       motivoParaOperador: "listagem sem recorte: informe contato, lead, dia ou responsável.",
       motivoParaCliente:
-        "Preciso saber de quem ou de que dia. Pergunte de qual cliente ou de qual data você quer ver os compromissos.",
+        "I need to know whose or which day. Ask which customer or which date you want to see the appointments for.",
     });
     const r = (await crmListAppointments.handler({}, ctx)) as {
       compromissos: unknown[];
@@ -294,7 +294,7 @@ describe("crm_list_appointments", () => {
       mensagem: string;
     };
     expect(r.motivo).toBe("sem_alvo");
-    expect(r.mensagem).toMatch(/Pergunte de qual cliente/);
+    expect(r.mensagem).toMatch(/Ask which customer or which date you want to see the appointments for\./);
     // E a face do operador não vaza: nada de nome de campo na mensagem do cliente.
     expect(r.mensagem).not.toMatch(/contato, lead, dia ou responsável|recorte/);
   });
@@ -366,7 +366,7 @@ describe("as escritas de agenda", () => {
       ctx,
     )) as { cancelado: boolean; mensagem: string };
     expect(r.cancelado).toBe(false);
-    expect(r.mensagem).toMatch(/não é erro|siga sem desmarcar/i);
+    expect(r.mensagem).toMatch(/It's not an error:/i);
   });
 
   it("CONTROLE: erro de INFRA sobe — a distinção é o ponto", async () => {

@@ -592,7 +592,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
         billingType: "UNDEFINED",
         value: p.valorCents / 100,
         dueDate: dataCivilEmSaoPaulo(agora()),
-        description: `Ajuste proporcional — ${p.plano.nome}`,
+        description: `Prorated adjustment — ${p.plano.nome}`,
         externalReference,
       }));
     }

@@ -57,11 +57,11 @@ export const configuracaoDoServicoSchema = z.object({
   if (value.booking_mode === "collective_limited" && value.service_capacity == null)
     ctx.addIssue({ code: "custom", path: ["service_capacity"], message: "Enter the service's capacity." });
   if (value.booking_mode === "individual" && value.schedule.some((r) => r.capacity_rule !== "inherit"))
-    ctx.addIssue({ code: "custom", path: ["schedule"], message: "O atendimento individual sempre ocupa um profissional." });
+    ctx.addIssue({ code: "custom", path: ["schedule"], message: "An individual service always takes one professional." });
   if (value.service_enabled && value.is_active !== false && value.schedule.length === 0)
     ctx.addIssue({ code: "custom", path: ["schedule"], message: "Add at least one time slot before turning it on." });
   if (value.service_enabled && value.is_active !== false && value.booking_mode === "individual" && value.professionals.length === 0)
-    ctx.addIssue({ code: "custom", path: ["professionals"], message: "Escolha os profissionais habilitados." });
+    ctx.addIssue({ code: "custom", path: ["professionals"], message: "Choose the enabled professionals." });
   if (value.service_publication_mode === "service" && !value.destination_calendar_id)
     ctx.addIssue({ code: "custom", path: ["destination_calendar_id"], message: "Choose the destination calendar." });
   if (value.service_publication_mode === "professional" && value.professionals.length === 0)

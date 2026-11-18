@@ -53,11 +53,11 @@ export async function POST(req: NextRequest, { params }: Rota) {
   const assinatura = provedor === "stripe" ? req.headers.get("stripe-signature") : null;
 
   if (Number(req.headers.get("content-length") ?? "0") > LIMITE_DO_CORPO) {
-    return fail("payload_too_large", "Aviso grande demais.", 413, { requestId });
+    return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
   const corpo = await req.text();
   if (Buffer.byteLength(corpo, "utf8") > LIMITE_DO_CORPO) {
-    return fail("payload_too_large", "Aviso grande demais.", 413, { requestId });
+    return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
 
   const sinal = adaptador(provedor).verificarWebhook(corpo, req.headers, segredo, new Date());
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest, { params }: Rota) {
     const balde = ipDoCliente(req.headers) ?? "sem-proxy";
     const taxa = await checkRateLimit(`cobranca-webhook-recusado:${balde}`, RECUSAS_POR_MINUTO, 60);
     if (!taxa.allowed) {
-      return fail("rate_limited", "Muitos avisos recusados seguidos.", 429, { requestId, headers: { "Retry-After": "60" } });
+      return fail("rate_limited", "Too many refused notifications in a row.", 429, { requestId, headers: { "Retry-After": "60" } });
     }
     const motivo = motivoDaRecusa(corpo);
     logger.warn("cobranca.webhook_recusado", { provedor, motivo });
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest, { params }: Rota) {
   });
   if (erroDoSinal) {
     logger.error("cobranca.sinal_nao_emitido", { organization_id: org, provedor, codigo: erroDoSinal.code ?? null });
-    return fail("unavailable", "Tente de novo em instantes.", 503, { requestId });
+    return fail("unavailable", "Try again in a moment.", 503, { requestId });
   }
   await admin
     .from("webhook_events_log")

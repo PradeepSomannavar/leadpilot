@@ -33,7 +33,7 @@ describe('o aviso da passagem automática do roteador (#4363)', () => {
     expect(bloco).toContain('Ana, do comercial');
     expect(bloco).toMatch(/- Introduce yourself to the customer by your name and say, in one sentence, that you'll continue the conversation\./);
     // O cliente não recebeu aviso da troca: quem avisa é o agente novo.
-    expect(bloco).toMatch(/ainda NÃO foi avisado/);
+    expect(bloco).toMatch(/The customer has NOT been told about the switch yet\./);
     expect(bloco).toMatch(/NÃO recomece/);
   });
 

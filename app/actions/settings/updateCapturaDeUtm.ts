@@ -67,7 +67,7 @@ const entradaSchema = z.object({
     .trim()
     .min(1)
     .max(500)
-    .refine((v) => v.includes("{token}"), "precisa conter {token}"),
+    .refine((v) => v.includes("{token}"), "must contain {token}"),
   enabled: z.boolean(),
 });
 

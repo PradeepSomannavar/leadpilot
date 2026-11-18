@@ -50,7 +50,7 @@ describe("complementar: a oferta de automação ao lado do site", () => {
   it("as duas automações numa só frase, com as duas ideias", () => {
     const e = montarEstrategia({ ...base, classe: "agregador", ofertas: ["site", "automacao_crm", "automacao_n8n"], numAvaliacoes: 20 });
     expect(e.complementar).toContain("Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.");
-    expect(e.complementar).toContain("trabalho repetido");
+    expect(e.complementar).toContain("Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.");
     expect(e.complementar?.startsWith("Além do site")).toBe(true);
   });
 
@@ -108,7 +108,7 @@ describe("estrategia-site", () => {
     for (const status of ["new", "queued", "sending"]) {
       expect(montarEstrategia({ ...base, status }).proximoPasso).toMatch(/^Generate the outreach preview, review it in your tone and send it over WhatsApp; when they reply, continue with the strategy above\./);
     }
-    expect(montarEstrategia({ ...base, status: "sent" }).proximoPasso).toMatch(/^Lead contatado sem resposta/);
+    expect(montarEstrategia({ ...base, status: "sent" }).proximoPasso).toMatch(/^Lead contacted without reply:/);
     // Status desconhecido (o Inbox não sabe o do candidato): não afirma contato nenhum.
     expect(montarEstrategia({ ...base, status: "" }).proximoPasso).toBe("");
     // Descartado pela triagem ou com falha: nada de sugerir envio.

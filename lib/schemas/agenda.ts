@@ -107,7 +107,7 @@ function ehDiaDoCalendario(dia: string): boolean {
  */
 export const datasDosNegociosQuerySchema = z
   .object({
-    pipeline_id: z.string().trim().uuid("Informe o funil."),
+    pipeline_id: z.string().trim().uuid("Enter the pipeline."),
     campo: chaveDeCampoDaQuerySchema,
     campo_fim: chaveDeCampoOpcionalDaQuerySchema,
     de: formaDeDiaSchema,
@@ -153,7 +153,7 @@ export type DatasDosNegociosQuery = z.infer<typeof datasDosNegociosQuerySchema>;
  */
 export const escolhaDaCamadaSchema = z.object({
   ligada: z.boolean(),
-  funilId: z.string().trim().uuid("Informe o funil.").nullable(),
+  funilId: z.string().trim().uuid("Enter the pipeline.").nullable(),
   campo: chaveDeCampoDoFunilSchema.nullable(),
   campoFim: chaveDeCampoDoFunilSchema.nullable(),
 });

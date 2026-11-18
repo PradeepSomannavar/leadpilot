@@ -429,7 +429,7 @@ describe("o ramo em frase — o registro do dossiê", () => {
     // ninguém revisa e todo mundo lê. E jamais o id: `regra-2` na tela é o
     // defeito que este módulo existe para impedir.
     expect(fraseDaRegraSemNome("tag", "eq", "vip")).toBe("quando the contact has the tag “vip”");
-    expect(fraseDaRegraSemNome("steps_taken", "gte", 3)).toBe("quando o fluxo já deu pelo menos 3 passos");
+    expect(fraseDaRegraSemNome("steps_taken", "gte", 3)).toBe("quando the flow has taken at least 3 passos");
   });
 
   it("fraseDoRamo devolve null para ramo não reservado, em vez de inventar", () => {
@@ -475,7 +475,7 @@ describe("a regra mostra o que a pessoa escolheu, nunca o identificador", () => 
     // nada para quem lê, e aparecer entre aspas o faria parecer um.
     const OUTRO_ID = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
     expect(fraseDaCondicao("lead_stage", "eq", OUTRO_ID, nomes)).toBe("The lead is in stage (not found)");
-    expect(fraseDaCondicao("lead_stage", "neq", ID_DA_ETAPA)).toBe("The lead isn't in stage (não encontrada)");
+    expect(fraseDaCondicao("lead_stage", "neq", ID_DA_ETAPA)).toBe("The lead isn't in stage (not found)");
   });
 
   it("o nome da etapa só vale para o campo etapa", () => {

@@ -261,7 +261,7 @@ describe("turno adiado pela janela do agente — o job grava UMA decisão", () =
     // PASSAGEM 2 — 8h: o MESMO job volta a rodar. O roteador roda de novo, mas a
     // decisão já gravada é REUSADA: o job inteiro fica com UMA linha.
     const segunda = await passagem(banco, QUARTA_8H, JANELA_8_18);
-    expect(String(segunda?.message)).toMatch(/config LLM/);
+    expect(String(segunda?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
     expect(banco.decisoes, "o turno reagendado gravou a decisão duas vezes").toHaveLength(1);
 
     // A linha é deste job (é o `job_id` que a guarda consulta).
@@ -322,7 +322,7 @@ describe("CONTROLES — o que já gravava uma linha segue gravando uma linha", (
 
     // PASSAGEM 2 — 12h: o job roda de verdade e grava a decisão dele.
     const segunda = await passagem(banco, QUARTA_12H, null);
-    expect(String(segunda?.message)).toMatch(/config LLM/);
+    expect(String(segunda?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
     expect(banco.decisoes, "a guarda calou um turno que nunca tinha gravado").toHaveLength(1);
     expect(espias.destino).toHaveBeenCalledTimes(1);
   });

@@ -147,7 +147,7 @@ describe("#3642 — a decisão: quem responde por este número pode enviar?", ()
 
   it("a recusa diz o que fazer, sem prometer o número alheio", () => {
     expect(MENSAGEM_DO_NUMERO[CODIGO_NUMERO_DE_OUTRO]).toMatch(/This conversation is on another agent's number, and you have your own number\./);
-    expect(MENSAGEM_DO_NUMERO[CODIGO_NUMERO_DE_OUTRO]).toMatch(/transferida para você/);
+    expect(MENSAGEM_DO_NUMERO[CODIGO_NUMERO_DE_OUTRO]).toMatch(/Reply to the customer from the conversation on your number, or ask for this one to be transferred to you\./);
   });
 });
 
@@ -271,7 +271,7 @@ describe("#3642 — a leitura do roteamento (quadroDoNumero)", () => {
 describe("#3732 — o aviso da conversa que continua (puro, sem banco)", () => {
   it("o número é de QUEM ATENDE: a frase nomeia a pessoa", () => {
     expect(modeloDaContinua({ nome: "Ana Lima", propria: false })).toMatch(/This conversation continues on \{nome\}'s number, in another conversation with the same contact\./);
-    expect(modeloDaContinua({ nome: "Ana Lima", propria: false })).toMatch(/Abra a conversa/i);
+    expect(modeloDaContinua({ nome: "Ana Lima", propria: false })).toMatch(/Open that conversation to reply\./i);
   });
 
   it("quando a conversa nova está no número de quem está enviando, a frase é a do próprio número", () => {

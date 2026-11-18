@@ -347,7 +347,7 @@ describe("(b) dois cards abertos: escolha obrigatória, sem default silencioso",
     expect(bloco).toContain("This contact has 2 open deals (Viagem Chile, Viagem Bahia) and this run isn't linked to one yet:");
     expect(bloco).toContain("Viagem Chile");
     expect(bloco).toContain("Viagem Bahia");
-    expect(bloco).toContain("não pergunte");
+    expect(bloco).toContain("don't ask or record the deal answers — a person from the team chooses the deal on the contact's profile.");
   });
 
   it("a tela recebe a escolha PENDENTE com os candidatos (sem escolha, sem lista)", () => {

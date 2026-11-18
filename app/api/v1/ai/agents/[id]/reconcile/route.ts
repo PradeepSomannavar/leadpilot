@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const { id } = await ctx.params,
     parsed = input.safeParse(await req.json().catch(() => null));
   if (!z.uuid().safeParse(id).success || !parsed.success)
-    return fail("validation_failed", "Escolha canal, modelo e credencial.", 422, { requestId });
+    return fail("validation_failed", "Choose the channel, model and credential.", 422, { requestId });
   const admin = createAdminClient();
   const { data: agent } = await admin
     .from("ai_agents")

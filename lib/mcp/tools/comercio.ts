@@ -21,7 +21,7 @@ import { formatCents } from "@/lib/money";
 // ---------------------------------------------------------------------------
 
 const pedidosInputShape = {
-  contact_id: z.string().uuid().describe("O cliente cujos pedidos se quer ver."),
+  contact_id: z.string().uuid().describe("The customer whose orders you want to see."),
   limite: z.number().int().min(1).max(20).optional().default(10),
 };
 

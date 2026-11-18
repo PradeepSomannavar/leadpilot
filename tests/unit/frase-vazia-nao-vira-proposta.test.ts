@@ -122,7 +122,7 @@ describe("a descrição do campo ensina o modelo", () => {
     const descricao = shape.next_action?.description ?? "";
 
     expect(descricao).toContain("concrete next action agreed with the lead (what and by when; e.g.:"); // o que faz a frase ser concreta
-    expect(descricao).toContain("não é próxima ação");
+    expect(descricao).toContain("\"Respond to the client\" isn't a next action:");
     expect(descricao).toContain("não envie este campo");
   });
 });

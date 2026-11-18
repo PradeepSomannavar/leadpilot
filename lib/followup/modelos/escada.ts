@@ -100,7 +100,7 @@ export function montarEscada(spec: EscadaSpec): FlowGraph {
     nodes.push({
       id: resposta,
       type: "match_reply",
-      label: "Espera a resposta",
+      label: "Waits for the reply",
       position: { x: x(), y: 0 },
       config: {
         branches: [{ id: "topou", label: spec.sim.rotulo, op: "contains", pattern: spec.sim.padrao }],

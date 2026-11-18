@@ -88,7 +88,7 @@ export async function lerHierarquiaDoAnuncio(
     return {
       ok: false,
       falha: "transitorio",
-      detalhe: erro instanceof Error ? erro.message : "falha de rede",
+      detalhe: erro instanceof Error ? erro.message : "network failure",
     };
   }
 

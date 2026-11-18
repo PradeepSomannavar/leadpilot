@@ -27,7 +27,7 @@ describe("wacallsFriendlyError", () => {
     const texto = wacallsFriendlyError(SOCKET_CAIDO);
     expect(texto).not.toBe("Couldn't complete the call. Try again in a moment.");
     expect(texto).toContain("The voice number is disconnected from WhatsApp right now.");
-    expect(texto).toContain("Aguarde alguns segundos");
+    expect(texto).toContain("Wait a few seconds and try again; if it continues, disconnect the number and pair it again in Settings › Channels.");
     expect(texto).toContain("Configurações › Canais");
   });
 

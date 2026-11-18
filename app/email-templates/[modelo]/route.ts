@@ -60,7 +60,7 @@ export async function GET(
   const { modelo } = await params;
 
   if (!MODELOS_DE_ACESSO.includes(modelo as ModeloDeAcesso)) {
-    return new NextResponse("modelo desconhecido", { status: 404 });
+    return new NextResponse("unknown template", { status: 404 });
   }
 
   // `null` = camada da INSTALAÇÃO. Confirmar conta e redefinir senha acontecem

@@ -82,7 +82,7 @@ const APELIDOS: Record<CampoDoFeed, readonly string[]> = {
     "codigo externo",
   ],
   nome: ["nome", "name", "titulo", "título", "title", "produto", "product", "nombre", "producto"],
-  preco: ["preco", "preço", "price", "valor", "precio", "preco de venda", "preco_cents", "preco em centavos"],
+  preco: ["preco", "preço", "price", "valor", "precio", "preco de venda", "preco_cents", "price in cents"],
   descricao: ["descricao", "descrição", "description", "descripcion", "descripción"],
   fotos: [
     "fotos",

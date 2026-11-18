@@ -94,7 +94,7 @@ interface Linha {
 }
 
 const SUSPENSAO_DE_COBRANCA: TipoDeSuspensao = "cobranca";
-const MOTIVO_DA_SUSPENSAO = "Falta de pagamento";
+const MOTIVO_DA_SUSPENSAO = "Non-payment";
 const emData = (v: string | null) => (v === null ? null : new Date(v));
 const emTexto = (d: Date | null) => (d === null ? null : d.toISOString());
 

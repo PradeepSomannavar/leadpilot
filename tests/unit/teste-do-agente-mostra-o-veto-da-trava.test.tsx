@@ -88,7 +88,7 @@ describe("Testar agente — o veto da trava tem nome na tela (#4592)", () => {
     expect(bloco.textContent).toContain("case_promise_without_case");
     // A explicação que separa o veto do erro do agente.
     expect(bloco.textContent).toContain("Blocked by the safeguard before sending");
-    expect(bloco.textContent).toContain("o texto não chegaria ao cliente");
+    expect(bloco.textContent).toContain("the text would not reach the customer.");
     // A frase de ensino continua visível: é ela que diz o que fazer.
     expect(bloco.textContent).toContain("open_human_case");
     // E aparece UMA vez, no card do turno — a lista do resumo não a repete.

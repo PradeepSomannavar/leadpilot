@@ -145,7 +145,7 @@ describe("regra 3.3 — nenhuma eficiência é publicada sozinha", () => {
     const p90Diferente = pares
       .find((p) => p.chave === "custo_humano")
       ?.danos.find((d) => d.chave === "espera_humana_p90_s");
-    expect(p90Diferente?.nota).toMatch(/quem espera mais/i);
+    expect(p90Diferente?.nota).toMatch(/The p90 is the experience of those who wait longest — the median hides it\./i);
   });
 
   it("a taxa de contorno é publicada — mede a ferramenta sendo evitada", () => {

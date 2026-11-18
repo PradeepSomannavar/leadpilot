@@ -180,7 +180,7 @@ it("bloqueios explicam autonomia versus opt-out sem sugerir repetir a mesma aç�
   expect(screen.getByText(/The person in charge can authorize this link with the send button, without turning on AI\./)).toBeInTheDocument();
   view.unmount();
   show({ ...initial, delivery_state: "blocked", delivery_error: "opt_out" });
-  expect(screen.getByText(/respeite essa escolha/)).toBeInTheDocument();
+  expect(screen.getByText(/Sending remains blocked; respect that choice\./)).toBeInTheDocument();
 });
 
 it("cópia só anuncia sucesso quando o helper confirma e permite tentar de novo", async () => {

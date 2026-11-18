@@ -90,7 +90,7 @@ export async function validatePartnerCredentials(
 ): Promise<PartnerValidation> {
   const accountId = input.accountId.trim();
   const apiKey = input.apiKey.trim();
-  if (!accountId || !apiKey) return { ok: false, reason: "Informe a conta e a chave." };
+  if (!accountId || !apiKey) return { ok: false, reason: "Enter the account and the key." };
 
   let res: Response;
   try {
@@ -112,7 +112,7 @@ export async function validatePartnerCredentials(
     return { ok: false, reason: "Key refused by the provider." };
   }
   if (!res.ok) {
-    return { ok: false, reason: `Provedor respondeu ${res.status}.` };
+    return { ok: false, reason: `Provider responded ${res.status}.` };
   }
 
   const json = (await res.json().catch(() => null)) as {
@@ -148,7 +148,7 @@ export async function validatePartnerCredentials(
   if (conta.platform !== "whatsapp") {
     return {
       ok: false,
-      reason: `This account is for ${String(conta.platform ?? "outra rede")}, not WhatsApp.`,
+      reason: `This account is for ${String(conta.platform ?? "another network")}, not WhatsApp.`,
     };
   }
 

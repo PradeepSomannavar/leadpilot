@@ -196,7 +196,7 @@ describe("endereço da empresa + chave da INSTALAÇÃO: a chave não sai", () =>
     // A dedup: uma rajada de conversas não pode virar uma rajada de avisos.
     expect(avisos[0]!.sql).toContain("not exists");
     expect(corpo).toContain("add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider.");
-    expect(corpo).toContain("tire o endereço próprio");
+    expect(corpo).toContain("add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider.");
     expect(corpo).toContain("gateway.da-empresa.exemplo");
     // Quem lê a Central é a equipe inteira: usuário, senha e token da URL não
     // podem ir parar ali.

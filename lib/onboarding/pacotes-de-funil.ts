@@ -41,9 +41,9 @@ export const PACOTES: readonly PacoteDeFunil[] = [
         { nome: "New contact", passo: "new" },
         { nome: "Already replied", passo: "contacted" },
         { nome: "Entendendo o caso", passo: "qualifying" },
-        { nome: "Quer agendar", passo: "qualified" },
+        { nome: "Wants to book", passo: "qualified" },
         { nome: "Choosing a time", passo: "negotiating" },
-        { nome: "Consulta marcada", passo: "won" },
+        { nome: "Appointment booked", passo: "won" },
         { nome: "Won't book", passo: "lost" },
       ],
     },
@@ -54,7 +54,7 @@ export const PACOTES: readonly PacoteDeFunil[] = [
     proposta: {
       nome: "Interessados",
       etapas: [
-        { nome: "Novo interessado", passo: "new" },
+        { nome: "New prospect", passo: "new" },
         { nome: "Already replied", passo: "contacted" },
         { nome: "Understanding what they're looking for", passo: "qualifying" },
         { nome: "Know what to offer", passo: "qualified" },
@@ -70,9 +70,9 @@ export const PACOTES: readonly PacoteDeFunil[] = [
     proposta: {
       nome: "Quotes",
       etapas: [
-        { nome: "Pedido novo", passo: "new" },
+        { nome: "New order", passo: "new" },
         { nome: "Already replied", passo: "contacted" },
-        { nome: "Entendendo o projeto", passo: "qualifying" },
+        { nome: "Understanding the project", passo: "qualifying" },
         { nome: "Quote sent", passo: "qualified" },
         { nome: "Negociando", passo: "negotiating" },
         { nome: "Fechou", passo: "won" },
@@ -86,10 +86,10 @@ export const PACOTES: readonly PacoteDeFunil[] = [
     proposta: {
       nome: "Enrollments",
       etapas: [
-        { nome: "Novo interessado", passo: "new" },
+        { nome: "New prospect", passo: "new" },
         { nome: "Already replied", passo: "contacted" },
         { nome: "Answering questions", passo: "qualifying" },
-        { nome: "Quer entrar", passo: "qualified" },
+        { nome: "Wants to join", passo: "qualified" },
         { nome: "Settling the terms", passo: "negotiating" },
         { nome: "Matriculado", passo: "won" },
         { nome: "Desistiu", passo: "lost" },
@@ -105,9 +105,9 @@ export const PACOTES: readonly PacoteDeFunil[] = [
         { nome: "New contact", passo: "new" },
         { nome: "Already replied", passo: "contacted" },
         { nome: "Escolhendo o produto", passo: "qualifying" },
-        { nome: "Vai levar", passo: "qualified" },
-        { nome: "Aguardando pagamento", passo: "negotiating" },
-        { nome: "Pedido pago", passo: "won" },
+        { nome: "Will buy", passo: "qualified" },
+        { nome: "Waiting for payment", passo: "negotiating" },
+        { nome: "Order paid", passo: "won" },
         { nome: "Didn't buy", passo: "lost" },
       ],
     },
@@ -122,7 +122,7 @@ export const PACOTES: readonly PacoteDeFunil[] = [
       etapas: [
         { nome: "New contact", passo: "new" },
         { nome: "Already replied", passo: "contacted" },
-        { nome: "Entendendo a necessidade", passo: "qualifying" },
+        { nome: "Understanding the need", passo: "qualifying" },
         { nome: "Sent proposal", passo: "qualified" },
         { nome: "Negociando", passo: "negotiating" },
         { nome: "Fechou", passo: "won" },

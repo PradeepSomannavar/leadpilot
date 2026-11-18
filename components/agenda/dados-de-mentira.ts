@@ -44,7 +44,7 @@ export const AGENDAMENTOS: Agendamento[] = [
   { id: "c5", titulo: "Consultation", quemSeraAtendido: "Rita Campos", responsavelId: "ana", comeca: em(addDays(SEG, 3), 15, 0), termina: em(addDays(SEG, 3), 15, 30), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
   { id: "c6", titulo: "Procedure", quemSeraAtendido: "João Bento", responsavelId: "davi", comeca: em(addDays(SEG, 3), 16, 0), termina: em(addDays(SEG, 3), 17, 30), tipo: "Procedure", origem: "ui", situacao: "pending" },
   { id: "c7", titulo: "Follow-up", quemSeraAtendido: "Ícaro Melo", responsavelId: "bruno", comeca: em(addDays(SEG, 4), 8, 30), termina: em(addDays(SEG, 4), 9, 0), tipo: "Follow-up", origem: "ui", situacao: "cancelled" },
-  { id: "c8", titulo: "Sales meeting", quemSeraAtendido: "Loja Verde", responsavelId: "clara", comeca: em(addDays(SEG, 4), 11, 0), termina: em(addDays(SEG, 4), 12, 0), tipo: "Call", origem: "ui", situacao: "confirmed" },
+  { id: "c8", titulo: "Sales meeting", quemSeraAtendido: "Green Store", responsavelId: "clara", comeca: em(addDays(SEG, 4), 11, 0), termina: em(addDays(SEG, 4), 12, 0), tipo: "Call", origem: "ui", situacao: "confirmed" },
   { id: "c9", titulo: "Bloqueado (particular)", responsavelId: "clara", comeca: em(addDays(SEG, 5), 9, 0), termina: em(addDays(SEG, 5), 11, 0), origem: "google_sync", situacao: "confirmed" },
   { id: "c10", titulo: "Consultation", quemSeraAtendido: "Sofia Braga", responsavelId: "davi", comeca: em(addDays(SEG, 5), 13, 30), termina: em(addDays(SEG, 5), 14, 15), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
   // Um passado JÁ RESOLVIDO, de propósito: sem ele o teste da decisão 17 só

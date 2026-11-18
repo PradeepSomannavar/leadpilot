@@ -342,7 +342,8 @@ export function renderBlocoDeAtendimento(
       finalizacao?.tipo === "skill"
         ? `The script is complete. Now pull the skill ${finalizacao.skill_name}.`
         : "The script is complete — carry on the conversation normally.";
-    return `${contexto}## Roteiro de atendimento — ${estado.nomeDoFluxo}\n${nota}`;
+    return `${contexto}## Support script — ${estado.nomeDoFluxo}
+${nota}`;
   }
 
   const linhas = estado.situacao.pendentes.map((n) => {
@@ -352,17 +353,17 @@ export function renderBlocoDeAtendimento(
       cfg.type === "select" && (cfg.options?.length ?? 0) > 0
         ? ` Options: ${cfg.options!.join(", ")}.`
         : "";
-    const sugerida = cfg.question ? ` Pergunta sugerida: "${cfg.question}".` : "";
+    const sugerida = cfg.question ? ` Suggested question: "${cfg.question}".` : "";
     return `- ${cfg.label} (${obrig}).${opcoes}${sugerida}`;
   });
 
   return [
-    `${contexto}## Roteiro de atendimento ativo — ${estado.nomeDoFluxo}`,
+    `${contexto}## Active support script — ${estado.nomeDoFluxo}`,
     "This script was triggered and needs to be completed. Serve the customer FIRST; fit in at most ONE question per reply, when there's an opening.",
     "The system records what the customer answers on its own. Don't ask again what they already said and don't ask them to confirm.",
     `An unanswered question can be repeated at most ${estado.maxTentativas} time(s); after that, stop asking it.`,
     ...linhasDoNegocio(estado.negocio),
-    "Perguntas pendentes, na ordem:",
+    "Pending questions, in order:",
     ...linhas,
   ].join("\n");
 }

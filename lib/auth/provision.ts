@@ -644,7 +644,7 @@ async function ensureExternalOwnerUser(
     if (orfa) return orfa;
     throw new EmailJaTemContaError();
   }
-  throw new Error(`provisioning: criar dono falhou: ${error?.message ?? "no user"}`);
+  throw new Error(`provisioning: creating the owner failed: ${error?.message ?? "no user"}`);
 }
 
 /** Contas por página na varredura do diretório. O servidor pode reduzir. */

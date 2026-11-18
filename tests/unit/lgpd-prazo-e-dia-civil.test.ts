@@ -331,7 +331,7 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
     const umaHoraDepois = new Date("2026-10-06T01:30:00.000Z");
     expect(emSaoPaulo(umaHoraDepois)).toBe("2026-10-05");
     expect(contagemAntiga(umaHoraDepois)).toBe("25h em atraso"); // o defeito
-    expect(contagemDoPrazo(prazo, "received", t, umaHoraDepois)).toBe("1h em atraso");
+    expect(contagemDoPrazo(prazo, "received", t, umaHoraDepois)).toBe("1h overdue");
   });
 
   it("a última hora do dia do prazo não contradiz o selo (21:00 a 21:59 de São Paulo)", () => {

@@ -169,7 +169,7 @@ describe("agente com 'Vender e mover o funil' e nenhum funil marcado", () => {
     expect(aviso).toHaveTextContent(/Sell and move the pipeline/);
     expect(aviso).toHaveTextContent(/The "Sell and move the pipeline" bundle is on, but no pipeline is checked just below:/);
     // A frase diz que NÃO é bloqueio — senão o aviso vira medo de publicar.
-    expect(aviso).toHaveTextContent(/Não é bloqueio/);
+    expect(aviso).toHaveTextContent(/It's not a block — you can save and publish now and check the pipeline later\./);
   });
 
   it("NÃO bloqueia salvar: o rascunho vai ao servidor mesmo com o aviso na tela", async () => {

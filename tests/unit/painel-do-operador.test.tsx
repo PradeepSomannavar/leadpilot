@@ -72,7 +72,7 @@ describe("painel do Operador — disciplina de informação", () => {
     // o registro básico). Sem esta frase, o usuário conclui que desligar deixa o
     // sistema cego — e liga por medo, não por escolha.
     expect(aviso.textContent).toMatch(/the assistant keeps responding and the basics keep getting logged on their own — the client's stage, the follow-up it promised, and the conversation history\./i);
-    expect(aviso.textContent).toMatch(/registrado sozinho/i);
+    expect(aviso.textContent).toMatch(/the assistant keeps responding and the basics keep getting logged on their own — the client's stage, the follow-up it promised, and the conversation history\./i);
     // E o que PARA de acontecer.
     expect(aviso.textContent).toMatch(/deciding on the operation/i);
   });

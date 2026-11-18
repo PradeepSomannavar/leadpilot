@@ -195,7 +195,7 @@ describe("/admin/meta — o formulário", () => {
     expect(screen.getByLabelText("App secret key").getAttribute("placeholder")).toMatch(
       /••••••••  \(already registered\)/,
     );
-    expect(screen.getByTestId("meta-token-estado").textContent).toBe("Gerado em 15/09/2026, 10:00.");
+    expect(screen.getByTestId("meta-token-estado").textContent).toBe("Generated on 15/09/2026, 10:00.");
     expect(screen.getByTestId("meta-gerar-token").textContent).toBe("Generate new token");
     expect(screen.queryByTestId("meta-token-gerado")).toBeNull();
   });

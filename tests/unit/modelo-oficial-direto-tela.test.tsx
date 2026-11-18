@@ -136,7 +136,7 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     fireEvent.change(within(form).getByLabelText("Content"), {
       target: { value: "Olá {{1}}, seu pedido saiu." },
     });
-    fireEvent.change(within(form).getByLabelText("Exemplo do valor 1"), {
+    fireEvent.change(within(form).getByLabelText("Value example 1"), {
       target: { value: "Ana" },
     });
     fireEvent.click(within(form).getByRole("button", { name: "Submit for review" }));
@@ -168,7 +168,7 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     // Nasce do modelo escolhido, não vazio: quem edita uma vírgula não redigita.
     expect(corpo.value).toBe("Olá {{1}}, seu pedido saiu.");
     // E com a amostra que a revisão já recebeu — senão o Salvar nasce bloqueado.
-    expect((within(form).getByLabelText("Exemplo do valor 1") as HTMLInputElement).value).toBe("Ana");
+    expect((within(form).getByLabelText("Value example 1") as HTMLInputElement).value).toBe("Ana");
 
     fireEvent.click(within(form).getByRole("button", { name: "Save and submit for review" }));
 
@@ -193,7 +193,7 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     expect(within(form).getByText(/Body variable 1 has no example\./)).toBeTruthy();
     expect((salvar as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.change(within(form).getByLabelText("Exemplo do valor 1"), { target: { value: "Ana" } });
+    fireEvent.change(within(form).getByLabelText("Value example 1"), { target: { value: "Ana" } });
     expect(within(form).queryByText(/A variável 1 do corpo está sem exemplo/)).toBeNull();
     expect((salvar as HTMLButtonElement).disabled).toBe(false);
 

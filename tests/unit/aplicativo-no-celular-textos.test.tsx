@@ -44,7 +44,7 @@ describe("tela de instalar: o passo a passo de cada aparelho", () => {
     render(<AplicativoNoCelular />);
     const caixa = await screen.findByTestId("app-iphone");
     expect(caixa).toHaveTextContent(/If the link was opened by another app \(like WhatsApp\), tap Open in Safari and repeat\./);
-    expect(caixa).toHaveTextContent("barra do Safari");
+    expect(caixa).toHaveTextContent("Tap Share, in Safari's bar.");
   });
 
   it("Chrome do iPhone: o passo do Compartilhar não fala em Safari", async () => {
@@ -52,7 +52,7 @@ describe("tela de instalar: o passo a passo de cada aparelho", () => {
     render(<AplicativoNoCelular />);
     const caixa = await screen.findByTestId("app-iphone-outro-navegador");
     expect(caixa).toHaveTextContent("Tap Share, in the menu or the browser's address bar.");
-    expect(caixa).toHaveTextContent("Adicionar à Tela de Início");
+    expect(caixa).toHaveTextContent("Choose Add to Home Screen.");
     expect(caixa).not.toHaveTextContent("Safari");
   });
   it("SW que não registrou: além do modo privado e do certificado, admite falha passageira", async () => {

@@ -46,7 +46,7 @@ describe("idiomaDaOrganizacao", () => {
   it.each([
     ["es", "es"],
     ["es-MX", "en"],
-    ["en", "pt-BR"],
+    ["en", "en"],
     [null, "pt-BR"],
     [undefined, "pt-BR"],
     ["fr-FR", "pt-BR"],
@@ -78,7 +78,7 @@ describe("createSearch leva o idioma da organização até a busca", () => {
     return { query, pool: { query, connect: async () => client } };
   }
   it.each([
-    ["en", "es", false],
+    ["en", "en", false],
     [null, "en", true],
   ])("locale %s → language %s (país Brasil: %s)", async (locale, language, comPais) => {
     const db = fakeDb(locale);

@@ -59,7 +59,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const parsed = criarExclusaoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Informe um telefone."), 422, { requestId });
+    return fail("validation_failed", t("Enter a phone number."), 422, { requestId });
   }
   const { address, reason, contact_id } = parsed.data;
 

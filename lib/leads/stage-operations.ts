@@ -647,7 +647,7 @@ export async function arquivarEtapa(
           sourceModule: "crm",
           sourceId: stageId,
           actor: deps.actor,
-          reason: `${stageChangeReason(alvo.name, destinoNome)} (a etapa «${alvo.name}» foi arquivada)`,
+          reason: `${stageChangeReason(alvo.name, destinoNome)} (the stage «${alvo.name}» was archived)`,
           payload: {
             from_stage_id: stageId,
             to_stage_id: destinoId,

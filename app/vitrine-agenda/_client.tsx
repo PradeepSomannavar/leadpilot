@@ -161,7 +161,7 @@ export function VitrineDaAgenda() {
             </div>
             <Button size="sm">
               <CalendarPlus size={16} weight="bold" aria-hidden />
-              <span>Novo agendamento</span>
+              <span>New appointment</span>
             </Button>
           </div>
         </div>
@@ -183,7 +183,7 @@ export function VitrineDaAgenda() {
 
       <Secao
         id="marcacao"
-        titulo="O painel de marcar"
+        titulo="The booking panel"
         descricao="Three steps: choose the day, choose the time, confirm. The time column isn't there at first — it slides in from the right when the day is chosen, and the panel grows with it."
       >
         <PainelDeMarcacao
@@ -241,11 +241,11 @@ export function VitrineDaAgenda() {
 
       <Secao
         id="estados"
-        titulo="Os estados"
+        titulo="The states"
         descricao="Empty, loading and error — the three that show up before any data exists, and that decide the first impression of someone who just installed it."
       >
         <div className="rounded-lg border border-border bg-surface">
-          <EmptyAgenda primary={{ label: "Criar um tipo de agendamento", onClick: () => {} }} />
+          <EmptyAgenda primary={{ label: "Create an appointment type", onClick: () => {} }} />
         </div>
         <div className="flex h-[280px]">
           <AgendaCarregando />

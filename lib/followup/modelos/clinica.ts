@@ -58,7 +58,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
     }),
     grafo: montarEscada({
       prazoDeRespostaMs: 2 * DIA_MS,
-      sim: { rotulo: "Quer marcar", padrao: "quero" },
+      sim: { rotulo: "Wants to book", padrao: "quero" },
       notaDeResposta: O_ATENDIMENTO_ASSUME,
       toques: [
         {
@@ -99,14 +99,14 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
     }),
     grafo: montarEscada({
       prazoDeRespostaMs: 3 * DIA_MS,
-      sim: { rotulo: "Quer marcar", padrao: "quero" },
+      sim: { rotulo: "Wants to book", padrao: "quero" },
       notaDeResposta: O_ATENDIMENTO_ASSUME,
       toques: [
         {
           // Um dia de espera, e não zero: a etapa quase sempre muda DURANTE a
           // conversa, e mandar na mesma hora é falar por cima de quem atende.
           esperaAntesMs: DIA_MS,
-          rotulo: "Oferece marcar",
+          rotulo: "Offers to book",
           texto:
             "Hi! About the test that was requested: want me to check the available times for you? Reply here and I'll arrange it.",
         },
@@ -118,7 +118,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
         },
         {
           esperaAntesMs: 5 * DIA_MS,
-          rotulo: "Encerra e libera",
+          rotulo: "Closes and releases",
           texto:
             "Last reminder about the test 🙂 If you want to book, reply and I'll find a date. And if you've already done it elsewhere, let me know and I'll close this here.",
         },
@@ -168,7 +168,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
         },
         {
           esperaAntesMs: 30 * DIA_MS,
-          rotulo: "Deixa a porta aberta",
+          rotulo: "Leaves the door open",
           texto:
             "This is my last message about this — I don't want to bother you. If at any point you want to pick it up again, just write to me: your history stays with us.",
         },
@@ -189,7 +189,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
     gatilho: () => ({ kind: "appointment_no_show", cancel_on_reply: true }),
     grafo: montarEscada({
       prazoDeRespostaMs: 2 * DIA_MS,
-      sim: { rotulo: "Quer remarcar", padrao: "remarcar" },
+      sim: { rotulo: "Wants to reschedule", padrao: "remarcar" },
       notaDeResposta: O_ATENDIMENTO_ASSUME,
       toques: [
         {
@@ -197,7 +197,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
           // registrada logo depois do horário, e o paciente pode estar a
           // caminho, preso no trânsito ou resolvendo o que o fez faltar.
           esperaAntesMs: 120 * MIN_MS,
-          rotulo: "Oferece outra data",
+          rotulo: "Offers another date",
           texto:
             "Hi! I saw we didn't manage to meet at today's time. It happens 🙂 Want me to find another date for you?",
         },
@@ -209,7 +209,7 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
         },
         {
           esperaAntesMs: 5 * DIA_MS,
-          rotulo: "Encerra o assunto",
+          rotulo: "Closes the subject",
           texto:
             "If you still want to reschedule, just reply. After this one I'll stop reminding you, so I don't flood your inbox 🙂",
         },

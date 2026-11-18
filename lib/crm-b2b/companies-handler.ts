@@ -260,7 +260,7 @@ export async function lookupCompanyCnpjHandler(
     const status = result.code === "not_found" ? 404 : 502;
     const dica =
       result.status === 403 || result.status === 429
-        ? `A BrasilAPI recusou a consulta (HTTP ${result.status}). Tente de novo em alguns minutos; se persistir, avise o suporte.`
+        ? `BrasilAPI refused the lookup (HTTP ${result.status}). Try again in a few minutes; if it persists, tell support.`
         : undefined;
     err(ctx, status, result.code, result.message, dica ? { dica } : undefined);
   }

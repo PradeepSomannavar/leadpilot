@@ -104,7 +104,7 @@ export const crmGetHonorariosContrato: McpToolDefinition<typeof contratoInputSha
 // ---------------------------------------------------------------------------
 
 const parcelasInputShape = {
-  contrato_id: z.string().uuid().describe("O contrato cujas parcelas se quer ver."),
+  contrato_id: z.string().uuid().describe("The contract whose installments you want to see."),
 };
 
 export const crmListHonorariosParcelas: McpToolDefinition<typeof parcelasInputShape> = {

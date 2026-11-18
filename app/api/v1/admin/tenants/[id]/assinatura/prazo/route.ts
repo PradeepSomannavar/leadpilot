@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const agora = Date.now();
   const ate = new Date(corpo.data.ate);
   if (ate.getTime() <= agora || ate.getTime() > agora + PRAZO_MAXIMO_MS) {
-    return fail("validation_failed", "O prazo precisa estar entre agora e 60 dias.", 422, { requestId });
+    return fail("validation_failed", "The deadline must be between now and 60 days.", 422, { requestId });
   }
 
   const org = await lerOrgDoTenant(admin, tenantId);

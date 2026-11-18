@@ -144,7 +144,7 @@ describe("Casos — a tela vazia explica por que está vazia", () => {
 
     const bloco = screen.getByTestId("casos-sem-chave");
     expect(bloco).toHaveTextContent(/The option to open cases is on, but the agent has not been published/i);
-    expect(bloco).toHaveTextContent(/publique a versão/i);
+    expect(bloco).toHaveTextContent(/Open the agent and publish the version so the AI can start asking for help here\./i);
     expect(bloco).not.toHaveTextContent(/está desligada/i);
   });
 

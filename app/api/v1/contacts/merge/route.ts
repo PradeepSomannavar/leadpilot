@@ -42,7 +42,7 @@ const DESFECHOS: Record<string, { code: string; status: number; message: string 
   insufficient_role: {
     code: "forbidden_role",
     status: 403,
-    message: "Juntar contatos exige papel de gerente ou acima.",
+    message: "Merging contacts requires the manager role or above.",
   },
   selecao_de_mesclagem_invalida: {
     code: "validation_failed",

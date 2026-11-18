@@ -69,7 +69,7 @@ describe("corpoDaMensagem — quem não vê imagens", () => {
 describe("o aviso", () => {
   it("diz que chegou uma imagem e que o agente não sabe o que ela mostra", () => {
     expect(MARCADOR_IMAGEM_NAO_VISTA).toContain("an image");
-    expect(MARCADOR_IMAGEM_NAO_VISTA).toMatch(/não sabe o que ela mostra/);
+    expect(MARCADOR_IMAGEM_NAO_VISTA).toMatch(/ they sent an image and you don't see images, so you don't know what it shows\./);
     expect(MARCADOR_IMAGEM_NAO_VISTA).toMatch(/NUNCA descreva nem suponha/);
   });
 

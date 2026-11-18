@@ -142,7 +142,7 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
     // E a paráfrase da IA continua lá, com o rótulo DELA — o que se separa é a
     // autoria, não o conteúdo.
     expect(b.body).toContain("o cliente quer cancelar o plano");
-    expect(b.body).toMatch(/O que o cliente quer \([^)]*IA[^)]*\)/u);
+    expect(b.body).toMatch(/What the customer wants \(according to the AI — check it\):/u);
   });
 
   it("`notes` guarda a fala do cliente, NUNCA o que a IA entendeu", () => {

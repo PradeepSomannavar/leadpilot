@@ -113,7 +113,7 @@ function judgePrompt(m: TraceMaterial, optionOrder: 'yes_first' | 'no_first'): s
     '=== TRANSCRIPT (recente) ===',
     m.transcript,
     '',
-    '=== RESUMO ACUMULADO (checkpoint) ===',
+    '=== RUNNING SUMMARY (checkpoint) ===',
     m.rollingSummary,
     '',
     '=== LASTING NOTES (current state) ===',
@@ -289,7 +289,7 @@ export async function runFlywheelLoop(
       });
       opts.log.info('flywheel: rodada agendada concluída', result as unknown as Record<string, unknown>);
     } catch (err) {
-      opts.log.error('flywheel: rodada agendada falhou', {
+      opts.log.error('flywheel: scheduled round failed', {
         error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
       });
     }

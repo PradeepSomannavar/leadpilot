@@ -40,7 +40,7 @@ const idsDaComparacao = z
   // O `refine` roda mesmo quando o `length(2)` já falhou (problema não fatal no Zod):
   // com um id só, `ids[1]` é `undefined` — por isso o `?.`.
   .refine((ids) => ids[0]?.toLowerCase() !== ids[1]?.toLowerCase(), {
-    message: "As duas fichas precisam ser diferentes.",
+    message: "The two profiles must be different.",
   });
 
 interface LinhaDaFicha {
@@ -138,7 +138,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .filter(Boolean);
   const validos = idsDaComparacao.safeParse(pedidos);
   if (!validos.success) {
-    return fail("validation_error", "Compare exatamente duas fichas diferentes: ?ids=<id>,<id>.", 422, {
+    return fail("validation_error", "Compare exactly two different profiles: ?ids=<id>,<id>.", 422, {
       requestId,
     });
   }

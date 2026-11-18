@@ -103,7 +103,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   if (anexo && !isMediaPathOwnedBy(anexo.storage_path, org.orgId, id)) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
-      details: { anexo: ["anexo fora desta conversa."] },
+      details: { anexo: ["attachment outside this conversation."] },
     });
   }
 

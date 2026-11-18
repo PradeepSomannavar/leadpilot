@@ -219,7 +219,7 @@ export function rodadaDoBancoDaLinha(
 }
 
 function passadasPorExtenso(passada: number): string {
-  return passada === 2 ? "duas passadas" : `${passada} passadas`;
+  return passada === 2 ? "two passes" : `${passada} passadas`;
 }
 
 function retentativasPorExtenso(retentativas: number): string {

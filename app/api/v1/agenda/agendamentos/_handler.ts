@@ -414,7 +414,7 @@ export async function marcarAgendamentoHandler(
     const receipts = Array.isArray(desfecho.resposta.appointments) ? desfecho.resposta.appointments as Record<string, unknown>[] : [desfecho.resposta];
     const { data: rows, error } = await supabase.from("calendar_appointments").select("*")
       .eq("organization_id", ctx.organization_id).in("id", receipts.map((r) => String(r.id)));
-    if (error || !rows || rows.length !== receipts.length) throw new ApiError(409, "conflict", undefined, ctx.requestId, "O recibo mudou. Consulte as reservas atuais antes de continuar.");
+    if (error || !rows || rows.length !== receipts.length) throw new ApiError(409, "conflict", undefined, ctx.requestId, "The receipt changed. Check the current bookings before continuing.");
     const current = rows.map((row) => reciboDoServico({ ...row, deduplicated: true }));
     return { ...current[0], ...(Array.isArray(desfecho.resposta.appointments) ? { appointments: current } : {}) };
   }
@@ -490,7 +490,7 @@ async function executarCriacaoDeAgendamento(
     await atualizarFontesDoServico(ctx.actor.type === "user" ? createAdminClient() : supabase, ctx.organization_id, tipo.id, input.owner_user_id);
     const booking = tipo.location_kind === "google_meet" ? ctx.meetingBooking : undefined;
     if (booking && (booking.boundary.organization_id !== ctx.organization_id || booking.boundary.contact_id !== input.contact_id || ctx.actor.type !== "ai_agent"))
-      throw new ApiError(403, "forbidden", undefined, ctx.requestId, "A conversa deste atendimento mudou.");
+      throw new ApiError(403, "forbidden", undefined, ctx.requestId, "This conversation's thread changed.");
     await guardServiceEffect();
     const serviceInput = { ...input, expected_revision: input.expected_service_revision,
         operation_key: ctx.idempotencyKey ?? (ctx.sourceJobId ? `agent-job:${ctx.sourceJobId}:${hashDoCorpo(input)}` : randomUUID()),
@@ -599,7 +599,7 @@ async function executarCriacaoDeAgendamento(
 
   const booking = tipo.location_kind === "google_meet" ? ctx.meetingBooking : undefined;
   if (booking && (booking.boundary.organization_id !== ctx.organization_id || booking.boundary.contact_id !== input.contact_id || ctx.actor.type !== "ai_agent")) {
-    throw new ApiError(403,"forbidden",undefined,ctx.requestId,"A conversa deste atendimento mudou.");
+    throw new ApiError(403,"forbidden",undefined,ctx.requestId,"This conversation's thread changed.");
   }
   const delivery = booking ? { state:"waiting_for_link",generation:randomUUID(),service_boundary:booking.boundary,source_operation_id:booking.sourceJobId,
     booking_claim:booking.claim,authorized_by:{kind:ctx.actor.type,id:ctx.actor.id} } : {state:"none"};
@@ -713,7 +713,7 @@ export async function alterarAgendamentoHandler(
 
   await exigeDonoDoCompromisso(supabase, ctx, atual);
 
-  if (input.revision !== undefined && input.revision !== Number(atual.revision)) throw new ApiError(409,"conflict",undefined,ctx.requestId,"O compromisso mudou. Recarregue antes de confirmar.");
+  if (input.revision !== undefined && input.revision !== Number(atual.revision)) throw new ApiError(409,"conflict",undefined,ctx.requestId,"The appointment changed. Reload before confirming.");
   if (atual.status === "cancelled") {
     throw new ApiError(
       422,
@@ -983,7 +983,7 @@ export async function cancelarAgendamentoHandler(
 
   // Idempotente: cancelar o que já está cancelado devolve o estado, não erro —
   // quem chamou queria o compromisso desmarcado, e ele está.
-  if (input.revision !== undefined && input.revision !== Number(atual.revision)) throw new ApiError(409,"conflict",undefined,ctx.requestId,"O compromisso mudou. Recarregue antes de confirmar.");
+  if (input.revision !== undefined && input.revision !== Number(atual.revision)) throw new ApiError(409,"conflict",undefined,ctx.requestId,"The appointment changed. Reload before confirming.");
   if (atual.status === "cancelled") {
     return { id: atual.id, status: "cancelled", ja_estava: true };
   }

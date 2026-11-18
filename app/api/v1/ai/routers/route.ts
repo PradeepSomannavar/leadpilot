@@ -32,7 +32,7 @@ const createRouterSchema = z.object({
     c?.context_message_count === undefined ||
     (typeof c.context_message_count === "number" && Number.isInteger(c.context_message_count) &&
       c.context_message_count >= 0 && c.context_message_count <= MAX_CLASSIFIER_CONTEXT_MESSAGES),
-    "context_message_count deve ser inteiro entre 0 e 16"),
+    "context_message_count must be an integer between 0 and 16"),
 });
 
 // ---------------------------------------------------------------------------

@@ -304,7 +304,7 @@ describe("o que o modelo lê", () => {
     // Acidente de configuração: aponta para quem resolve.
     expect(vazio).toMatch(/Don't try another way — whoever looks after the system needs to enable it in the settings\./i);
     // Restrição deliberada: a configuração está certa e funcionou.
-    expect(fora).toMatch(/não é da sua alçada|não alterar/i);
+    expect(fora).toMatch(/this deal is in a pipeline outside your remit\./i);
   });
 
   it("nenhuma recusa vaza nome de coluna ou de tabela", () => {

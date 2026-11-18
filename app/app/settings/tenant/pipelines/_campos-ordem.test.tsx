@@ -138,13 +138,13 @@ describe("o editor do funil reordena os campos (#4043)", () => {
 
     // A tela já mostra a ordem nova: é a ordem do array, e é ela que o card lê.
     expect(chavesNaTela()).toEqual(["aereo", "seguro", "hospedagem"]);
-    expect(screen.getByLabelText(/^Rótulo do campo 2$/)).toHaveValue("Seguro");
+    expect(screen.getByLabelText(/^Field label 2$/)).toHaveValue("Seguro");
 
     fireEvent.click(screen.getByTestId("descer-campo-1"));
 
     expect(chavesNaTela()).toEqual(["seguro", "aereo", "hospedagem"]);
     // As opções da hospedagem viajaram com ela, na posição nova.
-    expect(screen.getByLabelText(/^Rótulo do campo 3$/)).toHaveValue("Hospedagem");
+    expect(screen.getByLabelText(/^Field label 3$/)).toHaveValue("Hospedagem");
   });
 
   it("grava a ordem nova no `fields` do patch, pela updatePipelineConfig", async () => {
@@ -189,7 +189,7 @@ describe("o editor do funil reordena os campos (#4043)", () => {
 
     // Repetir a chave faria dois campos disputarem a mesma gaveta do
     // `custom_fields` e a mesma posição — a ordem deixaria de ter resposta.
-    fireEvent.change(screen.getByLabelText(/^Chave do campo 3$/), {
+    fireEvent.change(screen.getByLabelText(/^Field key 3$/), {
       target: { value: "aereo" },
     });
     await salvar();

@@ -274,7 +274,7 @@ describe("(e) remarcar", () => {
 
     expect(chamadas.remarcar).toHaveBeenCalledTimes(1);
     expect(chamadas.marcar).not.toHaveBeenCalled();
-    expect(fala).toBe("Done: I rescheduled it to terça-feira, 8 de janeiro, às 9 horas.");
+    expect(fala).toBe("Done: I rescheduled it to terça-feira, 8 janeiro, at 9 horas.");
   });
 });
 

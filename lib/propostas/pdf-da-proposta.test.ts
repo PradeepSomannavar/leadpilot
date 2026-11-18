@@ -152,7 +152,7 @@ describe("montarPdfDaProposta", () => {
       permitirPendencias: true,
     });
     expect(comOpcao.ok).toBe(false);
-    if (!comOpcao.ok) expect(comOpcao.motivo).toContain("modelo da proposta");
+    if (!comOpcao.ok) expect(comOpcao.motivo).toContain("Choose and confirm the proposal's template before sending.");
     expect(mocks.renderDocumentoPdf).not.toHaveBeenCalled();
   });
 });

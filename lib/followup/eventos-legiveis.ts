@@ -46,7 +46,7 @@ import {
 export function duracaoLegivel(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return "tempo indefinido";
   const minutos = Math.round(ms / 60_000);
-  if (minutos < 1) return "menos de um minuto";
+  if (minutos < 1) return "less than a minute";
   if (minutos < 60) return `${minutos} ${minutos === 1 ? "minuto" : "minutos"}`;
   const horas = minutos / 60;
   if (horas < 24) {
@@ -137,7 +137,7 @@ const TIPO_DO_NO: Record<FlowNode["type"], string> = {
   // #1540 — não é "Mensagem": é o passo que NÃO fala com o cliente.
   internal_task: "Internal reminder",
   // #2065 — as duas ações que também não falam com o cliente.
-  move_lead: "Mover no funil",
+  move_lead: "Move in the pipeline",
   edit_lead_tag: "Editar tag",
   end: "End",
 };
@@ -167,7 +167,7 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
         resumo:
           node.config.mode === "fixed"
             ? `espera ${duracaoLegivel(node.config.duration_ms)}${node.config.ate_o_horario ? " and only finishes during business hours" : ""}`
-            : `espera adaptativa, entre ${duracaoLegivel(node.config.min_ms)} e ${duracaoLegivel(node.config.max_ms)}`,
+            : `adaptive wait, between ${duracaoLegivel(node.config.min_ms)} and ${duracaoLegivel(node.config.max_ms)}`,
       };
     case "condition":
       return {
@@ -175,7 +175,7 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
         resumo: `checks ${node.config.checks.length} ${node.config.checks.length === 1 ? "critério" : "critérios"} of the deal`,
       };
     case "ai_classify":
-      return { ...base, resumo: `classifica a resposta em: ${node.config.classes.join(", ")}` };
+      return { ...base, resumo: `classifies the reply as: ${node.config.classes.join(", ")}` };
     case "match_reply":
       return {
         ...base,
@@ -389,7 +389,7 @@ export function descreveEvento(
     case "wait_started": {
       const ate = quandoLegivel(p.next_eval_at, idioma);
       const modo = texto(p.mode) === "smart" ? " (time chosen by the agent)" : "";
-      return { titulo: "Started waiting", detalhe: ate ? `volta a olhar em ${ate}${modo}` : null, ...motor };
+      return { titulo: "Started waiting", detalhe: ate ? `looks again at ${ate}${modo}` : null, ...motor };
     }
     case "turn_enqueued":
       // O MESMO event_type serve a dois pedidos diferentes, e o `purpose` no
@@ -415,7 +415,7 @@ export function descreveEvento(
       const ate = quandoLegivel(p.next_eval_at, idioma);
       return {
         titulo: "Checked whether the message had already gone out",
-        detalhe: ate ? `confere de novo em ${ate}` : null,
+        detalhe: ate ? `checks again at ${ate}` : null,
         ...motor,
       };
     }
@@ -426,7 +426,7 @@ export function descreveEvento(
       const ate = quandoLegivel(p.until, idioma);
       return {
         titulo: "Held the sending until the allowed time",
-        detalhe: ate ? `a janela estava fechada; envia em ${ate}` : "a janela estava fechada",
+        detalhe: ate ? `the window was closed; sends at ${ate}` : "the window was closed",
         ...motor,
       };
     }
@@ -572,7 +572,7 @@ export function descreveEvento(
       return { titulo: "Paused by a team member", detalhe: texto(p.motivo), ...pessoa };
     case "resumed_manual": {
       const volta = quandoLegivel(p.next_eval_at, idioma);
-      return { titulo: "Resumed by a team member", detalhe: volta ? `volta a andar em ${volta}` : null, ...pessoa };
+      return { titulo: "Resumed by a team member", detalhe: volta ? `moves again at ${volta}` : null, ...pessoa };
     }
     case "snoozed_manual": {
       const para = quandoLegivel(p.next_eval_at, idioma);

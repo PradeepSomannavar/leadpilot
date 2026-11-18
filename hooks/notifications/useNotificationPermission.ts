@@ -18,7 +18,7 @@ import { resumeAudio } from "@/lib/notifications/sounds";
 function confirmOnOs(on: boolean): void {
   emitNotification({
     kind: "alerts_toggle",
-    title: on ? "Alertas ligados" : "Alertas desligados",
+    title: on ? "Alerts on" : "Alerts off",
     body: on
       ? "New messages show up in the system tray."
       : "This browser will no longer notify you in the tray.",

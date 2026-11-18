@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const limite = await checkRateLimit(`external-db:read:${activeOrg.orgId}`, 120, 60);
   if (!limite.allowed) {
-    return fail("rate_limited", t("Muitas consultas em pouco tempo. Tente de novo em instantes."), 429, {
+    return fail("rate_limited", t("Too many queries in a short time. Try again in a moment."), 429, {
       requestId,
     });
   }

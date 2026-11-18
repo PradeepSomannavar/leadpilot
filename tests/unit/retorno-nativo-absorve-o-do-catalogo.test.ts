@@ -23,7 +23,7 @@ describe("o retorno nativo de quem tinha a do catálogo", () => {
     const def = defDoRetornoNativo(["crm_list_tags", "crm_schedule_followup"]);
     expect(def).toBe(SCHEDULE_FOLLOWUP_COM_NEGOCIO);
     expect(def.description).toContain("This is NOT an appointment at a set time:");
-    expect(def.description).toContain("ferramenta de marcar compromisso");
+    expect(def.description).toContain("If the person CHOSE a time to be served, use the booking tool, if you have one; if you don't, say someone from the team will confirm the time and DON'T record it as a follow-up.");
     expect(def.description).toContain("alguém da equipe confirma");
     expect(def.description).toContain("NÃO registre");
     const esquema = (await esquemaParaOProvedor(def.inputSchema, {

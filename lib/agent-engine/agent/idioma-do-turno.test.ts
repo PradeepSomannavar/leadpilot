@@ -154,7 +154,7 @@ describe("o idioma chega ao turno sem consulta nova", () => {
   });
 
   it("normalizarIdioma fecha o campo da organização no padrão do produto", () => {
-    expect(idiomaDoMotor("en")).toBe("es");
+    expect(idiomaDoMotor("en")).toBe("en");
     expect(idiomaDoMotor("pt-BR")).toBe("pt-BR");
     expect(idiomaDoMotor(null)).toBe("pt-BR");
     expect(idiomaDoMotor("klingon")).toBe("pt-BR");

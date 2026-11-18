@@ -57,7 +57,7 @@ describe("SkillsDoAgente", () => {
     expect(screen.getByTestId("skills-nenhuma-marcada").textContent).toContain("this agent loads no skills at all, not even the platform ones.");
     // A exceção que o runtime cumpre (`skillsPuxadasPeloRoteiro`): a tela não pode
     // prometer "nenhuma" e o roteiro injetar a skill que ele nomeia.
-    expect(screen.getByTestId("skills-nenhuma-marcada").textContent).toContain("roteiro de atendimento");
+    expect(screen.getByTestId("skills-nenhuma-marcada").textContent).toContain("Only a skill pulled in by a support script still applies.");
     expect(screen.getByTestId("skills-lista-propria-aviso").textContent).toContain("roteiro de atendimento");
   });
 

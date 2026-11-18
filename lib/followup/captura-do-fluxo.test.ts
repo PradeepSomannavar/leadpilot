@@ -198,7 +198,7 @@ describe("respostaTemLastro", () => {
 
   it("número: precisa estar no texto; ano só entre 1950 e 2100", () => {
     expect(respostaTemLastro(ano, "125", "tenho uma Honda CG 125", { perguntaAtual: true })).toBe(false);
-    expect(respostaTemLastro(ano, "2015", "é 2015", { perguntaAtual: true })).toBe(true);
+    expect(respostaTemLastro(ano, "2015", "is 2015", { perguntaAtual: true })).toBe(true);
     expect(respostaTemLastro(km, "120000", "rodou uns 120 mil", { perguntaAtual: true })).toBe(true);
     expect(respostaTemLastro(km, "90000", "rodou uns 120 mil", { perguntaAtual: true })).toBe(false);
   });

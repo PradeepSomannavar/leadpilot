@@ -856,7 +856,7 @@ export const flowGraphSchema = z
       if (idsDeAresta.has(aresta.id)) {
         ctx.addIssue({
           code: 'custom',
-          message: `id de aresta repetido: "${aresta.id}"`,
+          message: `repeated edge id: "${aresta.id}"`,
           path: ['edges', i],
         });
       }

@@ -111,7 +111,7 @@ describe("o fechamento lê o estado depois das ações", () => {
   it("cancelamento remove a referência ativa, sem inferir vaga livre", async () => {
     const texto = await montar([], tools("crm_cancel_appointment")).executar();
     expect(texto).toContain("No active future appointment was found for this contact.");
-    expect(texto).toContain("não informa horários livres");
+    expect(texto).toContain("This doesn't tell you free times or erase past appointments.");
     expect(texto).not.toContain("às 17:30");
   });
 

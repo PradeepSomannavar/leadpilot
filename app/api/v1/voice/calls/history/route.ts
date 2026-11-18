@@ -29,7 +29,7 @@ export async function GET(req: Request): Promise<Response> {
   // entre as N mais recentes da organização falhava em escritório movimentado.
   const id = searchParams.get("id");
   if (id !== null && !z.string().uuid().safeParse(id).success) {
-    return fail("invalid_request", "id precisa ser um uuid.", 400, { requestId });
+    return fail("invalid_request", "id must be a uuid.", 400, { requestId });
   }
 
   const supabase = await createClient();

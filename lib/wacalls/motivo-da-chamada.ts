@@ -18,13 +18,13 @@
  */
 const MOTIVOS: Record<string, string> = {
   user_ended: 'The caller hung up before anyone answered.',
-  declined: 'A chamada foi recusada.',
-  rejected: 'A chamada foi recusada.',
+  declined: 'The call was declined.',
+  rejected: 'The call was declined.',
   timeout: 'The phone rang and nobody answered.',
-  busy: 'A linha estava ocupada.',
-  cancelled: 'A chamada foi cancelada.',
-  canceled: 'A chamada foi cancelada.',
-  failed: 'A chamada falhou antes de completar.',
+  busy: 'The line was busy.',
+  cancelled: 'The call was canceled.',
+  canceled: 'The call was canceled.',
+  failed: 'The call failed before connecting.',
   do_not_disturb: 'The device was in "do not disturb" mode.',
   unknown: 'The call ended without WhatsApp reporting the reason.',
 };

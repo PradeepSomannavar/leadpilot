@@ -182,7 +182,7 @@ export async function reprocessarArquivoDeWebhooks(
     if (!session) {
       // Canal apagado ou arquivado: a rota também não ingeriria. Sem aviso — foi decisão de alguém.
       await desistir(admin, linha, r, {
-        motivo: "replay: canal inexistente ou arquivado",
+        motivo: "replay: channel nonexistent or archived",
         tentativas: linha.attempts,
         avisar: false,
       });

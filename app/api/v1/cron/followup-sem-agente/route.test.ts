@@ -154,7 +154,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     // quatro modelos instalados não sabe qual está parado.
     expect(cap.avisos[0]!.title).toContain("Consulta · retomar quem sumiu");
     expect(cap.avisos[0]!.body).toContain("after a while without the contact replying");
-    expect(cap.avisos[0]!.body).toContain("follow-ups que arma");
+    expect(cap.avisos[0]!.body).toContain("Open AI › Agents, choose the agent that serves this number, check «Consulta · retomar quem sumiu» under \"follow-ups it arms\" and publish the version.");
   });
 
   it.each([

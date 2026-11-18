@@ -445,7 +445,7 @@ export async function vencePropostasDeDado(
     .eq("organization_id", organizationId)
     .eq("status", "pending")
     .lt("expires_at", agora.toISOString());
-  if (error) throw new Error(`vencimento de proposta de dado: ${error.message}`);
+  if (error) throw new Error(`data proposal expiry: ${error.message}`);
 
   const vencidas = (data ?? []) as Array<{ id: string; contact_id: string; campo: string }>;
   if (vencidas.length === 0) return r;
@@ -490,7 +490,7 @@ export async function vencePropostasDeDado(
           // lido por quem talvez não devesse ver o dado, e o dado continua na
           // ficha de quem tem acesso a ela.
           body:
-            `The assistant heard ${n === 1 ? "um dado" : "alguns dados"} in the conversation with ${n === 1 ? "um cliente" : "clientes"} and nobody confirmed it in time. ${n === 1 ? "Ele saiu" : "They left"} from the profile so it doesn't look like it was already saved. If the information still matters, ask again or fill it in by hand.`,
+            `The assistant heard ${n === 1 ? "a piece of data" : "alguns dados"} in the conversation with ${n === 1 ? "um cliente" : "clientes"} and nobody confirmed it in time. ${n === 1 ? "They left" : "They left"} from the profile so it doesn't look like it was already saved. If the information still matters, ask again or fill it in by hand.`,
           ref_kind: "organization",
           ref_id: organizationId,
         })

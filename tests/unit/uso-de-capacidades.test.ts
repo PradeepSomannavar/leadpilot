@@ -263,7 +263,7 @@ describe("capacidade que a ferramenta interna cobre no atendimento", () => {
     expect(linha).toBeDefined();
     expect(linha!.sinal).toBe("nunca_usada");
     expect(linha!.recomendacao).toContain("In support conversations, when the agent has published reference material, the search is done by the agent's built-in tool, and that usage isn't included in this count:");
-    expect(linha!.recomendacao).toContain("material de consulta publicado");
+    expect(linha!.recomendacao).toContain("In support conversations, when the agent has published reference material, the search is done by the agent's built-in tool, and that usage isn't included in this count:");
     expect(linha!.recomendacao).not.toMatch(/considere desligar/);
   });
 
@@ -283,7 +283,7 @@ describe("capacidade que a ferramenta interna cobre no atendimento", () => {
   it("⭐ a do retorno diz o que mantê-la ligada dá à ferramenta interna", () => {
     const r = montarComCoberta([]).find((l) => l.name === "crm_schedule_followup")!.recomendacao;
     expect(r).toContain("Keeping this one on is what lets the built-in tool choose which of the customer's deals the follow-up is recorded on, and remind the agent that a follow-up is not a booked appointment.");
-    expect(r).toContain("retorno não é compromisso marcado");
+    expect(r).toContain("Keeping this one on is what lets the built-in tool choose which of the customer's deals the follow-up is recorded on, and remind the agent that a follow-up is not a booked appointment.");
   });
 
 

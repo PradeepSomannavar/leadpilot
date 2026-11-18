@@ -135,7 +135,7 @@ describe("o card diz a verdade sobre a PARADA", () => {
     // controle não vale AGORA e para onde ir.
     montar(estado({ enforcement_mode: "bloquear", enforcement_env: "off" }));
     const faixa = screen.getByText(/Spend protection is off in this installation\./iu);
-    expect(faixa.textContent ?? "").toMatch(/não vale/iu);
+    expect(faixa.textContent ?? "").toMatch(/Whatever is chosen here won't take effect until someone turns it back on in Optional features › Behavior, in Admin\./iu);
     expect(
       faixa.textContent ?? "",
       "sem o destino, a pessoa sabe que o controle não vale e não sabe onde religar",
@@ -148,7 +148,7 @@ describe("o card diz a verdade sobre a PARADA", () => {
     // dois ramos passaria batido.
     montar(estado({ enforcement_mode: "bloquear", enforcement_env: "avisar" }));
     const faixa = screen.getByText(/In this installation the protection only warns:/iu);
-    expect(faixa.textContent ?? "").toMatch(/continuar respondendo/iu);
+    expect(faixa.textContent ?? "").toMatch(/even with "Stop the AI" chosen, it will keep responding\./iu);
     expect(faixa.textContent ?? "").toMatch(/Behavior/u);
   });
 });

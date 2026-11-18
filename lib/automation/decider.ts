@@ -118,7 +118,7 @@ function formatarContexto(contexto: Record<string, unknown>): string {
     texto = "";
   }
   if (texto.length > TETO_DO_CONTEXTO) {
-    return `${texto.slice(0, TETO_DO_CONTEXTO)}…(contexto cortado em ${TETO_DO_CONTEXTO} caracteres)`;
+    return `${texto.slice(0, TETO_DO_CONTEXTO)}…(context cut at ${TETO_DO_CONTEXTO} characters)`;
   }
   return texto;
 }

@@ -496,7 +496,7 @@ export async function POST(req: NextRequest) {
         // campanha invisível disparando mensagem. Desarquivar primeiro devolve o
         // cartão à lista, e aí o Retomar vira um gesto de quem está vendo a campanha.
         if (arquivadaEm(c.config))
-          throw new ProspectingError("Desarquive a campanha antes de retomar.", 409);
+          throw new ProspectingError("Unarchive the campaign before resuming.", 409);
         const config = await validateConfig(db, org, c.config);
         // A MESMA régua do `start` (#3896): a retomada também é do NÚMERO. Com
         // a checagem só no início, retomar uma campanha pausada continuava

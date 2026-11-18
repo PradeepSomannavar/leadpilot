@@ -140,7 +140,7 @@ async function lerLinha(chave: string): Promise<LinhaCrua | null | "erro"> {
     if (error) {
       // `42P01` é o rollback pela outra ponta: imagem nova sobre schema velho,
       // o que acontece quando o baseline ainda não foi aplicado. Degrada igual.
-      aviso(chave, "o banco recusou a leitura", error.message);
+      aviso(chave, "the database refused the read", error.message);
       return "erro";
     }
     return (data as LinhaCrua | null) ?? null;

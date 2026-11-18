@@ -152,7 +152,7 @@ describe("o que o banco pode devolver e NÃO pode passar", () => {
     if (semLinha.ok || corrompida.ok) return;
     expect(semLinha.motivoParaOperador).not.toBe(corrompida.motivoParaOperador);
     expect(semLinha.motivoParaOperador).not.toMatch(/is misconfigured:/i);
-    expect(corrompida.motivoParaOperador).toMatch(/mal configurada/i);
+    expect(corrompida.motivoParaOperador).toMatch(/is misconfigured:/i);
   });
 });
 
@@ -237,7 +237,7 @@ describe("a recusa para o cliente diz o que FAZER, não só o que não dá", () 
     // sem vagas" (falso — é configuração quebrada, não lotação), inventar
     // horário, ou encerrar sem caminho. A recusa precisa fechar as três.
     expect(RECUSA_PARA_O_CLIENTE).toMatch(/Don't offer times and don't say it's fully booked — let them know someone from the team will confirm the time\./i);
-    expect(RECUSA_PARA_O_CLIENTE).toMatch(/não diga que está lotado/i);
+    expect(RECUSA_PARA_O_CLIENTE).toMatch(/Don't offer times and don't say it's fully booked — let them know someone from the team will confirm the time\./i);
     expect(RECUSA_PARA_O_CLIENTE).toMatch(/alguém da equipe/i);
   });
 

@@ -83,7 +83,7 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
     // preço de combiná-lo com distribuição manual.
     const estrito = textoDaOpcao("own");
     expect(estrito).toContain("The agent sees only the conversations and deals routed to them — not even the queue.");
-    expect(estrito).toContain("nem a fila");
+    expect(estrito).toContain("The agent sees only the conversations and deals routed to them — not even the queue.");
     expect(estrito).toContain("rotation");
 
     // E nenhum modo promete esconder o cadastro: é a mentira que a #4381 mediu.

@@ -238,7 +238,7 @@ describe("(c) o Atendente lê a lista de pessoas da agenda", () => {
     const aviso = motivoDaFalhaNaLista(403);
 
     expect(aviso).toContain("Seeing someone else's calendar requires reading the team list (agent role or above), and your role doesn't allow it.");
-    expect(aviso).toContain("atendente");
+    expect(aviso).toContain("Seeing someone else's calendar requires reading the team list (agent role or above), and your role doesn't allow it.");
     // A frase genérica do aviso de 403 é o que a issue chama de "sem motivo".
     expect(aviso).not.toBe("You don't have permission for this action.");
     expect(aviso).not.toContain("You don't have permission for this action");

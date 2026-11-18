@@ -98,7 +98,7 @@ describe("registroSemEfeitoGate — a fala só afirma o que existe", () => {
     expect(v.reason).toContain("You claimed you recorded the interest without having called `crm_create_lead` THIS turn.");
     // O ensino do gate não é "cale": é registrar de fato, ou dizer a verdade e passar para a
     // equipe — as duas saídas em que o cliente não fica esperando um contato que não vem.
-    expect(v.reason).toContain("equipe");
+    expect(v.reason).toContain("If you can't record it, say you'll pass it to the team instead of claiming it's done.");
   });
 
   it("registro INCERTO (escrita sem desfecho) → veta, e o ensino proíbe afirmar E repetir a escrita", () => {
@@ -106,7 +106,7 @@ describe("registroSemEfeitoGate — a fala só afirma o que existe", () => {
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.reason).toContain("You said the interest was recorded, but `crm_create_lead` had NO confirmed outcome this turn:");
-    expect(v.reason).toContain("equipe");
+    expect(v.reason).toContain("Don't claim success or repeat the write — ask the team to check and tell the customer you'll confirm.");
   });
 
   it("o trace leva RÓTULO, nunca o corpo (sem PII)", () => {

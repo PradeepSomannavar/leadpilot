@@ -125,7 +125,7 @@ describe("seleção explícita de fontes e destino", () => {
     open(<AgendasConectadas />);
     await screen.findByText("Acesso perdido");
     expect(screen.getByText(/Reading allowed\./)).toBeVisible();
-    expect(screen.getByText(/Leitura em andamento/)).toBeVisible();
+    expect(screen.getByText(/Reading in progress; coverage will be confirmed when it finishes\./)).toBeVisible();
   });
 });
 describe("decisão de conflito e retry no detalhe", () => {

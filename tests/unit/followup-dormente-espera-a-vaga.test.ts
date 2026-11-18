@@ -333,7 +333,7 @@ describe("a dormente acorda e encontra outro fluxo no contato", () => {
     expect(aviso.body).toContain("Prospecção · abordagem por IA");
     expect(aviso.body).toContain("The flow \"Prospecção · abordagem por IA\" waited 7 days for this contact's other follow-up to finish, and the sending was canceled (enrollment");
     expect(aviso.body).toContain("enrollment enr-1");
-    expect(aviso.body).toContain("Fale com o contato por outro caminho");
+    expect(aviso.body).toContain("Reach the contact another way if it still makes sense.");
 
     expect(l.eventosDoTipo("gave_up_taken_slot")).toHaveLength(1);
     // A espera não foi repetida: a trilha tem UM registro do começo da espera.

@@ -489,7 +489,7 @@ export async function processarConversao(
         await registra(
           "skipped",
           "evento_de_teste",
-          "Evento recebido em modo de teste. Desative o teste antes de reportar a venda real.",
+          "Event received in test mode. Turn off the test before reporting the real sale.",
         );
         return ok("skipped", "evento_de_teste");
       }
@@ -534,7 +534,7 @@ const EVENTO_FORA_DO_CANAL = "evento_fora_do_canal";
 
 /** O detalhe da pendência: o evento escolhido, pelo rótulo da tela e pelo nome da Meta. */
 function eventoForaDoCanal(nome: string): string {
-  return `Evento escolhido: ${rotuloDoEventoDaMeta(nome)} (${nome}).`;
+  return `Event chosen: ${rotuloDoEventoDaMeta(nome)} (${nome}).`;
 }
 
 /**

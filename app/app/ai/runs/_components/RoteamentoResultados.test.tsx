@@ -29,7 +29,7 @@ describe('aba de resultados do roteamento', () => {
     render(<RoteamentoResultados />);
     const linha = await screen.findByTestId(`roteamento-${caso.id}`);
     expect(linha).toHaveTextContent('Jev; on-demand fallback');
-    expect(linha).toHaveTextContent('Janela de histórico: 8');
+    expect(linha).toHaveTextContent('History window 8');
     expect(screen.getByRole('option', { name: 'Atendimento principal' })).toHaveValue(caso.router_id);
     expect(screen.getByRole('link', { name: 'Open conversation' })).toHaveAttribute('href', `/app/inbox?id=${caso.conversation_id}`);
     expect(screen.getByText(/Destination agreement/)).toHaveTextContent('No pairs');

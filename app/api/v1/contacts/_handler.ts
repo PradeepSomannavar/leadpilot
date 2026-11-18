@@ -1237,7 +1237,7 @@ function throwOnDbError(
  * exercita a contagem com filtro de organização.
  */
 const VINCULOS_RESTRICT_NAO_APAGADOS: ReadonlyArray<{ tabela: string; rotulo: string }> = [
-  { tabela: "calendar_appointments", rotulo: "compromisso(s) na agenda" },
+  { tabela: "calendar_appointments", rotulo: "appointment(s) on the calendar" },
 ];
 
 /**

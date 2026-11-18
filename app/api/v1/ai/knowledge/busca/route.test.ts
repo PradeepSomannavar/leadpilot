@@ -126,7 +126,7 @@ describe("perguntar ao acervo", () => {
     const semResposta = await resultadoDe({ pergunta: "qual o horario" });
     const b = (await semResposta.json()) as { data: { motivo: string; trechos: unknown[] } };
     expect(b.data.trechos).toEqual([]);
-    expect(b.data.motivo).toContain("não tem essa informação");
+    expect(b.data.motivo).toContain("The knowledge base doesn't have that information.");
     expect(b.data.motivo).not.toContain("material publicado");
   });
 

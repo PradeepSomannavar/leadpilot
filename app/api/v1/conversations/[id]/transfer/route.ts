@@ -174,7 +174,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
     motivo: [
       input.reason?.trim()
-        ? `Transferiu a conversa: ${input.reason.trim()}`
+        ? `Transferred the conversation: ${input.reason.trim()}`
         : "Transferred the conversation to another agent",
       ...(continuacao ? [continuacao] : []),
     ].join(" · "),

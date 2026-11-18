@@ -114,7 +114,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
   }
 
   const raw = {
-    name: String(formData.get("name") ?? "Atendente IA").trim(),
+    name: String(formData.get("name") ?? "AI agent").trim(),
     prompt_template: String(formData.get("prompt_template") ?? "ecommerce_friendly"),
     regras_da_casa: String(formData.get("regras_da_casa") ?? "").trim() || undefined,
   };

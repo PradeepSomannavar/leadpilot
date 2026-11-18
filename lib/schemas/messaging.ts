@@ -272,7 +272,7 @@ export const patchConversationSchema = z
     tags: conversationTagsSchema.optional(),
   })
   .refine((d) => d.status !== undefined || d.tags !== undefined, {
-    message: "Informe status ou tags.",
+    message: "Provide status or tags.",
   });
 
 export type PatchConversationInput = z.infer<typeof patchConversationSchema>;
@@ -442,7 +442,7 @@ export const listConversationsQuerySchema = z.object({
         // aba pediria um conjunto vazio e receberia TUDO, ou seja, a tela
         // afirmaria que todas as conversas estão no estado que ela nomeia.
         // Melhor um 422 barulhento que uma lista plausível e errada.
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "comando vazio" });
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "empty command" });
         return z.NEVER;
       }
       const validos: ComandoDoBanco[] = [];

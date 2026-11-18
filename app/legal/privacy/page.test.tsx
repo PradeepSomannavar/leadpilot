@@ -43,7 +43,7 @@ describe("/legal/privacy — seção dos dados do Google", () => {
     expect(texto).toContain("Google Calendar:");
     expect(texto).toContain("The system doesn't read emails.");
     expect(texto).toContain("Google Meet:");
-    expect(texto).toContain("espaços de reunião do Google Meet");
+    expect(texto).toContain("create Google Meet meeting spaces when the organization turns on Meet with open access; only the generated link is returned by Google and stored on the operator's server for the invitation.");
     expect(texto).toContain("Google Ads:");
     expect(texto).toContain("não são vendidos");
     expect(texto).toContain("não são usados para publicidade");

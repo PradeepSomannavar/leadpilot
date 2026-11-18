@@ -125,7 +125,7 @@ describe("crm_list_event_types — a capacidade que faltava", () => {
 
     const r = (await crmListEventTypes.handler({}, ctx)) as { tipos: { onde: string | null }[] };
 
-    expect(r.tipos[0]?.onde).toBe("Presencial · Sala 2");
+    expect(r.tipos[0]?.onde).toBe("In person · Sala 2");
     expect(JSON.stringify(r.tipos)).not.toContain("in_person");
   });
 
@@ -375,7 +375,7 @@ describe("crm_find_free_slots — o que o modelo consegue ler e escolher", () =>
     )) as { horarios: { quando: string }[]; total_de_horarios: number; ha_mais: boolean };
 
     expect(r.horarios).toHaveLength(8);
-    const diasOferecidos = new Set(r.horarios.map((h) => h.quando.split(" às ")[0]));
+    const diasOferecidos = new Set(r.horarios.map((h) => h.quando.split("at")[0]));
     expect(diasOferecidos.size).toBe(4);
     // E o modelo fica sabendo que a lista foi cortada — senão ele leria 8 como
     // "só há 8", que é o mesmo modo de falha que `publicou_horarios` evita.

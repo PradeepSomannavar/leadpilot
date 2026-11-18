@@ -286,7 +286,7 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
   id: "tabela-direta",
   familia: "tabela-direta",
   motores: ["mysql"],
-  rotulo: "Tabela direta (qualquer tabela plana)",
+  rotulo: "Direct table (any flat table)",
   resumo:
     "Any flat table in the external database: one row per item, one column per field. The administrator states the table, the id column and the title column, and maps each field.",
   descricao:

@@ -86,7 +86,7 @@ export async function sendOnboardingInvites(payload: InvitePayload): Promise<Sen
   }
 
   const requestId = randomUUID();
-  const inviterName = ctx.fullName ?? ctx.email ?? "Um colega";
+  const inviterName = ctx.fullName ?? ctx.email ?? "A colleague";
   // Mesma degradação da rota canônica: sem service-role não há onde gravar a
   // linha, e o convite segue como só-token em vez de a action estourar.
   const admin = isServiceRoleConfigured() ? createAdminClient() : null;

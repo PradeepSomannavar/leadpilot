@@ -8,12 +8,12 @@
 export const TAREFAS_DO_RELOGIO = [
   {
     id: "event-log-drain",
-    rotulo: "Ler a fila de eventos",
+    rotulo: "Read the event queue",
     porque: "Wakes up automations and the follow-up when a message arrives.",
   },
   {
     id: "followup-flow-worker",
-    rotulo: "Andar os follow-ups",
+    rotulo: "Move the follow-ups along",
     porque: "It's the step that sends the next question after the YES.",
   },
   {
@@ -23,8 +23,8 @@ export const TAREFAS_DO_RELOGIO = [
   },
   {
     id: "recover-stuck-messages",
-    rotulo: "Destravar envios parados",
-    porque: "Mensagem presa em «enviando» deixa de mentir progresso.",
+    rotulo: "Unstick stalled sends",
+    porque: "A message stuck in «sending» stops faking progress.",
   },
 ] as const;
 

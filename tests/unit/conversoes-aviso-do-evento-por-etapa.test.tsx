@@ -124,7 +124,7 @@ describe("o aviso do evento que não sai pelo canal (#2457)", () => {
     // A frase: o evento não sai pelo canal, escolha um destes, ou configure a
     // conexão direta.
     expect(texto).toContain("This event is not relayed by the conversation channel.");
-    expect(texto).toContain("escolha um destes");
+    expect(texto).toContain("For this stage, pick one of these");
     expect(texto).toContain("conexão direta da Meta");
     // E a lista é a MESMA que o envio aceita, pelo rótulo que a tela mostra.
     for (const evento of EVENTOS_DE_ETAPA_NO_CANAL) {

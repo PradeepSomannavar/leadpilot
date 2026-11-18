@@ -70,11 +70,11 @@ export async function POST(
     convite,
     orgName: activeOrg.name,
     actorId: authUser.id,
-    actorName: authUser.full_name ?? authUser.email ?? "Um colega",
+    actorName: authUser.full_name ?? authUser.email ?? "A colleague",
     requestId,
   });
   if (!resultado) {
-    return fail("state_conflict", t("O convite mudou. Atualize e tente de novo."), 409, {
+    return fail("state_conflict", t("The invite changed. Refresh and try again."), 409, {
       requestId,
     });
   }

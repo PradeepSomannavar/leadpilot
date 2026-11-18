@@ -93,7 +93,7 @@ type Fail = { ok: false; code: "unsupported_media_type" | "payload_too_large" | 
 
 export function validateOutboundMedia(mime: string, sizeBytes: number): Ok | Fail {
   if (!sizeBytes || sizeBytes <= 0) {
-    return { ok: false, code: "validation_failed", message: "Arquivo vazio." };
+    return { ok: false, code: "validation_failed", message: "Empty file." };
   }
   if (sizeBytes > MAX_MEDIA_BYTES) {
     return { ok: false, code: "payload_too_large", message: "File over 50MB." };

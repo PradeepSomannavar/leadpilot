@@ -174,7 +174,7 @@ export async function processarRetorno(
 }
 
 const TEXTOS: Record<DesfechoDoRetorno | "pedido_invalido_inicio", { titulo: string; corpo: string }> = {
-  autorizado: { titulo: "Acesso autorizado", corpo: "Done! You can go back to the conversation now." },
+  autorizado: { titulo: "Access authorized", corpo: "Done! You can go back to the conversation now." },
   pedido_invalido: {
     titulo: "Link expired or already used",
     corpo: "This authorization link is no longer valid. Go back to the conversation and ask for a new one.",

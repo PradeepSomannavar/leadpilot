@@ -230,7 +230,7 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
         expect(
           fetchMock.mock.calls.some(([url]) => String(url).includes("/open-with-contact")),
         ).toBe(false);
-        await user.click(within(seletor).getByRole("radio", { name: /Canal 2/ }));
+        await user.click(within(seletor).getByRole("radio", { name: /Channel 2/ }));
         await user.click(
           within(seletor).getByRole("button", { name: "Start conversation" }),
         );

@@ -179,7 +179,7 @@ export function resolverVariaveisDoModelo(
     const bruto = valorDaFonte(fonte, dados);
     const valor = bruto === null ? "" : valorParaParametro(bruto);
     if (!valor) {
-      problemas.push(`${rotulo} vazio neste contato (${descreverFonte(fonte)})`);
+      problemas.push(`${rotulo} empty for this contact (${descreverFonte(fonte)})`);
       continue;
     }
     values[chave] = valor;

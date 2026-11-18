@@ -140,7 +140,7 @@ describe("checklist com o Asaas (PR 3b)", () => {
     expect(passo(asaas, "compra")?.comoFazer).toContain("you+test@example.com), open the invitation in a private window, click Subscribe in Plan and billing providing a valid CPF and, in the Asaas sandbox dashboard, confirm receipt of the charge.");
     expect(passo(asaas, "compra")?.comoFazer).not.toContain("4242");
     expect(passo(asaas, "publicar")?.comoFazer).toContain("$aact_prod_");
-    expect(passo(asaas, "publicar")?.comoFazer).toContain("NÃO conseguem pagar");
+    expect(passo(asaas, "publicar")?.comoFazer).toContain("Until then, real customers can NOT pay.");
   });
 
   it("controle: a Stripe segue com o texto de sempre", () => {

@@ -393,7 +393,7 @@ describe("ChaveDeConhecimento — quem prepara a base", () => {
 
     const dialogo = await screen.findByTestId("conhecimento-trocar-provedor-dialogo");
     expect(dialogo).toHaveTextContent("Switching to Google rebuilds the entire knowledge base");
-    expect(dialogo).toHaveTextContent("preparado de novo");
+    expect(dialogo).toHaveTextContent("All the material is prepared again with the new provider.");
     expect(spy).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTestId("conhecimento-trocar-provedor-confirmar"));

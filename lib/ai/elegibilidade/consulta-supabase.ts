@@ -65,7 +65,7 @@ export async function decidirElegibilidadeDaConversaViaSupabase(
     .maybeSingle();
 
   if (error) {
-    throw new Error(`elegibilidade: leitura falhou — ${error.message}`);
+    throw new Error(`eligibility: read failed — ${error.message}`);
   }
   if (data == null) return null;
 

@@ -831,7 +831,7 @@ describe("o cron reprocessa a entrada aceita que ficou no meio", () => {
     });
     expect(String(avisos()[0]!.body)).toMatch(/^A customer wrote to the official number, but the message couldn't be saved, even after several attempts\./);
     // O número oficial não tem celular: quem lê é mandado ao painel do provedor.
-    expect(String(avisos()[0]!.body)).toContain("painel do provedor");
+    expect(String(avisos()[0]!.body)).toContain("check the conversations from that time in the number's provider dashboard and reply there.");
     expect(String(avisos()[0]!.body)).toContain("marque-o como resolvido");
     expect(String(avisos()[0]!.body)).toContain(`${MAX_TENTATIVAS} tentativas`);
 

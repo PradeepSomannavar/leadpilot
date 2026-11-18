@@ -45,7 +45,7 @@ export const TIPOS_DE_CASO_PARA_A_IA: Record<TipoDeCaso, string> = {
   duvida: "a question you couldn't answer",
   problema: "something went wrong, a complaint, unsatisfactory service",
   financeiro: "payment, billing, amount, refund",
-  acesso: "liberar acesso, corrigir cadastro, senha",
+  acesso: "grant access, fix a profile, password",
   outro: "doesn't fit any of the above",
 };
 

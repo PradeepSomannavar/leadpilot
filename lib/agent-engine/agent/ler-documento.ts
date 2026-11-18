@@ -115,7 +115,7 @@ export async function lerDocumentoDoMaterial(
         },
       };
     }
-    deps?.aviso?.("leitura de documento falhou no banco", { source_id: sourceId.slice(0, 64) });
+    deps?.aviso?.("reading the document failed in the database", { source_id: sourceId.slice(0, 64) });
     return {
       ok: false,
       error: {

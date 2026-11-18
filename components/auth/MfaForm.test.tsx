@@ -70,7 +70,7 @@ describe("MfaForm — a espera tem teto", () => {
     // E, o que mais importa: o botão VOLTOU e o campo do código deixou de
     // estar `disabled`. Preso em "Verificando…", não havia o que fazer.
     expect(screen.getByRole("button", { name: "Verify" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Dígito 1")).toBeEnabled();
+    expect(screen.getByLabelText("Digit 1")).toBeEnabled();
   });
 
   it("o código inválido continua dizendo que é inválido, e não o texto do teto", async () => {

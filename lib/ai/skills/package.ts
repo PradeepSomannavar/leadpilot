@@ -280,7 +280,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
   const raiz = raizDoPacote(entryNames);
   if ('candidatos' in raiz) {
     if (raiz.candidatos.length === 0) {
-      return fail('skill_md_missing', 'O pacote precisa de um arquivo SKILL.md na raiz.');
+      return fail('skill_md_missing', 'The package needs a SKILL.md file at the root.');
     }
     return fail(
       'skill_md_missing',
@@ -294,7 +294,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
 
   const skillMdBytes = unzipped[`${prefixo}SKILL.md`];
   if (skillMdBytes === undefined) {
-    return fail('skill_md_missing', 'O pacote precisa de um arquivo SKILL.md na raiz.');
+    return fail('skill_md_missing', 'The package needs a SKILL.md file at the root.');
   }
 
   const skillMdRaw = new TextDecoder('utf-8').decode(skillMdBytes);

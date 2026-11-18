@@ -53,7 +53,7 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
     expect(t).toContain("Nothing stuck in this period:");
     expect(t).toContain("toda pergunta encontrou resposta");
     expect(t).toContain("every conversation found where to go");
-    expect(t).toContain("todo passo do atendimento tem uma etapa do funil");
+    expect(t).toContain("every step of the conversation has a pipeline stage that receives it");
     expect(t).not.toContain("ressalva");
   });
 });

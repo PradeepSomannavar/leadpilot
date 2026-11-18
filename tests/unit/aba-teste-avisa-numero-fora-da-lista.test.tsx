@@ -91,7 +91,7 @@ describe("aba Teste — modo de teste do canal", () => {
     expect(aviso).toHaveTextContent(/The number \+5511955554444 isn't on this channel's test list:/i);
     // O dry-run não passa pelo canal: sem esta frase, o aviso pareceria dizer
     // que o teste falhou.
-    expect(aviso).toHaveTextContent(/não passa pelo canal/i);
+    expect(aviso).toHaveTextContent(/The test here doesn't go through the channel:/i);
     expect(screen.getByRole("link", { name: /Configure AI access/i })).toHaveAttribute(
       "href",
       "/app/connections",

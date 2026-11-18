@@ -181,7 +181,7 @@ export async function rodarCampanhaEmTransmissao(
     });
     await pausar(admin, campanha.id, agora, {
       codigo: `transmissao_${err.codigo}`.slice(0, 80),
-      detalhe: `O provedor recusou o broadcast: ${err.message}`.slice(0, 500),
+      detalhe: `The provider refused the broadcast: ${err.message}`.slice(0, 500),
     });
     return { ...SO_O_CONTADOR, detalhe: `pausada:transmissao_${err.codigo}` };
   }

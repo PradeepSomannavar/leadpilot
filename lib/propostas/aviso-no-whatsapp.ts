@@ -199,7 +199,7 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
     await deps.transporte.envia(orgId, canal, to, body);
   } catch {
     if (tentativa >= TETO_DE_TENTATIVAS_DE_ENVIO) return falha("falha_no_envio");
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "envio recusado");
+    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
   }
 
   // Depois do envio TUDO falha aberto: a mensagem já saiu, e lançar aqui faria
@@ -233,5 +233,5 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
       destino: destino.origem,
     },
   });
-  return { status: "ok", detail: `enviado canal=${canalId}` };
+  return { status: "ok", detail: `sent channel=${canalId}` };
 }

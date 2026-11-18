@@ -352,7 +352,7 @@ export function renderMatchedSkillBodies(matched: readonly LoadedSkill[]): strin
     return '';
   }
   return [
-    '## Skills situacionais ativas neste turno (siga o playbook abaixo)',
+    '## Situational skills active this turn (follow the playbook below)',
     ...matched.map((s) => `### ${s.name}\n${s.body}`),
   ].join('\n\n');
 }

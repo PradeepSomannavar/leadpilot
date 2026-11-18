@@ -656,7 +656,7 @@ describe('validateFlowForPublish', () => {
         expect(r.ok).toBe(false);
         if (r.ok) return;
         expect(r.errors[0]!.message).toContain('The stretch the box "r1" repeats costs 5 steps per round and it allows up to 20 rounds — reduce the rounds or remove a touch from inside the repeat.');
-        expect(r.errors[0]!.message).toContain('até 20 voltas');
+        expect(r.errors[0]!.message).toContain('The stretch the box "r1" repeats costs 5 steps per round and it allows up to 20 rounds — reduce the rounds or remove a touch from inside the repeat.');
       });
 
       it('a recusa nomeia a caixa pelo rótulo que a pessoa vê, não pelo id interno', () => {
@@ -1176,7 +1176,7 @@ describe('validateFlowForPublish — a regra precisa poder decidir', () => {
     if (r.ok) return;
     expect(r.errors).toHaveLength(1);
     expect(r.errors[0]).toMatchObject({ node_id: 'c1', code: 'empty_check_value', branch_id: 'regra-2' });
-    expect(r.errors[0]!.message).toMatch(/Regra 2/);
+    expect(r.errors[0]!.message).toMatch(/Rule 2/);
   });
 
   it('passos com texto que não é número reprova; o número digitado como texto passa', () => {

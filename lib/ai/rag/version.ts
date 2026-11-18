@@ -178,7 +178,7 @@ export async function activateVersion(params: {
     .eq("is_active", true);
 
   if (offErr) {
-    throw new Error(`activateVersion: desativar anterior falhou — ${offErr.message}`);
+    throw new Error(`activateVersion: deactivating the previous one failed — ${offErr.message}`);
   }
 
   const { error: onErr } = await admin
@@ -188,7 +188,7 @@ export async function activateVersion(params: {
     .eq("organization_id", params.organizationId);
 
   if (onErr) {
-    throw new Error(`activateVersion: ativar falhou — ${onErr.message}`);
+    throw new Error(`activateVersion: activating failed — ${onErr.message}`);
   }
 
   const { error: ptrErr } = await admin

@@ -123,11 +123,11 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   }
 
   if (Number(req.headers.get("content-length") ?? "0") > LIMITE_DO_CORPO) {
-    return fail("payload_too_large", "Aviso grande demais.", 413, { requestId });
+    return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
   const corpo = await req.text();
   if (Buffer.byteLength(corpo, "utf8") > LIMITE_DO_CORPO) {
-    return fail("payload_too_large", "Aviso grande demais.", 413, { requestId });
+    return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
 
   // Lidos por NOME: o provedor devolve os parâmetros em ordem que muda.
@@ -148,7 +148,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
     const balde = ipDoCliente(req.headers) ?? "sem-proxy";
     const taxa = await checkRateLimit(`pagamento-webhook-recusado:${balde}`, RECUSAS_POR_MINUTO, 60);
     if (!taxa.allowed) {
-      return fail("rate_limited", "Muitos avisos recusados seguidos.", 429, {
+      return fail("rate_limited", "Too many refused notifications in a row.", 429, {
         requestId,
         headers: { "Retry-After": "60" },
       });

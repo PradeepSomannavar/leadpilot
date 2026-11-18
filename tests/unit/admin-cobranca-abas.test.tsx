@@ -136,7 +136,7 @@ describe("Conexão com o Asaas (PR 3b)", () => {
     render(<ConexaoDaCobranca provedor={null} modo={null} last4={null} urlDoWebhook={VAZIA.urlDoWebhook} />);
     expect(screen.getByText(/charges the card automatically every month and accepts bank slips, but doesn't have Pix\./)).toBeTruthy();
     expect(screen.getByText(/every month the customer receives the charge and pays by Pix, bank slip or card:/)).toBeTruthy();
-    expect(screen.getByText(/Recomendado se seus clientes estão no Brasil\./)).toBeTruthy();
+    expect(screen.getByText(/Recommended if your customers are in Brazil\./)).toBeTruthy();
     expect(screen.queryByText(/recorrentes/)).toBeNull();
     await userEvent.setup().selectOptions(screen.getByLabelText("Provider"), "asaas");
     expect((screen.getByLabelText("Asaas API key") as HTMLInputElement).placeholder).toBe("$aact_hmlg_…");
@@ -180,14 +180,14 @@ describe("Visão geral com o Asaas (PR 3b)", () => {
   it("⭐ avisos recusados do Asaas dizem que o token do aviso não é o do sistema e como trocá-lo, sem a palavra 'assinatura'", () => {
     const d = { ...ASAAS, problemas: { ...VAZIA.problemas, avisosRecusados: 3 } };
     render(<VisaoGeral dados={d} checklist={montarChecklist(d)} idioma="en" agora={new Date()} />);
-    expect(screen.getByText(/^3 Asaas notifications rejected in the last 24 h:/).textContent).toContain("troque nele o token pelo novo");
+    expect(screen.getByText(/^3 Asaas notifications rejected in the last 24 h:/).textContent).toContain("Connect again on the Connection tab; if the notification was registered by hand, replace its token with the new one.");
     expect(screen.queryByText(/a assinatura não confere/)).toBeNull();
   });
 
   it("avisos sem empresa, no Asaas, lembram que a conta pode ter outras vendas (o aviso assina todos os pagamentos dela)", () => {
     const d = { ...ASAAS, problemas: { ...VAZIA.problemas, avisosComErro: 1 } };
     render(<VisaoGeral dados={d} checklist={montarChecklist(d)} idioma="en" agora={new Date()} />);
-    expect(screen.getByText(/^1 provider notification with no matching company in the last 90 days\./).textContent).toContain("outras vendas");
+    expect(screen.getByText(/^1 provider notification with no matching company in the last 90 days\./).textContent).toContain("If you use this Asaas account for other sales, these notifications are from those and can be ignored.");
   });
 
   it("controle: na Stripe, as frases de sempre", () => {

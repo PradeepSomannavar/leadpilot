@@ -107,7 +107,7 @@ const DESFECHOS: Record<string, Desfecho> = {
     frase: "The template entered Meta's review queue. Nothing to do for now.",
   },
   IN_APPEAL: {
-    rotulo: "em recurso",
+    rotulo: "under appeal",
     severity: "warn",
     frase: "The template is under appeal at Meta. It only becomes valid again when the review ends.",
   },

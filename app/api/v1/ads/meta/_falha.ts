@@ -61,7 +61,7 @@ export function respostaDeFalha(
       // conta própria, este é o lugar de voltar atrás.
       return fail(
         "ads_limite_de_chamadas",
-        "A plataforma limitou as chamadas. Espere alguns minutos e atualize de novo.",
+        "The platform limited the calls. Wait a few minutes and refresh again.",
         422,
         { requestId, details: detalhe },
       );

@@ -18,7 +18,7 @@ export async function definirAvisoDeTransferencia(ligar: boolean): Promise<{ ok:
   if (!entrada.success) return { ok: false, error: 'Invalid input.' };
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: 'Your session expired. Sign in again.' };
-  if (supportWriteError(user.support)) return { ok: false, error: 'Acesso somente leitura.' };
+  if (supportWriteError(user.support)) return { ok: false, error: 'Read-only access.' };
   const org = await resolveActiveOrg(user);
   if (!org || !podeAdministrarEmpresa(user, org)) return { ok: false, error: 'Only an administrator can change this option.' };
   if (await mfaEmDivida()) return { ok: false, error: 'Confirm the second factor to save.' };

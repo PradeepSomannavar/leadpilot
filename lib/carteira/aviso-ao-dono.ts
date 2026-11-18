@@ -145,7 +145,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .eq("assigned_to", donoId!)
     .in("status", ["pending", "in_progress"])
     .limit(1);
-  if (erroDasTarefas) return falhou(`busca de tarefa aberta falhou: ${erroDasTarefas.message}`);
+  if (erroDasTarefas) return falhou(`looking up the open task failed: ${erroDasTarefas.message}`);
 
   decisao = decidirAvisoDeCarteira({
     donoId,

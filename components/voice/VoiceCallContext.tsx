@@ -49,6 +49,6 @@ export function VoiceCallProvider({ children }: { children: ReactNode }) {
 /** Nunca fora de `VoiceCallProvider` — erro alto em vez de UI muda sem porquê. */
 export function useVoiceCall(): VoiceCallSession {
   const ctx = useContext(VoiceCallCtx);
-  if (!ctx) throw new Error("useVoiceCall precisa estar dentro de <VoiceCallProvider>");
+  if (!ctx) throw new Error("useVoiceCall must be inside <VoiceCallProvider>");
   return ctx;
 }

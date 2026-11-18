@@ -174,7 +174,7 @@ describe("editor do agente — o canal em modo de teste", () => {
     // [id]/ai-access` → 403 abaixo disso): quem não pode editar recebe o
     // caminho por escrito, não um link que quebra.
     expect(screen.queryByRole("link", { name: /Configure AI access/i })).toBeNull();
-    expect(aviso).toHaveTextContent(/peça a um administrador/i);
+    expect(aviso).toHaveTextContent(/Ask an administrator to add the test number on this channel's card in Connections\./i);
   });
 
   it("leitura do canal não medida: não acusa modo de teste", () => {

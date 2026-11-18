@@ -22,7 +22,7 @@ export function cadenciaDeExemplo(): Cadencia {
   const agora = new Date().toISOString();
   return {
     id: "exemplo-papel-e-celulose",
-    nome: "Papel e celulose — primeira abordagem",
+    nome: "Pulp and paper — first outreach",
     status: "rascunho",
     criadaEm: agora,
     atualizadaEm: agora,
@@ -56,14 +56,14 @@ export function cadenciaDeExemplo(): Cadencia {
             tipo: "email",
             assunto: "",
             corpo:
-              "{{primeiro_nome}}, retomando o e-mail acima — consegue me dizer quem cuida disso na {{segmento}}?\n\n{{vendedor}}",
+              "{{primeiro_nome}}, following up on the email above — can you tell me who handles this at {{segmento}}?\n\n{{vendedor}}",
             mesmaConversa: true,
           },
           { id: "ex-7", tipo: "espera", diasUteis: 4 },
           {
             id: "ex-8",
             tipo: "email",
-            assunto: "Encerrando por aqui",
+            assunto: "Closing here",
             corpo:
               "{{primeiro_nome}}, I don't want to flood your inbox. If it makes sense in the future, just reply to this email.\n\n{{vendedor}}",
             mesmaConversa: false,

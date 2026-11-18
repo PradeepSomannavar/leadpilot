@@ -44,7 +44,7 @@ const movimentoSchema = z.object({
    * de pontos daquele cliente.
    */
   points: z.number().int().min(-100_000).max(100_000).refine((v) => v !== 0, {
-    message: "O movimento precisa somar ou subtrair algum ponto.",
+    message: "The movement must add or subtract some points.",
   }),
   reason: z.string().min(3).max(200),
 });

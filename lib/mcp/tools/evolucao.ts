@@ -51,7 +51,7 @@ export const crmSearchKnowledge: McpToolDefinition<typeof buscarInputShape> = {
       return {
         erro: "assistente_nao_informado",
         mensagem:
-          "Cada assistente consulta o proprio acervo. Informe qual assistente deve responder.",
+          "Each assistant looks up its own library. Say which assistant should reply.",
       };
     }
 

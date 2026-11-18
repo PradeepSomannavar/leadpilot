@@ -62,7 +62,7 @@ async function rodar(admin: ReturnType<typeof createAdminClient>, requestId: str
     if (!existente) {
       const { error: inboxErr } = await admin.from("agent_inbox_items").insert({
         organization_id: org.id, kind: "proposal_acceptance_rate_drop", severity: "warn",
-        title: "A taxa de aceite de propostas caiu",
+        title: "The proposal acceptance rate dropped",
         body: `${Math.round(taxa * 100)}% of the proposals decided in the last 30 days were accepted — below the floor of ${Math.round(PISO_DE_ACEITE * 100)}%.`,
       });
       if (inboxErr) {

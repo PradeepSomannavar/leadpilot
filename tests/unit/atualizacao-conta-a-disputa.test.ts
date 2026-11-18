@@ -41,7 +41,7 @@ describe("o que a tela conta da rodada de banco", () => {
 
     expect(texto).toContain("The database was in contention with the live system:");
     expect(texto).toContain("duas passadas");
-    expect(texto).toContain("retentativa");
+    expect(texto).toContain("one retry");
   });
 
   it("mais de uma retentativa: conta o número certo de passadas e retentativas", () => {

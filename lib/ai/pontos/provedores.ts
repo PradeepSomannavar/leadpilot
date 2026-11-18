@@ -64,7 +64,7 @@ export type PaisDaSede = Exclude<PaisDoProvedor, "desconhecido" | "operador">;
  * cliente do banco para o bundle. Um mapa, dois leitores, nenhum ciclo.
  */
 export const NOME_DO_PAIS: Record<Exclude<PaisDoProvedor, "desconhecido" | "operador">, string> = {
-  US: "Estados Unidos",
+  US: "United States",
   CN: "China",
   UE: "European Union",
 };

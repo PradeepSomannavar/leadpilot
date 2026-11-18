@@ -421,7 +421,7 @@ export async function aplicarAgendasEavisar(
       resumo.falhas > 0
         ? {
             estado: "falhou",
-            motivo: `${resumo.falhas} escrita(s) recusada(s) nesta batida`,
+            motivo: `${resumo.falhas} write(s) refused in this tick`,
           }
         : { estado: "saudavel" },
       logger,

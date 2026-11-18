@@ -323,7 +323,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
     expect(texto).toContain("1.4.2");
     expect(texto).toContain("1.5.0");
     expect(texto).toContain(hora);
-    expect(texto).toMatch(/site não respondeu/);
+    expect(texto).toMatch(/, because the site didn't respond right after updating to version/);
     // O que a tela NÃO pode fazer: despejar o jargão do log em quem só quer saber o que houve.
     expect(texto).not.toMatch(/healthcheck|update\.sh|exit|rc=/);
   });
@@ -430,7 +430,7 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
     expect(screen.getByText(hora)).toBeInTheDocument();
     // O retrato antigo orienta conferir a conexão; ainda não é agente offline.
     expect(screen.queryByText(/hostgator-setup-kit\/update\.sh/)).toBeNull();
-    expect(screen.getByText(/verifique a conexão do servidor com a internet/)).toBeInTheDocument();
+    expect(screen.getByText(/If it takes a while, check the server's internet connection or ask whoever looks after it for help\./)).toBeInTheDocument();
   });
 
   it("agente offline preserva o caminho manual, mesmo com retrato velho", () => {
@@ -666,7 +666,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
 
     await screen.findByText("Couldn't start the update.", { exact: false });
     expect(
-      screen.getAllByText("Não consegui iniciar a atualização", { exact: false }),
+      screen.getAllByText("Couldn't start the update.", { exact: false }),
     ).toHaveLength(1);
     expect(irAoDesafioDeMfa).not.toHaveBeenCalled();
   });
@@ -712,6 +712,6 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     expect(texto).toContain(
       `${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`,
     );
-    expect(texto).toContain("site não respondeu");
+    expect(texto).toContain(", because the site didn't respond right after updating to version");
   });
 });

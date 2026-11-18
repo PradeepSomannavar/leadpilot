@@ -156,7 +156,7 @@ export async function credential(db: pg.Pool | pg.PoolClient, admin: SupabaseCli
   );
   const encrypted = rows[0]?.credential_encrypted;
   if (!encrypted)
-    throw new ProspectingError("Configure a chave de busca antes de extrair empresas.");
+    throw new ProspectingError("Set up the search key before extracting companies.");
   const key = await decryptWebhookSecret(admin, encrypted.toString("hex"));
   if (!key)
     throw new ProspectingError(
@@ -1219,7 +1219,7 @@ export async function activateCampaign(
     // A MESMA recusa da retomada (#4359): rascunho arquivado que inicia fica
     // invisível na lista e enviando. Desarquivar primeiro.
     if (arquivadaEm(c.config))
-      throw new ProspectingError("Desarquive a campanha antes de iniciar.", 409);
+      throw new ProspectingError("Unarchive the campaign before starting.", 409);
     if (c.status !== "draft" || c.search_status !== "succeeded")
       throw new ProspectingError(
         "Wait for the search to finish; a campaign already started should be resumed.",
@@ -1367,7 +1367,7 @@ export async function descartarDesmarcadas(pool: pg.Pool, org: string, campaignI
     ).rows[0];
     if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "draft" && c.status !== "paused")
-      throw new ProspectingError("Pause a campanha antes de excluir as desmarcadas.", 409);
+      throw new ProspectingError("Pause the campaign before deleting the unchecked ones.", 409);
     const { rows } = await db.query<{ id: string }>(DESCARTAR_DESMARCADAS_SQL, [
       org,
       campaignId,
@@ -1422,7 +1422,7 @@ export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: C
     ).rows[0];
     if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "paused" || !c.config)
-      throw new ProspectingError("Pause a campanha antes de ajustar o ritmo.", 409);
+      throw new ProspectingError("Pause the campaign before adjusting the pace.", 409);
     const changed = await db.query(AJUSTE_DE_RITMO_SQL, [
       org,
       id,
@@ -1431,7 +1431,7 @@ export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: C
     ]);
     // Alguém retomou entre o select e o update: o `where` recusou, e é isso que vale.
     if (!changed.rows.length)
-      throw new ProspectingError("Pause a campanha antes de ajustar o ritmo.", 409);
+      throw new ProspectingError("Pause the campaign before adjusting the pace.", 409);
     return {
       previous: {
         daily_limit: c.config.daily_limit ?? null,
@@ -1462,7 +1462,7 @@ export async function adjustTags(pool: pg.Pool, org: string, id: string, etiquet
     ).rows[0];
     if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "paused" || !c.config)
-      throw new ProspectingError("Pause a campanha antes de ajustar as etiquetas.", 409);
+      throw new ProspectingError("Pause the campaign before adjusting the tags.", 409);
     const changed = await db.query(AJUSTE_DE_ETIQUETAS_SQL, [
       org,
       id,
@@ -1470,7 +1470,7 @@ export async function adjustTags(pool: pg.Pool, org: string, id: string, etiquet
     ]);
     // Alguém retomou entre o select e o update: o `where` recusou, e é isso que vale.
     if (!changed.rows.length)
-      throw new ProspectingError("Pause a campanha antes de ajustar as etiquetas.", 409);
+      throw new ProspectingError("Pause the campaign before adjusting the tags.", 409);
     return {
       previous: { contact_tags: c.config.contact_tags ?? null },
       next: { contact_tags: etiquetas },

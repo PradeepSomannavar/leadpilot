@@ -9,7 +9,7 @@ export async function requireAgencia(requestId: string) {
   if (auth.user.support)
     return {
       ok: false as const,
-      response: fail("forbidden", "Encerre o acompanhamento antes de administrar clientes.", 403, {
+      response: fail("forbidden", "End the support session before managing clients.", 403, {
         requestId,
       }),
     };

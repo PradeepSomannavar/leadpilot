@@ -48,7 +48,7 @@ export const TOOLS_GOVERNANCA = declararTools([
   {
     name: "crm_set_conversation_sector",
     category: "write",
-    rotulo: "Colocar a conversa no setor",
+    rotulo: "Put the conversation in the department",
     explicacao:
       "Classifies the conversation into a support department (finance, international travel, front desk), so it's distributed to whoever handles that department. It doesn't change the owner and doesn't overwrite the department a person chose.",
     oQueToca: "Service sectors",

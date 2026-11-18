@@ -187,7 +187,7 @@ describe("o código do veto vira a causa em linguagem de quem opera", () => {
 
     expect(contradita.texto).not.toBe(semApoio.texto);
     expect(contradita.texto).toMatch(/The reply stated a fact that the reference material CONTRADICTS\./);
-    expect(contradita.texto).not.toMatch(/sem apoio/);
+    expect(contradita.texto).not.toMatch(/The reply stated a fact with no support in the reference material\./);
     expect(semApoio.texto).toMatch(/sem apoio/);
     expect(semApoio.texto).not.toMatch(/CONTRADIZ/);
   });
@@ -206,7 +206,7 @@ describe("o código do veto vira a causa em linguagem de quem opera", () => {
     const texto = motivoDoVeto("generation_failed")!.texto;
     expect(texto).not.toMatch(/provedor|chave|tempo esgotado/i);
     expect(texto).toMatch(/^Suggestion generation failed, or the conversation context could not be assembled\./);
-    expect(texto).toMatch(/contexto da conversa/);
+    expect(texto).toMatch(/Suggestion generation failed, or the conversation context could not be assembled\./);
   });
 
   it("⛔ 'o agente terminou sem propor resposta' (no_candidate) não vira erro de configuração", () => {
@@ -218,7 +218,7 @@ describe("o código do veto vira a causa em linguagem de quem opera", () => {
     const motivo = motivoDoVeto("no_candidate")!;
     expect(motivo.acionavel).toBe(true);
     expect(motivo.texto).toMatch(/it finished without proposing a reply and without any obstacle along the way\./);
-    expect(motivo.texto).toMatch(/gere de novo/);
+    expect(motivo.texto).toMatch(/If you expected one, generate it again; otherwise, there's nothing to send\./);
     expect(motivo.texto).not.toMatch(/configura|falhou|erro/i);
     // O código é contrato do motor: é o impedimento que a prévia grava quando o
     // agente não propôs resposta. Ele deixou de nascer no closure do turno

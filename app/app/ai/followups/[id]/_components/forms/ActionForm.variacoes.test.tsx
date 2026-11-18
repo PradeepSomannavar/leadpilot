@@ -32,14 +32,14 @@ describe("ActionForm — redações do passo de mensagem (#4429)", () => {
   it("mostra as redações que o passo já tem, cada uma no seu campo", () => {
     renderizar({ mode: "text", body: CORPO, variacoes: ["Primeira alternativa", "Segunda alternativa"] });
 
-    expect((screen.getByLabelText("Redação 2") as HTMLTextAreaElement).value).toBe("Primeira alternativa");
-    expect((screen.getByLabelText("Redação 3") as HTMLTextAreaElement).value).toBe("Segunda alternativa");
+    expect((screen.getByLabelText("Wording 2") as HTMLTextAreaElement).value).toBe("Primeira alternativa");
+    expect((screen.getByLabelText("Wording 3") as HTMLTextAreaElement).value).toBe("Segunda alternativa");
   });
 
   it("passo de texto único continua sem nenhuma caixa de redação", () => {
     renderizar({ mode: "text", body: CORPO });
 
-    expect(screen.queryByLabelText("Redação 2")).toBeNull();
+    expect(screen.queryByLabelText("Wording 2")).toBeNull();
     expect((screen.getByLabelText("Text sent to the contact") as HTMLTextAreaElement).value).toBe(CORPO);
   });
 
@@ -47,7 +47,7 @@ describe("ActionForm — redações do passo de mensagem (#4429)", () => {
     const onChange = renderizar({ mode: "text", body: CORPO });
 
     fireEvent.click(screen.getByRole("button", { name: "Wording" }));
-    const nova = screen.getByLabelText("Redação 2") as HTMLTextAreaElement;
+    const nova = screen.getByLabelText("Wording 2") as HTMLTextAreaElement;
     expect(nova.value).toBe("");
 
     fireEvent.change(nova, { target: { value: "  Outra forma de dizer  " } });

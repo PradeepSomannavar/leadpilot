@@ -105,7 +105,7 @@ describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
     expect(rotulos).toHaveLength(3);
     expect(rotulos[0]).toMatch(/Conversation/i);
     expect(rotulos[1]).toBe("Edit contact Web Speed");
-    expect(rotulos[2]).toBe("Excluir contato Web Speed");
+    expect(rotulos[2]).toBe("Delete contact Web Speed");
   });
 
   it("abre o EditContactDialog pré-preenchido com a linha", async () => {

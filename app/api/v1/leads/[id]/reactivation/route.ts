@@ -142,7 +142,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         // decisão em promessa, que é o que a wave inteira combate.
         next_run_at: new Date().toISOString(),
         payload: {
-          reason: "Retomada de contato autorizada por um humano",
+          reason: "Re-engagement authorized by a human",
           promise: null,
           promised_at: null,
           source: "reactivation",

@@ -103,7 +103,7 @@ function descreverBloqueio(versoes: VersaoQueBloqueia[]): string {
       n === 1
         ? "deleting the version would destroy the agent and its history"
         : "deleting the versions would destroy the agents and their history";
-    return `${abertura} ${acao} antes de excluir — ${dano}.`;
+    return `${abertura} ${acao} before deleting — ${dano}.`;
   }
 
   const quais = congeladas.slice(0, LIMITE_DE_NOMES).map(nomeDaVersao);

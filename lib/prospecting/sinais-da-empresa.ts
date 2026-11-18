@@ -136,7 +136,7 @@ export function linhaDoTelefone(dados: DadosDaFicha): string | null {
   const veredito = dados.whatsapp;
   if (!veredito) return tipo;
   const quando = dataLegivel(veredito.verificado_em);
-  return `${tipo} — ${veredito.existe ? "with WhatsApp" : "without WhatsApp"} (conferido em ${quando})`;
+  return `${tipo} — ${veredito.existe ? "with WhatsApp" : "without WhatsApp"} (checked on ${quando})`;
 }
 
 /**

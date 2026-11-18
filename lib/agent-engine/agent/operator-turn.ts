@@ -148,7 +148,7 @@ export function renderBriefingDoOperador(
   if (declaracao.intencoes.length > 0) {
     linhas.push('', 'What the person wants:');
     for (const i of declaracao.intencoes)
-      linhas.push(`- ${i.o_que} (na conversa: "${i.evidencia}")`);
+      linhas.push(`- ${i.o_que} (in the conversation: "${i.evidencia}")`);
   }
   if (promessas.length > 0) {
     linhas.push('', 'What was promised to them (it needs to exist in the system):');

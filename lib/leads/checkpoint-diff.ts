@@ -70,9 +70,9 @@ function motivo(
   if (objecoes.length === 1) partes.push(`New objection: ${objecoes[0]}`);
   else if (objecoes.length > 1) partes.push(`${objecoes.length} new objections: ${objecoes.join("; ")}`);
 
-  if (compromissos.length === 1) partes.push(`Novo compromisso: ${compromissos[0]}`);
+  if (compromissos.length === 1) partes.push(`New appointment: ${compromissos[0]}`);
   else if (compromissos.length > 1)
-    partes.push(`${compromissos.length} novos compromissos: ${compromissos.join("; ")}`);
+    partes.push(`${compromissos.length} new appointments: ${compromissos.join("; ")}`);
 
   if (mudouAcao && proximaAcao) partes.push(`Next action: ${proximaAcao}`);
   return partes.join(" · ");

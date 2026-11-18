@@ -235,7 +235,7 @@ function normalizarCamposColetados(
 function blocoDeCamposColetados(campos: ReadonlyArray<{ rotulo: string; valor: string }>): string {
   if (campos.length === 0) return "";
   return [
-    "Dados coletados automaticamente (confira antes de usar):",
+    "Data collected automatically (check before using):",
     ...campos.map((c) => `• ${c.rotulo}: ${c.valor}`),
   ].join("\n");
 }
@@ -309,7 +309,7 @@ export function montarBriefingDaPassagem(e: EntradaDoBriefing): BriefingDaPassag
     const escrito = limpo(e.motivo.texto);
     // Autoria variável (o modelo na ferramenta, uma pessoa no MCP), e não
     // confiável em nenhum dos casos: sai entre aspas, como citação.
-    if (escrito !== null) blocos.push(`Quem passou escreveu: "${escrito}"`);
+    if (escrito !== null) blocos.push(`Whoever handed it over wrote: "${escrito}"`);
   }
 
   // O bloco 2 só é impresso quando ACRESCENTA: se o título saiu da declaração,
@@ -347,7 +347,8 @@ export function montarBriefingDaPassagem(e: EntradaDoBriefing): BriefingDaPassag
     // (o adaptador `buildHandoffSummary`) ganharia uma linha que ele nunca teve,
     // e o teste de formato que hoje prova o piso passaria a provar outra coisa.
     blocos.push(
-      blocos.length === 0 ? doCheckpoint : `Contexto acumulado (segundo a IA — confira):\n${doCheckpoint}`,
+      blocos.length === 0 ? doCheckpoint : `Accumulated context (according to the AI — check it):
+${doCheckpoint}`,
     );
   }
 

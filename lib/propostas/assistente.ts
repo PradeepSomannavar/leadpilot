@@ -76,7 +76,7 @@ export function aplicarMudancas(estado: EstadoDaProposta, mudancas: readonly Mud
 
 function promptDoEstado(estado: EstadoDaProposta): string {
   const itens = estado.itens
-    .map((it) => `- [${it.id}] ${it.descricao} — qtd ${it.quantidade} × ${it.preco_unitario_cents === null ? "a definir" : `R$ ${(it.preco_unitario_cents / 100).toFixed(2)}`}, desconto R$ ${(it.desconto_cents / 100).toFixed(2)}`)
+    .map((it) => `- [${it.id}] ${it.descricao} — qty ${it.quantidade} × ${it.preco_unitario_cents === null ? "a definir" : `R$ ${(it.preco_unitario_cents / 100).toFixed(2)}`}, discount R$ ${(it.desconto_cents / 100).toFixed(2)}`)
     .join("\n");
   return [
     `Proposta atual:`,
@@ -130,7 +130,7 @@ ALWAYS call the propor_mudancas tool, even if the instruction doesn't describe a
   }
   const parsed = z.object(respostaShape).safeParse(chamada.input);
   if (!parsed.success) {
-    return { mudancas: [], nao_entendido: "O assistente devolveu um formato inesperado." };
+    return { mudancas: [], nao_entendido: "The assistant returned an unexpected format." };
   }
   return parsed.data;
 }

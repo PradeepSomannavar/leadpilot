@@ -92,7 +92,7 @@ export const KIND_LABEL = {
   // chega à tela — vira frase de gente no corpo do aviso, escrito pelo worker.
   voice_call_missed: "Someone called and no one answered",
   proposal_expired_notice: "A proposal expired without a decision",
-  proposal_acceptance_rate_drop: "A taxa de aceite de propostas caiu",
+  proposal_acceptance_rate_drop: "The proposal acceptance rate dropped",
   proposal_promised_not_created: "A promised proposal wasn't created",
   // Diz o que NÃO aconteceu do ponto de vista de quem opera — "não chegou ao
   // WhatsApp da equipe" —, e nunca "a entrega falhou": quem lê precisa entender

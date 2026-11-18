@@ -198,7 +198,7 @@ describe("POST /api/v1/conversations/[id]/pagamentos", () => {
     expect(await mensagem(await pedir())).toBe("Conversation not found.");
 
     h.leituraDaSessao = { data: { id: CONV } };
-    expect(await mensagem(await pedir({ provedor: "infinitepay", valor_cents: 15000, moeda: "USD" }))).toBe("Solicitud inválida.");
+    expect(await mensagem(await pedir({ provedor: "infinitepay", valor_cents: 15000, moeda: "USD" }))).toBe("Invalid request.");
 
     h.resultado = { ok: false, code: "internal_error", message: "Couldn't record the payment.", status: 500 };
     expect(await mensagem(await pedir())).toBe("No fue posible registrar el pago.");

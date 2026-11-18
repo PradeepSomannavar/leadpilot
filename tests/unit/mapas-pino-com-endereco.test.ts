@@ -154,7 +154,7 @@ describe("a resposta do Google vira endereço aproximado", () => {
   });
 
   it("o idioma dos nomes segue o da organização, pelo registro de idiomas", () => {
-    expect(idiomaDaConsulta("en")).toBe("es");
+    expect(idiomaDaConsulta("en")).toBe("en");
     expect(idiomaDaConsulta("es-MX")).toBe("es");
     expect(idiomaDaConsulta("pt-BR")).toBe("pt-BR");
     expect(idiomaDaConsulta(null)).toBe("pt-BR");

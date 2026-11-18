@@ -54,7 +54,7 @@ const CORPO_DO_AVISO =
 const MOTIVO_LEGIVEL: Record<MotivoDaResolucao, string> = {
   ganhou_numero: "the channel got an authorized number",
   saiu_do_modo_de_teste: "the channel left test mode",
-  canal_arquivado: "o canal foi arquivado",
+  canal_arquivado: "the channel was archived",
 };
 
 interface AvisoAberto {

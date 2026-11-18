@@ -108,7 +108,7 @@ export async function abreAvisoDeDestinoRecusado(
       .eq("title", titulo)
       .limit(1)
       .maybeSingle();
-    if (erroDaBusca) throw new Error(`busca de aviso aberto: ${erroDaBusca.message}`);
+    if (erroDaBusca) throw new Error(`looking up open notification: ${erroDaBusca.message}`);
     if (jaAberto) return;
 
     const { error: erroDoInsert } = await admin.from("agent_inbox_items").insert({

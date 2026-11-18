@@ -333,7 +333,7 @@ export async function publicarStatusDoWhatsapp(
   const sessionRef = resolveSessionRef(sessao);
   const legenda = input.legenda?.trim() ? input.legenda.trim() : undefined;
   if (legenda && legenda.length > LEGENDA_MAXIMA) {
-    throw new Error(`legenda_longa: a legenda passa de ${LEGENDA_MAXIMA} caracteres.`);
+    throw new Error(`legenda_longa: the caption is over ${LEGENDA_MAXIMA} characters.`);
   }
 
   // ── O efeito ───────────────────────────────────────────────────────────────

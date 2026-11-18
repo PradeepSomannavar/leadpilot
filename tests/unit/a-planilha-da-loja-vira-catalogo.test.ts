@@ -186,7 +186,7 @@ describe("recusa o que não dá para ler — e diz onde", () => {
     expect(r.erros[0]?.motivo).toContain("duplicate code in the spreadsheet (\"IP15\") — already on row");
     // A mensagem aponta a OUTRA linha do par: a recusada já vem no `linha`.
     expect(r.erros[0]).toMatchObject({ linha: 3 });
-    expect(r.erros[0]?.motivo).toContain("linha 2");
+    expect(r.erros[0]?.motivo).toContain("already on row 2");
   });
 });
 

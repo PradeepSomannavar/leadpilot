@@ -173,7 +173,7 @@ export function definirFerramentasRemotas(
       // O sufixo diz de ONDE o dado vem: o modelo não pode tratar preço vindo
       // do ERP como se viesse do catálogo do CRM, e o leitor do turno tem o
       // direito de saber que aquilo é consulta a outro sistema.
-      description: `${ferramenta.description ?? ferramenta.name} (servidor MCP externo)`,
+      description: `${ferramenta.description ?? ferramenta.name} (external MCP server)`,
       inputSchema: shapeDaFerramenta(ferramenta),
       category: ehLeitura ? "read" : "write",
       requiresRole: "agent",
@@ -259,7 +259,7 @@ export function definirFerramentasDoServidorDoAgente(
 
     definicoes.push({
       name: nome,
-      description: `${ferramenta.description ?? ferramenta.name} (servidor MCP externo "${servidor.nome}")`,
+      description: `${ferramenta.description ?? ferramenta.name} (external MCP server "${servidor.nome}")`,
       inputSchema: shapeDaFerramenta(ferramenta),
       category: ehLeitura ? "read" : "write",
       requiresRole: "agent",

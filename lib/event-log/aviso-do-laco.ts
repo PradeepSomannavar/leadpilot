@@ -41,7 +41,7 @@ export async function sincronizarAvisoDoLacoDeEventLog(
         .eq("kind", "other")
         .eq("title", TITULO_LACO_EVENT_LOG_DEGRADADO)
         .eq("status", "open");
-      if (error) throw new Error(`resolver aviso: ${error.message}`);
+      if (error) throw new Error(`resolve notification: ${error.message}`);
       return;
     }
 
@@ -59,7 +59,7 @@ export async function sincronizarAvisoDoLacoDeEventLog(
       .eq("kind", "other")
       .eq("title", TITULO_LACO_EVENT_LOG_DEGRADADO)
       .eq("status", "open");
-    if (erroExistentes) throw new Error(`listar avisos existentes: ${erroExistentes.message}`);
+    if (erroExistentes) throw new Error(`list existing notifications: ${erroExistentes.message}`);
 
     const jaAvisadas = new Set(
       (existentes ?? [])
@@ -80,7 +80,7 @@ export async function sincronizarAvisoDoLacoDeEventLog(
         ref_id: null,
       })),
     );
-    if (erroInsert) throw new Error(`abrir aviso: ${erroInsert.message}`);
+    if (erroInsert) throw new Error(`open notification: ${erroInsert.message}`);
   } catch (err) {
     // `warn`, e não `error`: o aviso na Central é acessório. O incidente do
     // laço já tem o seu `log.error` em `carregarDepsDoLaco`, e o gate da #604

@@ -5563,7 +5563,7 @@ async function executarTurnoDoAgente(
             ok: false,
             error: {
               code: 'internal_error',
-              message: 'erro interno no envio — encerre o turno agora.',
+              message: 'internal error while sending — end the turn now.',
             },
           };
         } finally {

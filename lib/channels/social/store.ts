@@ -153,7 +153,7 @@ export async function connectSocialInbox(
   const accounts = await listSocialAccounts(integration.key, integration.profileId);
   const account = accounts.find((a) => a._id === accountId);
   if (!account || !account.isActive)
-    throw new SocialError("Conta ausente ou desconectada neste perfil.", 422);
+    throw new SocialError("Account missing or disconnected in this profile.", 422);
   if (!inboxSupported(account.platform))
     throw new SocialError("Support for this network isn't available in the CRM yet.", 422);
   const existing = (await socialChannels(db, org)).find((c) => c.accountId === accountId);

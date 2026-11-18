@@ -148,7 +148,7 @@ describe("o e-mail de apagamento é honesto quanto ao prazo", () => {
     const t = montarAvisoArt12(aviso({ agora: new Date("2026-09-20T12:00:00Z") }));
 
     expect(t.html).toContain("<p>Fulfilled within one month of receipt (by 10/10/2026, UTC), as the law requires for erasure.</p>");
-    expect(t.text).toContain("dentro do prazo de um mês");
+    expect(t.text).toContain("Your request was fulfilled within one month of receipt (by");
   });
 
   it("fora do prazo: NÃO afirma cumprimento — diz quando o prazo terminou", () => {
@@ -160,7 +160,7 @@ describe("o e-mail de apagamento é honesto quanto ao prazo", () => {
     );
     expect(t.html).toContain("The one-month period from receipt ended on 10/10/2026, UTC; this notice follows the fulfillment of the request.");
     expect(t.text).not.toContain("dentro do prazo");
-    expect(t.text).toContain("terminou em");
+    expect(t.text).toContain("The one-month period from receipt ended on 10/10/2026, UTC; this notice follows the fulfillment of the request.");
   });
 });
 

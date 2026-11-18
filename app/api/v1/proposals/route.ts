@@ -196,7 +196,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     sourceModule: "proposals",
     sourceId: proposta.id,
     actor: { type: "user", id: authz.user.id },
-    reason: `Rascunho de proposta criado: ${input.titulo}`,
+    reason: `Proposal draft created: ${input.titulo}`,
   });
 
   void audit({

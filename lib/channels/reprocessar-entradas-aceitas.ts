@@ -398,7 +398,7 @@ export async function reprocessarEntradasAceitas(
     }
     if (!sessao) {
       // Canal apagado ou arquivado: a rota também não ingeriria. Sem aviso — foi decisão de alguém.
-      await desistir(admin, linha, r, { motivo: "replay: canal inexistente ou arquivado", tentativas });
+      await desistir(admin, linha, r, { motivo: "replay: channel nonexistent or archived", tentativas });
       continue;
     }
 

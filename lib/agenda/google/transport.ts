@@ -53,7 +53,7 @@ export class GoogleHttpError extends Error {
   ) {
     super(
       status === 412
-        ? "O evento mudou no Google. Releia antes de publicar."
+        ? "The event changed on Google. Reread it before publishing."
         : `Google HTTP ${status}`,
     );
   }
@@ -102,7 +102,7 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
     async get(calendar: string, event: string): Promise<EventoDoGoogle | null> {
       try {
         const parsed = eventSchema.parse(await request(path(calendar, event)));
-        if (parsed.id !== event) throw new Error("Google devolveu outra identidade de evento.");
+        if (parsed.id !== event) throw new Error("Google returned another event identity.");
         return parsed as EventoDoGoogle;
       } catch (e) {
         if (e instanceof GoogleHttpError && (e.status === 404 || e.status === 410)) {
@@ -139,7 +139,7 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
         );
         if (result === null) return null;
         const parsed = eventSchema.parse(result);
-        if (parsed.id !== event) throw new Error("Google devolveu outra identidade de evento.");
+        if (parsed.id !== event) throw new Error("Google returned another event identity.");
         return parsed as EventoDoGoogle;
       } catch (e) {
         if (method === "DELETE" && e instanceof GoogleHttpError && [404, 410].includes(e.status)) {

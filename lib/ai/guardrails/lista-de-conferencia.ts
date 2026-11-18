@@ -246,7 +246,7 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   },
   {
     nome: "registro_sem_efeito",
-    rotulo: "Conferir a escrita antes de afirmar registro",
+    rotulo: "Check the write before claiming it was recorded",
     oQueProtege:
       "Refuses a recording confirmation when the tool didn't confirm any write this turn. The control doesn't yet identify which item each write refers to.",
     escolha: null,

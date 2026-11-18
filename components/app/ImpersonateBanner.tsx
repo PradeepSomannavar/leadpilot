@@ -41,7 +41,7 @@ export function ImpersonateBanner({
     if (!impersonating || ended) return;
     const timer = setTimeout(
       () => {
-        transition.begin("Acompanhamento encerrado. Confirmando acesso…");
+        transition.begin("Support session ended. Confirming access…");
         window.location.assign("/support-ended");
       },
       Math.max(0, new Date(impersonating.expiresAt).getTime() - Date.now()),
@@ -52,7 +52,7 @@ export function ImpersonateBanner({
   async function handleEnd() {
     flushSync(() => {
       setBusy(true);
-      transition.begin("Encerrando acompanhamento…");
+      transition.begin("Ending support session…");
     });
     try {
       const res = await fetch(

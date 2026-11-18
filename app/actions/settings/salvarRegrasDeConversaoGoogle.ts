@@ -56,7 +56,7 @@ const entradaSchema = z
   .array(regraSchema)
   .max(200)
   .refine((lista) => new Set(lista.map((r) => r.stage_id)).size === lista.length, {
-    message: "Etapa repetida.",
+    message: "Repeated stage.",
   });
 
 export type RegraDeConversaoInput = z.input<typeof regraSchema>;

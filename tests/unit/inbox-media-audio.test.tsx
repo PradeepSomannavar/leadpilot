@@ -23,7 +23,7 @@ describe("AudioPlayer", () => {
     render(<AudioPlayer messageId="m3" isOutbound={false} />);
     expect(screen.getByRole("button", { name: /Play audio/i })).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: /Progress/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /velocidade/i })).toHaveTextContent("1x");
+    expect(screen.getByRole("button", { name: /Playback speed/i })).toHaveTextContent("1x");
   });
 
   it("alterna play/pause", async () => {
@@ -234,7 +234,7 @@ describe("áudio que o aparelho não toca", () => {
     await waitFor(() => expect(aviso).toHaveBeenCalledWith("Too many audio conversions in a row. Try again in a minute."));
     expect(screen.queryByText(/Media unavailable/i)).not.toBeInTheDocument();
 
-    const botao = await screen.findByRole("button", { name: /reproduzir/i });
+    const botao = await screen.findByRole("button", { name: /Play audio/i });
     await waitFor(() => expect(botao).not.toHaveAttribute("aria-busy", "true"));
     fireEvent.click(botao);
     expect(await screen.findByRole("button", { name: /Pause/i })).toBeInTheDocument();
@@ -294,7 +294,7 @@ describe("áudio que o aparelho não toca", () => {
     render(<AudioPlayer messageId="m3" isOutbound={false} />);
     fireEvent.click(screen.getByRole("button", { name: /Play audio/i }));
     await waitFor(() => expect(playMock()).toHaveBeenCalled());
-    expect(await screen.findByRole("button", { name: /reproduzir/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Play audio/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pause/i })).not.toBeInTheDocument();
   });
 });

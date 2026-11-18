@@ -44,7 +44,7 @@ import {
  * nome de campo (`token`) não é.
  */
 const FRASES_DA_EXIGENCIA: Record<ExigenciaDaPorta, string> = {
-  conta_autorizada: "a conta autorizada na plataforma",
+  conta_autorizada: "the account authorized on the platform",
   credencial_da_conta: "the account's credential (access token)",
 };
 

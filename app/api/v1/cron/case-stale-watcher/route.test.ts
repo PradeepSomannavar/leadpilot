@@ -216,7 +216,7 @@ describe("case-stale-watcher", () => {
     await POST(req());
 
     expect(String(cap.avisos[0]!.body)).not.toContain("This is the last automatic warning about it.");
-    expect(String(cap.avisos[1]!.body)).toContain("último aviso");
+    expect(String(cap.avisos[1]!.body)).toContain("This is the last automatic warning about it.");
   });
 
   it("rodada sem ninguém a cobrar não audita", async () => {

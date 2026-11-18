@@ -37,7 +37,7 @@ export function terminalizarApresentacaoNoTurno(
               if (terminal) {
                 return {
                   ok: false,
-                  error: { code: "catalog_presentation_terminal", message: "O turno terminou." },
+                  error: { code: "catalog_presentation_terminal", message: "The turn ended." },
                 };
               }
               if (toolName === name) {

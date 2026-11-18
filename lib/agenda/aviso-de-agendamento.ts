@@ -272,7 +272,7 @@ async function porDestino(
       desfechos.push({ alvo: d.alvo, desfecho: await avisa(d) });
     } catch (err) {
       logger.warn("[aviso-de-agendamento] envio ao grupo falhou", { causa: err instanceof Error ? err.name : "erro" });
-      desfechos.push({ alvo: d.alvo, desfecho: retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "grupo falhou") });
+      desfechos.push({ alvo: d.alvo, desfecho: retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "group failed") });
     }
   }
   return juntaDesfechos(desfechos);
@@ -638,7 +638,7 @@ export async function entrega_(
       causa: err instanceof Error ? err.name : "erro",
     });
     await deps.db.atualizaEntrega(orgId, entrega.id, { tentativas, erro_codigo: "falha_no_envio" });
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "envio recusado");
+    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
   }
 
   // ── Saiu. Daqui para baixo TUDO falha ABERTO ─────────────────────────────
@@ -666,7 +666,7 @@ export async function entrega_(
     resourceId: entrega.appointment_id ?? entrega.id,
     metadata: { entrega_id: entrega.id, evento: entrega.evento, alvo: entrega.alvo, canal: channelSessionId, tentativas },
   });
-  return { status: "ok", detail: `enviado canal=${channelSessionId} tentativas=${tentativas}` };
+  return { status: "ok", detail: `sent channel=${channelSessionId} attempts=${tentativas}` };
 }
 
 /** A falha DEFINITIVA: grava o desfecho e audita. `skipped`, nunca `error`. */

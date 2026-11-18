@@ -404,7 +404,7 @@ export async function sendNextCandidate(
         estrategia,
         soCumprimenta,
       ),
-      origem: "Pesquisa de empresas",
+      origem: "Company search",
       // NÃO é `automacao`: a pessoa não entrou em funil nenhum. O prompt do
       // ramo frio é o único que proíbe afirmar preenchimento — ver blocoDeModo.
       origemDaAbordagem: "prospeccao_fria",
@@ -590,7 +590,7 @@ export async function sendNextCandidate(
           parouEm =
             error instanceof ProspectingError
               ? error.message
-              : "A abordagem foi interrompida entre bolhas.";
+              : "The outreach was interrupted between message bubbles.";
           break;
         }
       }

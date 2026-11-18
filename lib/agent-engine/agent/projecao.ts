@@ -91,7 +91,7 @@ export interface ContextoProjetado {
 
 const ROTULO_STATUS_PROPOSTA: Record<string, string> = {
   rascunho: 'draft, not sent yet',
-  enviada: 'enviada, aguardando resposta',
+  enviada: 'sent, waiting for a reply',
   aceita: 'accepted by the customer',
   recusada: 'declined by the customer',
   vencida: 'expired without a reply',
@@ -181,7 +181,7 @@ const TRADUCAO_DE_ERRO: ReadonlyArray<{ quando: RegExp; vira: string }> = [
   },
   { quando: /not_found|does_not_exist|no_rows/i, vira: 'I couldn\'t find that record' },
   { quando: /timeout|timed_out|econnrefused|unavailable/i, vira: 'the system didn\'t respond in time' },
-  { quando: /rate_limit|too_many_requests/i, vira: 'houve tentativas demais em pouco tempo' },
+  { quando: /rate_limit|too_many_requests/i, vira: 'there were too many attempts in a short time' },
 ];
 
 /**

@@ -85,7 +85,7 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
     const texto = clausulaDeTransferenciaInternacional([]);
 
     expect(texto).toContain("With the AI turned off, no conversation data is sent to an AI provider.");
-    expect(texto).toContain("nenhum dado de conversa é enviado a provedor de inteligência artificial");
+    expect(texto).toContain("With the AI turned off, no conversation data is sent to an AI provider.");
     // Não "nada sai do servidor": a chave de Mapas manda coordenadas ao Google
     // sem IA ligada, e a Política de Privacidade declara isso.
     expect(texto).not.toContain("nada sai do servidor");

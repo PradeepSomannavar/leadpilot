@@ -214,7 +214,7 @@ export async function applySaveLeadNote(
     superseded: supersededCount,
     message:
       supersededCount > 0
-        ? `nota salva; ${supersededCount} nota(s) antiga(s) consolidada(s)/removida(s).`
+        ? `note saved; ${supersededCount} old note(s) consolidated/removed.`
         : 'note saved in the lead\'s memory.',
   };
 }

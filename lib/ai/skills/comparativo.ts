@@ -93,7 +93,7 @@ export function diffLinhas(base: string, alvo: string): { adicionadas: number; r
 const CAMPO_ARTIGO: Record<ComparativoSkill["mudou_em"][number], string> = {
   descricao: "the description",
   matcher: "the activation keywords",
-  corpo: "o procedimento (corpo)",
+  corpo: "the procedure (body)",
 };
 
 /** Junta "a descrição" + "o procedimento (corpo)" → "a descrição e o procedimento (corpo)". */

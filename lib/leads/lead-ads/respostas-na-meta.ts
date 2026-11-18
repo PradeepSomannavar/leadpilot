@@ -124,7 +124,7 @@ export async function buscarRespostasDoLead(
     return {
       ok: false,
       motivo: "tempo_esgotado",
-      detalhe: erro instanceof Error ? erro.message.slice(0, 120) : "falha de rede",
+      detalhe: erro instanceof Error ? erro.message.slice(0, 120) : "network failure",
     };
   }
 

@@ -243,7 +243,7 @@ export const scheduleWindowSchema = z
     start: z.string().regex(HHMM, "start deve ser HH:MM"),
     end: z.string().regex(HHMM, "end deve ser HH:MM"),
   })
-  .refine((w) => w.start < w.end, { message: "start deve ser antes de end" });
+  .refine((w) => w.start < w.end, { message: "start must be before end" });
 export type ScheduleWindow = z.infer<typeof scheduleWindowSchema>;
 
 /**

@@ -66,7 +66,7 @@ export const contactCreateSchema = z.object({
   email: z.string().email().optional(),
   phone_number: z
     .string()
-    .regex(PHONE_REGEX, "Telefone deve estar em formato E.164 (+5511999998888)")
+    .regex(PHONE_REGEX, "Phone must be in E.164 format (+14155550100)")
     .optional(),
   cpf: z.string().refine(isValidCpf, "invalid CPF").optional(),
   birthdate: z
@@ -416,7 +416,7 @@ export const contactsDismissDuplicateSchema = z
     contact_ids: z.array(z.string().uuid()).length(2),
   })
   .refine((v) => v.contact_ids[0]?.toLowerCase() !== v.contact_ids[1]?.toLowerCase(), {
-    message: "Os dois contatos precisam ser diferentes.",
+    message: "The two contacts must be different.",
     path: ["contact_ids"],
   });
 export type ContactsDismissDuplicateInput = z.infer<typeof contactsDismissDuplicateSchema>;

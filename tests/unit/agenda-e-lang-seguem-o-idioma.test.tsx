@@ -40,7 +40,7 @@ describe("o bloco da agenda fala o idioma de quem lê", () => {
     expect(bloco.getAttribute("aria-label")).toBe(
       "September 14 at 09:00 — I couldn't load the time slots",
     );
-    expect(bloco.getAttribute("title")).toBe("no pude cargar los horarios");
+    expect(bloco.getAttribute("title")).toBe("I couldn't load the time slots");
   });
 
   it("em português, a frase é a mesma de antes de passar por t()", () => {

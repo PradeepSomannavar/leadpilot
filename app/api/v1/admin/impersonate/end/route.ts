@@ -14,7 +14,7 @@ export async function POST() {
   const requestId = randomUUID();
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
-  if (!user) return fail("unauthenticated", "Entre novamente.", 401, { requestId });
+  if (!user) return fail("unauthenticated", "Sign in again.", 401, { requestId });
   const { data: claims } = await db.auth.getClaims();
   const sessionId = claims?.claims.session_id;
   if (!z.string().uuid().safeParse(sessionId).success) return fail("unauthenticated", "Invalid session.", 401, { requestId });

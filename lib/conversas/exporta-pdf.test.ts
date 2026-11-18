@@ -357,7 +357,7 @@ describe("conversas/exporta-pdf", () => {
   it("GET com papel errado (viewer) devolve 403 e não toca no banco", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
-      response: fail("forbidden_role", "Permissão insuficiente. Requer role >= agent.", 403, {
+      response: fail("forbidden_role", "Insufficient permission. Requires role >= agent.", 403, {
         requestId: "req-403",
       }),
     } as never);
@@ -459,7 +459,7 @@ describe("conversas/exporta-pdf", () => {
     if (!pdf.ok) return;
     const texto = await extractPdfText(pdf.buffer);
     expect(texto).toContain("page 1 of 1");
-    expect(texto).not.toContain("página 1 de 1");
+    expect(texto).not.toContain("page 1 of 1");
     expect(texto).toContain("Carlos Supervisor on 03/10/2026 12:30");
     expect(texto).not.toContain("Carlos Supervisor em");
   });
@@ -593,7 +593,7 @@ describe("conversas/exporta-pdf", () => {
     expect(texto).toContain("ATENDIMENTO MAIS RECENTE SINTETICO");
     expect(texto).toContain("AGUARDANDO ENVIO SINTETICO");
     expect(texto).not.toContain("Mensagem antiga importada 0");
-    expect(texto).toContain("esta conversa ultrapassa o limite");
+    expect(texto).toContain("this conversation exceeds the message limit per file — only the most recent ones are included in this history.");
     expect(vi.mocked(audit).mock.calls.at(-1)?.[0]).toMatchObject({
       metadata: { mensagens: LIMITE_DE_MENSAGENS },
     });

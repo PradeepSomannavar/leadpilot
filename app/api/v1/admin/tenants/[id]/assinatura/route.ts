@@ -93,7 +93,7 @@ export async function POST(req: NextRequest, rota: Rota) {
 
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) {
-    return fail("validation_failed", "Informe o plano", 400, { requestId, details: corpo.error.flatten() });
+    return fail("validation_failed", "Enter the plan", 400, { requestId, details: corpo.error.flatten() });
   }
   const org = await lerOrgDoTenant(admin, tenantId);
   if (org === "erro") return fail("internal_error", "Couldn't read the company", 500, { requestId });
@@ -132,7 +132,7 @@ export async function PATCH(req: NextRequest, rota: Rota) {
 
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) {
-    return fail("validation_failed", "Informe o plano", 400, { requestId, details: corpo.error.flatten() });
+    return fail("validation_failed", "Enter the plan", 400, { requestId, details: corpo.error.flatten() });
   }
   const r = await trocarPlanoDaOrg(admin, tenantId, corpo.data.plano_id, { origem: "dono" });
   if (!r.ok) return fail(r.code, r.message, r.status, { requestId, ...(r.details === undefined ? {} : { details: r.details }) });

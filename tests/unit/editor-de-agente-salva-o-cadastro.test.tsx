@@ -343,7 +343,7 @@ describe("editor de agente — ver as fotos que o cliente envia (9108)", () => {
     );
     const ajuda = screen.getByTestId("visao-de-foto-ajuda").textContent ?? "";
     expect(ajuda).toContain("each described photo is a paid call to an AI model with vision.");
-    expect(ajuda).toContain("não vê o que ela mostra");
+    expect(ajuda).toContain("Off, it knows a photo arrived but doesn't see what it shows, and can ask the client to describe it.");
   });
 
   it("versão de antes da 9108 (sem a coluna) abre LIGADA e salva true", async () => {

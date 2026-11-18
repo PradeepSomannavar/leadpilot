@@ -218,7 +218,7 @@ describe("skill SEM matcher — o editor abre e salva com matcher vazio (#4458)"
   it("diz na tela que ela não entra sozinha: só pelo roteiro, que puxa pelo nome", () => {
     abrir(skillSemMatcher());
     expect(screen.getByText(/Without keywords, the skill never joins the conversation on its own — it only runs when the service script pulls it by name\./i)).toBeInTheDocument();
-    expect(screen.getByText(/roteiro de atendimento a puxa pelo nome/i)).toBeInTheDocument();
+    expect(screen.getByText(/Without keywords, the skill never joins the conversation on its own — it only runs when the service script pulls it by name\./i)).toBeInTheDocument();
   });
 
   it("salvar não inventa palavra-chave: manda matcher vazio", () => {

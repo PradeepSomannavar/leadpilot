@@ -72,7 +72,7 @@ async function abrir(row: EventRow, caseId: string): Promise<HandlerResult> {
     .eq("ref_id", caseId)
     .in("status", ["open", "ack"])
     .limit(1);
-  if (erroDaBusca) return tentarDeNovo(`busca de aviso aberto falhou: ${erroDaBusca.message}`);
+  if (erroDaBusca) return tentarDeNovo(`looking up open notification failed: ${erroDaBusca.message}`);
   if ((jaAberto ?? []).length > 0) return resultado("skipped", "aviso_ja_aberto");
 
   // Idioma da organização; leitura que falha não derruba o aviso (sai em

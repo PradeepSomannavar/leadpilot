@@ -292,11 +292,11 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
   const fonteDaUrl = fonteDaPorta(fonteDoToken as unknown as Record<string, unknown>);
 
   if (Number(req.headers.get("content-length") ?? "0") > LIMITE_DO_CORPO) {
-    return fail("payload_too_large", "Aviso grande demais.", 413, { requestId });
+    return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
   const corpo = await req.text();
   if (Buffer.byteLength(corpo, "utf8") > LIMITE_DO_CORPO) {
-    return fail("payload_too_large", "Aviso grande demais.", 413, { requestId });
+    return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
 
   // ─── A PORTA: assinatura ──────────────────────────────────────────────────

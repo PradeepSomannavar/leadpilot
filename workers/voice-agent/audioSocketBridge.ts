@@ -193,7 +193,7 @@ const AGENDA_TOOLS = [
     parameters: {
       type: "object",
       properties: {
-        tipo: { type: "string", description: "o tipo de atendimento combinado." },
+        tipo: { type: "string", description: "the agreed service type." },
         hora: { type: "string", description: "the agreed time, like 14:00." },
         dias_a_frente: { type: "number", description: "how many days to look from today (default 7)." },
         dia: { type: "string", description: "specific day, in YYYY-MM-DD, only when the person names the date." },
@@ -425,7 +425,7 @@ export class AudioSocketCallBridge {
       this.outboundQueue = Buffer.alloc(0);
       return; // mais um tick de 20ms pro Asterisk tocar isto antes do hangup
     }
-    this.handleEnd("ia encerrou a chamada");
+    this.handleEnd("the AI ended the call");
   }
 
   private setupSocket() {

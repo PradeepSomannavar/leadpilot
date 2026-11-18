@@ -111,7 +111,7 @@ describe("#4438 IA › Credenciais — a tela diz que a assinatura do ChatGPT ex
     expect(aviso).toHaveTextContent(/When on, the ChatGPT subscription lets the agent reply using your company's ChatGPT account, instead of an organization API key\./i);
     // (b) que vem desligada de fábrica.
     expect(aviso, "o aviso não diz que o recurso vem desligado de fábrica").toHaveTextContent(
-      /desligad/i,
+      /off/i,
     );
     expect(aviso).toHaveTextContent(/fábrica/i);
     // (c) onde se liga.

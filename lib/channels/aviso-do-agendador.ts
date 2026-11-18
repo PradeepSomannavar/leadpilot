@@ -95,7 +95,7 @@ export async function sincronizarAvisoDoAgendador(
         .eq("title", TITULO_DO_AVISO_DO_AGENDADOR)
         .eq("status", "open")
         .limit(1);
-      if (erroLeitura) throw new Error(`ler avisos abertos: ${erroLeitura.message}`);
+      if (erroLeitura) throw new Error(`read open notifications: ${erroLeitura.message}`);
       if ((abertos ?? []).length === 0) return;
 
       const { error } = await admin
@@ -104,7 +104,7 @@ export async function sincronizarAvisoDoAgendador(
         .eq("kind", KIND_DO_AVISO)
         .eq("title", TITULO_DO_AVISO_DO_AGENDADOR)
         .eq("status", "open");
-      if (error) throw new Error(`resolver aviso: ${error.message}`);
+      if (error) throw new Error(`resolve notification: ${error.message}`);
       return;
     }
 
@@ -124,7 +124,7 @@ export async function sincronizarAvisoDoAgendador(
       .eq("kind", KIND_DO_AVISO)
       .eq("title", TITULO_DO_AVISO_DO_AGENDADOR)
       .eq("status", "open");
-    if (erroExistentes) throw new Error(`listar avisos existentes: ${erroExistentes.message}`);
+    if (erroExistentes) throw new Error(`list existing notifications: ${erroExistentes.message}`);
 
     const jaAvisadas = new Set(
       (existentes ?? [])
@@ -145,7 +145,7 @@ export async function sincronizarAvisoDoAgendador(
         ref_id: null,
       })),
     );
-    if (erroInsert) throw new Error(`abrir aviso: ${erroInsert.message}`);
+    if (erroInsert) throw new Error(`open notification: ${erroInsert.message}`);
     log.info("[channel-pause-scheduler] aviso do agendador aberto na Central", {
       organizacoes: faltantes.length,
       motivo: estado.motivo.slice(0, 300),

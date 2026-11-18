@@ -106,7 +106,7 @@ describe("tela de Notificações — o que ela afirma sobre esta instalação", 
     // Pelo kit, o par nasce na atualização, inclusive em quem já está na versão
     // mais recente (o update.sh o cria antes da saída "nada a atualizar"). Sem
     // --force: ele refaz backup, manutenção e banco, e pode voltar de versão.
-    expect(html).toMatch(/rodar a atualização da instalação/);
+    expect(html).toMatch(/To also receive it with the tab closed, whoever administers the server needs to run the installation update:/);
     expect(html).toContain("<code>bash hostgator-setup-kit/update.sh</code>");
     expect(html).not.toContain("--force");
     // Fora do kit, o comando de sempre — e o aviso de não trocar um par existente.

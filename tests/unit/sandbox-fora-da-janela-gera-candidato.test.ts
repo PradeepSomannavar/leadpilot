@@ -103,7 +103,7 @@ describe("sandbox fora da janela de envio", () => {
     // O aviso diz que em produção a mensagem NÃO sairia agora, e que nada saiu.
     const aviso = p.result.warnings[0]!.message;
     expect(aviso).toMatch(/In production this reply wouldn't go out now \(/);
-    expect(aviso).toMatch(/nenhuma mensagem foi enviada/i);
+    expect(aviso).toMatch(/The test shows the reply anyway; no message was sent\./i);
     // O modelo é informado de que nada foi enviado — candidato, não entrega.
     expect(retorno).toMatchObject({ ok: true, status: "simulated" });
     // O trace mostra a janela como NÃO aplicada ao teste, nunca como "pass".

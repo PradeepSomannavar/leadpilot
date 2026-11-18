@@ -84,7 +84,7 @@ describe("ClientePelaAgenda", () => {
     ).toBeInTheDocument();
     // Religar TIRA etiqueta, e isso tem de estar escrito antes de confirmar.
     expect(
-      screen.getByText(/quem ficou sem horário que conte perde a etiqueta que o sistema tinha posto/),
+      screen.getByText(/If the rule was already on, anyone left without an appointment that counts loses the tag the system had added\./),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));

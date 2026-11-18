@@ -105,7 +105,7 @@ export async function sincronizarAvisoDePausa(
     // para uma linha que a tela já não carrega.
     if (!linha) {
       if (!item) return "sem_mudanca";
-      return (await fechar(db, item, resolverCorpo(item, "o canal foi arquivado")))
+      return (await fechar(db, item, resolverCorpo(item, "the channel was archived")))
         ? "resolvido"
         : "falhou";
     }

@@ -212,7 +212,7 @@ export async function GET(_req: NextRequest) {
       tenant_name: (org as { display_name?: string })?.display_name ?? row.organization_id,
       message: isOverdue
         ? `LGPD request overdue on ${venceEm}`
-        : `Prazo LGPD expira em ${venceEm}`,
+        : `LGPD deadline expires on ${venceEm}`,
       link: "/admin/lgpd",
       created_at: row.created_at,
     });

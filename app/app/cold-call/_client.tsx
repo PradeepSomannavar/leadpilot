@@ -1455,7 +1455,7 @@ function useLigacao(lead: Lead | null): Ligacao {
     inicioDoRelogio = local.inicio;
     fimDoRelogio = local.fim;
     fase = local.fim ? "encerrada" : "na-linha";
-    rotulo = local.fim ? "Call ended" : "Discador aberto";
+    rotulo = local.fim ? "Call ended" : "Dialer open";
   }
 
   useEffect(() => {

@@ -343,7 +343,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
         );
       }
       const primeiro = lista[0]!;
-      const nome = primeiro.titulo || primeiro.tipo?.nome || "um compromisso";
+      const nome = primeiro.titulo || primeiro.tipo?.nome || "an appointment";
       if (lista.length === 1) {
         return duasFrases(`You have ${nome} on ${falarQuando(primeiro.quando)}.`);
       }

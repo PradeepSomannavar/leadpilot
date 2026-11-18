@@ -306,10 +306,10 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   // marcada" seria o vocabulário de UM nicho imposto aos outros quatro, que é o
   // que o `VISION.md` proíbe. Quem quiser a palavra do próprio ramo tem o
   // `vocabulary` do pipeline para isso — o rótulo padrão fica neutro.
-  appointment_scheduled: "Agendamento marcado",
-  appointment_rescheduled: "Agendamento remarcado",
-  appointment_cancelled: "Agendamento cancelado",
-  appointment_completed: "Agendamento realizado",
+  appointment_scheduled: "Appointment booked",
+  appointment_rescheduled: "Appointment rescheduled",
+  appointment_cancelled: "Appointment canceled",
+  appointment_completed: "Appointment completed",
   appointment_no_show: "Didn't show up",
   followup_cancelled: "Follow-up canceled",
   // PAUSAR NÃO É CANCELAR, e a diferença importa para quem pega o atendimento
@@ -349,22 +349,22 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   // literalmente "Voltar para a IA" como a sabotagem que deve reprovar.
   conversation_ai_paused: "Paused automation",
   voice_call: "Voice call",
-  voice_call_missed: "Chamada de voz perdida",
+  voice_call_missed: "Missed voice call",
   voice_call_unanswered: "Unanswered voice call",
   payment_confirmed: "Payment confirmed by the provider's notice",
   task_created: "Tarefa combinada",
   task_completed: "Task completed",
-  task_plan_applied: "Plano de tarefas aplicado",
+  task_plan_applied: "Task plan applied",
   // Rótulo com OBJETO e sem jargão de banco: "Mesclado" sozinho é palavra de
   // engenheiro. O que aconteceu, para quem lê a timeline do negócio, é que dois
   // cadastros da mesma pessoa viraram um — e é por isso que este negócio pode
   // ter mudado de contato sem ninguém tê-lo movido.
-  contacts_merged: "Contatos duplicados juntados",
+  contacts_merged: "Duplicate contacts merged",
   moved_from_pipeline: "Came from another pipeline",
-  proposal_drafted: "Rascunho de proposta criado",
+  proposal_drafted: "Proposal draft created",
   proposal_sent: "Sent proposal",
-  proposal_accepted: "Proposta aceita",
-  proposal_declined: "Proposta recusada",
+  proposal_accepted: "Proposal accepted",
+  proposal_declined: "Proposal declined",
   proposal_expired: "Proposal expired without a decision",
   proposal_value_changed: "Deal value updated by the proposal",
   proposal_followup_skipped: "Automatic follow-up not scheduled",
@@ -470,9 +470,9 @@ const NOME_DO_CAMPO: Record<string, string> = {
   currency: "a moeda",
   owner_user_id: "the person responsible",
   owner_agent_id: "the responsible agent",
-  expected_close_date: "a data prevista de fechamento",
+  expected_close_date: "the expected close date",
   tags: "as tags",
-  custom_fields: "os campos personalizados",
+  custom_fields: "the custom fields",
   lost_reason: "the loss reason",
   contact_id: "o contato",
 };

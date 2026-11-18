@@ -494,7 +494,7 @@ export const MODOS_DE_RAMIFICACAO: Record<ModoDeRamificacao, string> = {
  * classifica como “Interessado”", ele sugeriria o caminho PRINCIPAL — e é o
  * contrário: só se sai por aqui quando nenhuma outra saída serve.
  */
-export const FRASE_DE_OUTROS_CASOS = "nos outros casos";
+export const FRASE_DE_OUTROS_CASOS = "in the other cases";
 
 export const RAMOS_RESERVADOS_EM_FRASE: Record<RamoReservado, string> = {
   [FALLBACK_BRANCH_ID]: "caminho normal",
@@ -677,14 +677,14 @@ export const SITUACOES_DO_ACOMPANHAMENTO: Record<EnrollmentStatus, string> = {
   // Não é "pausado": ninguém a parou e ela tem hora para voltar. Quem lê a fila
   // precisa saber que este acompanhamento está vivo e só não fala agora.
   dormente: "Waiting for the follow-up date",
-  paused_handoff: "Pausado — um humano assumiu",
+  paused_handoff: "Paused — a human took over",
   // O mesmo rótulo da linha do tempo (`eventos-legiveis.ts`): os dois pararam o
   // envio, mas por razões diferentes, e a diferença é o que quem lê precisa ver.
   paused_manual: "Paused by a person",
   coletando: "Collecting script responses",
   completed: "Completed",
   cancelled: "Canceled",
-  dead: "Parou por falha",
+  dead: "Stopped due to a failure",
 };
 
 /**

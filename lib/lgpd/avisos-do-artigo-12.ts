@@ -258,7 +258,7 @@ function textoPuro(
   dentro: boolean,
 ): string {
   const prazoFmt = dataComFuso(aviso.prazoDeUmMes, aviso.fuso);
-  const cabecalho = `Pedido #${shortId} de dados pessoais, tratado por ${marca}.`;
+  const cabecalho = `Personal data request #${shortId}, handled by ${marca}.`;
   const corpo: Record<DesfechoDoPedido, string[]> = {
     apagamento: [
       "Your request to erase personal data was fulfilled: your data was irreversibly deleted — the contact, the conversation and the support history.",

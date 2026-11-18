@@ -74,7 +74,7 @@ const sentimentSchema = z.object({
     .number()
     .min(0)
     .max(1)
-    .describe("0 = muito negativo, 0.5 = neutro, 1 = muito positivo"),
+    .describe("0 = very negative, 0.5 = neutral, 1 = very positive"),
   reasoning_short: z
     .string()
     .max(280)

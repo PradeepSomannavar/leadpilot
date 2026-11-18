@@ -31,7 +31,7 @@ const corpoSchema = z
     ia_responde: z.boolean().optional(),
   })
   .refine((c) => c.enabled !== undefined || c.ia_responde !== undefined, {
-    message: "o body precisa trazer enabled ou ia_responde",
+    message: "the body must bring enabled or ia_responde",
   })
   .refine((c) => !(c.enabled !== undefined && c.ia_responde !== undefined), {
     message: "change one key at a time",

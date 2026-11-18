@@ -90,7 +90,7 @@ export async function embedQuery(cfg: EmbedConfig, query: string): Promise<numbe
     );
   } catch (err) {
     const reason = err instanceof Error ? err.name : 'fetch_failed';
-    throw new EmbedError(`embedding falhou no transporte: ${reason}`);
+    throw new EmbedError(`embedding failed in transport: ${reason}`);
   }
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 300);

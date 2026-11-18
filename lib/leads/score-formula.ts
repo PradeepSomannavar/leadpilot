@@ -109,7 +109,7 @@ const PESO_RISCO: Record<RiskBucket, number> = {
 };
 
 const FRASE_RISCO: Record<RiskBucket, string> = {
-  em_dia: "conversa em dia",
+  em_dia: "conversation up to date",
   em_voo: "AI reply on the way",
   em_risco: "no reply for longer than expected",
   critico: "no reply for a long time",
@@ -255,7 +255,7 @@ export function calculaScore(sinais: SinaisDoLead): ScoreCalculado {
   if (resto.length > 0 && pontosDoResto !== 0) {
     partes.push(
       `${pontosDoResto > 0 ? "+" : "−"}${Math.abs(pontosDoResto)} ` +
-        plural(resto.length, "outro fator", "outros fatores"),
+        plural(resto.length, "another factor", "outros fatores"),
     );
   }
 

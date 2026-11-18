@@ -271,7 +271,7 @@ function nomeCurtoDoProvedor(id: string, rotulo: string): string {
  * Unidos", que é o tipo de erro que faz o contrato parecer descuido.
  */
 const SEDE_POR_EXTENSO: Record<PaisDaSede, string> = {
-  US: "nos Estados Unidos",
+  US: "in the United States",
   CN: "na China",
   UE: "in the European Union",
 };

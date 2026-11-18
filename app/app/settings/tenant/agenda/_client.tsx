@@ -762,7 +762,7 @@ export function TiposDeAgendamentoClient({
                       onClick={() =>
                         void comErro(
                           () => apiClient.delete("/api/v1/agenda/tipos", { id: tipo.id }),
-                          "Tipo desativado.",
+                          "Type deactivated.",
                         )
                       }
                     >
@@ -787,7 +787,7 @@ export function TiposDeAgendamentoClient({
                           // resposta era 422 "Nenhum campo para alterar.". O
                           // cast era o que impedia o typecheck de acusar.
                           () => apiClient.post("/api/v1/agenda/tipos/reativar", { id: tipo.id }),
-                          "Tipo reativado.",
+                          "Type reactivated.",
                         )
                       }
                     >
@@ -876,7 +876,7 @@ export function TiposDeAgendamentoClient({
                             })()
                           : {}),
                       }),
-                    "Tipo alterado.",
+                    "Type changed.",
                   );
                   if (feito) setEditandoId(null);
                 }}

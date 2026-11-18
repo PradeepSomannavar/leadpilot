@@ -151,7 +151,7 @@ describe("ModelosDeProposta", () => {
 
     expect(await screen.findByText(/Proposals are turned off for this organization\./i)).toBeInTheDocument();
     expect(screen.queryByText("Loading…")).toBeNull();
-    expect(screen.getByRole("link", { name: /Configurações › Propostas/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Go to Settings › Proposals/ })).toBeInTheDocument();
   });
 
   it("um erro que NÃO é not_found segue mostrando o erro via showApiError, não o estado de desligado", async () => {

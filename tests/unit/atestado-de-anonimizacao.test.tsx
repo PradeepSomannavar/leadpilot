@@ -179,7 +179,7 @@ describe("o papel declara o que o pedido precisa provar", () => {
     expect(t).toContain("11111111-2222-3333-4444-555555555555");
     expect(t).toContain("were ANONYMIZED in this organization's systems,");
     expect(t).toContain("203.0.113.7");
-    expect(t).toContain("não reproduz nome, documento nem contato do titular");
+    expect(t).toContain("This document doesn't reproduce the data subject's name, document or contact — the link to the request is the reference number above.");
     expect(t).not.toContain("Maria Souza");
     expect(t).not.toMatch(/art\.|artigo|LGPD|RGPD|Lei n/i);
   });
@@ -198,7 +198,7 @@ describe("o papel declara o que o pedido precisa provar", () => {
   it("instalação sem chave exibe INTEGRIDADE, não autenticidade", () => {
     const p = papel(dados(), "A1B2-C3D4-E5F6-7890", "sha256");
     expect(p).toContain("Integrity code (SHA-256 — installation without a signing key)");
-    expect(p).toContain("não prova a origem");
+    expect(p).toContain("the code proves the declared fields weren't edited, but doesn't prove the document's origin.");
     expect(p).not.toContain("Código de autenticidade");
   });
 

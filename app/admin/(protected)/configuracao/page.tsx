@@ -49,7 +49,7 @@ const ORDEM: readonly {
     resumo: "The passwords that link the system to the program that connects WhatsApp.",
   },
   { grupo: "banco", titulo: "Database", resumo: "Where all your data lives." },
-  { grupo: "fila", titulo: "Fila de tarefas", resumo: "Controls the pace of sending." },
+  { grupo: "fila", titulo: "Task queue", resumo: "Controls the pace of sending." },
   {
     grupo: "ia",
     titulo: "Artificial intelligence",

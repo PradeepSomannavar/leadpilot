@@ -418,7 +418,7 @@ const PERFIL_PT: PerfilDoPais = {
   fusoDoSugerido: "Europe/Lisbon",
   lei: {
     nome: "RGPD",
-    numero: "Regulamento (UE) 2016/679",
+    numero: "Regulation (EU) 2016/679",
     artigo: "art. 15.º",
     // Revisada por IA em 2026-10-05, por delegação do dono (doc 88) — não é
     // parecer jurídico. Registro completo no cabeçalho deste arquivo.

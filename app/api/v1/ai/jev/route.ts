@@ -677,7 +677,7 @@ const corpoDoPatch = z
       c.origem !== undefined ||
       c.tarefa !== undefined,
     {
-      message: "informe `ligado`, `modo`, `modo_roteador`, `origem` ou `tarefa`",
+      message: "provide `ligado`, `modo`, `modo_roteador`, `origem` or `tarefa`",
     },
   );
 

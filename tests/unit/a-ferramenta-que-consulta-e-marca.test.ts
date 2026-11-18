@@ -253,7 +253,7 @@ describe("crm_find_and_book_appointment", () => {
     expect(r.marcado).toBe(true);
     expect(r.agenda_externa_nunca_lida).toBe(true);
     expect(String(r.mensagem)).toContain("The time was RESERVED for this person, and nobody else can take it — but");
-    expect(String(r.mensagem)).toContain("nunca foi sincronizada");
+    expect(String(r.mensagem)).toContain("This agent's external calendar has never been synced, so there may be appointments that don't show up here.");
     expect(String(r.mensagem)).toContain("não afirme que está confirmado");
   });
 

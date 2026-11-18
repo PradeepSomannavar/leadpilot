@@ -639,7 +639,7 @@ function compromissoComHorarioLocal(r: Record<string, unknown>): Record<string, 
 const marcarShape = {
   event_type_slug: z.string().min(1).describe("the readable identifier of the service type"),
   starts_at: z.string().datetime({ offset: true }).describe("the exact start instant, coming from `crm_find_free_slots`"),
-  contact_id: z.string().uuid().describe("quem vai ser atendido"),
+  contact_id: z.string().uuid().describe("who will be served"),
   owner_user_id: z.string().uuid().optional(),
   participant_name: z.string().trim().min(1).max(120).optional().describe("Name of the person being served, when it's different from the responsible contact. Don't make it up."),
   participants: z.array(z.string().trim().min(1).max(120)).min(1).max(20).optional().describe("People explicitly requested for the same service and time. Reserves the whole group or refuses without creating part of it."),
@@ -817,11 +817,11 @@ const consultarEMarcarShape = {
     ),
   horario: z
     .string()
-    .regex(/^\d{1,2}:\d{2}$/, "horario deve estar em HH:mm")
+    .regex(/^\d{1,2}:\d{2}$/, "horario must be in HH:mm")
     .describe(
       "the LOCAL TIME the customer asked for on the same day as the `dia` field, in HH:mm (e.g.: \"14:00\"). It's the time that appears in `quando` in the lookup — the same as the agent's clock.",
     ),
-  contact_id: z.string().uuid().describe("quem vai ser atendido"),
+  contact_id: z.string().uuid().describe("who will be served"),
   owner_user_id: z.string().uuid().optional(),
   title: z.string().min(1).max(200).optional(),
   notes: z.string().max(2000).optional(),

@@ -91,7 +91,7 @@ export function montarBlocoDePassagemDoRoteador(
 ): string {
   if (!passagem) return '';
   const nome = passagem.agenteAnteriorNome?.trim();
-  const deQuem = nome !== undefined && nome !== '' ? `o agente "${nome}"` : 'outro agente';
+  const deQuem = nome !== undefined && nome !== '' ? `o agente "${nome}"` : 'another agent';
   // #4363 — a OUTRA metade: quando o roteador tem frase de passagem ligada, o
   // cliente JÁ recebeu a mensagem antes deste turno (o turno a envia antes de
   // chamar o modelo). Dizer "ainda NÃO foi avisado" ali faria o agente novo se

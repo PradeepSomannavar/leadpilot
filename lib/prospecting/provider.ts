@@ -103,7 +103,7 @@ export async function providerRequest(key: string, path: string, body?: unknown)
       response.status === 401
         ? "Invalid search key."
         : response.status === 402
-          ? "Saldo ou limite de uso insuficiente no provedor de busca."
+          ? "Insufficient balance or usage limit at the search provider."
           : `Search unavailable (HTTP ${response.status}).`,
       502,
     );

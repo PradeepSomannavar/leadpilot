@@ -46,7 +46,7 @@ describe("describeNodeConfig — nó de condição", () => {
 
   it("no modo combinado anuncia o combinador, que é o que decide", () => {
     expect(describeNodeConfig("condition", { combinator: "and", checks: regras }, pt)).toBe("2 conditions · AND");
-    expect(describeNodeConfig("condition", { combinator: "or", checks: regras }, pt)).toBe("2 condições · OU");
+    expect(describeNodeConfig("condition", { combinator: "or", checks: regras }, pt)).toBe("2 conditions · OR");
   });
 
   it("no modo uma-saída-por-regra NÃO anuncia combinador nenhum", () => {
@@ -63,7 +63,7 @@ describe("describeNodeConfig — nó de condição", () => {
     expect(describeNodeConfig("condition", { combinator: "and", checks: [regras[0]!] }, pt)).toBe("1 condition · AND");
     expect(
       describeNodeConfig("condition", { combinator: "and", branching: "per_check", checks: [regras[0]!] }, pt),
-    ).toBe("1 regra · uma saída por regra");
+    ).toBe("1 rule · one output per rule");
   });
 });
 
@@ -90,7 +90,7 @@ describe("nenhum card fala a língua do banco", () => {
     ).toBe("2 classes · wait 15 min");
     expect(
       describeNodeConfig("ai_classify", { classes: ["a"], grace_timeout_ms: 900_000, target: "last_reply" }, pt),
-    ).toBe("1 classe · espera 15 min");
+    ).toBe("1 class · wait 15 min");
     expect(describeNodeConfig("wait", { mode: "fixed", duration_ms: 600_000 }, pt)).toBe("10 min");
   });
 
