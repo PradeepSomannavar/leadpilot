@@ -63,7 +63,7 @@ describe("o que FICA DE FORA (o ponto do 2.4)", () => {
       vazio({ objections: ["price"], rolling_summary: "cliente segue avaliando, citou concorrente" }),
     );
     expect(r.emit).toBe(false);
-    expect(r.reason).toContain("só reescreveu o resumo");
+    expect(r.reason).toContain("only rewrote the summary — doesn't change what to do next");
   });
 
   it("repetir a MESMA objeção do turno anterior não entra", () => {
@@ -119,7 +119,7 @@ describe("primeiro checkpoint", () => {
   it("sem fato novo, não entra — 'a IA começou a pensar' não é evento", () => {
     const r = diffCheckpoint(null, vazio({ rolling_summary: "primeira conversa" }));
     expect(r.emit).toBe(false);
-    expect(r.reason).toContain("primeiro checkpoint");
+    expect(r.reason).toContain("first checkpoint without a commitment, objection, or next action");
   });
 });
 

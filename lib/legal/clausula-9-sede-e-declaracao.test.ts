@@ -200,7 +200,7 @@ describe("cláusula 9 — quem declarou aparece com fonte e data", () => {
     // declaração da DeepSeek foi consultada em 12/11/2026. Trocar uma pela
     // outra é o jeito elegante de inventar uma data no contrato.
     const texto = clausulaDeTransferenciaInternacional(["deepseek"]);
-    expect(texto).toContain("consultada em 12/11/2026");
+    expect(texto).toContain("— provider's declaration, consulted on 12/11/2026)");
     expect(texto).not.toContain("13/11/2026");
   });
 });

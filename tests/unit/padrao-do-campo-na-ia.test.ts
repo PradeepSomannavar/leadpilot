@@ -187,7 +187,7 @@ describe("a IA não grava fora do padrão — mesmo com a conferência desligada
     expect(resultado.recusados[0]).toMatchObject({ campo: "idades", motivo: "fora_do_padrao" });
     // A frase que o modelo recebe é a DO CAMPO, e manda perguntar de novo.
     expect(resultado.recusados[0]?.mensagem).toContain(MENSAGEM_DO_CAMPO);
-    expect(resultado.recusados[0]?.mensagem).toContain("pergunt");
+    expect(resultado.recusados[0]?.mensagem).toContain("ask the person again, quoting the instruction above, and only save what they answer.");
     // Régua determinística: nenhum centavo de Jev gasto para chegar aqui.
     expect(jev).not.toHaveBeenCalled();
   });

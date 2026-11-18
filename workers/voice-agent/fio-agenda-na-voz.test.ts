@@ -279,7 +279,7 @@ describe("(c) confirmar sem preparo", () => {
     chamarTool("confirmar_agendamento", "call-c", { id: "prep-99" });
     const output = await outputDe("call-c");
 
-    expect(output).toMatch(/nada foi marcado/i);
+    expect(output).toMatch(/I don't have anything prepared with that code, and nothing was booked\./i);
     expect(agenda.executar).not.toHaveBeenCalled();
     expect(agenda.preparar).not.toHaveBeenCalled();
   });
@@ -306,7 +306,7 @@ describe("(d) preparar e confirmar", () => {
     // Preparar NÃO escreve.
     expect(agenda.executar).not.toHaveBeenCalled();
     expect(preparo).toContain("Consulta inicial, segunda-feira, 10 novembro, at 14 horas.");
-    expect(preparo).toMatch(/pergunte se pode confirmar/i);
+    expect(preparo).toMatch(/ Read this to the person and ask whether you can confirm; if they say yes, call "confirmar_agendamento" with the code prep-1 — don't say the code out loud\./i);
 
     const codigo = /prep-\d+/.exec(preparo)?.[0];
     expect(codigo).toBeTruthy();
@@ -340,7 +340,7 @@ describe("(d) preparar e confirmar", () => {
     const segunda = await outputDe("call-r");
 
     expect(agenda.executar).toHaveBeenCalledTimes(1);
-    expect(segunda).toMatch(/nada foi marcado/i);
+    expect(segunda).toMatch(/I don't have anything prepared with that code, and nothing was booked\./i);
   });
 });
 
@@ -421,7 +421,7 @@ describe("(g) sem o sim da pessoa, nada é gravado", () => {
     chamarTool("confirmar_agendamento", "call-q", { id: codigo });
     const semResposta = await outputDe("call-q");
 
-    expect(semResposta).toMatch(/nada foi marcado/i);
+    expect(semResposta).toMatch(/Nothing was booked:/i);
     expect(agenda.executar).not.toHaveBeenCalled();
 
     falaDoCliente(); // "pode, sim"

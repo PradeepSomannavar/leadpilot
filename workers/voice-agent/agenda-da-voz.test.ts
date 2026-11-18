@@ -220,7 +220,7 @@ describe("(d) preparar não escreve, confirmar marca", () => {
       starts_at: INICIO,
     });
 
-    expect(fala).toContain("equipe confirma");
+    expect(fala).toContain("The time is reserved and the team will confirm.");
     expect(fala.toLowerCase()).not.toContain("está marcado");
   });
 
@@ -231,7 +231,7 @@ describe("(d) preparar não escreve, confirmar marca", () => {
 
     expect("recusa" in preparo).toBe(true);
     if (!("recusa" in preparo)) return;
-    expect(preparo.recusa).toContain("não identifiquei seu cadastro");
+    expect(preparo.recusa).toContain("I can't book through this call because I didn't identify your profile.");
     expect(chamadas.horarios).not.toHaveBeenCalled();
     expect(chamadas.marcar).not.toHaveBeenCalled();
   });
@@ -243,7 +243,7 @@ describe("(d) preparar não escreve, confirmar marca", () => {
 
     expect("recusa" in preparo).toBe(true);
     if (!("recusa" in preparo)) return;
-    expect(preparo.recusa).toContain("Não tem vaga nesse horário");
+    expect(preparo.recusa).toContain("There's no opening at that time.");
     expect(preparo.recusa).toContain("segunda-feira, 7 de janeiro");
     expect(chamadas.marcar).not.toHaveBeenCalled();
   });
@@ -305,7 +305,7 @@ describe("(g) remarcar com mais de um compromisso", () => {
 
     expect("recusa" in preparo).toBe(true);
     if (!("recusa" in preparo)) return;
-    expect(preparo.recusa).toContain("mais de um compromisso");
+    expect(preparo.recusa).toContain("You have more than one appointment booked, and through this call I can only reschedule when there's one.");
     expect(chamadas.horarios).not.toHaveBeenCalled();
     expect(chamadas.remarcar).not.toHaveBeenCalled();
   });

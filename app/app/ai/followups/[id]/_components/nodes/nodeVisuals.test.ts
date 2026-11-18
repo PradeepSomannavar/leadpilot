@@ -45,7 +45,7 @@ describe("describeNodeConfig — nó de condição", () => {
   ];
 
   it("no modo combinado anuncia o combinador, que é o que decide", () => {
-    expect(describeNodeConfig("condition", { combinator: "and", checks: regras }, pt)).toBe("2 condições · E");
+    expect(describeNodeConfig("condition", { combinator: "and", checks: regras }, pt)).toBe("2 conditions · AND");
     expect(describeNodeConfig("condition", { combinator: "or", checks: regras }, pt)).toBe("2 condições · OU");
   });
 
@@ -55,12 +55,12 @@ describe("describeNodeConfig — nó de condição", () => {
       branching: "per_check",
       checks: regras,
     }, pt);
-    expect(texto).toBe("2 regras · uma saída por regra");
+    expect(texto).toBe("2 rules · one output per rule");
     expect(texto).not.toMatch(/\bE\b|\bOU\b/);
   });
 
   it("uma regra só não vira '1 regras' — o plural é de quem lê, não do código", () => {
-    expect(describeNodeConfig("condition", { combinator: "and", checks: [regras[0]!] }, pt)).toBe("1 condição · E");
+    expect(describeNodeConfig("condition", { combinator: "and", checks: [regras[0]!] }, pt)).toBe("1 condition · AND");
     expect(
       describeNodeConfig("condition", { combinator: "and", branching: "per_check", checks: [regras[0]!] }, pt),
     ).toBe("1 regra · uma saída por regra");
@@ -87,7 +87,7 @@ describe("nenhum card fala a língua do banco", () => {
   it("o tempo de espera aparece com a mesma forma do card de espera: '15 min'", () => {
     expect(
       describeNodeConfig("ai_classify", { classes: ["a", "b"], grace_timeout_ms: 900_000, target: "last_reply" }, pt),
-    ).toBe("2 classes · espera 15 min");
+    ).toBe("2 classes · wait 15 min");
     expect(
       describeNodeConfig("ai_classify", { classes: ["a"], grace_timeout_ms: 900_000, target: "last_reply" }, pt),
     ).toBe("1 classe · espera 15 min");

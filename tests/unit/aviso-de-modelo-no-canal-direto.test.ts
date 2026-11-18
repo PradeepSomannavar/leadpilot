@@ -186,7 +186,7 @@ describe("o texto do aviso", () => {
     expect(a?.title).toContain("boas_vindas");
     expect(a?.title).toContain("pt_BR");
     expect(a?.title).toContain("aprovado");
-    expect(a?.body).toContain("Conexões › Modelos");
+    expect(a?.body).toContain("Check it in Connections › Templates.");
   });
 
   it("reprovado é CRÍTICO — a campanha que dependia dele não sai", () => {
@@ -210,7 +210,7 @@ describe("o texto do aviso", () => {
       event: "REJECTED",
       reason: "PROMOTIONAL",
     });
-    expect(a?.body).toContain("promoção");
+    expect(a?.body).toContain("The text looks like a promotion, and the chosen category doesn't allow promotional content.");
     expect(a?.body).not.toContain("PROMOTIONAL");
     expect(a?.body).not.toMatch(/promotional/i);
   });
@@ -223,7 +223,7 @@ describe("o texto do aviso", () => {
         event: "REJECTED",
         reason,
       });
-      expect(a?.body).toContain("não detalhou o motivo");
+      expect(a?.body).toContain("Meta didn't detail the reason.");
       expect(a?.body).not.toContain(reason);
     }
     expect(motivoLegivel("NONE")).toBeNull();
@@ -310,7 +310,7 @@ describe("o aviso na Central, pelo webhook do canal oficial direto", () => {
       rejected_reason: "INCORRECT_CATEGORY",
     });
     const corpo = banco.avisos[0]?.body ?? "";
-    expect(corpo).toContain("categoria");
+    expect(corpo).toContain("The template's category doesn't match the text's content.");
     expect(corpo).not.toContain("INCORRECT_CATEGORY");
     expect(banco.avisos[0]?.severity).toBe("critical");
   });

@@ -40,7 +40,7 @@ describe("motivoDaFalhaDaMensagem: a recusa do modelo diz a causa", () => {
 
   it("código numérico da plataforma com frase própria: a frase em português, não o título", () => {
     expect(motivo("131049", "This message was not delivered to maintain healthy ecosystem engagement."))
-      .toMatch(/^O WhatsApp limitou quantas promoções/);
+      .toMatch(/^WhatsApp limited how many promotions this person receives\./);
   });
 });
 
@@ -67,8 +67,8 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
   });
 
   it.each([
-    ["template_missing: promo (pt_BR) isn't in the mirror", /^Este modelo não está na lista de modelos do número/],
-    ["template_stale: promo changed at Meta since it was configured", /^O modelo mudou na plataforma depois de configurado/],
+    ["template_missing: promo (pt_BR) isn't in the mirror", /^This template isn't in the number's template list\./],
+    ["template_stale: promo changed at Meta since it was configured", /^The template changed on the platform after it was configured\./],
   ])("conferência contra o espelho: %s tem frase própria", (texto, frase) => {
     const m = motivo("meta_error", texto);
     expect(m).toMatch(frase);
@@ -133,7 +133,7 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
 describe("motivoDaFalhaDaMensagem: o texto cru do canal não aparece", () => {
   it("código com frase própria: a frase, não o texto do transporte", () => {
     const m = motivo("channel_session_not_working", "fetch failed http://servico-interno:3000/api/sendText");
-    expect(m).toContain("O número escolhido não está conectado no momento.");
+    expect(m).toContain("The chosen number isn't connected right now.");
   });
 
   it.each([

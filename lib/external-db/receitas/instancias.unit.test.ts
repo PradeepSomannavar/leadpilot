@@ -65,7 +65,7 @@ describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
       esconder: { meta_key: "status_imovel", valores: [] },
     });
     expect(Object.keys(ocultar)).toContain("esconder.valores");
-    expect(ocultar["esconder.valores"]?.[0]).toContain("pelo menos um valor");
+    expect(ocultar["esconder.valores"]?.[0]).toContain("Write at least one value to hide.");
   });
 
   it("a chave repetida vem em campos.0.chave (e o caminho diz qual linha)", () => {
@@ -78,7 +78,7 @@ describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
     });
 
     expect(Object.keys(motivos)).toContain("campos.1.chave");
-    expect(motivos["campos.1.chave"]?.[0]).toContain("chave só");
+    expect(motivos["campos.1.chave"]?.[0]).toContain("Each piece of data has only one key.");
   });
 
   it("a chave reservada vem em campos.0.chave", () => {
@@ -90,7 +90,7 @@ describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
     });
 
     expect(Object.keys(motivos)).toContain("campos.0.chave");
-    expect(motivos["campos.0.chave"]?.[0]).toContain("reservada");
+    expect(motivos["campos.0.chave"]?.[0]).toContain("This key is reserved:");
   });
 
   it("o filtro que não cabe no tipo vem em campos.0.filtro", () => {
@@ -102,13 +102,13 @@ describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
     });
 
     expect(Object.keys(motivos)).toContain("campos.0.filtro");
-    expect(motivos["campos.0.filtro"]?.[0]).toContain("texto");
+    expect(motivos["campos.0.filtro"]?.[0]).toContain("The content filter only applies to a text field.");
   });
 
   it("sem campos vem em campos, e o tipo de post vazio vem em post_type", () => {
     const semCampos = motivosDe({ ...FIXOS_OK, campos: [] });
     expect(Object.keys(semCampos)).toContain("campos");
-    expect(semCampos["campos"]?.[0]).toContain("pelo menos um campo");
+    expect(semCampos["campos"]?.[0]).toContain("Map at least one site field.");
 
     const semTipo = motivosDe({ ...FIXOS_OK, post_type: "" });
     expect(Object.keys(semTipo)).toContain("post_type");

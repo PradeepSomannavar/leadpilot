@@ -149,7 +149,7 @@ describe("canal-mudo-watcher", () => {
 
     expect(corpo.data.resolvidos).toBe(1);
     expect(cap.resolucoes[0]!.patch.status).toBe("resolved");
-    expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/ganhou número autorizado/);
+    expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/the channel got an authorized number/);
     // O filtro por `status=open` é a trava contra duas rodadas simultâneas.
     expect(cap.resolucoes[0]!.filtros).toContainEqual(["status", "open"]);
   });
@@ -163,7 +163,7 @@ describe("canal-mudo-watcher", () => {
     await GET(req());
 
     expect(cap.resolucoes).toHaveLength(1);
-    expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/saiu do modo de teste/);
+    expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/the channel left test mode/);
   });
 
   it("aviso de canal que sumiu da varredura (arquivado) também fecha", async () => {

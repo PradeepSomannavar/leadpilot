@@ -96,7 +96,7 @@ describe("mensagemDeErro — extrai o motivo do objeto que o `String()` apagava"
     expect(instrucao.length).toBeGreaterThan(200);
     const texto = mensagemDeErro(new Error(instrucao));
     expect(texto).toBe(instrucao);
-    expect(texto).toContain("Agente de IA › Provedores");
+    expect(texto).toContain("the AI address set for this company is only used with its own key, and it has no key saved for this provider — the installation's key isn't sent to an address chosen by the company; add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider");
   });
 
   it("o `limite` trunca sem reintroduzir o defeito", () => {

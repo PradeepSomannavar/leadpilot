@@ -66,7 +66,7 @@ describe("o pedido", () => {
     // Sem isto o modelo devolve o exemplo de volta, e toda clínica do mundo
     // termina com o mesmo quadro.
     const { prompt } = pedidoDeSugestao(CTX, escolherPacotePorTexto("clínica"));
-    expect(prompt).toMatch(/não copie/i);
+    expect(prompt).toMatch(/Format example \(it's from another business — don't copy the names, adapt them to "/i);
   });
 
   it("proíbe explicitamente a língua de manual de vendas", () => {

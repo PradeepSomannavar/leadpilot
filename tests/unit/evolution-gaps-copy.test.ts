@@ -20,7 +20,7 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
     const t = boaNoticia(0, 12, 3);
     expect(t).not.toContain("toda pergunta encontrou resposta");
     expect(t).toContain("every conversation found where to go");
-    expect(t).toContain("todo passo do atendimento tem uma etapa do funil");
+    expect(t).toContain("every step of the conversation has a pipeline stage that receives it");
     expect(t).toContain("nobody looked up your knowledge base");
   });
 
@@ -41,7 +41,7 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
 
   it("sem evidência nenhuma, abre pelo motivo e não pela boa notícia", () => {
     const t = boaNoticia(0, 0, 0);
-    expect(t).toContain("Ainda não dá para dizer se algo está travando");
+    expect(t).toContain("It's not possible to say yet whether anything is stuck:");
     expect(t).not.toContain("Nada travando");
     expect(t).not.toContain("toda pergunta encontrou resposta");
     expect(t).not.toContain("every conversation found where to go");
@@ -50,7 +50,7 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
 
   it("com as três evidências, afirma tudo e sem ressalva", () => {
     const t = boaNoticia(30, 12, 3);
-    expect(t).toContain("Nada travando neste período");
+    expect(t).toContain("Nothing stuck in this period:");
     expect(t).toContain("toda pergunta encontrou resposta");
     expect(t).toContain("every conversation found where to go");
     expect(t).toContain("todo passo do atendimento tem uma etapa do funil");
@@ -133,13 +133,13 @@ describe("descricaoResultado — 'houve atendimento' é mensagem recebida, não 
     // rodou. Se o custo voltar ao guarda, a ressalva some justamente no período
     // em que ela é necessária — e este teste fica vermelho.
     const t = descricaoResultado({ ...base, cost_cents: 1200, handoff_rate: 0.5 });
-    expect(t).toContain("Não houve atendimento neste período");
+    expect(t).toContain("There was no activity in this period, so the zeros below mean \"nothing happened,\" not \"it went badly.\" Change the dates above to a period with activity.");
   });
 
   it("uma mensagem recebida já basta para a descrição normal", () => {
     const t = descricaoResultado({ ...base, messages_received: 1 });
     expect(t).not.toContain("Não houve atendimento");
-    expect(t).toContain("compare com o mês anterior");
+    expect(t).toContain("To see if it improved, change the dates above and compare with the previous month.");
   });
 });
 
@@ -187,6 +187,6 @@ describe("taxaDeAjuda — o zero tem que ser zero de verdade", () => {
   });
 
   it("acima de 0,1 mostra o número", () => {
-    expect(taxaDeAjuda(0.059)).toBe("5,9 a cada 100");
+    expect(taxaDeAjuda(0.059)).toBe("5,9 per 100");
   });
 });

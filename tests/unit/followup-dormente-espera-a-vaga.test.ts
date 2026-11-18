@@ -331,7 +331,7 @@ describe("a dormente acorda e encontra outro fluxo no contato", () => {
     const aviso = l.avisos.mock.calls[0]![0];
     expect(aviso.title).toBe("A scheduled follow-up couldn't be sent");
     expect(aviso.body).toContain("Prospecção · abordagem por IA");
-    expect(aviso.body).toContain("esperou 7 dias");
+    expect(aviso.body).toContain("The flow \"Prospecção · abordagem por IA\" waited 7 days for this contact's other follow-up to finish, and the sending was canceled (enrollment");
     expect(aviso.body).toContain("enrollment enr-1");
     expect(aviso.body).toContain("Fale com o contato por outro caminho");
 

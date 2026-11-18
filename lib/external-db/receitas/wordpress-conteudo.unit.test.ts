@@ -299,7 +299,7 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
       } catch (err) {
         mensagem = (err as Error).message;
       }
-      expect(mensagem).toContain("filtros disponíveis:");
+      expect(mensagem).toContain("available filters:");
       expect(mensagem).toContain("ano (Ano, mínimo)");
       expect(mensagem).toContain("marca (Marca, contém)");
     });
@@ -627,7 +627,7 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
 
   describe("a chave gerada do rótulo", () => {
     it("tira o acento, baixa e troca o espaço por underscore", () => {
-      expect(chaveDoRotulo("Selling price")).toBe("preco_de_venda");
+      expect(chaveDoRotulo("Selling price")).toBe("selling_price");
       expect(chaveDoRotulo("Area")).toBe("area");
       expect(chaveDoRotulo("Quilometragem")).toBe("quilometragem");
     });

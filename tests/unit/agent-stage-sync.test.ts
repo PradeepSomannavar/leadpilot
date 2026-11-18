@@ -92,7 +92,7 @@ describe("resolveDestinoDoAgente", () => {
     const r = razaoDaMudancaPeloAgente("Avaliação", "qualifying");
     expect(r).toContain("Avaliação");
     expect(r).toContain("qualifying");
-    expect(r).toContain("assistente");
+    expect(r).toContain("Moved to Avaliação by the assistant (conversation step \"");
   });
 });
 

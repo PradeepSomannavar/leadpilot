@@ -350,8 +350,8 @@ export function buildState(args: {
     history_token_window: version?.history_token_window ?? 8_000,
     handoff_keywords: version?.handoff_keywords ?? [
       "talk to a human",
-      "atendente",
-      "pessoa real",
+      "human agent",
+      "real person",
     ],
     handoff_tool_enabled: version?.handoff_tool_enabled ?? true,
     handoff_legal_enabled: version?.handoff_legal_enabled ?? true,

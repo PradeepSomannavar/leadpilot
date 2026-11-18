@@ -171,7 +171,7 @@ describe("catálogo maior que o teto do servidor", () => {
     const r = await buscar(db, "coisa que nao existe em lugar nenhum");
 
     expect(r.produtos).toEqual([]);
-    expect(String(r.mensagem)).toMatch(/não há nada com esse nome no catálogo/i);
+    expect(String(r.mensagem)).toMatch(/there's nothing with that name in the store's catalog\./i);
   });
 
   it("a varredura tem teto declarado — não puxa catálogo de 200 mil linhas para a memória", async () => {
@@ -225,7 +225,7 @@ describe("o count ausente não pode virar 'varri o catálogo inteiro'", () => {
     const db = fakeDb(2500, 1000, true);
     const r = await buscar(db, "produto que nao existe em lugar nenhum");
     expect(r.produtos).toHaveLength(0);
-    expect(r.mensagem ?? "").toMatch(/não há nada com esse nome/i);
+    expect(r.mensagem ?? "").toMatch(/there's nothing with that name in the store's catalog\./i);
   });
 
   it("⭐ sem count, o TAMANHO do catálogo também não é afirmado — nada de 'tem null'", async () => {

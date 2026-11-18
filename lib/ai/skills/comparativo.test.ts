@@ -23,7 +23,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
       { description: "Objeção de frete v2.", body: "X", matcher: { any_keywords: ["frete"] } },
     );
     expect(r.mudou_em).toEqual(["descricao"]);
-    expect(r.resumo).toBe("Only a descrição changed");
+    expect(r.resumo).toBe("Only the description changed");
   });
 
   it("palavra-chave adicionada e removida → matcher_mudou com os nomes exatos", () => {
@@ -64,7 +64,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
       },
     );
     expect(r.mudou_em).toEqual(["descricao", "matcher", "corpo"]);
-    expect(r.resumo).toBe("Mudou a descrição, as palavras-chave de ativação e o procedimento (corpo)");
+    expect(r.resumo).toBe("Mudou the description, the activation keywords e o procedimento (corpo)");
   });
 
   it("duas linhas adicionadas e uma removida no meio do corpo", () => {

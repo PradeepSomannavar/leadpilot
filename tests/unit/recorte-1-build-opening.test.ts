@@ -86,14 +86,14 @@ describe("a abertura continua montando o que ela montava", () => {
 
   it("o ritual volta com checkpoint, resumo acumulado e estado do funil", () => {
     const t = turno.ritualBlocks(null, null, contexto, "sem notas", false).join("\n");
-    expect(t).toContain("Checkpoint anterior");
+    expect(t).toContain("## Previous checkpoint — written BEFORE the customer's last message");
     expect(t).toContain("Resumo acumulado da conversa");
     expect(t).toContain("Estado do funil");
   });
 
   it("sem texto na mensagem atual, a abertura não promete fonte prioritária", () => {
     const abertura = turno.buildOpeningMessage(null, null, contexto, "sem notas");
-    expect(abertura).toContain("Novo turno de atendimento");
+    expect(abertura).toContain("New support turn:");
     expect(abertura).toContain("## The customer's current message");
     expect(abertura).toContain("Não há texto utilizável");
     expect(abertura).not.toContain("## The customer's current message — priority source");

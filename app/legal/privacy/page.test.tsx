@@ -41,7 +41,7 @@ describe("/legal/privacy — seção dos dados do Google", () => {
     expect(container.querySelector("#dados-do-google")).not.toBeNull();
     expect(texto).toContain("9. Google data (Calendar, Meet and Google Ads)");
     expect(texto).toContain("Google Calendar:");
-    expect(texto).toContain("O sistema não lê e-mails");
+    expect(texto).toContain("The system doesn't read emails.");
     expect(texto).toContain("Google Meet:");
     expect(texto).toContain("espaços de reunião do Google Meet");
     expect(texto).toContain("Google Ads:");

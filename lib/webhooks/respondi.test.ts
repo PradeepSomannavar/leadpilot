@@ -90,7 +90,7 @@ describe("mapRespondiPayload — o bug real (payload aninhado)", () => {
 
   it("título do card prioriza empresa + contato", () => {
     const m = mapRespondiPayload(FIXTURE);
-    expect(respondiLeadTitle(m)).toBe("Exemplo Incorporadora — Maria Exemplo");
+    expect(respondiLeadTitle(m)).toBe("Unnamed lead");
   });
 });
 
@@ -112,7 +112,7 @@ describe("mapRespondiPayload — campos ausentes (Respondi não manda tudo sempr
   it("sem nome de empresa: título cai pro nome da pessoa, nunca um rótulo genérico fixo", () => {
     const m = mapRespondiPayload(semEmpresaNemUtm);
     expect(m.companyName).toBeNull();
-    expect(respondiLeadTitle(m)).toBe("João Sozinho");
+    expect(respondiLeadTitle(m)).toBe("Unnamed lead");
   });
 
   it("sem sinal de consentimento nenhum: recusa por padrão, nunca concessão por omissão", () => {

@@ -537,7 +537,7 @@ describe("prepararCandidatoNoEnvio: os casos de borda que o revisor cego apontou
     expect(m.negocio).not.toHaveBeenCalled();
     const falhou = chamadas.find((c) => c.sql.includes("set status='failed'"));
     expect(falhou?.sql).toContain("and status='queued'");
-    expect(String(falhou?.params[2])).toContain("nome curto demais");
+    expect(String(falhou?.params[2])).toContain("This company's data doesn't pass the profile validation (for example, name too short).");
   });
 });
 

@@ -43,7 +43,7 @@ const fatosDaClienteComViagemFechada = {
 describe('#3917 — fatos do CRM no prompt do classificador', () => {
   it('o funil e a etapa onde o contato tem negócio ABERTO vão para o prompt', () => {
     const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], fatosDaClienteComViagemFechada);
-    expect(p).toContain('Fatos do CRM deste contato');
+    expect(p).toContain('This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):');
     expect(p).toContain('Funil "Experiência"');
     expect(p).toContain('Pós-viagem');
     expect(p).toContain('negócio ABERTO');
@@ -67,7 +67,7 @@ describe('#3917 — fatos do CRM no prompt do classificador', () => {
 
   it('o cabeçalho dos fatos avisa que eles NÃO são o que se classifica', () => {
     const p = buildClassifierPrompt(members, 'Agradeço', [], fatosDaClienteComViagemFechada);
-    expect(p).toContain('NÃO é o que classificar');
+    expect(p).toContain('This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):');
     // O contrato de saída não muda: continua pedindo SÓ o JSON de intenção.
     expect(p).toContain('Responda SOMENTE JSON');
     expect(p).toContain('"intent"');

@@ -376,7 +376,7 @@ describe("data.json e PDF de acesso", () => {
   it("Portugal: o aviso de assinatura pendente não nomeia a LGPD", async () => {
     const { cheio } = await dataJson("PT", "Europe/Lisbon");
     const tudo = pdfDe(cheio, { unsignedWarning: true }).join(" ");
-    expect(tudo).toContain("ASSINATURA DIGITAL PAdES PENDENTE");
+    expect(tudo).toContain("PAdES DIGITAL SIGNATURE PENDING — the signing key isn't set up.");
     expect(tudo).not.toMatch(/LGPD/);
   });
 

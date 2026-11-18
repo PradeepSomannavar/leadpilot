@@ -107,7 +107,7 @@ describe("montarBlocoDeOrigem com o anúncio do clique mais recente", () => {
     const organico = { ...ORIGEM, source: "whatsapp", title: null, body: null, ad_id: null };
     const bloco = montarBlocoDeOrigem(organico, AGORA, RECENTE);
     expect(bloco).toContain("Ventilador de mesa silencioso");
-    expect(bloco).toContain("Use este bloco só para identificar a campanha");
+    expect(bloco).toContain("Use this block only to identify the campaign:");
   });
 
   it("clique mais recente velho demais ⇒ fica de fora", () => {

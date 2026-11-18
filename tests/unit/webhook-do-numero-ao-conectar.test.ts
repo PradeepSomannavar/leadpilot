@@ -397,7 +397,7 @@ describe("registrarWebhookDaSessao — o desfecho gravado na sessão", () => {
     });
 
     expect(chamadas).toHaveLength(0);
-    expect(desfecho.erro).toContain("decifrada");
+    expect(desfecho.erro).toContain("the channel's credential couldn't be decrypted on this installation (encryption GUC)");
   });
 
   it("banco SEM a migration 0311: não lança e ainda devolve o desfecho para a resposta", async () => {
@@ -460,7 +460,7 @@ describe("validateMetaCredentials com wabaId — o par número/WABA (fonte real)
     });
 
     expect(desfecho.ok).toBe(false);
-    expect((desfecho as { ok: false; motivo: string }).motivo).toContain("não pertence à WABA");
+    expect((desfecho as { ok: false; motivo: string }).motivo).toContain("the number 111222333444555 doesn't belong to the WABA 999888777666555 — check in Meta's dashboard which account the number is linked to");
   });
 
   it("lista vazia da WABA aponta a CREDENCIAL, não o operador", async () => {
@@ -475,7 +475,7 @@ describe("validateMetaCredentials com wabaId — o par número/WABA (fonte real)
     });
 
     expect(desfecho.ok).toBe(false);
-    expect((desfecho as { ok: false; motivo: string }).motivo).toContain("não devolveu nenhum número");
+    expect((desfecho as { ok: false; motivo: string }).motivo).toContain("the WABA 999888777666555 didn't return any number — check in Meta's dashboard that the credential has access to this account");
   });
 
   it("sem wabaId não há segunda chamada — quem só quer saber se a credencial presta não paga por ela", async () => {

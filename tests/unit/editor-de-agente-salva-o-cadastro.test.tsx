@@ -342,7 +342,7 @@ describe("editor de agente — ver as fotos que o cliente envia (9108)", () => {
       </QueryClientProvider>,
     );
     const ajuda = screen.getByTestId("visao-de-foto-ajuda").textContent ?? "";
-    expect(ajuda).toContain("chamada paga");
+    expect(ajuda).toContain("each described photo is a paid call to an AI model with vision.");
     expect(ajuda).toContain("não vê o que ela mostra");
   });
 

@@ -227,7 +227,7 @@ describe("resumo da recuperação: um aberto por conexão", () => {
     // Um aberto só, com o texto da segunda queda: não se empilha um aviso novo.
     const abertos = fake.tabela("agent_inbox_items").filter((l) => l.kind === "recuperacao_da_queda");
     expect(abertos).toHaveLength(1);
-    expect(abertos[0]!.body).toContain("Recuperamos 9 mensagens de 4 conversas");
+    expect(abertos[0]!.body).toContain("We recovered 9 messages from 4 conversations from the period the number was down (10/27/26, 7:00 AM to");
     // A segunda tentativa de INSERT foi feita e recusada; o update é que fez o trabalho.
     const inserts = fake.chamadas.filter((c) => c.op === "insert");
     const updates = fake.chamadas.filter((c) => c.op === "update");

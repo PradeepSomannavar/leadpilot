@@ -402,7 +402,7 @@ describe("editar a janela: o relógio respeita o horário NOVO (critério 2 da #
 
     expect(r.status).toBe(409);
     const corpo = (await r.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("ainda não começou");
+    expect(corpo.error.message).toContain("You can only edit a window that hasn't started yet — a window in progress has already paused connections, and a finished one is in the past.");
     expect(linha.starts_at).toBe(inicioAntigo);
   });
 
@@ -448,7 +448,7 @@ describe("editar a janela: o relógio respeita o horário NOVO (critério 2 da #
 
     expect(r.status).toBe(409);
     const corpo = (await r.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("mudou de estado");
+    expect(corpo.error.message).toContain("The window changed status while you were editing — reload to see the current status.");
     expect(linha.starts_at).toBe(inicioAntigo);
     expect(audit).not.toHaveBeenCalled();
   });

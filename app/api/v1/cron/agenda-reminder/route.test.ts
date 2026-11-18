@@ -173,7 +173,7 @@ describe("montarLembrete — o link da reunião (Google Meet)", () => {
   it("link pendente: não inventa URL e diz que ele chega pela conversa", () => {
     const texto = montarLembrete({ ...base, linkDaReuniao: { estado: "pendente", url: null } });
     expect(texto).not.toContain("https://");
-    expect(texto).toContain("O link da reunião chega por aqui");
+    expect(texto).toContain("The meeting link arrives here as soon as it's ready.");
   });
 
   it("molde com {{link}} usa o link no lugar, sem repetir", () => {

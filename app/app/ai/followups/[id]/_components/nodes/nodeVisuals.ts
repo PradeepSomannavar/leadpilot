@@ -98,7 +98,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
       // pedia ao dono da loja que adivinhasse o critério — e ao modelo também.
       // Fora do dicionário de propósito: são DADO do usuário, e uma chave faria
       // o card traduzir o que o motor compara ao pé da letra.
-      classes: ["Interessado", "Not interested"],
+      classes: ["Interested", "Not interested"],
       grace_timeout_ms: 900_000,
       target: "last_reply",
     }),

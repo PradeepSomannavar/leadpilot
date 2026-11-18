@@ -259,7 +259,7 @@ describe("perder em lote (#2887) não sobrescreve o motivo de quem já estava pe
     // fez (é o par da linha 138 do teste de banco).
     const doJaPerdido = atividades.find((a) => a.leadId === CARD_JA_PERDIDO);
     expect(doJaPerdido?.type).toBe("stage_changed");
-    expect(doJaPerdido?.reason).toBe("Moved from Perdido (antigo) to Perdido");
+    expect(doJaPerdido?.reason).toBe("Moved from Perdido (antigo) to Lost");
     expect(doJaPerdido?.reason).not.toContain(MOTIVO_DO_LOTE);
     expect(doJaPerdido?.payload).not.toHaveProperty("desfecho");
   });

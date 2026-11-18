@@ -264,7 +264,7 @@ describe("trocarPlanoDaOrg", () => {
     trocarNoProvedor.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
     const r = await trocar("mini");
     expect(r).toMatchObject({ ok: false, status: 409 });
-    expect((r as { message: string }).message).toContain("pode estar diferente");
+    expect((r as { message: string }).message).toContain("The price at the payment provider may differ from the recorded plan; check with whoever administers the system.");
   });
 
   it("provedor transitório: não afirma 'Nada mudou'", async () => {

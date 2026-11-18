@@ -577,7 +577,7 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("state_conflict");
     expect(body.error.message).toContain("Proposal");
-    expect(body.error.message).toContain("Recarregue a página");
+    expect(body.error.message).toContain("Reload the page and try again.");
     expect(body.error.message).not.toContain("check constraint");
   });
 

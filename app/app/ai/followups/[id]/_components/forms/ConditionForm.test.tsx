@@ -189,7 +189,7 @@ describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
     renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "neq", value: APAGADA }] });
 
     const aviso = screen.getByTestId("regra-etapa-solta");
-    expect(aviso).toHaveTextContent("não está mais na lista de etapas ativas");
+    expect(aviso).toHaveTextContent("The chosen stage is no longer in the list of active stages — it was archived or deleted.");
     expect(document.body).not.toHaveTextContent(APAGADA);
   });
 
@@ -204,7 +204,7 @@ describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
     etapasDoFluxo = { etapas: [], carregando: false, falhou: true, nomes: { etapa: () => "…" } };
     renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: ID_PAGO }] });
 
-    expect(screen.getByTestId("regra-etapas-indisponiveis")).toHaveTextContent("Não consegui carregar as etapas agora");
+    expect(screen.getByTestId("regra-etapas-indisponiveis")).toHaveTextContent("I couldn't load the stages right now.");
     expect(screen.queryByTestId("regra-etapa-solta")).toBeNull();
   });
 
@@ -213,7 +213,7 @@ describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
     // saída por regra ela leva todo mundo e as outras saídas morrem.
     renderizar({ combinator: "and", checks: [{ field: "steps_taken", op: "gte", value: 0 }] });
 
-    expect(screen.getByTestId("regra-vale-sempre-0")).toHaveTextContent("vale para todo contato");
+    expect(screen.getByTestId("regra-vale-sempre-0")).toHaveTextContent("This rule applies to every contact.");
   });
 
   it("passos com valor de verdade não é acusado de valer sempre", () => {

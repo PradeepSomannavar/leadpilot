@@ -42,7 +42,7 @@ describe("o Operador não tem canal", () => {
   });
 
   it("o system do Operador é explícito sobre não falar — cinto, além da ausência", () => {
-    expect(SYSTEM_DO_OPERADOR).toContain("NÃO FALA COM O CLIENTE");
+    expect(SYSTEM_DO_OPERADOR).toContain("YOU DON'T TALK TO THE CUSTOMER.");
   });
 
   it("o system do Operador PODE usar vocabulário de sistema — é o inverso do Conversador", () => {
@@ -58,7 +58,7 @@ describe("briefing do Operador", () => {
     // De novo a distinção do passo 2, agora virando texto: dizer "não houve
     // declaração" é diferente de deixar o modelo achar que o turno foi vazio.
     const ausente = renderBriefingDoOperador(null, []);
-    expect(ausente).toContain("NÃO deixou declaração");
+    expect(ausente).toContain("The previous turn did NOT leave a statement of what happened (incomplete closing).");
     expect(ausente).toContain("When in doubt, do nothing");
   });
 
@@ -86,7 +86,7 @@ describe("briefing do Operador", () => {
     // Enquanto os dois papéis convivem (spec 16, passo 4 roda em paralelo), esta
     // linha é o que evita ação em dobro.
     const d: DeclaracaoDoTurno = { intencoes: [], promessas: [], nada_a_declarar: false };
-    expect(renderBriefingDoOperador(d, [])).toContain("não repita");
+    expect(renderBriefingDoOperador(d, [])).toContain("Don't repeat what's already recorded.");
   });
 
   it("leva os identificadores REAIS do atendimento (o modelo não inventa UUID)", () => {
@@ -99,7 +99,7 @@ describe("briefing do Operador", () => {
     expect(texto).toContain("lead_id=11111111-1111-4111-8111-111111111111");
     expect(texto).toContain("contact_id=33333333-3333-4333-8333-333333333333");
     expect(texto).toContain("conversation_id=22222222-2222-4222-8222-222222222222");
-    expect(texto).toContain("nunca invente");
+    expect(texto).toContain("When using lead tools, use the `lead_id` above (the pipeline card) — never make up a UUID.");
     // Sem ids, nada é injetado (chamadores antigos não quebram).
     expect(renderBriefingDoOperador(null, [])).not.toContain("lead_id=");
   });

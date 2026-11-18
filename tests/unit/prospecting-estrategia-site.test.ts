@@ -49,7 +49,7 @@ describe("complementar: a oferta de automação ao lado do site", () => {
 
   it("as duas automações numa só frase, com as duas ideias", () => {
     const e = montarEstrategia({ ...base, classe: "agregador", ofertas: ["site", "automacao_crm", "automacao_n8n"], numAvaliacoes: 20 });
-    expect(e.complementar).toContain("fora de hora");
+    expect(e.complementar).toContain("Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.");
     expect(e.complementar).toContain("trabalho repetido");
     expect(e.complementar?.startsWith("Além do site")).toBe(true);
   });
@@ -96,7 +96,7 @@ describe("estrategia-site", () => {
   it("sem-site com Instagram vende complemento, não substituto", () => {
     const e = montarEstrategia(base);
     expect(e.cenario).toBe("No website");
-    expect(e.angulo).toContain("complemento");
+    expect(e.angulo).toContain("Instagram is active — position the website as the complement that captures searchers, never as a replacement for the social network.");
     // O checklist NÃO vira gancho (#3723): `falta-*` é melhoria, não defeito
     // medido — e o gancho antigo mandava citar uma delas na primeira mensagem.
     expect(e.ganchos.join(" ")).not.toContain("Faltas concretas");
@@ -106,7 +106,7 @@ describe("estrategia-site", () => {
 
   it("próximo passo segue o vocabulário de prospecting_candidates.status", () => {
     for (const status of ["new", "queued", "sending"]) {
-      expect(montarEstrategia({ ...base, status }).proximoPasso).toMatch(/^Gere a prévia da abordagem/);
+      expect(montarEstrategia({ ...base, status }).proximoPasso).toMatch(/^Generate the outreach preview, review it in your tone and send it over WhatsApp; when they reply, continue with the strategy above\./);
     }
     expect(montarEstrategia({ ...base, status: "sent" }).proximoPasso).toMatch(/^Lead contatado sem resposta/);
     // Status desconhecido (o Inbox não sabe o do candidato): não afirma contato nenhum.
@@ -120,7 +120,7 @@ describe("estrategia-site", () => {
   it("fora-do-ar abre como aviso de cortesia", () => {
     const e = montarEstrategia({ ...base, classe: "fora-do-ar" });
     expect(e.cenario).toBe("Website down");
-    expect(e.angulo).toContain("cortesia");
+    expect(e.angulo).toContain("Open with a courtesy WARNING (it creates gratitude, doesn't feel like a sale) and offer to rebuild it fast.");
   });
 
   it("site-ok sem automação é prioridade baixa sem objeções", () => {
@@ -184,7 +184,7 @@ describe("estrategia-site", () => {
     expect(e.cenario).toBe("Website not measured");
     expect(e.ganchos).toEqual([]);
     expect(e.objecoes).toEqual([]);
-    expect(e.angulo).toContain("NÃO há defeito medido");
+    expect(e.angulo).toContain("We couldn't open the site from here (our automated access was blocked or the network is unstable), so there's NO measured fault to mention.");
     const dados = montarDadosDeAbordagem(
       { name: "Vitta", category: "Estética", address: "Rua X", website: "https://x.com", rating: 5, socials: [] },
       {
@@ -285,7 +285,7 @@ describe("estrategia-site", () => {
     const e = montarEstrategia({ ...base, sobrescritaVocabulario: { clinica: "convênios" } });
     expect(e.angulo).toContain("convênios");
     const sem = montarEstrategia(base);
-    expect(sem.angulo).toContain("concorrente");
+    expect(sem.angulo).toContain("Every search with no result is patient scheduling going to the competitor who shows up.");
   });
 });
 

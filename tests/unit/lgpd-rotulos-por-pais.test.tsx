@@ -170,7 +170,7 @@ describe("Portugal: o titular e o operador leem os termos do RGPD", () => {
 
     expect(texto).toContain("1. Who is the data controller");
     expect(texto).toContain("(NIPC 509 234 115)");
-    expect(texto).toContain("O RGPD garante-lhe confirmar se há tratamento");
+    expect(texto).toContain("The GDPR guarantees your right to confirm whether your data is processed, access your data, correct incomplete or outdated data, request anonymization or deletion, know who it was shared with, and revoke consent.");
     expect(texto).toContain("fale com o encarregado da proteção de dados:");
     expect(texto, "a política portuguesa ainda fala a língua da LGPD").not.toMatch(
       /LGPD|CNPJ|controlador/i,
@@ -200,7 +200,7 @@ describe("Brasil: os termos continuam os da LGPD, e a citação é rotulada de d
 
     expect(texto).toContain("1. Who is the data controller");
     expect(texto).toContain("(CNPJ 12.345.678/0001-90)");
-    expect(texto).toContain("A LGPD garante a você confirmar se há tratamento");
+    expect(texto).toContain("The LGPD guarantees your right to confirm whether your data is processed, access your data, correct incomplete or outdated data, request anonymization or deletion, know who it was shared with, and revoke consent.");
     expect(texto).toContain("fale com o encarregado de dados:");
   });
 });

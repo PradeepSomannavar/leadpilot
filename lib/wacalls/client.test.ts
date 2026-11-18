@@ -26,7 +26,7 @@ describe("wacallsFriendlyError", () => {
   it("socket caído diz que é passageiro e o que fazer, em vez do genérico", () => {
     const texto = wacallsFriendlyError(SOCKET_CAIDO);
     expect(texto).not.toBe("Couldn't complete the call. Try again in a moment.");
-    expect(texto).toContain("sem conexão com o WhatsApp");
+    expect(texto).toContain("The voice number is disconnected from WhatsApp right now.");
     expect(texto).toContain("Aguarde alguns segundos");
     expect(texto).toContain("Configurações › Canais");
   });

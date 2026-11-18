@@ -130,7 +130,7 @@ describe("o fechamento do turno corrige antes de repetir o turno", () => {
 
   it("o .strict() continua valendo: o parse segue recusando campo a mais (a correção ensina, não apaga)", () => {
     expect(() => parseCheckpointText(COM_CHAVE_A_MAIS)).toThrow(FechamentoRecusado);
-    expect(correcaoDoFechamento("declaracao: unrecognized_keys")).toMatch(/com estes nomes e nenhum outro/);
+    expect(correcaoDoFechamento("declaracao: unrecognized_keys")).toMatch(/Reply again with ONLY the JSON, with these names and no others\./);
   });
 
   it("o turno fecha por aqui — e com a instrução de sempre como primeira pergunta", () => {

@@ -442,7 +442,7 @@ describe("H: o preparo automático na lista", () => {
     const linha = await screen.findByRole("row", { name: /Prévia vencida/ });
     expect(within(linha).queryByTitle(TEXTO_LONGO)).toBeNull();
     expect(within(linha).queryByText("Generating preview…")).toBeNull();
-    expect(within(linha).getByText(/Prévia desatualizada/)).toBeVisible();
+    expect(within(linha).getByText(/Preview outdated:/)).toBeVisible();
   });
 
   it("contadores 'x de y' contam só as empresas marcadas", async () => {
@@ -519,7 +519,7 @@ describe("H: o preparo automático na lista", () => {
     // SITE_OK.verificado_em = 2026-10-10T12:00Z; o locale da sessão de teste é pt-BR.
     expect(within(modal).getByText(/Checked on/)).toHaveTextContent("10/10/2026");
     expect(within(modal).queryByText(/Lead contatado sem resposta/)).toBeNull();
-    expect(within(modal).getByText(/Gere a prévia da abordagem, revise com seu tom/)).toBeVisible();
+    expect(within(modal).getByText(/Generate the outreach preview, review it in your tone and send it over WhatsApp; when they reply, continue with the strategy above\./)).toBeVisible();
   });
 
   it("empresa sem site não mostra data de verificação: o veredito é derivado, ninguém verificou", async () => {

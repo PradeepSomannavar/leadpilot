@@ -79,7 +79,7 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
 
   it("erro estrutural: sem coluna de valor, idem", () => {
     const r = lerPlanilhaDaTabelaDeValores(planilha(["Code", "Description"], [["1010", "Consultation"]]));
-    expect("erro" in r && r.erro).toMatch(/coluna de valor/);
+    expect("erro" in r && r.erro).toMatch(/The spreadsheet has no value column\./);
   });
 
   it("recusa com motivo e número de linha, sem parar a leitura", () => {

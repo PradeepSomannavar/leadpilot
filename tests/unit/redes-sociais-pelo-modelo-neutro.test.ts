@@ -204,7 +204,7 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
     expect(erro).toBeInstanceOf(PortaSemCredencialError);
     expect((erro as PortaSemCredencialError).falta).toEqual(["credencial_da_conta"]);
     expect(erro.message).toContain("Instagram");
-    expect(erro.message).toContain("credencial da conta (token de acesso)");
+    expect(erro.message).toContain("the account's credential (access token)");
   });
 
   it("a recusa não nomeia fornecedor — medido pela própria cerca do invariante 1", async () => {

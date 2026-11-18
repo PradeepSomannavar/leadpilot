@@ -132,7 +132,7 @@ describe("em 'Configurar por conversa' o operador vê o que vai ser gravado", ()
     await formularioPorConversa("Clínicas A");
     fireEvent.change(campo(), { target: { value: "a, b, c, d, e, f" } });
     expect(iniciar()).toBeDisabled();
-    expect(aviso()).toHaveTextContent("São no máximo 5 etiquetas");
+    expect(aviso()).toHaveTextContent("There's a maximum of 5 tags.");
     fireEvent.change(campo(), { target: { value: "a, b, c, d, e" } });
     expect(iniciar()).toBeEnabled();
     expect(aviso()).toBeNull();
@@ -158,7 +158,7 @@ describe("o texto digitado é da campanha, não da tela", () => {
     await formularioPorConversa("Clínicas A");
     const longa = "x".repeat(41);
     fireEvent.change(campo(), { target: { value: longa } });
-    expect(aviso()).toHaveTextContent("até 40 caracteres");
+    expect(aviso()).toHaveTextContent("Each tag has up to 40 characters.");
 
     await formularioPorConversa("Clínicas B");
     fireEvent.change(campo(), { target: { value: "odonto, vip" } });

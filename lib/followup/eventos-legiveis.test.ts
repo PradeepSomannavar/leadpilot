@@ -48,7 +48,7 @@ function evento(over: Partial<Parameters<typeof descreveEvento>[0]> = {}) {
 describe("duracaoLegivel", () => {
   it("fala em minutos, horas e dias — a unidade que a pessoa usaria", () => {
     expect(duracaoLegivel(1_800_000)).toBe("30 minutos");
-    expect(duracaoLegivel(3_600_000)).toBe("1 hour");
+    expect(duracaoLegivel(3_600_000)).toBe("1 hora");
     expect(duracaoLegivel(14_400_000)).toBe("4 horas");
     expect(duracaoLegivel(172_800_000)).toBe("2 dias");
   });
@@ -69,7 +69,7 @@ describe("resumoDoNo", () => {
       config: { mode: "ai_message", prompt_hint: "SEGREDO DO PROMPT" },
     });
     expect(r.resumo).not.toContain("SEGREDO DO PROMPT");
-    expect(r.resumo).toContain("agente escreve");
+    expect(r.resumo).toContain("the agent writes and sends the message");
   });
 
   it("texto fixo não menciona o agente", () => {
@@ -104,7 +104,7 @@ describe("refDoNo — o alvo nunca some", () => {
     // Registro sem o dono é indiagnosticável: "falhou" sem onde não serve para
     // nada. Feio e verdadeiro ganha de bonito e mudo.
     expect(refDoNo("wait-99", nos)).toContain("wait-99");
-    expect(refDoNo("wait-99", nos)).toContain("não existe mais");
+    expect(refDoNo("wait-99", nos)).toContain("step wait-99 (no longer exists in this flow)");
   });
 
   it("evento sem nó não inventa um", () => {
@@ -186,7 +186,7 @@ describe("descreveEvento", () => {
       "pt-BR",
     );
     expect(r.titulo).toBe("Waiting for the client's reply");
-    expect(r.detalhe).toMatch(/^se ele não responder até .+, o fluxo segue sem a resposta$/);
+    expect(r.detalhe).toMatch(/^if they don't reply by 11 de ago\., 17:30, the flow continues without the reply/);
     expect(r.autor).toBe("motor");
   });
 
@@ -373,7 +373,7 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
     const paraRegra = { id: "e", source: "c1", target: "x", priority: 0, condition: { type: "branch" as const, branch_id: "regra-1" } };
     const nomes = { etapa: (id: string) => (id === ID_DA_ETAPA ? "Pago · Vendas" : null) };
 
-    expect(rotuloDaAresta(paraRegra, condicao, nomes)).toBe("quando o lead está na etapa “Pago · Vendas”");
+    expect(rotuloDaAresta(paraRegra, condicao, nomes)).toBe("quando the lead is in stage “Pago · Vendas”");
   });
 
   it("os ramos reservados do contrato viram frase sem depender do nó", () => {
@@ -412,7 +412,7 @@ describe("os eventos que o plano de tempo trouxe", () => {
   it("desistir do plano é um FATO na timeline, não silêncio", () => {
     const r = descreveEvento(evento({ event_type: "timing_plan_desistido" }), nos, "pt-BR");
     expect(r.titulo).toBe("Continued without the timing plan");
-    expect(r.detalhe).toContain("máximo configurado");
+    expect(r.detalhe).toContain("the agent didn't respond in time; each wait uses the configured maximum");
   });
 
   it("nascimento do negócio é proveniência, não código cru", () => {

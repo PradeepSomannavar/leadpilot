@@ -470,7 +470,7 @@ describe("crm_draft_proposal", () => {
       { lead_id: mundo.leadId, titulo: "x", conversation_id: mundo.conversationId, itens: [{ product_id: mundo.productId, descricao: "x", quantidade: 1 }], briefing: briefingCompleto() },
       mundo.ctx,
     );
-    expect((r as { error?: string }).error).toContain("moeda");
+    expect((r as { error?: string }).error).toContain("Product for item \"x\" is in currency USD, but this proposal is in");
     expect(mundo.propostaCriada).toBeNull();
   });
 
@@ -674,7 +674,7 @@ describe("crm_draft_proposal", () => {
       mundo.ctx,
     )) as { error?: string; motivo?: string; faltando?: string[] };
     expect(r.motivo).toBe("briefing_incompleto");
-    expect(r.error).toMatch(/Faltam categorias do briefing: .* Pergunte ao cliente antes de rascunhar\./);
+    expect(r.error).toMatch(/Briefing categories missing: Objetivo, Entregas, What the customer already has, Responsabilidades, Deadline, Decision and budget, Reference\. Ask the customer before drafting\./);
     expect(r.faltando).toHaveLength(7);
     expect(mundo.propostaCriada).toBeNull();
   });
@@ -762,7 +762,7 @@ describe("crm_draft_proposal", () => {
     )) as { error?: string; motivo?: string };
     expect(r.motivo).toBe("confirmacao_nao_encontrada");
     expect(r.error).toContain(FRASE_PADRAO);
-    expect(r.error).toMatch(/não repita a ferramenta com a mesma frase/);
+    expect(r.error).toMatch(/Ask the customer for confirmation; don't repeat the tool with the same sentence\./);
     expect(mundo.propostaCriada).toBeNull();
   });
 
@@ -802,7 +802,7 @@ describe("crm_draft_proposal", () => {
       mundo.ctx,
     )) as { error?: string; motivo?: string };
     expect(r.motivo).toBe("transcricao_pendente");
-    expect(r.error).toMatch(/ainda está sendo transcrita/);
+    expect(r.error).toMatch(/The customer's message is still being transcribed; reply and try again next turn\./);
     expect(mundo.propostaCriada).toBeNull();
   });
 
@@ -1011,7 +1011,7 @@ describe("crm_preparar_proposta", () => {
       expect(categoria.rotulo.trim()).not.toBe("");
       expect(categoria.orientacao.trim()).not.toBe("");
     }
-    expect(r.instrucao).toMatch(/Pergunte ao cliente/);
+    expect(r.instrucao).toMatch(/Ask the customer, in your own words and in the context of the request, whatever is missing from these categories; 'customer doesn't know' and 'not applicable' are valid answers\./);
     expect(r.instrucao).toMatch(/não se aplica/);
   });
 

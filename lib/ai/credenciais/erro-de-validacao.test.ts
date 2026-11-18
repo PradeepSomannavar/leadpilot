@@ -22,7 +22,7 @@ describe("descreverErroDeValidacao", () => {
       "The provider rejected the key. Check that it's complete and that the account with the provider has credit.",
     );
     // O 429 continua com a frase própria.
-    expect(descreverErroDeValidacao("provider_status_429").frase).toMatch(/limitou/);
+    expect(descreverErroDeValidacao("provider_status_429").frase).toMatch(/The provider rate-limited this key\./);
   });
 
   it("5xx é provedor fora", () => {
@@ -57,7 +57,7 @@ describe("descreverErroDeValidacao", () => {
     expect(descreverErroDeValidacao("provider_status_402", "typesafe").frase).toBe(
       "TypeSafe rejected the key. Check that it's complete and that your TypeSafe account has credit.",
     );
-    expect(descreverErroDeValidacao("auth_failed_401", "anthropic").frase).toMatch(/^O provedor recusou/);
+    expect(descreverErroDeValidacao("auth_failed_401", "anthropic").frase).toMatch(/^The provider rejected the key\./);
     // Fora do ar não é recusa: a frase comum serve.
     expect(descreverErroDeValidacao("provider_status_503", "typesafe").frase).toMatch(/^O provedor está fora/);
   });

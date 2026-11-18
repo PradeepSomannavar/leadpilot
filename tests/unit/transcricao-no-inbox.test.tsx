@@ -57,7 +57,7 @@ describe("Transcrição do áudio no balão do Inbox (#2133)", () => {
     audio({ media_derived_status: "ready", media_derived_text: "  quero agendar amanhã  " });
     expect(screen.getByTestId("transcricao-de-audio")).toHaveTextContent("quero agendar amanhã");
     expect(screen.getByTestId("rotulo-transcricao")).toHaveTextContent("Transcript");
-    const player = screen.getByRole("button", { name: /reproduzir/i });
+    const player = screen.getByRole("button", { name: /Play audio/i });
     const texto = screen.getByTestId("transcricao-de-audio");
     // Abaixo do player: o nó do texto vem DEPOIS do player na ordem do DOM.
     expect(player.compareDocumentPosition(texto) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

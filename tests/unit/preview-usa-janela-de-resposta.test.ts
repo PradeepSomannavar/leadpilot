@@ -168,7 +168,7 @@ describe('o sandbox segue rebaixando o veto de pacing a aviso (#2555 não mexe n
 
     expect(pSandbox.result.candidates.map((c) => c.body)).toEqual([RESPOSTA]);
     expect(pSandbox.result.warnings.map((w) => w.code)).toEqual(['warmup_cap']);
-    expect(pSandbox.result.warnings[0]!.message).toMatch(/não sairia agora/);
+    expect(pSandbox.result.warnings[0]!.message).toMatch(/In production this reply wouldn't go out now \(/);
     const pacing = pSandbox.result.candidates[0]!.trace.find((t) => t.gate === 'pacing');
     expect(pacing).toEqual({ gate: 'pacing', verdict: 'skipped', code: 'sandbox_send_embargo' });
 

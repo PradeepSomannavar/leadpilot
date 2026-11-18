@@ -124,7 +124,7 @@ describe("seleção explícita de fontes e destino", () => {
     });
     open(<AgendasConectadas />);
     await screen.findByText("Acesso perdido");
-    expect(screen.getByText(/Leitura permitida/)).toBeVisible();
+    expect(screen.getByText(/Reading allowed\./)).toBeVisible();
     expect(screen.getByText(/Leitura em andamento/)).toBeVisible();
   });
 });
@@ -174,7 +174,7 @@ describe("decisão de conflito e retry no detalhe", () => {
         onSaved={() => {}}
       />,
     );
-    expect(screen.getByText(/Preservamos o histórico/)).toBeVisible();
+    expect(screen.getByText(/We preserved the history from here\./)).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
   });
   it("retry envia mesma revisão e aparece junto do erro", async () => {

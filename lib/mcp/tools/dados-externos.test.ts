@@ -146,7 +146,7 @@ describe("crm_describe_external_data", () => {
     vi.mocked(abrirAcesso).mockResolvedValue({ ok: false, motivo: "modulo_desligado" });
     const r = (await crmDescribeExternalData.handler({}, ctxFake())) as Record<string, unknown>;
     expect(r.erro).toBe("acesso_negado");
-    expect(String(r.mensagem)).toContain("módulo");
+    expect(String(r.mensagem)).toContain("the external database is turned off on this installation; whoever administers the server needs to turn on the module in Admin › System.");
     expect(String(r.mensagem)).not.toBe("couldn't open the connection.");
   });
 });
@@ -546,7 +546,7 @@ describe("fontes liberadas", () => {
     const q = (await crmQueryExternalData.handler({ tabela: "assinaturas", limite: 20 }, ctxFake())) as Record<string, unknown>;
     expect(d.erro).toBe("sem_fontes_liberadas");
     expect(q.erro).toBe("sem_fontes_liberadas");
-    expect(String(d.mensagem)).toContain("Integração de dados");
+    expect(String(d.mensagem)).toContain("no table was enabled for the assistant on this connection; ask an administrator to mark what it can read in Data integration.");
     expect(listarTabelas).not.toHaveBeenCalled();
     expect(lerTabela).not.toHaveBeenCalled();
     expect(motivoDoVazioExterno(d)).toBe("sem_fontes_liberadas");

@@ -145,7 +145,7 @@ describe("as outras recusas continuam com o aviso delas", () => {
       etapaDeDestino: ETAPA,
     });
 
-    expect(aviso!.title).toContain("funil que não é dele");
+    expect(aviso!.title).toContain("The assistant tried to organize a deal from a pipeline that isn't its own");
     expect(aviso!.body).toContain("no pipeline enabled for this assistant");
     expect(aviso!.body).not.toContain("informe o motivo");
     expect(aviso!.body).not.toContain("Reconcilie");
@@ -161,7 +161,7 @@ describe("as outras recusas continuam com o aviso delas", () => {
     });
 
     expect(aviso!.title).toContain("Espelho de stage no CRM falhou");
-    expect(aviso!.body).toContain("Reconcilie");
+    expect(aviso!.body).toContain("Reconcile the stage in the CRM manually.");
   });
 
   it("warn-only não produz item nenhum na Central", () => {

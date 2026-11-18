@@ -454,7 +454,7 @@ describe("#3917 — o contexto do CRM entra na pergunta feita ao Jev", () => {
 
   it("com fatos, funil, etapa e etiqueta vão para a instrução, DEPOIS do que se pede", () => {
     const p = perguntaDoRoteador(MEMBROS, FATOS);
-    expect(p?.instrucao).toContain("Fatos do CRM deste contato");
+    expect(p?.instrucao).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
     expect(p?.instrucao).toContain('Funil "Experiência"');
     expect(p?.instrucao).toContain('"Pós-viagem"');
     expect(p?.instrucao).toContain("negócio ABERTO");
@@ -487,7 +487,7 @@ describe("#3917 — o contexto do CRM entra na pergunta feita ao Jev", () => {
     const corpo = JSON.parse(String(chamada[1]?.body)) as {
       questions: { roteador: { instructions: string; criteria: Record<string, string> } };
     };
-    expect(corpo.questions.roteador.instructions).toContain("Fatos do CRM deste contato");
+    expect(corpo.questions.roteador.instructions).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
     expect(corpo.questions.roteador.instructions).toContain("Experiência");
     expect(corpo.questions.roteador.instructions).toContain("viagem-fechada");
     // O critério de cada intenção continua sendo só a descrição da empresa.
@@ -517,7 +517,7 @@ describe("#3917 — o contexto do CRM entra na pergunta feita ao Jev", () => {
       funisOmitidos: 0,
       etiquetasOmitidas: 0,
     });
-    expect(comDado).toContain("Fatos do CRM deste contato");
+    expect(comDado).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
     expect(comDado).toContain('Funil "Vendas"');
     expect(comDado).not.toContain("98765");
     expect(comDado).not.toContain("123.456.789-09");

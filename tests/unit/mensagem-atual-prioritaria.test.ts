@@ -45,7 +45,7 @@ describe("mensagem atual do cliente", () => {
 
     expect(abertura).toContain("## The customer's current message — priority source");
     expect(abertura).toContain('"texto":"Quero marcar um horário com a Drª Mara."');
-    expect(abertura).toContain("NUNCA diga que veio vazia, em branco ou que não foi recebida.");
+    expect(abertura).toContain("Since it contains text, NEVER say it came empty, blank or wasn't received.");
     expect(abertura.indexOf("A última mensagem do cliente veio em branco.")).toBeLessThan(
       abertura.indexOf("## The customer's current message — priority source"),
     );

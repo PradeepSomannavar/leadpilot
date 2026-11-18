@@ -113,7 +113,7 @@ describe("wahaFriendlyError", () => {
     expect(dns).not.toBe(porta);
     // A regressão que importa: DNS morto mandava reiniciar o container.
     expect(dns).not.toMatch(/container/i);
-    expect(porta).toMatch(/porta|no ar/i);
+    expect(porta).toMatch(/nothing is listening on that port\./i);
   });
 
   it("erro que não é de rede continua chegando ao operador com o texto original", () => {

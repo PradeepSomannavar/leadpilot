@@ -221,7 +221,7 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
 
     expect(incidente).not.toBeNull();
     expect(incidente!.body).toContain("lost");
-    expect(incidente!.body).toContain("Reconcilie");
+    expect(incidente!.body).toContain("Reconcile the stage in the CRM manually.");
   });
 
   it("nome em branco não vira aspas vazias no meio do aviso", () => {

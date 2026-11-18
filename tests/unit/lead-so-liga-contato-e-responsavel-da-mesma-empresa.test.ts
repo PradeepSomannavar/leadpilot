@@ -310,7 +310,7 @@ describe("a recusa da RLS de crm_leads (42501) vira 403, não 500", () => {
   it("a frase explica o porquê, em vez de \"tente de novo\"", async () => {
     recusaDoGatilho = recusaDaRls;
     const recusa = await createLeadHandler(banco as never, ctx, novo()).catch((e) => e);
-    expect(recusa.message).toContain("visibilidade");
+    expect(recusa.message).toContain("based on the visibility set in the organization, it would fall outside what you can see.");
     expect(recusa.message).not.toMatch(/tente de novo|Erro interno/i);
   });
 });

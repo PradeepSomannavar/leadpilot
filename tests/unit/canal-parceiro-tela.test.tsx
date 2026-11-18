@@ -232,7 +232,7 @@ describe("um clique, pela conta do provedor da instalação", () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/The number already uses the WhatsApp Business app/)).toBeChecked();
     expect(screen.queryByLabelText(/API key/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /usar a minha chave/ }));
+    fireEvent.click(screen.getByRole("button", { name: /use my key/ }));
     expect(screen.getByLabelText(/API key/)).toBeInTheDocument();
   });
 
@@ -308,7 +308,7 @@ describe("um clique, pela conta do provedor da instalação", () => {
       await screen.findByRole("button", { name: "Reconnect my WhatsApp" }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/API key/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Configurado automaticamente no provedor/)).toBeInTheDocument();
+    expect(screen.getByText(/Set up automatically at the provider:/)).toBeInTheDocument();
     // Nada a colar: o webhook não é do operador.
     expect(
       screen.queryByText("https://crm.exemplo/api/v1/webhooks/channel/tok123"),

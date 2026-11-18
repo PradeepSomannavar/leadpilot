@@ -98,7 +98,7 @@ describe("o bloco do checkpoint declara a precedência do histórico", () => {
     // Sem isto, um `ritualBlocks` que devolvesse vazio faria as asserções acima
     // falharem por motivo errado — e as de ausência passariam por vacuidade.
     const t = blocos();
-    expect(t).toContain("Checkpoint anterior");
+    expect(t).toContain("## Previous checkpoint — written BEFORE the customer's last message");
     expect(t).toContain("pedir o e-mail do cliente");
   });
 });

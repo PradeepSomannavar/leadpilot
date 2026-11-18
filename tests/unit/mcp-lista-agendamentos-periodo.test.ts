@@ -118,7 +118,7 @@ describe("os parâmetros novos chegam à regra", () => {
   it("a descrição da tool anuncia o período, o teto e o cursor", () => {
     const d = crmListAppointments.description;
     expect(d).toContain("de+ate");
-    expect(d).toContain("62 dias");
+    expect(d).toContain("in tments with a SET TIME for a customer, a team member's day or a PERIOD, with the status of each. Provide at least one filter: contact_id, lead_id, dia, owner_user_id or the de+ate PAIR — without a filter the call is refused. The de+ate pair is the only one that doesn't need the others: with both provided the listing covers the organization's WHOLE calendar in the range, in windows of up to 62 days");
     // Sem isto o integrante guarda 50 itens e acha que acabou a agenda.
     expect(d).toContain("depois_de");
     expect(d).toContain("proximo");

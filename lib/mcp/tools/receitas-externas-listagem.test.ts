@@ -99,7 +99,7 @@ describe("crm_consultar_receita listar: os filtros de cada instância", () => {
     };
 
     const filtros = r.receitas[0]!.filtros ?? "";
-    expect(filtros).toContain("filtros disponíveis:");
+    expect(filtros).toContain("available filters:");
     expect(filtros).toContain("ano (Ano, mínimo)");
     expect(filtros).toContain("preco (Preço, máximo)");
     expect(filtros).toContain("marca (Marca, contém)");

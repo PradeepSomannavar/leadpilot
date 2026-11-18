@@ -517,7 +517,7 @@ describe("a frase da ativação e da retomada é uma só (issue #3073)", () => {
 
     expect(erro).toBeInstanceOf(CanalReconectandoError);
     expect((erro as ProspectingError).message).toBe(MSG_CANAL_RECONECTANDO);
-    expect((erro as ProspectingError).message).toContain("Tente de novo em instantes");
+    expect((erro as ProspectingError).message).toContain("Try again in a moment.");
     // A promessa falsa saiu: quem foi recusado não vê "o envio sai quando ela voltar".
     expect((erro as ProspectingError).message).not.toContain("o envio sai quando ela voltar");
   });
@@ -567,7 +567,7 @@ describe("a checagem do canal separa os três motivos (store.validateConfig)", (
   it("canal ausente/arquivado e canal sem capability têm mensagens DIFERENTES entre si", async () => {
     const arquivado = await validar(null);
     const semCapability = await validar("WORKING", CHANNEL_PROVIDER_META);
-    expect((arquivado as ProspectingError).message).toContain("foi arquivada");
+    expect((arquivado as ProspectingError).message).toContain("The chosen connection doesn't exist in this organization or was archived.");
     expect((semCapability as ProspectingError).message).toContain("exige modelo aprovado");
     expect((arquivado as ProspectingError).message).not.toBe(
       (semCapability as ProspectingError).message,

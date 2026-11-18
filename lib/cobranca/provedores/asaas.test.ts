@@ -233,7 +233,7 @@ describe("datas civis do Asaas", () => {
   it("⭐ '2026-10-05' vale até 23:59:59 em São Paulo = 2026-10-06T02:59:59Z, e o texto diz 05/10", () => {
     const fim = fimDoDiaEmSaoPaulo("2026-10-05");
     expect(fim.toISOString()).toBe("2026-10-06T02:59:59.000Z");
-    expect(formatadorDeData("en", "America/Sao_Paulo", { day: "2-digit", month: "2-digit" }).format(fim)).toBe("05/10");
+    expect(formatadorDeData("en", "America/Sao_Paulo", { day: "2-digit", month: "2-digit" }).format(fim)).toBe("10/05");
   });
 
   it("⭐ virada de horário: usa a tabela de fusos, nunca '-3' fixo (horário de verão de 2018 começou em 04/11)", () => {

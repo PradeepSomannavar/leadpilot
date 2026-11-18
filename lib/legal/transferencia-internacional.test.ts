@@ -84,7 +84,7 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
   it("nenhum provedor ativo: a cláusula diz que não há transferência por IA", () => {
     const texto = clausulaDeTransferenciaInternacional([]);
 
-    expect(texto).toContain("Com a IA desligada");
+    expect(texto).toContain("With the AI turned off, no conversation data is sent to an AI provider.");
     expect(texto).toContain("nenhum dado de conversa é enviado a provedor de inteligência artificial");
     // Não "nada sai do servidor": a chave de Mapas manda coordenadas ao Google
     // sem IA ligada, e a Política de Privacidade declara isso.
@@ -108,7 +108,7 @@ describe("clausulaDeTransferenciaInternacional — o texto vem dos provedores at
   it("leitura que FALHOU (null) não vira 'não há transferência'", () => {
     const texto = clausulaDeTransferenciaInternacional(null);
 
-    expect(texto).toContain("Não foi possível confirmar agora");
+    expect(texto).toContain("It wasn't possible to confirm right now, from this installation's database, which AI providers are active; the current list is in AI Agent › Credentials. The CRM and the database are on the operator's server, in Brazil. As the controller, you must state in your policy the transfer mechanism you adopt (ANPD Resolution CD/ANPD No. 19/2024).");
     expect(texto).not.toContain("Com a IA desligada");
   });
 

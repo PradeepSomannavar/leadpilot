@@ -93,7 +93,7 @@ describe("publish — etapa de perda exige motivo", () => {
     const r = publicar(grafo(mover(PERDA, "virou poeira")));
     expect(codigos(r)).toEqual(["motivo_da_perda_invalido"]);
     if (r.ok) return;
-    expect(r.errors[0]!.message).toMatch(/lista deste funil/);
+    expect(r.errors[0]!.message).toMatch(/The box "Move" has a loss reason that isn't in this pipeline's list — choose one of the configured reasons\./);
   });
 
   it("etapa comum publica sem motivo — e aceita motivo mesmo assim", () => {

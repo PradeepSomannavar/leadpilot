@@ -76,7 +76,7 @@ describe("deriveVideoText", () => {
     const d = deps({ describeImage: vi.fn(async () => { throw new Error("vision down"); }) });
     const out = await deriveVideoText(Buffer.from([9]), d);
     // frames falharam → só transcrição sobra; e o rm foi chamado (cleanup).
-    expect(out).toContain("Transcrição do áudio");
+    expect(out).toContain("Transcription of the video's audio:");
     expect(fsMock.rm).toHaveBeenCalled();
   });
 });

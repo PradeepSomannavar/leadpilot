@@ -17,7 +17,7 @@ const CARD_DA_OBRA: NegocioDoFollowup = {
 describe('blocoDoNegocio: o card do negócio chega ao turno de IA do fluxo', () => {
   it('leva a descrição e a etapa do card — o que faltava no caso medido', () => {
     const bloco = blocoDoNegocio(CARD_DA_OBRA);
-    expect(bloco).toContain('## Negócio deste contato');
+    expect(bloco).toContain('## This contact\'s deal (CRM card)');
     expect(bloco).toContain('Etapa atual: IA Começar o atendimento');
     expect(bloco).toContain('são 2 casas');
     expect(bloco).toContain('INSS da obra');
@@ -57,7 +57,7 @@ describe('blocoDoNegocio: o card do negócio chega ao turno de IA do fluxo', () 
 
   it('corta a descrição no teto e diz que cortou', () => {
     const bloco = blocoDoNegocio({ ...CARD_DA_OBRA, description: 'a'.repeat(TETO_DA_DESCRICAO + 500) });
-    expect(bloco).toContain('(descrição cortada)');
+    expect(bloco).toContain('… (description cut off)');
     expect(bloco).not.toContain('a'.repeat(TETO_DA_DESCRICAO + 1));
   });
 });

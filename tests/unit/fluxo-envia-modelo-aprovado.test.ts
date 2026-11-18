@@ -376,7 +376,7 @@ describe("passo de texto fixo com mídia (#2734)", () => {
     expect(runBeforeSend).not.toHaveBeenCalled();
     const r = resultado(completeFollowupTurn);
     expect(r.kind).toBe("skipped");
-    expect(r.reason).toContain("janela de 24 horas");
+    expect(r.reason).toContain("This channel's 24-hour window is closed:");
   });
 
   it("URL de tipo não identificável: o passo é RECUSADO com o motivo, sem tocar na cadeia", async () => {
@@ -391,7 +391,7 @@ describe("passo de texto fixo com mídia (#2734)", () => {
     expect(runBeforeSend).not.toHaveBeenCalled();
     const r = resultado(completeFollowupTurn);
     expect(r.kind).toBe("skipped");
-    expect(r.reason).toContain("imagem");
+    expect(r.reason).toContain("an image");
   });
 
   it("#2972 — o `.docx` deixou de ser recusa: sai como mídia, com o texto de legenda", async () => {

@@ -269,7 +269,7 @@ describe("conversa principal para configurar o agente", () => {
     await say("Quero qualificar clínicas que precisam de automação.");
     const publish = await ready();
     expect(publish).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: /Manter a continuidade/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Keep the agent's continuity on this channel/ }));
     fireEvent.click(publish);
     await screen.findByRole("region", { name: "Agent selected" });
     expect(mutationCalls()[0]![1]).toMatchObject({
@@ -450,7 +450,7 @@ describe("conversa principal para configurar o agente", () => {
     expect(prepareReply.mock.calls[1]![0]).toEqual(attempt);
     expect(mutationCalls()).toHaveLength(0);
     expect(screen.getByRole("button", { name: "Publish and use agent" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: /Manter a continuidade/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Keep the agent's continuity on this channel/ }));
     fireEvent.click(screen.getByRole("button", { name: "Publish and use agent" }));
     await screen.findByRole("region", { name: "Agent selected" });
     expect(mutationCalls()[0]![1]).toMatchObject({

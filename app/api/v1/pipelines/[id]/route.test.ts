@@ -305,7 +305,7 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
     const { DELETE } = await import("./route");
     const res = await DELETE(reqDelete(), ctx());
     expect(res.status).toBe(422);
-    expect((await res.json()).error.message).toMatch(/único/i);
+    expect((await res.json()).error.message).toMatch(/«Clínica» is the only active pipeline\./i);
     expect(db.escritas).toEqual([]);
   });
 
@@ -388,7 +388,7 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
     const { DELETE } = await import("./route");
     const res = await DELETE(reqDelete(OUTRO, "?definitivo=1"), ctx());
     expect(res.status).toBe(422);
-    expect((await res.json()).error.message).toMatch(/arquiv/i);
+    expect((await res.json()).error.message).toMatch(/Archive/i);
     expect(db.escritas).toEqual([]);
   });
 
@@ -450,7 +450,7 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
     expect(res.status).toBe(422);
     const msg = (await res.json()).error.message as string;
     expect(msg).toMatch(/1 negócio/);
-    expect(msg).toMatch(/já está no arquivo/i);
+    expect(msg).toMatch(/It's already archived, so archiving again doesn't solve it:/i);
     expect(msg).not.toMatch(/Arquive em vez de excluir/);
     expect(db.escritas).toEqual([]);
   });

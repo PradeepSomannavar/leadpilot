@@ -96,7 +96,7 @@ describe("#4459 — a empresa SEM site leva os outros sinais para a 1ª mensagem
 
   it("a instrução autoriza UM desses fatos como motivo, e por nome", () => {
     const { prompt } = promptDe(SEM_SITE_COM_REPUTACAO);
-    expect(prompt).toMatch(/Motivo do contato: escolha UM fato da ficha/);
+    expect(prompt).toMatch(/- Reason for contact: choose ONE fact from the profile — `Auditoria` \(the system's own measurement, on the date written in it\), `Ficha do Google` \(rating and number of reviews\), published `Redes` or `Telefone` — and say it as someone who noticed \("I saw that…"\), never as an audit or a list\. Just one, the strongest for this company: data that isn't in the profile doesn't exist\./);
     expect(prompt).toMatch(/`Ficha do Google` \(nota e número de avaliações\)/);
     expect(prompt).toMatch(/`Redes` publicadas/);
     expect(prompt).toMatch(/`Telefone`/);
@@ -125,7 +125,7 @@ describe("#4459 — a empresa SEM site leva os outros sinais para a 1ª mensagem
     // só diz que a busca não trouxe nada.
     expect(ficha).not.toMatch(/sem avaliaç/i);
     expect(ficha).not.toMatch(/0 avaliaç/i);
-    expect(prompt).toMatch(/NÃO invente um achado/);
+    expect(prompt).toMatch(/- If the profile doesn't bring `Ficha do Google`, `Redes` or `Auditoria`, DON'T make up a finding:/);
     expect(prompt).toMatch(/abra pela rotina do negócio/);
     expect(prompt).toMatch(/sem fingir que pesquisou/);
     // O telefone FIXO, esse sim, é fato — e é material de conversa.
@@ -164,7 +164,7 @@ describe("#4459 — a empresa SEM site leva os outros sinais para a 1ª mensagem
 
   it("a proibição de inventar familiaridade não foi afrouxada pela permissão nova", () => {
     const { prompt } = promptDe(SEM_SITE_COM_REPUTACAO);
-    expect(prompt).toMatch(/NÃO preencheu formulário nenhum/);
+    expect(prompt).toMatch(/The person did NOT contact the company, did NOT fill in any form and does NOT know you\./);
     expect(prompt).toMatch(/NÃO diga nem insinue que ela preencheu/);
     expect(prompt).toMatch(/NÃO invente histórico, interesse, indicação/);
     expect(prompt).toMatch(/dado pessoal/i);

@@ -335,7 +335,7 @@ describe("#1758 provedor scavio (Google Maps pela API da Scavio)", () => {
       "apify_api_chave-antiga",
     ).catch((e: unknown) => e);
     expect(noConfigure).toBeInstanceOf(ProspectingError);
-    expect((noConfigure as Error).message).toContain("não é uma chave da Scavio");
+    expect((noConfigure as Error).message).toContain("The saved key isn't a Scavio key.");
 
     // A chave da Apify ficou salva de antes da troca de escolha (#2174).
     credencialDaOrg = "apify_api_chave-antiga";
@@ -357,7 +357,7 @@ describe("#1758 provedor scavio (Google Maps pela API da Scavio)", () => {
     );
 
     expect(falha).toBeInstanceOf(ProspectingError);
-    expect((falha as Error).message).toContain("não foi iniciada pela Scavio");
+    expect((falha as Error).message).toContain("This search wasn't started by Scavio.");
     expect(fetch).not.toHaveBeenCalled();
     expect(inseridos(db)).toHaveLength(0);
   });

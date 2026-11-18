@@ -81,7 +81,7 @@ describe("NodeCard — regra que não aponta para etapa nenhuma se acusa no card
 
     const linha = screen.getByTestId("node-branch-c1-regra-1");
     expect(linha.dataset.regraSemEtapa).toBe("true");
-    expect(linha.getAttribute("title")).toContain("escolha a etapa na lista");
+    expect(linha.getAttribute("title")).toContain("Open the node and choose the stage from the list.");
   });
 
   it("etapa existente não acusa nada e aparece pelo nome", () => {

@@ -93,7 +93,7 @@ describe("pedido humano: uma recuperação só para silêncio inicial sem oferta
 describe("a instrução pede somente a mensagem destinada ao cliente", () => {
   it("identifica o clique e conserva as regras de conteúdo e a aprovação", () => {
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("Suggest reply");
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("pediu um texto para esta conversa");
+    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("A team member clicked \"Suggest reply\" and asked for a text for this conversation.");
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/regras de conteúdo/);
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/cadeia de envio/);
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/approval/);
@@ -101,6 +101,6 @@ describe("a instrução pede somente a mensagem destinada ao cliente", () => {
 
   it("não pede justificativa privada no corpo que poderá ser aprovado", () => {
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).not.toMatch(/diga|explique|motivo|para quem vai revisar/i);
-    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("somente a mensagem destinada ao cliente");
+    expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("Call send_message once, in the conversation's language, with only the message meant for the customer.");
   });
 });

@@ -140,7 +140,7 @@ describe("2. três falhas seguidas — falha visível, nunca lista vazia", () =>
     expect(screen.getByRole("alert")).toHaveTextContent(
       "The conversations query timed out.",
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("As conversas continuam salvas.");
+    expect(screen.getByRole("alert")).toHaveTextContent("The conversations are still saved.");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 
     // O desfecho que a issue chama de pior: dizer que a caixa está vazia.

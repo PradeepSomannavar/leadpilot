@@ -51,7 +51,7 @@ describe("par provedor+modelo: o que é RECUSADO", () => {
     // quando o catálogo não conseguia consertar o par lido.
     const r = validarParProvedorModelo("openai", "openai/claude-sonnet-5");
     expect(r.valido).toBe(false);
-    if (!r.valido) expect(r.motivo).toContain("família");
+    if (!r.valido) expect(r.motivo).toContain("the route \"openai\" announces the model \"claude-sonnet-5\", but the name belongs to the \"anthropic\" family");
   });
 
   it("[a] google e anthropic recusam um id da família trocada", () => {
@@ -63,7 +63,7 @@ describe("par provedor+modelo: o que é RECUSADO", () => {
 
   it("[b] sem provedor ou sem modelo não há endereço — recusa explícita, não fallback", () => {
     const semProvedor = motivoDe("", "claude-sonnet-5");
-    expect(semProvedor).toContain("vazio");
+    expect(semProvedor).toContain("empty");
     const semModelo = motivoDe("openai", "");
     expect(semModelo).toContain("modelo nenhum");
     // Antes disto, `createOpenAI({apiKey})(\"\")` virava um 400 do provedor.
@@ -161,7 +161,7 @@ describe("ParProvedorModeloInvalidoError — a mensagem que chega à tela", () =
     expect(erro.provider).toBe("openai");
     expect(erro.model).toBe("claude-sonnet-5");
     expect(erro.message).toContain("sentiment_classify");
-    expect(erro.message).toContain("Nenhuma chamada foi feita");
+    expect(erro.message).toContain("No call was made.");
     // Diz o que o operador faz em seguida, não só o que deu errado.
     expect(erro.message).toContain("AI agent");
     expect(erro.message).toContain("o par tem de ser do mesmo provedor");

@@ -211,7 +211,7 @@ describe("o cartão de Configurações › Empresa", () => {
       "art15-prazo_conservacao",
     ]);
     const rotulos = [...document.querySelectorAll("label")].map((l) => l.textContent ?? "");
-    for (const letra of ["alínea a)", "alínea c)", "alínea d)"]) {
+    for (const letra of ["Purposes of processing (point (a))", "alínea c)", "alínea d)"]) {
       expect(rotulos.join(" ")).toContain(letra);
     }
     // O que a tela avisa é o que o PDF DESTE país faz com o vazio: em Portugal

@@ -53,7 +53,7 @@ describe("clinicalClaimGate — só arma para quem ligou a camada", () => {
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.code).toBe("clinical_claim");
-    expect(v.reason).toMatch(/ofereça o agendamento/);
+    expect(v.reason).toMatch(/say the doctor is the one who evaluates, in a consultation, and offer to book\./);
   });
 
   it("DESARMADO (campo ausente) é no-op — organização que não é de saúde não sente nada", () => {

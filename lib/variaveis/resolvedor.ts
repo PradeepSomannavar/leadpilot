@@ -232,9 +232,9 @@ const BLOCO_REMOVIDO = "\u0000";
 /** "Bom dia" / "Boa tarde" / "Boa noite" — no fuso do canal, nunca no do servidor. */
 export function saudacaoDaHora(agora: Date, fuso: string): string {
   const hora = horaNoFuso(agora, fuso);
-  if (hora < 12) return "Bom dia";
-  if (hora < 18) return "Boa tarde";
-  return "Boa noite";
+  if (hora < 12) return "Good morning";
+  if (hora < 18) return "Good afternoon";
+  return "Good evening";
 }
 
 /**

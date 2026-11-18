@@ -407,7 +407,7 @@ describe("ExtensionsManager", () => {
       return recibos;
     });
     const linha = await screen.findByTestId(`extension-local-receipt-${pendente!.id}`);
-    expect(linha).toHaveTextContent(/A conexão caiu sem confirmação/);
+    expect(linha).toHaveTextContent(/The connection dropped without confirmation\./);
 
     // Outra aba reconciliou o pedido e apagou o recibo deste navegador.
     let chave = "";
@@ -1165,7 +1165,7 @@ describe("ExtensionsManager", () => {
     const identidade = "equipe-exemplo-rotina-comercial-1.1.0";
     expect(await screen.findByTestId(`extension-install-${identidade}`)).toBeDisabled();
     expect(screen.getByTestId(`extension-catalog-preparing-${identidade}`)).toHaveTextContent(
-      "Há uma preparação desta extensão em andamento.",
+      "There's a preparation for this extension in progress.",
     );
   });
 
@@ -1188,7 +1188,7 @@ describe("ExtensionsManager", () => {
     renderManager();
 
     expect(await screen.findByTestId(`extension-platform-preparing-${INSTALLATION}`)).toHaveTextContent(
-      "Há uma preparação desta extensão em andamento.",
+      "There's a preparation for this extension in progress.",
     );
     expect(screen.getByTestId(`extension-revert-${INSTALLATION}`)).toBeDisabled();
     expect(screen.getByTestId(`extension-remove-${INSTALLATION}`)).toBeDisabled();
@@ -1247,7 +1247,7 @@ describe("ExtensionsManager", () => {
       ).toBeNull();
       expect(screen.getByTestId(confirmar)).toBeDisabled();
       expect(screen.getByTestId(motivo)).toHaveTextContent(
-        "Há uma preparação desta extensão em andamento.",
+        "There's a preparation for this extension in progress.",
       );
       expect(fetchMock).toHaveBeenCalledTimes(2);
     },
@@ -1309,7 +1309,7 @@ describe("ExtensionsManager", () => {
     ).toBeNull();
     expect(screen.getByTestId(confirmar)).toBeDisabled();
     expect(screen.getByTestId(`extension-install-blocked-${identidade}`)).toHaveTextContent(
-      "Há uma preparação desta extensão em andamento.",
+      "There's a preparation for this extension in progress.",
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -1376,7 +1376,7 @@ describe("ExtensionsManager", () => {
     expect(screen.getByTestId("extension-install-equipe-exemplo-rotina-comercial-1.2.0")).toBeDisabled();
     expect(
       screen.getByTestId("extension-catalog-preparing-equipe-exemplo-rotina-comercial-1.2.0"),
-    ).toHaveTextContent("Há uma preparação desta extensão em andamento.");
+    ).toHaveTextContent("There's a preparation for this extension in progress.");
 
     await user.click(screen.getByRole("tab", { name: "Installed" }));
     expect(await screen.findByTestId(`extension-revert-${INSTALLATION}`)).toBeDisabled();
@@ -1592,7 +1592,7 @@ describe("ExtensionsManager", () => {
     renderManager();
 
     const aviso = await screen.findByTestId(`extension-reactivate-${INSTALLATION}`);
-    expect(aviso).toHaveTextContent("A versão reinstalada não pode ser ativada");
+    expect(aviso).toHaveTextContent("The reinstalled version can't be activated; ask the installation owner for a compatible version.");
     expect(aviso).not.toHaveTextContent("para ativar de novo");
   });
 
@@ -1626,7 +1626,7 @@ describe("ExtensionsManager", () => {
     renderManager();
 
     const aviso = await screen.findByTestId(`extension-reactivate-${INSTALLATION}`);
-    expect(aviso).toHaveTextContent("A versão reinstalada não pode ser ativada");
+    expect(aviso).toHaveTextContent("The reinstalled version can't be activated; ask the installation owner for a compatible version.");
     expect(aviso).not.toHaveTextContent("Ative de novo");
   });
 
@@ -1699,7 +1699,7 @@ describe("ExtensionsManager", () => {
     const removida = await screen.findByTestId(`extension-installed-${REMOVIDA}`);
     expect(removida).toHaveTextContent("Removed");
     expect(screen.getByTestId(`extension-removed-${REMOVIDA}`)).toHaveTextContent(
-      /O responsável pela instalação removeu esta extensão em .+\. Os guias saíram de todas as organizações/,
+      /The installation owner removed this extension on 9\/16\/2026\. The guides left all organizations; this organization's configuration stayed saved\./,
     );
     expect(screen.queryByTestId(`extension-save-${REMOVIDA}`)).toBeNull();
     expect(screen.getByTestId(`extension-reactivate-${INSTALLATION}`)).toHaveTextContent(

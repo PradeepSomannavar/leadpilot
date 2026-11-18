@@ -180,7 +180,7 @@ describe("projeção — o que o Conversador pode ver", () => {
   describe("tradução de erro cru", () => {
     it("o erro MEDIDO em produção vira consequência que a pessoa entende", () => {
       const traduzido = traduzirErroCru("unsafe_url:https_required");
-      expect(traduzido).toContain("não usa conexão segura");
+      expect(traduzido).toContain("the address set for this integration doesn't use a secure connection");
       expect(traduzido).not.toContain("unsafe_url");
     });
 
@@ -227,7 +227,7 @@ describe("projeção — o que o Conversador pode ver", () => {
       const p = projetarRetornoDeTool({ execucoes: [{ erro: "unsafe_url:https_required" }] }) as {
         execucoes: Array<{ erro: string }>;
       };
-      expect(p.execucoes[0]!.erro).toContain("não usa conexão segura");
+      expect(p.execucoes[0]!.erro).toContain("the address set for this integration doesn't use a secure connection");
     });
 
     it("a estrutura ok/error sobrevive — é por ela que o runtime ensina o modelo", () => {
@@ -252,7 +252,7 @@ describe("projeção — o que o Conversador pode ver", () => {
       const projetadoJson = JSON.stringify(projetarRetornoDeTool(resultadosDeFerramenta(turno)));
       expect(projetadoJson).not.toContain("unsafe_url");
       expect(projetadoJson).not.toContain("https_required");
-      expect(projetadoJson).toContain("não usa conexão segura");
+      expect(projetadoJson).toContain("the address set for this integration doesn't use a secure connection");
     });
 
     it("os UUIDs que o mesmo turno trazia não sobrevivem", () => {

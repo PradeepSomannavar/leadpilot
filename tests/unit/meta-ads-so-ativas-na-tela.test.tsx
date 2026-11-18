@@ -142,7 +142,7 @@ describe('a caixa "Só ativas" da tabela de campanhas', () => {
   it("conta sem campanha nenhuma segue com a frase de conta vazia, não a do filtro", () => {
     render(<TabelaDeCampanhas linhas={[]} moeda="BRL" />);
 
-    expect(screen.getByText(/Nenhuma campanha neste período/)).toBeTruthy();
+    expect(screen.getByText(/No campaigns in this period\./)).toBeTruthy();
     expect(screen.queryByText(FRASE_DO_FILTRO)).toBeNull();
   });
 });

@@ -60,7 +60,7 @@ describe('buildClassifierPrompt', () => {
       [{ funil: 'Sales', etapa: 'Ligar 11 98765-4321' }],
       ['cpf 123.456.789-09', 'ana@exemplo.com'],
     ));
-    expect(comDado).toContain('Fatos do CRM deste contato');
+    expect(comDado).toContain('This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):');
     expect(comDado).toContain('- Pipeline "Vendas", etapa "Ligar [PHONE]": OPEN deal');
     expect(comDado).not.toContain('98765');
     expect(comDado).not.toContain('123.456.789-09');

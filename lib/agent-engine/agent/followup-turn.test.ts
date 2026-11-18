@@ -85,7 +85,7 @@ describe('buildTemporalBlock: re-entrada conta o tempo sem inventar promessa', (
 
   it('sem inbound no contexto, cai na abertura de retomada — não num delta inventado', () => {
     const bloco = buildTemporalBlock({ now: agora, lastInbound: null });
-    expect(bloco).toContain('não há resposta recente registrada');
+    expect(bloco).toContain('You\'re resuming contact with the lead; there\'s no recent reply recorded in the conversation.');
     expect(bloco).not.toContain('Passaram');
   });
 
@@ -94,7 +94,7 @@ describe('buildTemporalBlock: re-entrada conta o tempo sem inventar promessa', (
       now: agora,
       lastInbound: { body: 'ok', sentAt: 'data-invalida' },
     });
-    expect(bloco).toContain('após o intervalo combinado');
+    expect(bloco).toContain('You\'re resuming contact with the lead after the agreed interval.');
     expect(bloco).not.toContain('NaN');
   });
 });

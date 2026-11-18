@@ -210,7 +210,7 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
 
     expect(res.status).toBe(400);
     expect(body.error?.code).toBe("invalid_request");
-    expect(body.error?.message).toContain("30 mensagens");
+    expect(body.error?.message).toContain("up to 30 messages and 20,000 characters.");
     expect(body.error?.message).toContain("20.000 caracteres");
     // O limite é medido ANTES de abrir run ou chamar o motor: nada foi gasto.
     expect(testAgentVersion).not.toHaveBeenCalled();
@@ -234,7 +234,7 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
 
     expect(res.status).toBe(400);
     expect(body.error?.code).toBe("invalid_request");
-    expect(body.error?.message).toContain("20.000 caracteres");
+    expect(body.error?.message).toContain("up to 30 messages and 20,000 characters.");
     expect(testAgentVersion).not.toHaveBeenCalled();
   });
 
@@ -321,7 +321,7 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
     // um run e rodaria o turno inteiro do agente de novo.
     expect([429, 503]).not.toContain(status);
     expect(error?.code).toBe("preview_banco_indisponivel");
-    expect(error?.message).toContain("banco de dados não respondeu");
+    expect(error?.message).toContain("the database didn't respond (unavailable or timed out).");
     expect(error?.message).toContain("não têm relação com esta falha");
     expect(error?.message).not.toBe(FRASE_GENERICA);
     // O erro cru NÃO se perde: log com o marcador de sempre e a linha do run.

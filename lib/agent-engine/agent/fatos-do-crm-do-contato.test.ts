@@ -78,7 +78,7 @@ describe('montarFatosDoCrm', () => {
     const fatos = montarFatosDoCrm(negocios, []);
     expect(fatos.funis).toEqual([{ funil: 'Sales', etapas: ['Etapa 0', 'Etapa 1'] }]);
     expect(fatos.funisOmitidos).toBe(0);
-    expect(formatarFatosDoCrm(fatos)).toBe('- Pipeline "Vendas", etapa "Etapa 0" / "Etapa 1": OPEN deal');
+    expect(formatarFatosDoCrm(fatos)).toBe('- Pipeline "Sales", etapa "Etapa 0" / "Etapa 1": OPEN deal');
   });
 
   it('20 etiquetas: só 8 entram e o resto é CONTADO', () => {

@@ -152,7 +152,7 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
     // Continua dizendo ONDE está o uso histórico.
     expect(body.error.message).toContain("1 agent version");
     expect(body.error.message).toContain("Triagem v3");
-    expect(body.error.message).toContain("já saiu do rascunho");
+    expect(body.error.message).toContain("It's already out of draft");
     // E diz a saída REAL: editar a credencial no lugar (o id não muda).
     expect(body.error.message).toContain("Edit credential");
     expect(body.error.message).toContain("não pode ser excluída enquanto esse histórico existir");

@@ -621,7 +621,7 @@ describe("enviarTextoFixoPendente · mídia com legenda (#2734)", () => {
     expect(sendMessageHandler).not.toHaveBeenCalled();
     const settle = settleCalls.at(-1)!;
     expect(settle.p_done).toBe(true);
-    expect(String(settle.p_error)).toContain("imagem");
+    expect(String(settle.p_error)).toContain("an image");
     expect(completeTurnForEnrollment.mock.calls[0]![4]).toEqual({ kind: "skipped", reason: settle.p_error });
   });
 
@@ -635,7 +635,7 @@ describe("enviarTextoFixoPendente · mídia com legenda (#2734)", () => {
     expect(sendMessageHandler).not.toHaveBeenCalled();
     const settle = settleCalls.at(-1)!;
     expect(settle.p_done).toBe(true);
-    expect(String(settle.p_error)).toContain("janela de 24 horas");
+    expect(String(settle.p_error)).toContain("This channel's 24-hour window is closed:");
     expect(completeTurnForEnrollment.mock.calls[0]![4]).toEqual({ kind: "skipped", reason: settle.p_error });
   });
 

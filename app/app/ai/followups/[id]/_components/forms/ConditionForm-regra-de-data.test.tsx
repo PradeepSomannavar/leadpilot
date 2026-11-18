@@ -122,7 +122,7 @@ describe("a regra de data aparece no seletor de campo", () => {
     );
     void user;
 
-    expect(container).toHaveTextContent(/dias de calendário no fuso da organização/i);
+    expect(container).toHaveTextContent(/The deadline counts in calendar days in the organization's time zone; 0 includes today\./i);
     expect(container).toHaveTextContent(/0 inclui o dia de hoje/i);
   });
 });

@@ -69,7 +69,7 @@ describe("aviso de evento morto, para quem lê a Central", () => {
       expect(leitura, "nome técnico antes do rótulo").not.toMatch(IDENTIFICADOR_TECNICO);
       expect(leitura, "inglês de infraestrutura antes do rótulo").not.toMatch(INGLES_DE_INFRA);
       // O que a tela oferece continua dito: resolver o aviso para voltar a ser avisado.
-      expect(leitura).toMatch(/marque-o como resolvido/);
+      expect(leitura).toMatch(/once the cause is fixed, mark it as resolved to be notified again\./);
     });
 
     it(`${nome}: o detalhe técnico continua lá, inteiro e no fim`, () => {
@@ -93,7 +93,7 @@ describe("aviso de evento morto, para quem lê a Central", () => {
     );
 
     expect(body).not.toMatch(/sair da lista|respeitado/i);
-    expect(body).toMatch(/A IA não vai responder essa mensagem/);
+    expect(body).toMatch(/The AI won't reply to this message and no deal comes from it:/);
   });
 
   it.each([

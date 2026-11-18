@@ -368,7 +368,7 @@ describe('validateFlowForPublish', () => {
       const r = validateFlowForPublish(mensagens(31));
       expect(codigos(r)).toEqual(['max_steps_exceeded']);
       if (r.ok) return;
-      expect(r.errors[0]!.message).toMatch(/30 passos que o cliente sente/);
+      expect(r.errors[0]!.message).toMatch(/The longest path from the trigger goes over 30 steps the customer feels \(message, question, skill and wait\) — remove one touch from the cadence\./);
     });
 
     it('a espera pesa igual à mensagem: 16 toques com espera (32 passos) reprovam', () => {
@@ -655,7 +655,7 @@ describe('validateFlowForPublish', () => {
         const r = validateFlowForPublish(repeatComVoltas(20));
         expect(r.ok).toBe(false);
         if (r.ok) return;
-        expect(r.errors[0]!.message).toContain('custa 5 passos por volta');
+        expect(r.errors[0]!.message).toContain('The stretch the box "r1" repeats costs 5 steps per round and it allows up to 20 rounds — reduce the rounds or remove a touch from inside the repeat.');
         expect(r.errors[0]!.message).toContain('até 20 voltas');
       });
 

@@ -216,7 +216,7 @@ describe("editor de propostas", () => {
     const salvarBtn = await screen.findByRole("button", { name: "Save" });
     await userSetup.click(salvarBtn);
     await waitFor(() => {
-      expect(screen.getByText(/A proposta mudou/)).toBeInTheDocument();
+      expect(screen.getByText(/The proposal changed since you opened it\./)).toBeInTheDocument();
     });
   });
 
@@ -226,7 +226,7 @@ describe("editor de propostas", () => {
     await waitFor(() => {
       expect(screen.getByText("+ Manual item")).toBeInTheDocument();
     });
-    const addBtn = screen.getByRole("button", { name: /Item à mão/ });
+    const addBtn = screen.getByRole("button", { name: /\+ Manual item/ });
     await user.click(addBtn);
     await waitFor(() => {
       const descricaoInputs = screen.getAllByPlaceholderText("Description");

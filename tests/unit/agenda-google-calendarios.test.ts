@@ -48,7 +48,7 @@ describe("contaDaAgendaPrimaria", () => {
     vi.mocked(fetch).mockResolvedValue(resposta({ summary: "no id" }));
     const r = await contaDaAgendaPrimaria("t");
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.detalhe).toContain("sem `id`");
+    if (!r.ok) expect(r.detalhe).toContain("primary calendar without `id`");
   });
 
   it("erro do Google volta CRU, para quem classifica poder lê-lo", async () => {

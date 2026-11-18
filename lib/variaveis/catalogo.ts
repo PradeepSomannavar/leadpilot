@@ -171,7 +171,7 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
     nome: "saudacao",
     grupo: "contato",
     descricao: "Good morning / Good afternoon / Good evening, at the time of sending",
-    exemplo: "Boa tarde",
+    exemplo: "Good afternoon",
     origem: {
       fonte: "sending clock, in the channel's time zone (never the server's)",
       regra:

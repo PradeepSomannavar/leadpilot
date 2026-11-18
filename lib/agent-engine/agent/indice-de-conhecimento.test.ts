@@ -230,7 +230,7 @@ describe("índice da base — corte DECLARADO, nunca silencioso", () => {
 
   it("deg3: sem espaço para o resumo, completa com id e nome e conta o que ficou fora", () => {
     const bloco = renderizarIndiceComOrcamento(materiais, 200);
-    expect(bloco).toContain("só com id e nome");
+    expect(bloco).toContain("(the last lines go with only id and name — their summary didn't fit in this turn's budget)");
     const linhas = bloco.split("\n").filter((l) => /^- \[\S+\] [^—-]+$/.test(l));
     const rodape = bloco.split("\n").find((l) => l.startsWith("+"));
     const fora = Number(rodape?.match(/^\+(\d+)/)?.[1] ?? 0);
@@ -314,7 +314,7 @@ describe("índice da base — cache em processo", () => {
     const grande = await buildKnowledgeIndexBlock(db, ORG, ["a1", "b2"], 10_000);
     const pequeno = await buildKnowledgeIndexBlock(db, ORG, ["a1", "b2"], 5);
     expect(pequeno).not.toBe(grande);
-    expect(pequeno).toContain("fora do índice");
+    expect(pequeno).toContain("+2 materiais outside the index — ask for it by name.");
   });
 
   it("o cache tem teto: nunca cresce sem limite", async () => {

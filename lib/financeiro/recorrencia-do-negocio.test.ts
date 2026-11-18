@@ -270,7 +270,7 @@ describe("recorrenciaDoNegocio", () => {
     });
     // A descrição vem do FUNIL: o título do negócio costuma ser nome ou
     // telefone do contato e ficaria fora da cascata de redact da LGPD.
-    expect((escrita?.dados as { name?: string } | undefined)?.name).toBe("Recurrence · Vendas");
+    expect((escrita?.dados as { name?: string } | undefined)?.name).toBe("Recurrence · Sales");
   });
 
   it("ganho de novo NÃO duplica: o molde existente é devolvido e nada é escrito", async () => {

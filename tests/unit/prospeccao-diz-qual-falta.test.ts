@@ -125,7 +125,7 @@ describe("validateConfig — cada falta do agente tem a SUA frase", () => {
   it("sem a ferramenta: a frase nomeia 'Mover oportunidade de etapa' e não fala de funil", async () => {
     const erro = await recusa({ agente: { tool_ids: ["crm_get_lead"], pipeline_ids: [FUNIL] } });
 
-    expect(erro.message).toContain('"Mover oportunidade de etapa"');
+    expect(erro.message).toContain('Turn on "Move opportunity between stages" in the agent\'s "Organizes the system" tab.');
     // A aba onde o controle mora — a frase antiga não dizia onde era.
     expect(erro.message).toContain("Organizes the system");
     // A OUTRA causa não aparece: era exatamente isso que a frase única fazia.
@@ -155,7 +155,7 @@ describe("validateConfig — cada falta do agente tem a SUA frase", () => {
   it("a frase diz que a campanha lê a VERSÃO PUBLICADA", async () => {
     const erro = await recusa({ agente: { tool_ids: [], pipeline_ids: [] } });
     expect(erro.message).toContain("published version");
-    expect(erro.message).toContain("depois de publicar");
+    expect(erro.message).toContain("the adjustment only applies after publishing.");
   });
 
   it("rascunho com a capacidade ligada e versão publicada antiga: continua recusando", async () => {
@@ -210,7 +210,7 @@ describe("validateConfig — cada falta do agente tem a SUA frase", () => {
       nomeDoFunil: null,
     });
 
-    expect(erro.message).toContain("não tem acesso ao funil desta campanha");
+    expect(erro.message).toContain("The published agent doesn't have access to this campaign's pipeline.");
     expect(erro.message).not.toContain(FUNIL);
   });
 });

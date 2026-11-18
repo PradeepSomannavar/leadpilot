@@ -122,7 +122,7 @@ describe("DELETE /api/v1/ai/credentials/:id instrui a repontar", () => {
     expect(body.error.message).toContain("Triagem v4");
     expect(body.error.message).toContain("Point that version to another key");
     // E deixa claro por que a instrução antiga era perigosa.
-    expect(body.error.message).toContain("destruiria o agente");
+    expect(body.error.message).toContain("deleting the version would destroy the agent and its history");
     expect(body.error.message).not.toContain("Remova as versões");
     // O operador precisa saber onde ir: dados estruturados junto da frase.
     expect(body.error.details).toMatchObject({

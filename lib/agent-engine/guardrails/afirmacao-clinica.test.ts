@@ -166,7 +166,7 @@ describe('detectarAfirmacaoClinica', () => {
 describe('renderVetoDeAfirmacaoClinica', () => {
   it('diz o que foi barrado e o que escrever no lugar', () => {
     const texto = renderVetoDeAfirmacaoClinica(['diagnostico', 'prescricao']);
-    expect(texto).toContain('não diga o que a pessoa tem');
+    expect(texto).toContain('don\'t say what the person has — only the doctor, in a consultation, defines that');
     expect(texto).toContain('don\'t recommend medication, ointment or dosage');
     expect(texto).toContain('quem avalia é o médico');
     expect(texto).toContain('ofereça o agendamento');

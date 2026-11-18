@@ -244,7 +244,7 @@ describe("lembrete ao dono — link do Meet ainda pendente", () => {
     mundo.compromisso.meeting_url = null;
     await rodada(new Date(INICIO.getTime() - 14 * 60_000));
     expect(mundo.enviadas).toHaveLength(1);
-    expect(mundo.enviadas[0]).toContain("ainda está sendo criado");
+    expect(mundo.enviadas[0]).toContain("The Google Meet link is still being created; it appears in the event on your Google Calendar.");
     expect(mundo.enviadas[0]).not.toContain("https://");
   });
 });

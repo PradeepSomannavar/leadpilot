@@ -33,7 +33,7 @@ function montar(providerInicial?: ProvedorComChave) {
 describe("AddCredentialDialog — ajuda ao escolher", () => {
   it("mostra quando usar o provedor selecionado (Anthropic por padrão)", () => {
     montar();
-    expect(screen.getByText(/padrão recomendado para conversar com o cliente/)).toBeInTheDocument();
+    expect(screen.getByText(/The recommended default for talking with the customer:/)).toBeInTheDocument();
   });
 
   it("linka para onde pegar a chave do provedor selecionado", () => {

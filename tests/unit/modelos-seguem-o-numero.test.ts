@@ -189,7 +189,7 @@ describe("conectar: os modelos seguem a conta, não a linha da conexão", () => 
       title: AVISO_MODELOS_SAIRAM,
     });
     expect(avisos[0]?.body).toContain("3 templates from the previous account left");
-    expect(avisos[0]?.body).toContain("lembrete da Agenda");
+    expect(avisos[0]?.body).toContain("Sync the current account's templates and choose again in the team notification, the Calendar reminder and the follow-up steps.");
   });
 
   it("reconectar na mesma conta (zero linhas apagadas) não abre aviso nenhum", async () => {
@@ -215,7 +215,7 @@ describe("conectar: os modelos seguem a conta, não a linha da conexão", () => 
     const avisos = avisosInseridos();
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatchObject({ title: AVISO_MODELOS_FICARAM, severity: "warn" });
-    expect(avisos[0]?.body).toContain("serviço da Agenda");
+    expect(avisos[0]?.body).toContain("If there's an active Calendar service without hours or without a valid professional, fix it first:");
   });
 
   it("a limpeza que passou fecha o aviso de falha daquela organização", async () => {

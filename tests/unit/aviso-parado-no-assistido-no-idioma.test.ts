@@ -55,7 +55,7 @@ describe("aviso de automação parada no assistido", () => {
   it("organização em espanhol: título e corpo em espanhol, com a regra e as ações", async () => {
     await avisarAcoesParadas(admin("es"), entrada);
     expect(lidos).toContainEqual(["organizations.id", ORG]);
-    expect(inseridos[0]!.title).toBe("Automatización esperando aprobación para hablar con el cliente");
+    expect(inseridos[0]!.title).toBe("Automation waiting for approval to talk to the customer");
     expect(String(inseridos[0]!.body)).toContain('"Proposta $& "{acoes}""');
     expect(String(inseridos[0]!.body)).toContain("(WhatsApp, correo, mensaje de la IA, secuencia, Avisar a otro sistema (webhook), decisión de la IA)");
     expect(texto()).not.toMatch(PORTUGUES);
@@ -73,7 +73,7 @@ describe("aviso de automação parada no assistido", () => {
 describe("aviso de sequência parada no assistido", () => {
   it.each([1, 3])("organização em espanhol, %i sequência(s): tudo em espanhol", async (quantas) => {
     await avisarSequenciaParada(admin("es"), { organizationId: ORG, leadId: "lead-1", quantas });
-    expect(inseridos[0]!.title).toBe("Secuencia esperando aprobación para hablar con el cliente");
+    expect(inseridos[0]!.title).toBe("Sequence waiting for approval to talk to the customer");
     expect(String(inseridos[0]!.body)).toContain(quantas === 1 ? "una secuencia" : "3 secuencias");
     expect(texto()).not.toMatch(PORTUGUES);
     expect(texto()).not.toContain("{quantas}");
@@ -82,6 +82,6 @@ describe("aviso de sequência parada no assistido", () => {
   it("organização em português: o texto de antes", async () => {
     await avisarSequenciaParada(admin("pt-BR"), { organizationId: ORG, leadId: "lead-1", quantas: 2 });
     expect(inseridos[0]!.title).toBe("Sequence waiting for approval to talk to the customer");
-    expect(String(inseridos[0]!.body)).toContain("em 2 sequências de follow-up");
+    expect(String(inseridos[0]!.body)).toContain("An AI action in assisted mode moved the deal to a point that enrolls the contact in 2 follow-up sequences, and the enrollment was held.");
   });
 });

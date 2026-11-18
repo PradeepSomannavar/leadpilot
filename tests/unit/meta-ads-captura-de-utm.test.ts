@@ -161,7 +161,7 @@ describe("textoSemRef", () => {
   it("tira o marcador INTEIRO, não só o placeholder", () => {
     // `[ref:]` na mensagem do lead não casa com padrão nenhum na ingestão e
     // lê como link quebrado para quem recebe.
-    expect(textoSemRef("Hi! I came from the website. [ref:{token}]")).toBe("Hi! I came from the site.");
+    expect(textoSemRef("Hi! I came from the website. [ref:{token}]")).toBe("Hi! I came from the website.");
   });
 
   it("template que escreve o placeholder fora de colchetes também sai limpo", () => {

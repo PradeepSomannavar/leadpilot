@@ -84,7 +84,7 @@ describe("normalizar", () => {
       nome: "  Agendamentos  ",
       etapas: [{ nome: " Novo   contato ", passo: "new" }],
     });
-    expect(p.nome).toBe("Appointments");
+    expect(p.nome).toBe("Agendamentos");
     expect(p.etapas[0]?.nome).toBe("New contact");
   });
 

@@ -103,7 +103,7 @@ describe("o que o banco pode devolver e NÃO pode passar", () => {
     const r = lerJornadaDoBanco({ timezone: "America/Asunción", windows: [] });
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.motivoParaOperador).toMatch(/fuso/i);
+    expect(r.motivoParaOperador).toMatch(/invalid time zone \(e\.g\.:/i);
   });
 
   it("janela invertida é recusada", () => {
@@ -151,7 +151,7 @@ describe("o que o banco pode devolver e NÃO pode passar", () => {
     expect(corrompida.ok).toBe(false);
     if (semLinha.ok || corrompida.ok) return;
     expect(semLinha.motivoParaOperador).not.toBe(corrompida.motivoParaOperador);
-    expect(semLinha.motivoParaOperador).not.toMatch(/mal configurada/i);
+    expect(semLinha.motivoParaOperador).not.toMatch(/is misconfigured:/i);
     expect(corrompida.motivoParaOperador).toMatch(/mal configurada/i);
   });
 });
@@ -236,7 +236,7 @@ describe("a recusa para o cliente diz o que FAZER, não só o que não dá", () 
     // texto que só constata a falha deixa o modelo escolher entre dizer "estamos
     // sem vagas" (falso — é configuração quebrada, não lotação), inventar
     // horário, ou encerrar sem caminho. A recusa precisa fechar as três.
-    expect(RECUSA_PARA_O_CLIENTE).toMatch(/não ofereça horários/i);
+    expect(RECUSA_PARA_O_CLIENTE).toMatch(/Don't offer times and don't say it's fully booked — let them know someone from the team will confirm the time\./i);
     expect(RECUSA_PARA_O_CLIENTE).toMatch(/não diga que está lotado/i);
     expect(RECUSA_PARA_O_CLIENTE).toMatch(/alguém da equipe/i);
   });

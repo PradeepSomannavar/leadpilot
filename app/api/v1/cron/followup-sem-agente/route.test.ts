@@ -153,7 +153,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     // O aviso NOMEIA o fluxo e diz quando ele dispararia: sem isso, quem tem
     // quatro modelos instalados não sabe qual está parado.
     expect(cap.avisos[0]!.title).toContain("Consulta · retomar quem sumiu");
-    expect(cap.avisos[0]!.body).toContain("sem o contato responder");
+    expect(cap.avisos[0]!.body).toContain("after a while without the contact replying");
     expect(cap.avisos[0]!.body).toContain("follow-ups que arma");
   });
 

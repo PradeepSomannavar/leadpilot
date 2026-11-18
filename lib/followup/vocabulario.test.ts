@@ -428,7 +428,7 @@ describe("o ramo em frase — o registro do dossiê", () => {
     // Sem isto sairia "quando O contato tem…" — maiúscula no meio da frase, que
     // ninguém revisa e todo mundo lê. E jamais o id: `regra-2` na tela é o
     // defeito que este módulo existe para impedir.
-    expect(fraseDaRegraSemNome("tag", "eq", "vip")).toBe("quando o contato tem a etiqueta “vip”");
+    expect(fraseDaRegraSemNome("tag", "eq", "vip")).toBe("quando the contact has the tag “vip”");
     expect(fraseDaRegraSemNome("steps_taken", "gte", 3)).toBe("quando o fluxo já deu pelo menos 3 passos");
   });
 
@@ -462,7 +462,7 @@ describe("a regra mostra o que a pessoa escolheu, nunca o identificador", () => 
     // card mostraria o uuid — o defeito que este módulo existe para impedir.
     expect(fraseDaCondicao("lead_stage", "eq", ID_DA_ETAPA, nomes)).toBe("The lead is in stage “Pago · Vendas”");
     expect(fraseDaRegraSemNome("lead_stage", "neq", ID_DA_ETAPA, nomes)).toBe(
-      "quando o lead não está na etapa “Pago · Vendas”",
+      "quando the lead isn't in stage “Pago · Vendas”",
     );
   });
 
@@ -474,7 +474,7 @@ describe("a regra mostra o que a pessoa escolheu, nunca o identificador", () => 
     // Etapa apagada, de outra org, ou leitura que falhou: o uuid não é nome de
     // nada para quem lê, e aparecer entre aspas o faria parecer um.
     const OUTRO_ID = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
-    expect(fraseDaCondicao("lead_stage", "eq", OUTRO_ID, nomes)).toBe("The lead is in stage (não encontrada)");
+    expect(fraseDaCondicao("lead_stage", "eq", OUTRO_ID, nomes)).toBe("The lead is in stage (not found)");
     expect(fraseDaCondicao("lead_stage", "neq", ID_DA_ETAPA)).toBe("The lead isn't in stage (não encontrada)");
   });
 

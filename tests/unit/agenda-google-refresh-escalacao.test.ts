@@ -131,7 +131,7 @@ describe("classificarErroDoGoogle — `invalid_grant` com descrição", () => {
     // banco continuaria `healthy`.
     expect(estadoDaConexaoApos(c.desfecho)).toBe("token_expired");
     // A frase gravada em `last_sync_error` leva o que o Google disse.
-    expect(c.mensagem).toContain("reconectar");
+    expect(c.mensagem).toContain("the Google calendar lost authorization — it needs reconnecting");
     expect(c.mensagem).toContain("invalid_grant");
   });
 
@@ -211,7 +211,7 @@ describe("agenda-google-refresh — a rodada que precisa ESCALAR para reconectar
     // O número que ficava preso em 0 em todo ciclo da auditoria (#2384).
     expect(resumo).toMatchObject({ examinadas: 1, renovadas: 0, reautenticar: 1, falhas: 0 });
     expect(atualizacoes[0]?.campos).toMatchObject({ status: "token_expired" });
-    expect(String(atualizacoes[0]?.campos.last_sync_error)).toContain("reconectar");
+    expect(String(atualizacoes[0]?.campos.last_sync_error)).toContain("the Google calendar lost authorization — it needs reconnecting");
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "agenda.google.renovacao_executada",

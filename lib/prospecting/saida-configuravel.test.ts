@@ -405,7 +405,7 @@ describe("enviarComSaidaConfiguravel", () => {
     expect(r).toBe(resultadoEnvio);
     expect(enviar.mock.calls[0]?.[0]).toBe("texto puro");
     expect(avisar).toHaveBeenCalledTimes(1);
-    expect(avisar.mock.calls[0]?.[0]).toContain("contagem de saída automática falhou");
+    expect(avisar.mock.calls[0]?.[0]).toContain("automatic opt-out count failed; continuing without the opt-out");
     expect(auditMock).not.toHaveBeenCalled();
   });
 });

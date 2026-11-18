@@ -98,7 +98,7 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
 
   it("o motivo aparece como FRASE em português, nunca como código do banco", () => {
     const b = montarBriefingDaPassagem({ checkpoint: null, motivo: { codigo: "low_sentiment" } });
-    expect(b.body).toContain("Por que a IA passou:");
+    expect(b.body).toContain("Why the AI handed it over:");
     // O código cru na tela de quem atende é o identificador do banco no rosto de
     // quem opera — e `low_sentiment` não diz nada a ninguém.
     expect(b.body).not.toContain("low_sentiment");
@@ -138,7 +138,7 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
     });
     expect(b.body).toContain('"cancela essa porcaria agora"');
     expect(b.body).toContain('"já pedi isso semana passada"');
-    expect(b.body).toContain("palavras dele");
+    expect(b.body).toContain("The customer's latest messages (their own words):");
     // E a paráfrase da IA continua lá, com o rótulo DELA — o que se separa é a
     // autoria, não o conteúdo.
     expect(b.body).toContain("o cliente quer cancelar o plano");
@@ -186,7 +186,7 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
     expect(b.body).toContain("Caso: Desconto acima da política");
     expect(b.body).toContain("O cliente pede 20%");
     expect(b.body).toContain("Bloqueio: A política permite 10%");
-    expect(b.body).toContain("A pessoa que escalou escreveu:");
+    expect(b.body).toContain("The person who escalated wrote:");
     expect(b.body).toContain("não consigo aprovar isso sozinho");
     // O texto de quem escalou é livre e vai para a coluna `content` — é dado, e
     // por isso não é o `title` nem o `notes`.
@@ -259,7 +259,7 @@ describe("buildHandoffSummary — o adaptador não muda o caminho que já existi
 
   it("sem checkpoint, devolve o mesmo piso de sempre", () => {
     expect(buildHandoffSummary(null)).toBe(PISO_DO_BRIEFING);
-    expect(PISO_DO_BRIEFING).toContain("Sem resumo acumulado ainda");
+    expect(PISO_DO_BRIEFING).toContain("No running summary yet (recent conversation) — open the conversation in the CRM for the full context.");
   });
 
   it("o adaptador é a MESMA montagem — não há um segundo formato escondido", () => {

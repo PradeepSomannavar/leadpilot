@@ -46,7 +46,7 @@ describe("o texto do compromisso", () => {
       url: "https://meet.google.com/abc-defg-hij",
       idioma: "en",
     });
-    expect(texto).toMatch(/mudou/i);
+    expect(texto).toMatch(/Your meeting time has changed\./i);
     expect(texto).not.toMatch(/está marcada para/i);
   });
 
@@ -58,7 +58,7 @@ describe("o texto do compromisso", () => {
       url: null,
       idioma: "en",
     });
-    expect(texto).toMatch(/mudou/i);
+    expect(texto).toMatch(/Your appointment time has changed\./i);
     expect(texto).not.toMatch(/link/i);
   });
 
@@ -67,7 +67,7 @@ describe("o texto do compromisso", () => {
     // fila quando isto entrou não declara motivo, e não pode virar "mudou".
     const texto = textoDoCompromisso({ startsAt: EM, timeZone: "UTC", url: null, idioma: "en" });
     expect(texto).not.toMatch(/mudou/i);
-    expect(texto).toMatch(/está marcado para/i);
+    expect(texto).toMatch(/Your appointment is scheduled for/i);
   });
 
   it("⛔ há UMA régua: `meetingDeliveryBody` delega em vez de repetir o molde", () => {

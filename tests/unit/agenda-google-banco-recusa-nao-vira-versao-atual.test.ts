@@ -29,7 +29,7 @@ describe("erro de banco no executor: permanente tem frase própria", () => {
     );
     expect(mensagem).not.toContain("O compromisso mudou");
     expect(mensagem).not.toContain("reler a versão atual");
-    expect(mensagem).toContain("agenda de destino");
+    expect(mensagem).toContain("The destination calendar no longer appears in the Google account.");
     expect(mensagem.length).toBeLessThanOrEqual(200);
   });
 

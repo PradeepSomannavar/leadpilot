@@ -167,7 +167,7 @@ describe("agente com 'Vender e mover o funil' e nenhum funil marcado", () => {
     const aviso = screen.getByTestId("aviso-vender-sem-funil");
     expect(aviso).toBeVisible();
     expect(aviso).toHaveTextContent(/Sell and move the pipeline/);
-    expect(aviso).toHaveTextContent(/nenhum funil está marcado/);
+    expect(aviso).toHaveTextContent(/The "Sell and move the pipeline" bundle is on, but no pipeline is checked just below:/);
     // A frase diz que NÃO é bloqueio — senão o aviso vira medo de publicar.
     expect(aviso).toHaveTextContent(/Não é bloqueio/);
   });

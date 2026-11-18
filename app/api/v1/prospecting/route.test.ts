@@ -315,7 +315,7 @@ describe("POST /api/v1/prospecting prever_abordagem sem contato", () => {
       instrucao: string;
       dados: Record<string, string>;
     };
-    expect(chamada.instrucao).toContain("Estratégia de abordagem definida para este lead");
+    expect(chamada.instrucao).toContain("Outreach strategy defined for this lead (follow the angle):");
     expect(chamada.instrucao).toContain("Scenario: Site ok");
   });
 
